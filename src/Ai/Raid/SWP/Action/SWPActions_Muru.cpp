@@ -433,20 +433,7 @@ bool MuruTanksMoveSentinelToSafePositionAction::Execute(Event /*event*/)
 {
     Unit* voidSentinel = FindThreatTarget(bot, "void sentinel");
     if (!voidSentinel)
-    {
-        float moveX;
-        float moveY;
-        bool backwards;
-        if (!GetStepToPosition(
-                bot, MURU_STACK_POSITION, SWP_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
-        {
-            return false;
-        }
-
-        return MoveTo(
-            SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-            MovementPriority::MOVEMENT_COMBAT, true, false);
-    }
+        return false;
 
     if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) &&
         AI_VALUE(Unit*, "current target") != voidSentinel)

@@ -408,9 +408,12 @@ void AppendMuruTankExclusions(
         return;
 
     bool const darknessActive = IsMuruDarknessActive(muru);
-    // Even during Darkness, the Sentinel Tank has full freedom to pick up Sentinels.
+    // Even during Darkness, the first assist tank has full freedom to pick up Sentinels.
     bool const distanceUnrestricted = darknessActive &&
         PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
+    // The second assist tank waits at the entrance for the Shadowsword adds when none are active
+    // and therefore never attacks M'uru.
+    bool const isMuruExcluded = darknessActive || PlayerbotAI::IsAssistTankOfIndex(bot, 1, true);
 
     ObjectGuid const muruGuid = muru->GetGUID();
 
@@ -420,7 +423,7 @@ void AppendMuruTankExclusions(
         if (!attacker || attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
             continue;
 
-        if (darknessActive && guid == muruGuid)
+        if (isMuruExcluded && guid == muruGuid)
         {
             exclusions.insert(guid);
             continue;

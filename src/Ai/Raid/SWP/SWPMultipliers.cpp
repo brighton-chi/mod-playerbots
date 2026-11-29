@@ -584,22 +584,22 @@ float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
             0.0f : 1.0f;
     }
 
-    bool const isReachAction =
-        dynamic_cast<ReachTargetAction*>(action) ||
-        dynamic_cast<CastReachTargetSpellAction*>(action);
-
     // Follow too: every bot has its own position all fight, and follow would take one in its
     // non-combat engine back to the group.
-    if (!isReachAction &&
-        !dynamic_cast<CombatFormationMoveAction*>(action) &&
-        !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action) &&
-        !dynamic_cast<AvoidAoeAction*>(action) && !IsRepositionAction(bot, action))
+    if (dynamic_cast<CombatFormationMoveAction*>(action) ||
+        dynamic_cast<FollowAction*>(action) ||
+        dynamic_cast<FleeAction*>(action) ||
+        dynamic_cast<AvoidAoeAction*>(action) ||
+        IsRepositionAction(bot, action))
+    {
+        return 0.0f;
+    }
+
+    if (!dynamic_cast<ReachTargetAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
         return 1.0f;
     }
-
-    if (!isReachAction)
-        return 0.0f;
 
     // In phase 2 the stack is in Alythess's melee range, and a reach or charge at her would cross
     // the Alythess tank positions.
@@ -671,28 +671,22 @@ float MuruDisableDefaultTargetingMultiplier::GetValueInEncounter(Action* action)
 
 float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isReachAction =
-        dynamic_cast<ReachTargetAction*>(action) ||
-        dynamic_cast<CastReachTargetSpellAction*>(action);
-
-    if (!isReachAction &&
-        !dynamic_cast<FollowAction*>(action) &&
-        !dynamic_cast<FleeAction*>(action) &&
-        !dynamic_cast<CombatFormationMoveAction*>(action) &&
-        !IsRepositionAction(bot, action))
-    {
-        return 1.0f;
-    }
-
     if (dynamic_cast<SetBehindTargetAction*>(action))
         return 1.0f;
 
-    Unit* muru = GetEncounterBoss();
-    if (!muru)
-        return 1.0f;
-
-    if (!isReachAction)
+    if (dynamic_cast<FollowAction*>(action) ||
+        dynamic_cast<FleeAction*>(action) ||
+        dynamic_cast<CombatFormationMoveAction*>(action) ||
+        IsRepositionAction(bot, action))
+    {
         return 0.0f;
+    }
+
+    if (!dynamic_cast<ReachTargetAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
+    {
+        return 1.0f;
+    }
 
     // Remainder is checking only for validity of reach actions
 
@@ -701,6 +695,10 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     {
         return 1.0f;
     }
+
+    Unit* muru = GetEncounterBoss();
+    if (!muru)
+        return 1.0f;
 
     if (!IsMuruDarknessActive(muru))
         return 1.0f;
@@ -721,6 +719,12 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
 
     if (isReachTargetSafeFromDarkness(action))
         return 1.0f;
+
+    // No reaching M'uru during Darkness. This applies to all bots but is necessary only for tanks.
+    // The tank exclusion stops them picking M'uru as a target but does not clear their target, and
+    // tanks are permitted to otherwise reach targets by the final return below.
+    if (action->GetTarget() == muru)
+        return 0.0f;
 
     return PlayerbotAI::IsTank(bot) && !IsMuruDarknessEarly(muru) ? 1.0f : 0.0f;
 }

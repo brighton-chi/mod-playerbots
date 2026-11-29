@@ -637,17 +637,7 @@ bool MuruShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
 
 bool MuruVoidSentinelShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
-    if (FindThreatTarget(bot, "void sentinel"))
-        return true;
-
-    if (!PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
-        return false;
-
-    Unit* muru = GetEncounterBoss();
-    return IsMuruPhaseActive(muru);
+    return PlayerbotAI::IsTank(bot) && FindThreatTarget(bot, "void sentinel");
 }
 
 bool MuruEntranceShouldBeGuardedTrigger::IsActiveInEncounter()
