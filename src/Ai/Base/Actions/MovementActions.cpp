@@ -29,7 +29,6 @@
 #include "SharedDefines.h"
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
-#include "Stances.h"
 #include "Timer.h"
 #include "Unit.h"
 #include "Vehicle.h"
