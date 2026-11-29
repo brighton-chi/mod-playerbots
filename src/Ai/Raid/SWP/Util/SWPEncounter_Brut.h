@@ -52,9 +52,10 @@ inline constexpr float BRUTALLUS_ANCHOR_TOLERANCE = 4.0f;
 // is on floor and no position is at the crate, wherever on the anchor he stands.
 inline constexpr float BRUTALLUS_MAIN_TANK_BEARING = -52.0f * M_PI / 180.0f;
 inline constexpr float BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE = 10.0f * M_PI / 180.0f;
-// Brutallus stops 20 yd from the center of his victim, so a tank this far past the anchor draws
-// him onto it.
-inline constexpr float BRUTALLUS_DRAG_DISTANCE = 20.5f;
+// A victim that backs out past 20 yd sends Brutallus toward it until his range check (every
+// 400 ms) finds it standing within 20 yd: up to 8 yd. Backing out to just past 20 yd on his line
+// to the anchor moves him at most that far toward it, so never more than 4 yd past it.
+inline constexpr float BRUTALLUS_DRAG_DISTANCE = 20.1f;
 // Before drawing Brutallus, the main tank lines up on the far side of him from the anchor,
 // close enough that he does not follow.
 inline constexpr float BRUTALLUS_TANK_LINE_UP_RADIUS = 17.0f;
@@ -64,6 +65,8 @@ inline constexpr float BRUTALLUS_TANK_MIN_RADIUS = 12.0f;
 // The main tank steps forwards only within this angle of Brutallus, and backwards only within
 // this angle of straight away from him, so he is never behind the tank (more than 90°).
 inline constexpr float BRUTALLUS_TANK_STEER_ANGLE = M_PI / 3.0f;
+// CanTakeStepTowards refuses moves under 0.5 yd, so a nearer destination is overrun to this.
+inline constexpr float BRUTALLUS_TANK_MIN_STEP = 0.6f;
 // The navmesh treats most of the crate as floor, so the main tank's steps keep this far from
 // its center.
 inline constexpr float BRUTALLUS_CRATE_CLEARANCE = 3.0f;

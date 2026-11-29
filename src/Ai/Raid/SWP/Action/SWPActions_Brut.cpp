@@ -61,6 +61,10 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
         if (IsWaitingForLastMove(priority))
             return false;
 
+        // Brutallus keeps running at a victim that moves before he has stopped.
+        if (brutallus->isMoving())
+            return false;
+
         Position const destination = GetBrutallusMainTankDestination(bot, *brutallus);
 
         float moveX;

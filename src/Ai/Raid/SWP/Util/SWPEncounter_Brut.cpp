@@ -337,8 +337,8 @@ Position GetBrutallusPositionAtAngle(Player* bot, Unit& brutallus, float angle, 
 }
 
 // Where the main tank is heading while it places Brutallus. With him off the anchor, it first
-// lines up on the far side of him from the anchor, then backs out past the anchor so that he
-// follows onto it. With him on the anchor, it stands in.
+// lines up on the far side of him from the anchor, then backs out until he follows, which draws
+// him toward the anchor a few yards at a time. With him on the anchor, it stands in.
 Position GetBrutallusMainTankDestination(Player* bot, Unit& brutallus)
 {
     Position const& anchor = BRUTALLUS_ANCHOR_POSITION;
@@ -348,18 +348,9 @@ Position GetBrutallusMainTankDestination(Player* bot, Unit& brutallus)
     {
         float const anchorAngle = brutallus.GetAbsoluteAngle(anchor);
         float const lineUpOffset = GetAngleOffset(brutallus.GetAbsoluteAngle(bot), anchorAngle);
-        if (std::fabs(lineUpOffset) > BRUTALLUS_TANK_LINE_UP_ANGLE)
-        {
-            destination = GetBrutallusPositionAtAngle(
-                bot, brutallus, anchorAngle, BRUTALLUS_TANK_LINE_UP_RADIUS);
-        }
-        else
-        {
-            destination.Relocate(
-                anchor.GetPositionX() + std::cos(anchorAngle) * BRUTALLUS_DRAG_DISTANCE,
-                anchor.GetPositionY() + std::sin(anchorAngle) * BRUTALLUS_DRAG_DISTANCE,
-                bot->GetPositionZ());
-        }
+        float const radius = std::fabs(lineUpOffset) > BRUTALLUS_TANK_LINE_UP_ANGLE ?
+            BRUTALLUS_TANK_LINE_UP_RADIUS : BRUTALLUS_DRAG_DISTANCE;
+        destination = GetBrutallusPositionAtAngle(bot, brutallus, anchorAngle, radius);
     }
     else
         destination = GetMainTankStandInPosition(bot, brutallus);
@@ -434,8 +425,8 @@ bool GetBrutallusMainTankStep(
         if (forwards && brutallusDist <= BRUTALLUS_TANK_MIN_RADIUS)
             continue;
 
-        float const stepDistance = std::min(
-            forwards ? PATH_STEP_DISTANCE : PATH_BACKWARD_STEP_DISTANCE, distance);
+        float const stepDistance = std::clamp(distance, BRUTALLUS_TANK_MIN_STEP,
+            forwards ? PATH_STEP_DISTANCE : PATH_BACKWARD_STEP_DISTANCE);
 
         float const angle = brutallusAngle + candidate;
         float const x = bot->GetPositionX() + std::cos(angle) * stepDistance;
