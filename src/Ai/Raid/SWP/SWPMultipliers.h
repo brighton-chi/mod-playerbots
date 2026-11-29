@@ -389,6 +389,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class MuruHoldDpsOnMuruMultiplier : public SunwellEncounterMultiplier
+{
+public:
+    MuruHoldDpsOnMuruMultiplier(PlayerbotAI* botAI)
+        : SunwellEncounterMultiplier(
+            botAI, "m'uru hold dps on m'uru", SwpHelpers::SwpBosses::DATA_MURU) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class MuruLetMagesStealSpellFuryMultiplier : public SunwellEncounterMultiplier
 {
 public:

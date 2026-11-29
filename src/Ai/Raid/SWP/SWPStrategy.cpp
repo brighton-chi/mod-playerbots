@@ -189,6 +189,9 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("m'uru entropius should be tanked",
         { NextAction("m'uru main tank pick up entropius", ACTION_RAID + 2) }));
 
+    triggers.push_back(new TriggerNode("m'uru tank is attacking held m'uru",
+        { NextAction("m'uru tank stop attacking m'uru", ACTION_RAID + 2) }));
+
     triggers.push_back(new TriggerNode("m'uru ranged should stack or spread",
         { NextAction("m'uru position ranged by phase", ACTION_RAID + 1) }));
 
@@ -325,6 +328,7 @@ void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new MuruDisableDefaultTargetingMultiplier(botAI));
     multipliers.push_back(new MuruControlMovementMultiplier(botAI));
     multipliers.push_back(new MuruHoldDpsOnEntropiusMultiplier(botAI));
+    multipliers.push_back(new MuruHoldDpsOnMuruMultiplier(botAI));
     multipliers.push_back(new MuruLetMagesStealSpellFuryMultiplier(botAI));
 
     // Kil'jaeden <The Deceiver>
@@ -413,7 +417,8 @@ void AppendMuruTankExclusions(
         PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
     // The second assist tank waits at the entrance for the Shadowsword adds when none are active
     // and therefore never attacks M'uru.
-    bool const isMuruExcluded = darknessActive || PlayerbotAI::IsAssistTankOfIndex(bot, 1, true);
+    bool const isMuruExcluded = darknessActive || PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ||
+        IsMuruSentinelHoldActive(botAI, muru);
 
     ObjectGuid const muruGuid = muru->GetGUID();
 

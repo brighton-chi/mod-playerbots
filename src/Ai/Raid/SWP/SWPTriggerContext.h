@@ -175,6 +175,9 @@ public:
         creators["m'uru entropius should be tanked"] =
             &RaidSwpTriggerContext::muru_entropius_should_be_tanked;
 
+        creators["m'uru tank is attacking held m'uru"] =
+            &RaidSwpTriggerContext::muru_tank_is_attacking_held_muru;
+
         creators["m'uru ranged should stack or spread"] =
             &RaidSwpTriggerContext::muru_ranged_should_stack_or_spread;
 
@@ -479,6 +482,10 @@ private:
     static Trigger* muru_entropius_should_be_tanked(PlayerbotAI* botAI)
     {
         return new MuruEntropiusShouldBeTankedTrigger(botAI);
+    }
+    static Trigger* muru_tank_is_attacking_held_muru(PlayerbotAI* botAI)
+    {
+        return new MuruTankIsAttackingHeldMuruTrigger(botAI);
     }
     static Trigger* muru_ranged_should_stack_or_spread(PlayerbotAI* botAI)
     {

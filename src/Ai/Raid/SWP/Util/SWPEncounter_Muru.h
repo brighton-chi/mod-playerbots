@@ -40,6 +40,7 @@ struct MuruTargetFacts
     bool isMelee = false;
     bool isShadowPriest = false;
     bool isOtherRanged = false;
+    bool isMuruHeld = false;
     // Ranged hold the stack all through the M'uru phase, so they attack only adds in spell range.
     bool holdsStack = false;
     float spellRange = 0.0f;
@@ -48,6 +49,9 @@ struct MuruTargetFacts
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HP_PERCENT = 80.0f;
 // DPS cooldowns are held until 97% to allow for initial positioning.
 inline constexpr float MURU_MAX_DPS_HP_PERCENT = 97.0f;
+// Below this, no one attacks M'uru while a Void Sentinel is up, so Entropius doesn't come out
+// with the adds still up.
+inline constexpr float MURU_SENTINEL_HOLD_HP_PERCENT = 5.0f;
 
 inline constexpr uint32 MURU_UNIT_CACHE_INTERVAL_MS = 200;
 // Measured from the center of M'uru's platform. The Shadowsword adds are summoned 55 yd away, and
@@ -138,7 +142,9 @@ bool IsMuruPhaseActive(Unit* muru);
 bool IsMuruDarknessActive(Unit* muru);
 bool IsMuruDarknessEarly(Unit* muru);
 bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target);
-bool IsMuruPetHoldActive(Unit* muru);
+bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru);
+bool IsMuruPetHoldActive(PlayerbotAI* botAI, Unit* muru);
+bool IsMuruPetTargetHeld(PlayerbotAI* botAI, Unit* muru, Unit* target);
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru);
 bool IsSpellFuryReservedForMages(Unit* furyMage);
 bool IsEntropiusDpsHoldActive(Player* bot);

@@ -170,14 +170,37 @@ bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target)
         muru->GetExactDist2d(target) <= MURU_DARKNESS_MELEE_TARGET_DISTANCE;
 }
 
-// Phase 1 Darkness, from the pre-effect, whatever the owner's role.
-bool IsMuruPetHoldActive(Unit* muru)
+bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
 {
-    return IsMuruPhaseActive(muru) && IsMuruDarknessActive(muru);
+    if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_SENTINEL_HOLD_HP_PERCENT)
+        return false;
+
+    return std::ranges::any_of(GetMuruUnits(botAI->GetBot()), [botAI](ObjectGuid const& guid)
+        { return guid.GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL) &&
+            ResolveMuruEncounterTarget(botAI, guid); });
 }
 
-// The owner's current target, but never a Dark Fiend, and during Darkness never one inside it.
-// Damage can't kill a Dark Fiend, so a pet is never sent onto one, even when its owner targets it.
+// Phase 1 Darkness, from the pre-effect, and the Void Sentinel hold, whatever the owner's role.
+bool IsMuruPetHoldActive(PlayerbotAI* botAI, Unit* muru)
+{
+    return IsMuruPhaseActive(muru) &&
+        (IsMuruDarknessActive(muru) || IsMuruSentinelHoldActive(botAI, muru));
+}
+
+// A target inside Darkness, or M'uru himself during the Void Sentinel hold.
+bool IsMuruPetTargetHeld(PlayerbotAI* botAI, Unit* muru, Unit* target)
+{
+    if (!target || !IsMuruPhaseActive(muru))
+        return false;
+
+    if (IsMuruDarknessActive(muru) && IsMeleeTargetInMuruDarkness(muru, target))
+        return true;
+
+    return target == muru && IsMuruSentinelHoldActive(botAI, muru);
+}
+
+// The owner's current target, but never a Dark Fiend or a held target. Damage can't kill a Dark
+// Fiend, so a pet is never sent onto one, even when its owner targets it.
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
 {
     if (!pet)
@@ -187,7 +210,7 @@ Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
     if (!target || !target->IsAlive() || target->GetEntry() == Id(SwpNpcs::NPC_DARK_FIEND))
         return nullptr;
 
-    if (IsMuruPetHoldActive(muru) && IsMeleeTargetInMuruDarkness(muru, target))
+    if (IsMuruPetTargetHeld(botAI, muru, target))
         return nullptr;
 
     return pet->IsValidAttackTarget(target) ? target : nullptr;

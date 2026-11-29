@@ -626,6 +626,17 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class MuruTankIsAttackingHeldMuruTrigger : public SunwellEncounterTrigger
+{
+public:
+    MuruTankIsAttackingHeldMuruTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "m'uru tank is attacking held m'uru", SwpHelpers::SwpBosses::DATA_MURU) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class MuruRangedShouldStackOrSpreadTrigger : public SunwellEncounterTrigger
 {
 public:

@@ -51,6 +51,14 @@ bool MuruMainTankPickUpEntropiusAction::Execute(Event /*event*/)
     return AI_VALUE(Unit*, "current target") != entropius && Attack(entropius);
 }
 
+// Exclusions keep tanks from picking M'uru up during the Void Sentinel hold, but not from attacking
+// him when he is already their target.
+bool MuruTankStopAttackingMuruAction::Execute(Event /*event*/)
+{
+    Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
+    return muru && StopAttackingTarget(bot, muru);
+}
+
 bool MuruPositionRangedByPhaseAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
@@ -190,7 +198,7 @@ bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
         // Shadow Priests stay on M'uru, and Melee will as long as Darkness is not active.
         case Id(SwpNpcs::NPC_MURU):
         {
-            if (!facts.isMuruPhase)
+            if (!facts.isMuruPhase || facts.isMuruHeld)
                 return false;
             return facts.isOtherRanged || facts.isShadowPriest || !facts.darknessActive;
         }
@@ -215,7 +223,7 @@ bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
                 return !facts.isMuruPhase;
             if (facts.isOtherRanged)
                 return true;
-            return facts.darknessActive || !facts.isMuruPhase;
+            return facts.darknessActive || facts.isMuruHeld || !facts.isMuruPhase;
         }
         default:
             return false;
@@ -285,8 +293,11 @@ bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
         }
     }
 
-    // Select Entropius without attacking him while the DPS hold is active.
-    if (target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) && IsEntropiusDpsHoldActive(bot))
+    // Select a held boss without attacking him.
+    bool const isHeld =
+        (target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) && IsEntropiusDpsHoldActive(bot)) ||
+        (target->GetEntry() == Id(SwpNpcs::NPC_MURU) && IsMuruSentinelHoldActive(botAI, target));
+    if (isHeld)
     {
         return IsAttackingTarget(bot, target) ? StopAttackingTarget(bot, target) :
             SelectTarget(botAI, target);
@@ -315,8 +326,10 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
     facts.isMuruPhase = IsMuruPhaseActive(muru);
     facts.darknessActive = IsMuruDarknessActive(muru);
     facts.isMelee = PlayerbotAI::IsMelee(bot);
-    facts.isShadowPriest =
-        bot->getClass() == CLASS_PRIEST && botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
+    facts.isMuruHeld = IsMuruSentinelHoldActive(botAI, muru);
+    // Shadow Priests take the ranged priority while M'uru is held.
+    facts.isShadowPriest = !facts.isMuruHeld && bot->getClass() == CLASS_PRIEST &&
+        botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
     facts.isOtherRanged = !facts.isMelee && !facts.isShadowPriest;
     facts.holdsStack = !facts.isMelee && facts.isMuruPhase;
     facts.spellRange = botAI->GetRange("spell");
@@ -343,7 +356,10 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
     if (currentTier < priority.size())
         return currentTarget;
 
-    return facts.isMelee ? (facts.isMuruPhase ? muru : nullptr) : AI_VALUE(Unit*, "dps target");
+    if (facts.isMuruPhase)
+        return muru;
+
+    return facts.isMelee ? nullptr : AI_VALUE(Unit*, "dps target");
 }
 
 bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
@@ -667,8 +683,11 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
         currentTarget, Id(SwpNpcs::NPC_VOID_SENTINEL), targets.voidSentinels, origin);
 
     Unit* validMuru = targets.muru;
-    if (!IsMuruPhaseActive(validMuru) || IsMuruDarknessActive(validMuru))
+    if (!IsMuruPhaseActive(validMuru) || IsMuruDarknessActive(validMuru) ||
+        IsMuruSentinelHoldActive(botAI, validMuru))
+    {
         validMuru = nullptr;
+    }
 
     std::array<Unit*, 5> priorities = {
         furyMage, berserker, voidSentinel, validMuru, targets.entropius };
@@ -725,12 +744,13 @@ bool MuruEscapeTheSingularityAction::Execute(Event /*event*/)
     return FleePosition(singularity->GetPosition(), clearance);
 }
 
-// Pets are held through Darkness so that their owners' attacks don't send them into it. A held pet
-// attacks only the targets it is commanded onto, and those are outside Darkness.
+// Pets are held through Darkness so that their owners' attacks don't send them into it, and through
+// the Void Sentinel hold so that they leave M'uru alone. A held pet attacks only the targets it is
+// commanded onto, and those are never held.
 bool MuruSetPetStanceAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
-    return SetMinionStancesForHold(bot, IsMuruPetHoldActive(muru), _previousReactStates);
+    return SetMinionStancesForHold(bot, IsMuruPetHoldActive(botAI, muru), _previousReactStates);
 }
 
 bool MuruSetPetStanceAction::ResetPetStance()
@@ -750,8 +770,8 @@ bool MuruCommandPetTargetAction::Execute(Event /*event*/)
     if (Unit* target = GetMuruPetTarget(botAI, pet, muru))
         return CommandPetAttack(pet, target);
 
-    // A held pet's commanded target can move into Darkness.
-    if (!IsMuruPetHoldActive(muru) || !IsMeleeTargetInMuruDarkness(muru, pet->GetVictim()))
+    // A held pet's commanded target can move into Darkness, or the pet can still be on M'uru.
+    if (!IsMuruPetTargetHeld(botAI, muru, pet->GetVictim()))
         return false;
 
     CallBackPets(bot);

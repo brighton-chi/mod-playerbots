@@ -625,6 +625,15 @@ bool MuruEntropiusShouldBeTankedTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsMainTank(bot) && FindThreatTarget(bot, "entropius");
 }
 
+bool MuruTankIsAttackingHeldMuruTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* muru = GetEncounterBoss();
+    return muru && IsAttackingTarget(bot, muru) && IsMuruSentinelHoldActive(botAI, muru);
+}
+
 bool MuruRangedShouldStackOrSpreadTrigger::IsActiveInEncounter()
 {
     return PlayerbotAI::IsRanged(bot);
@@ -753,10 +762,10 @@ bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
     if (charm && charm->GetEntry() == Id(SwpNpcs::NPC_VOID_SPAWN))
         return false;
 
-    return IsMinionStanceWrongForHold(bot, IsMuruPetHoldActive(GetEncounterBoss()));
+    return IsMinionStanceWrongForHold(bot, IsMuruPetHoldActive(botAI, GetEncounterBoss()));
 }
 
-// A passive pet is switched only while Darkness holds it.
+// A passive pet is switched only while the M'uru pet hold is on.
 bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
 {
     Pet* pet = bot->GetPet();
@@ -764,14 +773,13 @@ bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
         return false;
 
     Unit* muru = GetEncounterBoss();
-    bool const isHeld = IsMuruPetHoldActive(muru);
-    if (pet->HasReactState(REACT_PASSIVE) && !isHeld)
+    if (pet->HasReactState(REACT_PASSIVE) && !IsMuruPetHoldActive(botAI, muru))
         return false;
 
     if (Unit* target = GetMuruPetTarget(botAI, pet, muru))
         return pet->GetVictim() != target;
 
-    return isHeld && IsMeleeTargetInMuruDarkness(muru, pet->GetVictim());
+    return IsMuruPetTargetHeld(botAI, muru, pet->GetVictim());
 }
 
 // Kil'jaeden <The Deceiver>

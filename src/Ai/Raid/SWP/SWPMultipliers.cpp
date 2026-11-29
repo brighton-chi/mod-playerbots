@@ -749,6 +749,19 @@ float MuruHoldDpsOnEntropiusMultiplier::GetValueInEncounter(Action* action)
     return IsEntropiusDpsHoldActive(bot) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
+// M'uru can't be tanked, so tanks hold too.
+float MuruHoldDpsOnMuruMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!IsDpsHoldCandidate(bot, action) || dynamic_cast<MuruAssignDpsPriorityAction*>(action))
+        return 1.0f;
+
+    Unit* muru = GetEncounterBoss();
+    if (!muru || action->GetTarget() != muru)
+        return 1.0f;
+
+    return IsMuruSentinelHoldActive(botAI, muru) ? GetDpsHoldValue(bot, action) : 1.0f;
+}
+
 // Standard Purge and Tranquilizing Shot would otherwise take Spell Fury before a mage steals it.
 float MuruLetMagesStealSpellFuryMultiplier::GetValueInEncounter(Action* action)
 {
