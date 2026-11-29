@@ -146,7 +146,7 @@ bool BrutallusPositionMeleeAtRearCenterAction::Execute(Event /*event*/)
     float moveX;
     float moveY;
     if (!GetPathStepTowardPoint(
-            bot, position, BRUTALLUS_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
+            bot, position, BRUTALLUS_MELEE_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
     {
         return false;
     }
@@ -163,6 +163,7 @@ bool BrutallusPositionMeleeAtRearCenterAction::TryGetBrutallusMeleePosition(
         return false;
 
     float meleeRadius = 0.0f;
+    float meleeArcWidth = 0.0f;
     uint8 localMeleeIndex = meleeIndex;
     uint8 maxMeleeSlots = 0;
     for (auto const& meleeRingLayout : BRUTALLUS_MELEE_RING_LAYOUTS)
@@ -170,6 +171,7 @@ bool BrutallusPositionMeleeAtRearCenterAction::TryGetBrutallusMeleePosition(
         if (localMeleeIndex < meleeRingLayout.slotCount)
         {
             meleeRadius = meleeRingLayout.radius;
+            meleeArcWidth = meleeRingLayout.arcWidth;
             maxMeleeSlots = meleeRingLayout.slotCount;
             break;
         }
@@ -213,7 +215,7 @@ bool BrutallusPositionMeleeAtRearCenterAction::TryGetBrutallusMeleePosition(
 
     float const baseAngle = Position::NormalizeOrientation(midpointAngle + M_PI);
     float const angleOffset = GetCenteredArcSlotAngleOffset(
-        localMeleeIndex, maxMeleeSlots, BRUTALLUS_SHARED_SAFE_MELEE_ARC_WIDTH);
+        localMeleeIndex, maxMeleeSlots, meleeArcWidth);
 
     float const angle = Position::NormalizeOrientation(baseAngle + angleOffset);
     position = GetBrutallusPositionAtAngle(bot, *brutallus, angle, meleeRadius);
