@@ -14,7 +14,6 @@
 #include <array>
 #include <cmath>
 #include <iterator>
-#include <utility>
 
 using namespace SwpHelpers;
 using namespace EncounterHelpers;
@@ -155,6 +154,115 @@ bool MuruPositionRangedByPhaseAction::TryGetEntropiusInitialRangedPosition(
     return true;
 }
 
+namespace
+{
+
+// Anyone may finish off a Void Sentinel. Above that, only once a tank has it.
+bool IsMuruVoidSentinelAttackable(Unit* voidSentinel)
+{
+    constexpr float anyoneAttackHealthPct = 10.0f;
+    if (voidSentinel->GetHealthPct() < anyoneAttackHealthPct)
+        return true;
+
+    Unit* victim = voidSentinel->GetVictim();
+    Player* player = victim ? victim->ToPlayer() : nullptr;
+    return player && PlayerbotAI::IsTank(player);
+}
+
+bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
+{
+    if (!unit || !unit->IsAlive())
+        return false;
+
+    bool const isMuru = unit->GetEntry() == Id(SwpNpcs::NPC_MURU);
+    if (!isMuru && facts.holdsStack && !bot->IsWithinCombatRange(unit, facts.spellRange))
+        return false;
+
+    // Melee don't attack any adds within Darkness (M'uru is handled below).
+    if (!isMuru && facts.isMelee && facts.darknessActive &&
+        IsMeleeTargetInMuruDarkness(facts.targets.muru, unit))
+    {
+        return false;
+    }
+
+    switch (unit->GetEntry())
+    {
+        // Shadow Priests stay on M'uru, and Melee will as long as Darkness is not active.
+        case Id(SwpNpcs::NPC_MURU):
+        {
+            if (!facts.isMuruPhase)
+                return false;
+            return facts.isOtherRanged || facts.isShadowPriest || !facts.darknessActive;
+        }
+        case Id(SwpNpcs::NPC_ENTROPIUS):
+            return true;
+        case Id(SwpNpcs::NPC_VOID_SENTINEL):
+        {
+            if (!IsMuruVoidSentinelAttackable(unit))
+                return false;
+            if (facts.isShadowPriest)
+                return !facts.isMuruPhase;
+            return facts.isOtherRanged;
+        }
+        case Id(SwpNpcs::NPC_VOID_SPAWN):
+            return facts.isOtherRanged;
+        case Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE):
+        case Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER):
+        {
+            if (facts.isMelee && IsMuruAddInVoidSentinelPulse(unit, facts.targets.voidSentinels))
+                return false;
+            if (facts.isShadowPriest)
+                return !facts.isMuruPhase;
+            if (facts.isOtherRanged)
+                return true;
+            return facts.darknessActive || !facts.isMuruPhase;
+        }
+        default:
+            return false;
+    }
+}
+
+Unit* GetBestMuruTarget(Player* bot, MuruTargetFacts const& facts, SwpNpcs npc)
+{
+    MuruEncounterTargets const& targets = facts.targets;
+    std::vector<Unit*> const* adds = nullptr;
+    switch (npc)
+    {
+        case SwpNpcs::NPC_MURU:
+            return IsMuruTargetAllowed(bot, facts, targets.muru) ? targets.muru : nullptr;
+        case SwpNpcs::NPC_ENTROPIUS:
+            return IsMuruTargetAllowed(bot, facts, targets.entropius) ? targets.entropius : nullptr;
+        case SwpNpcs::NPC_VOID_SENTINEL:
+            adds = &targets.voidSentinels;
+            break;
+        case SwpNpcs::NPC_VOID_SPAWN:
+            adds = &targets.voidSpawns;
+            break;
+        case SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE:
+            adds = &targets.furyMages;
+            break;
+        case SwpNpcs::NPC_SHADOWSWORD_BERSERKER:
+            adds = &targets.berserkers;
+            break;
+        default:
+            return nullptr;
+    }
+
+    // Measured from the stack position, not the bot, so every bot picks the same add.
+    Unit* best = nullptr;
+    for (Unit* add : *adds)
+    {
+        bool const isNearer = !best ||
+            add->GetExactDist2d(MURU_STACK_POSITION) < best->GetExactDist2d(MURU_STACK_POSITION);
+        if (isNearer && IsMuruTargetAllowed(bot, facts, add))
+            best = add;
+    }
+
+    return best;
+}
+
+} // end anonymous namespace (M'uru targeting)
+
 bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
 {
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
@@ -189,195 +297,53 @@ bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
 
 Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
 {
-    bool const isShadowPriest =
-        bot->getClass() == CLASS_PRIEST && botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
-    bool const isOtherRanged = PlayerbotAI::IsRanged(bot) && !isShadowPriest;
-
-    MuruEncounterTargets targets;
-    GatherMuruEncounterTargets(botAI, targets);
-    Unit* muru = targets.muru;
-    Unit* entropius = targets.entropius;
+    MuruTargetFacts facts;
+    GatherMuruEncounterTargets(botAI, facts.targets);
+    Unit* muru = facts.targets.muru;
+    Unit* entropius = facts.targets.entropius;
 
     if (!muru && !entropius)
         return nullptr;
 
-    // Start the DPS hold's clock.
+    // Start the Entropius phase's DPS hold clock.
     if (entropius)
         EmplaceIfUnset(MuruState(bot->GetInstanceId()).entropiusFirstSeenMs, getMSTime());
 
     if (muru && currentTarget == muru)
         context->GetValue<bool>("neglect threat")->Set(true);
 
-    bool const isMuruPhase = IsMuruPhaseActive(muru);
-    bool const darknessActive = IsMuruDarknessActive(muru);
+    facts.isMuruPhase = IsMuruPhaseActive(muru);
+    facts.darknessActive = IsMuruDarknessActive(muru);
+    facts.isMelee = PlayerbotAI::IsMelee(bot);
+    facts.isShadowPriest =
+        bot->getClass() == CLASS_PRIEST && botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
+    facts.isOtherRanged = !facts.isMelee && !facts.isShadowPriest;
+    facts.holdsStack = !facts.isMelee && facts.isMuruPhase;
+    facts.spellRange = botAI->GetRange("spell");
 
-    bool const isMelee = PlayerbotAI::IsMelee(bot);
-    Unit* addStickyTarget = currentTarget;
-    if (isMelee && (darknessActive || !targets.voidSentinels.empty()))
+    std::vector<SwpNpcs> const& priority = GetMuruTargetPriority(facts);
+
+    size_t currentTier = priority.size();
+    for (size_t i = 0; currentTarget && i < priority.size(); ++i)
     {
-        auto const isUnsafe = [&](Unit* add)
-        {
-            return IsMuruAddInVoidSentinelPulse(add, targets.voidSentinels) ||
-                (darknessActive && IsMeleeTargetInMuruDarkness(muru, add));
-        };
+        if (currentTarget->GetEntry() != Id(priority[i]))
+            continue;
 
-        targets.furyMages.erase(
-            std::remove_if(targets.furyMages.begin(), targets.furyMages.end(), isUnsafe),
-            targets.furyMages.end());
-        targets.berserkers.erase(
-            std::remove_if(targets.berserkers.begin(), targets.berserkers.end(), isUnsafe),
-            targets.berserkers.end());
-
-        if (isUnsafe(addStickyTarget))
-            addStickyTarget = nullptr;
+        if (IsMuruTargetAllowed(bot, facts, currentTarget))
+            currentTier = i;
+        break;
     }
 
-    Position const& origin = MURU_STACK_POSITION;
-    Unit* voidSentinel = SelectNearestMuruTargetByEntry(
-        currentTarget, Id(SwpNpcs::NPC_VOID_SENTINEL), targets.voidSentinels, origin);
-    Unit* voidSpawn = SelectNearestMuruTargetByEntry(
-        currentTarget, Id(SwpNpcs::NPC_VOID_SPAWN), targets.voidSpawns, origin);
-    Unit* furyMage = SelectNearestMuruTargetByEntry(
-        addStickyTarget, Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), targets.furyMages, origin);
-    Unit* berserker = SelectNearestMuruTargetByEntry(
-        addStickyTarget, Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), targets.berserkers, origin);
-
-    Player* voidSentinelVictim = nullptr;
-    if (voidSentinel)
+    for (size_t i = 0; i < currentTier; ++i)
     {
-        if (Unit* victim = voidSentinel->GetVictim())
-            voidSentinelVictim = victim->ToPlayer();
+        if (Unit* candidate = GetBestMuruTarget(bot, facts, priority[i]))
+            return candidate;
     }
 
-    // Void Sentinel: Attack only if a tank has aggro or if it is below 10% health.
-    bool const isVoidSentinelAllowed =
-        ((voidSentinel && voidSentinel->GetHealthPct() < 10.0f) ||
-         (voidSentinelVictim && PlayerbotAI::IsTank(voidSentinelVictim)));
+    if (currentTier < priority.size())
+        return currentTarget;
 
-    auto const isAllowedPriorityTarget = [&](Unit* unit) -> bool
-    {
-        if (!unit || !unit->IsAlive())
-            return false;
-
-        // Melee don't attack anything Darkness covers (M'uru himself is handled below).
-        if (isMelee && darknessActive && unit->GetEntry() != Id(SwpNpcs::NPC_MURU) &&
-            IsMeleeTargetInMuruDarkness(muru, unit))
-        {
-            return false;
-        }
-
-        switch (unit->GetEntry())
-        {
-            // Melee will stay on M'uru as long as Darkness is not active.
-            // Shadow Priests stay on M'uru through all of phase 1.
-            case Id(SwpNpcs::NPC_MURU):
-            {
-                if (!isMuruPhase)
-                    return false;
-                return isOtherRanged || isShadowPriest || !darknessActive;
-            }
-            case Id(SwpNpcs::NPC_ENTROPIUS):
-                return true;
-            case Id(SwpNpcs::NPC_VOID_SENTINEL):
-            {
-                if (isShadowPriest)
-                    return !isMuruPhase && isVoidSentinelAllowed;
-                if (isOtherRanged)
-                    return isVoidSentinelAllowed;
-                return false;
-            }
-            case Id(SwpNpcs::NPC_VOID_SPAWN):
-                return isOtherRanged;
-            case Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE):
-            case Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER):
-            {
-                if (isMelee && IsMuruAddInVoidSentinelPulse(unit, targets.voidSentinels))
-                    return false;
-                if (isShadowPriest)
-                    return !isMuruPhase;
-                if (isOtherRanged)
-                    return true;
-                return darknessActive || !isMuruPhase;
-            }
-            default:
-                return false;
-        }
-    };
-
-    std::vector<std::pair<uint32, Unit*>> priorityTargets;
-    if (isShadowPriest)
-    {
-        priorityTargets =
-        {
-            { Id(SwpNpcs::NPC_MURU), muru },
-            { Id(SwpNpcs::NPC_VOID_SENTINEL), voidSentinel },
-            { Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), furyMage },
-            { Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), berserker },
-            { Id(SwpNpcs::NPC_ENTROPIUS), entropius },
-        };
-    }
-    else if (isOtherRanged)
-    {
-        priorityTargets =
-        {
-            { Id(SwpNpcs::NPC_VOID_SENTINEL), voidSentinel },
-            { Id(SwpNpcs::NPC_VOID_SPAWN), voidSpawn },
-            { Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), furyMage },
-            { Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), berserker },
-            { Id(SwpNpcs::NPC_MURU), muru },
-            { Id(SwpNpcs::NPC_ENTROPIUS), entropius },
-        };
-    }
-    else
-    {
-        priorityTargets =
-        {
-            { Id(SwpNpcs::NPC_MURU), muru },
-            { Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), furyMage },
-            { Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), berserker },
-            { Id(SwpNpcs::NPC_VOID_SPAWN), voidSpawn },
-            { Id(SwpNpcs::NPC_ENTROPIUS), entropius },
-        };
-    }
-
-    Unit* target = nullptr;
-    for (auto const& candidate : priorityTargets)
-    {
-        if (isAllowedPriorityTarget(candidate.second))
-        {
-            target = candidate.second;
-            break;
-        }
-    }
-
-    Unit* stickyTarget = currentTarget;
-
-    auto const getPriorityIndex = [&](Unit* unit) -> size_t
-    {
-        if (!isAllowedPriorityTarget(unit))
-            return priorityTargets.size();
-
-        for (size_t index = 0; index < priorityTargets.size(); ++index)
-        {
-            if (priorityTargets[index].first == unit->GetEntry())
-                return index;
-        }
-
-        return priorityTargets.size();
-    };
-
-    if (stickyTarget)
-    {
-        size_t const currentPriority = getPriorityIndex(stickyTarget);
-        size_t const desiredPriority = getPriorityIndex(target);
-        if (currentPriority < priorityTargets.size() && currentPriority <= desiredPriority)
-            target = stickyTarget;
-    }
-
-    if (!target)
-        target = isMelee ? (isMuruPhase ? muru : nullptr) : AI_VALUE(Unit*, "dps target");
-
-    return target;
+    return facts.isMelee ? (facts.isMuruPhase ? muru : nullptr) : AI_VALUE(Unit*, "dps target");
 }
 
 bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)

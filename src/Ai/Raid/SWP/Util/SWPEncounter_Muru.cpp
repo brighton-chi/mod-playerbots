@@ -281,6 +281,14 @@ void GatherMuruEncounterTargets(PlayerbotAI* botAI, MuruEncounterTargets& target
     }
 }
 
+std::vector<SwpNpcs> const& GetMuruTargetPriority(MuruTargetFacts const& facts)
+{
+    if (facts.isShadowPriest)
+        return MURU_SHADOW_PRIEST_TARGET_PRIORITY;
+
+    return facts.isOtherRanged ? MURU_RANGED_TARGET_PRIORITY : MURU_MELEE_TARGET_PRIORITY;
+}
+
 Unit* SelectNearestMuruTargetByEntry(
     Unit* currentTarget, uint32 entry, std::vector<Unit*> const& candidates, Position const& origin)
 {

@@ -32,6 +32,19 @@ struct MuruEncounterTargets
     std::vector<Unit*> berserkers;
 };
 
+struct MuruTargetFacts
+{
+    MuruEncounterTargets targets;
+    bool isMuruPhase = false;
+    bool darknessActive = false;
+    bool isMelee = false;
+    bool isShadowPriest = false;
+    bool isOtherRanged = false;
+    // Ranged hold the stack all through the M'uru phase, so they attack only adds in spell range.
+    bool holdsStack = false;
+    float spellRange = 0.0f;
+};
+
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HP_PERCENT = 80.0f;
 // DPS cooldowns are held until 97% to allow for initial positioning.
 inline constexpr float MURU_MAX_DPS_HP_PERCENT = 97.0f;
@@ -98,6 +111,29 @@ inline Position const MURU_STACK_POSITION =                { 1836.532f, 608.957f
 inline Position const MURU_VOID_SENTINEL_N_TANK_POSITION = { 1840.448f, 630.605f, 70.567f };
 inline Position const MURU_VOID_SENTINEL_E_TANK_POSITION = { 1814.960f, 601.646f, 70.547f };
 
+// Target priority by role, best first (GetMuruTargetPriority)
+inline std::vector<SwpNpcs> const MURU_SHADOW_PRIEST_TARGET_PRIORITY = {
+    SwpNpcs::NPC_MURU,
+    SwpNpcs::NPC_VOID_SENTINEL,
+    SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE,
+    SwpNpcs::NPC_SHADOWSWORD_BERSERKER,
+    SwpNpcs::NPC_ENTROPIUS,
+};
+inline std::vector<SwpNpcs> const MURU_RANGED_TARGET_PRIORITY = {
+    SwpNpcs::NPC_VOID_SENTINEL,
+    SwpNpcs::NPC_VOID_SPAWN,
+    SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE,
+    SwpNpcs::NPC_SHADOWSWORD_BERSERKER,
+    SwpNpcs::NPC_MURU,
+    SwpNpcs::NPC_ENTROPIUS,
+};
+inline std::vector<SwpNpcs> const MURU_MELEE_TARGET_PRIORITY = {
+    SwpNpcs::NPC_MURU,
+    SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE,
+    SwpNpcs::NPC_SHADOWSWORD_BERSERKER,
+    SwpNpcs::NPC_ENTROPIUS,
+};
+
 bool IsMuruPhaseActive(Unit* muru);
 bool IsMuruDarknessActive(Unit* muru);
 bool IsMuruDarknessEarly(Unit* muru);
@@ -109,6 +145,7 @@ bool IsEntropiusDpsHoldActive(Player* bot);
 GuidVector FindMuruUnitGuids(Player* bot);
 GuidVector const& GetMuruUnits(Player* bot);
 void GatherMuruEncounterTargets(PlayerbotAI* botAI, MuruEncounterTargets& targets);
+std::vector<SwpNpcs> const& GetMuruTargetPriority(MuruTargetFacts const& facts);
 Unit* SelectNearestMuruTargetByEntry(
     Unit* currentTarget, uint32 entry, std::vector<Unit*> const& candidates,
     Position const& origin);
