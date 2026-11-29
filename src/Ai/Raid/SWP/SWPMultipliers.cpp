@@ -282,8 +282,11 @@ float KalecgosEnterSpectralRiftMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    if (dynamic_cast<AttackAction*>(action) ||
-        dynamic_cast<KalecgosEnterSpectralRiftAction*>(action))
+    if (dynamic_cast<KalecgosEnterSpectralRiftAction*>(action))
+        return 1.0f;
+
+    if (dynamic_cast<AttackAction*>(action) &&
+        !dynamic_cast<KalecgosSurfaceTankPositionDragonAction*>(action))
     {
         return 1.0f;
     }
