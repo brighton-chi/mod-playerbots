@@ -39,6 +39,7 @@ private:
 
     void SaveValue(PlayerbotsDatabaseTransaction trans, uint32_t guid, std::string const key,
                    std::string const value);
+    void SaveValues(PlayerbotsDatabaseTransaction trans, uint32_t guid, PlayerbotAI* botAI);
     std::string const FormatStrategies(std::string const type, std::vector<std::string> strategies);
 };
 

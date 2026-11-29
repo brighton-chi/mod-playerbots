@@ -7,6 +7,7 @@
 #include "SkipSpellsListAction.h"
 #include "Event.h"
 #include "LootAction.h"
+#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 #include "SkipSpellsListValue.h"
 
@@ -24,12 +25,14 @@ bool SkipSpellsListAction::Execute(Event event)
             skipSpells.insert(spellId);
         }
 
+        PlayerbotRepository::instance().Save(botAI);
         cmd = "?";
     }
 
     if (cmd == "reset")
     {
         skipSpells.clear();
+        PlayerbotRepository::instance().Save(botAI);
         botAI->TellMaster("Ignored spell list is empty");
         return true;
     }
@@ -85,6 +88,7 @@ bool SkipSpellsListAction::Execute(Event event)
             if (j != skipSpells.end())
             {
                 skipSpells.erase(j);
+                PlayerbotRepository::instance().Save(botAI);
 
                 std::ostringstream out;
                 out << chat->FormatSpell(spellInfo) << " removed from ignored spells";
@@ -98,6 +102,7 @@ bool SkipSpellsListAction::Execute(Event event)
             if (j == skipSpells.end())
             {
                 skipSpells.insert(spellId);
+                PlayerbotRepository::instance().Save(botAI);
 
                 std::ostringstream out;
                 out << chat->FormatSpell(spellInfo) << " added to ignored spells";
