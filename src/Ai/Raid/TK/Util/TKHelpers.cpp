@@ -718,12 +718,10 @@ Creature* GetPhoenixEgg(Player* bot)
 std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI)
 {
     std::vector<Unit*> phoenixes = GetTkAdds(botAI, TkNpcs::NPC_PHOENIX);
-    phoenixes.erase(
-        std::remove_if(phoenixes.begin(), phoenixes.end(), [](Unit* phoenix)
-        {
-            return phoenix->HasAura(Id(TkSpells::SPELL_EMBER_BLAST));
-        }),
-        phoenixes.end());
+    std::erase_if(phoenixes, [](Unit* phoenix)
+    {
+        return phoenix->HasAura(Id(TkSpells::SPELL_EMBER_BLAST));
+    });
 
     return phoenixes;
 }

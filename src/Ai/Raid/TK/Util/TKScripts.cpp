@@ -10,8 +10,8 @@
 #include "Spell.h"
 #include "Timer.h"
 #include "TKHelpers.h"
-#include <algorithm>
 #include <list>
+#include <vector>
 
 using namespace TkHelpers;
 
@@ -44,10 +44,10 @@ public:
 
         orbs.push_back(orbData);
 
-        orbs.erase(std::remove_if(orbs.begin(), orbs.end(),
-            [now](ArcaneOrbData const& orb) {
-                return getMSTimeDiff(orb.castTime, now) > ARCANE_ORB_DURATION_MS;
-            }), orbs.end());
+        std::erase_if(orbs, [now](ArcaneOrbData const& orb)
+        {
+            return getMSTimeDiff(orb.castTime, now) > ARCANE_ORB_DURATION_MS;
+        });
     }
 };
 
