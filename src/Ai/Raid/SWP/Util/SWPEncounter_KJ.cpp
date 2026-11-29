@@ -269,11 +269,9 @@ void PruneExpiredKiljaedenArmageddons(uint32 instanceId)
         return;
 
     uint32 const now = getMSTime();
-    std::vector<KiljaedenArmageddon>& armageddons = state->armageddons;
-    armageddons.erase(std::remove_if(armageddons.begin(), armageddons.end(),
-        [now](KiljaedenArmageddon const& armageddon) {
-            return !armageddon.expireMs || armageddon.expireMs <= now;
-        }), armageddons.end());
+    std::erase_if(state->armageddons, [now](KiljaedenArmageddon const& armageddon) {
+        return armageddon.expireMs <= now;
+    });
 }
 
 bool TryGetKiljaedenRangedSlotPosition(uint8 slotIndex, Position& position)
