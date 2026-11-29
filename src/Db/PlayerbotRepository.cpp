@@ -80,10 +80,12 @@ std::string const PlayerbotRepository::FormatStrategies(std::string const /*type
 
 void PlayerbotRepository::Reset(PlayerbotAI* botAI)
 {
-    // Clears what belongs to the old group or an encounter; the owner's settings are kept.
+    // Raid marks and positions belong to the current group or encounter, so they are cleared.
+    // The other saved values are the owner's settings and are kept.
     AiObjectContext* context = botAI->GetAiObjectContext();
     context->GetValue<std::string>("rti")->Reset();
     context->GetValue<std::string>("rti cc")->Reset();
+    // Not Reset(): the default is this same map, so Reset() would change nothing.
     context->GetValue<PositionMap&>("position")->Get().clear();
 
     ObjectGuid::LowType guid = botAI->GetBot()->GetGUID().GetCounter();
@@ -95,7 +97,7 @@ void PlayerbotRepository::Reset(PlayerbotAI* botAI)
     deleteStatement->SetData(0, guid);
     trans->Append(deleteStatement);
 
-    // No strategy rows, so the next login builds the defaults for its own group state.
+    // Strategies are not saved, so the next login builds defaults for the group the bot is in then.
     SaveValues(trans, guid, botAI);
 
     PlayerbotsDatabase.DirectCommitTransaction(trans);
