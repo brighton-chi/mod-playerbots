@@ -162,63 +162,23 @@ bool BrutallusPositionMeleeAtRearCenterAction::TryGetBrutallusMeleePosition(
     if (meleeIndex >= BRUTALLUS_TOTAL_MELEE_POSITIONS)
         return false;
 
-    float meleeRadius = 0.0f;
-    float meleeArcWidth = 0.0f;
-    uint8 localMeleeIndex = meleeIndex;
-    uint8 maxMeleeSlots = 0;
-    for (auto const& meleeRingLayout : BRUTALLUS_MELEE_RING_LAYOUTS)
-    {
-        if (localMeleeIndex < meleeRingLayout.slotCount)
-        {
-            meleeRadius = meleeRingLayout.radius;
-            meleeArcWidth = meleeRingLayout.arcWidth;
-            maxMeleeSlots = meleeRingLayout.slotCount;
-            break;
-        }
-
-        localMeleeIndex -= meleeRingLayout.slotCount;
-    }
+    BrutallusMeleePosition const& meleePosition = BRUTALLUS_MELEE_POSITIONS[meleeIndex];
 
     float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
+    float const assistTankAngle =
+        GetBrutallusAssistTankAngle(brutallus, assistTank, mainTankAngle);
 
-    float midpointAngle;
-    if (!mainTank || !assistTank)
-    {
-        midpointAngle = Position::NormalizeOrientation(
-            mainTankAngle + BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET / 2.0f);
-    }
-    else
-    {
-        float const midpointX = (mainTank->GetPositionX() + assistTank->GetPositionX()) / 2.0f;
-        float const midpointY = (mainTank->GetPositionY() + assistTank->GetPositionY()) / 2.0f;
+    float assistAngleDelta = Position::NormalizeOrientation(assistTankAngle - mainTankAngle);
+    if (assistAngleDelta > static_cast<float>(M_PI))
+        assistAngleDelta -= 2.0f * static_cast<float>(M_PI);
 
-        if (brutallus->GetExactDist2d(midpointX, midpointY) <= 0.1f)
-        {
-            float const assistTankAngle =
-                GetBrutallusAssistTankAngle(brutallus, assistTank, mainTankAngle);
+    // Opposite the bisector of the tanks' bearings. The midpoint of their positions would turn
+    // toward the farther tank and bring the arc's edge into the nearer one's front.
+    float const baseAngle =
+        Position::NormalizeOrientation(mainTankAngle + assistAngleDelta / 2.0f + M_PI);
 
-            float assistAngleDelta =
-                Position::NormalizeOrientation(assistTankAngle - mainTankAngle);
-            if (assistAngleDelta > static_cast<float>(M_PI))
-                assistAngleDelta -= 2.0f * static_cast<float>(M_PI);
-
-            midpointAngle = Position::NormalizeOrientation(
-                mainTankAngle + assistAngleDelta / 2.0f);
-        }
-        else
-        {
-            midpointAngle = Position::NormalizeOrientation(std::atan2(
-                midpointY - brutallus->GetPositionY(),
-                midpointX - brutallus->GetPositionX()));
-        }
-    }
-
-    float const baseAngle = Position::NormalizeOrientation(midpointAngle + M_PI);
-    float const angleOffset = GetCenteredArcSlotAngleOffset(
-        localMeleeIndex, maxMeleeSlots, meleeArcWidth);
-
-    float const angle = Position::NormalizeOrientation(baseAngle + angleOffset);
-    position = GetBrutallusPositionAtAngle(bot, *brutallus, angle, meleeRadius);
+    float const angle = Position::NormalizeOrientation(baseAngle + meleePosition.angleOffset);
+    position = GetBrutallusPositionAtAngle(bot, *brutallus, angle, meleePosition.radius);
     return true;
 }
 

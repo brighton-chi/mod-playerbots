@@ -32,11 +32,10 @@ enum class BrutallusRangedBurnState : uint8
     ReturningToNormalPosition
 };
 
-struct BrutallusMeleeRingLayout
+struct BrutallusMeleePosition
 {
     float radius;
-    uint8 slotCount;
-    float arcWidth;
+    float angleOffset;
 };
 
 inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
@@ -77,26 +76,27 @@ inline constexpr uint32 BRUTALLUS_PLACEMENT_TIMEOUT_MS = 25000;
 // Melee within 90° of his facing can be parried; the arcs below keep clear of that only for bots
 // this close to their position.
 inline constexpr float BRUTALLUS_MELEE_ARRIVAL_DISTANCE = 0.5f;
-// Concentric arcs behind the boss, innermost first. Only 60° is behind both tanks; each arc keeps
+// Rings at 4 to 16 yd, angles from the middle of the 60° that is behind both tanks. Each ring keeps
 // inside it by the angle of BRUTALLUS_MELEE_ARRIVAL_DISTANCE at its radius plus 3° for the tanks.
 // Neighbors are at least 3 yd apart, which keeps Burn from spreading, so melee hold these
-// positions rather than moving when burning.
-inline constexpr std::array BRUTALLUS_MELEE_RING_LAYOUTS = {
-    BrutallusMeleeRingLayout{ 4.0f, 1, 0.0f },
-    BrutallusMeleeRingLayout{ 8.0f, 3, 46.0f * M_PI / 180.0f },
-    BrutallusMeleeRingLayout{ 12.0f, 4, 48.0f * M_PI / 180.0f },
-    BrutallusMeleeRingLayout{ 16.0f, 5, 50.0f * M_PI / 180.0f },
+// positions rather than moving when burning. Filled in order: the least margin is taken last.
+inline constexpr std::array BRUTALLUS_MELEE_POSITIONS = {
+    BrutallusMeleePosition{ 4.0f, 0.0f },
+    BrutallusMeleePosition{ 8.0f, 0.0f },
+    BrutallusMeleePosition{ 16.0f, 0.0f },
+    BrutallusMeleePosition{ 12.0f, 8.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 12.0f, -8.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 16.0f, 12.5f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 16.0f, -12.5f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 8.0f, 23.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 8.0f, -23.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 12.0f, 24.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 12.0f, -24.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 16.0f, 25.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 16.0f, -25.0f * M_PI / 180.0f },
 };
-constexpr uint8 GetBrutallusTotalMeleePositions()
-{
-    uint8 total = 0;
-    for (auto const& ring : BRUTALLUS_MELEE_RING_LAYOUTS)
-        total += ring.slotCount;
-
-    return total;
-}
 // Melee double up if every slot is taken (unlikely since there are 13 and TBC hates melee).
-inline constexpr uint8 BRUTALLUS_TOTAL_MELEE_POSITIONS = GetBrutallusTotalMeleePositions();
+inline constexpr uint8 BRUTALLUS_TOTAL_MELEE_POSITIONS = BRUTALLUS_MELEE_POSITIONS.size();
 
 inline constexpr float BRUTALLUS_RANGED_TANK_OFFSET = 10.0f;
 inline constexpr float BRUTALLUS_RANGED_GROUP_ARC_WIDTH = M_PI_2;
