@@ -540,6 +540,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class MuruTankSelectMuruAction : public Action
+{
+public:
+    MuruTankSelectMuruAction(PlayerbotAI* botAI) : Action(botAI, "m'uru tank select m'uru") {}
+    bool Execute(Event event) override;
+};
+
 class MuruPositionRangedByPhaseAction : public MovementAction
 {
 public:

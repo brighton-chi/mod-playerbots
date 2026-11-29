@@ -51,12 +51,19 @@ bool MuruMainTankPickUpEntropiusAction::Execute(Event /*event*/)
     return AI_VALUE(Unit*, "current target") != entropius && Attack(entropius);
 }
 
-// Exclusions keep tanks from picking M'uru up during the Void Sentinel hold, but not from attacking
-// him when he is already their target.
+// Exclusions keep tanks from picking up a held M'uru, but not from attacking him when he is already
+// their target.
 bool MuruTankStopAttackingMuruAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
     return muru && StopAttackingTarget(bot, muru);
+}
+
+// Selected without attacking, so the tank stays in its combat engine.
+bool MuruTankSelectMuruAction::Execute(Event /*event*/)
+{
+    Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
+    return muru && SelectTarget(botAI, muru);
 }
 
 bool MuruPositionRangedByPhaseAction::Execute(Event /*event*/)
@@ -744,13 +751,12 @@ bool MuruEscapeTheSingularityAction::Execute(Event /*event*/)
     return FleePosition(singularity->GetPosition(), clearance);
 }
 
-// Pets are held through Darkness so that their owners' attacks don't send them into it, and through
-// the Void Sentinel hold so that they leave M'uru alone. A held pet attacks only the targets it is
-// commanded onto, and those are never held.
+// Pets are held while M'uru is held for their owner, so that they leave him alone. A held pet
+// attacks only the targets it is commanded onto, and M'uru is never one of them.
 bool MuruSetPetStanceAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
-    return SetMinionStancesForHold(bot, IsMuruPetHoldActive(botAI, muru), _previousReactStates);
+    return SetMinionStancesForHold(bot, IsMuruHeldForBot(botAI, muru), _previousReactStates);
 }
 
 bool MuruSetPetStanceAction::ResetPetStance()
@@ -770,8 +776,8 @@ bool MuruCommandPetTargetAction::Execute(Event /*event*/)
     if (Unit* target = GetMuruPetTarget(botAI, pet, muru))
         return CommandPetAttack(pet, target);
 
-    // A held pet's commanded target can move into Darkness, or the pet can still be on M'uru.
-    if (!IsMuruPetTargetHeld(botAI, muru, pet->GetVictim()))
+    // A held pet can still be on M'uru from before the hold.
+    if (!muru || pet->GetVictim() != muru || !IsMuruHeldForBot(botAI, muru))
         return false;
 
     CallBackPets(bot);

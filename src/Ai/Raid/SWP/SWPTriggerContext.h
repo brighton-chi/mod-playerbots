@@ -178,6 +178,9 @@ public:
         creators["m'uru tank is attacking held m'uru"] =
             &RaidSwpTriggerContext::muru_tank_is_attacking_held_muru;
 
+        creators["m'uru tank has no target while m'uru is held"] =
+            &RaidSwpTriggerContext::muru_tank_has_no_target_while_muru_is_held;
+
         creators["m'uru ranged should stack or spread"] =
             &RaidSwpTriggerContext::muru_ranged_should_stack_or_spread;
 
@@ -486,6 +489,10 @@ private:
     static Trigger* muru_tank_is_attacking_held_muru(PlayerbotAI* botAI)
     {
         return new MuruTankIsAttackingHeldMuruTrigger(botAI);
+    }
+    static Trigger* muru_tank_has_no_target_while_muru_is_held(PlayerbotAI* botAI)
+    {
+        return new MuruTankHasNoTargetWhileMuruIsHeldTrigger(botAI);
     }
     static Trigger* muru_ranged_should_stack_or_spread(PlayerbotAI* botAI)
     {

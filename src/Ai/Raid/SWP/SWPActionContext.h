@@ -182,6 +182,8 @@ public:
         creators["m'uru tank stop attacking m'uru"] =
             &RaidSwpActionContext::muru_tank_stop_attacking_muru;
 
+        creators["m'uru tank select m'uru"] = &RaidSwpActionContext::muru_tank_select_muru;
+
         creators["m'uru position ranged by phase"] =
             &RaidSwpActionContext::muru_position_ranged_by_phase;
 
@@ -514,6 +516,10 @@ private:
     static Action* muru_tank_stop_attacking_muru(PlayerbotAI* botAI)
     {
         return new MuruTankStopAttackingMuruAction(botAI);
+    }
+    static Action* muru_tank_select_muru(PlayerbotAI* botAI)
+    {
+        return new MuruTankSelectMuruAction(botAI);
     }
     static Action* muru_position_ranged_by_phase(PlayerbotAI* botAI)
     {

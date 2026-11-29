@@ -704,6 +704,10 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (PlayerbotAI::IsRanged(bot) && IsMuruPhaseActive(muru))
         return 0.0f;
 
+    // A tank selects a held M'uru only to stay in combat.
+    if (action->GetTarget() == muru && PlayerbotAI::IsTank(bot) && IsMuruHeldForBot(botAI, muru))
+        return 0.0f;
+
     if (!IsMuruDarknessActive(muru))
         return 1.0f;
 
@@ -759,7 +763,7 @@ float MuruHoldDpsOnMuruMultiplier::GetValueInEncounter(Action* action)
     if (!muru || action->GetTarget() != muru)
         return 1.0f;
 
-    return IsMuruSentinelHoldActive(botAI, muru) ? GetDpsHoldValue(bot, action) : 1.0f;
+    return IsMuruHeldForBot(botAI, muru) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
 // Standard Purge and Tranquilizing Shot would otherwise take Spell Fury before a mage steals it.

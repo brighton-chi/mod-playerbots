@@ -192,6 +192,9 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("m'uru tank is attacking held m'uru",
         { NextAction("m'uru tank stop attacking m'uru", ACTION_RAID + 2) }));
 
+    triggers.push_back(new TriggerNode("m'uru tank has no target while m'uru is held",
+        { NextAction("m'uru tank select m'uru", ACTION_RAID + 2) }));
+
     triggers.push_back(new TriggerNode("m'uru ranged should stack or spread",
         { NextAction("m'uru position ranged by phase", ACTION_RAID + 1) }));
 
@@ -415,10 +418,7 @@ void AppendMuruTankExclusions(
     // Even during Darkness, the first assist tank has full freedom to pick up Sentinels.
     bool const distanceUnrestricted = darknessActive &&
         PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
-    // The second assist tank waits at the entrance for the Shadowsword adds when none are active
-    // and therefore never attacks M'uru.
-    bool const isMuruExcluded = darknessActive || PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ||
-        IsMuruSentinelHoldActive(botAI, muru);
+    bool const isMuruExcluded = darknessActive || IsMuruHeldForBot(botAI, muru);
 
     ObjectGuid const muruGuid = muru->GetGUID();
 

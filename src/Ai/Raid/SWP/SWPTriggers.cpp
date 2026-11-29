@@ -631,7 +631,21 @@ bool MuruTankIsAttackingHeldMuruTrigger::IsActiveInEncounter()
         return false;
 
     Unit* muru = GetEncounterBoss();
-    return muru && IsAttackingTarget(bot, muru) && IsMuruSentinelHoldActive(botAI, muru);
+    return muru && IsAttackingTarget(bot, muru) && IsMuruHeldForBot(botAI, muru);
+}
+
+// Without a target a tank drops to its non-combat engine, and tank assist won't pick a held M'uru.
+bool MuruTankHasNoTargetWhileMuruIsHeldTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (target && target->IsAlive())
+        return false;
+
+    Unit* muru = GetEncounterBoss();
+    return muru && IsMuruHeldForBot(botAI, muru);
 }
 
 bool MuruRangedShouldStackOrSpreadTrigger::IsActiveInEncounter()
@@ -762,10 +776,10 @@ bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
     if (charm && charm->GetEntry() == Id(SwpNpcs::NPC_VOID_SPAWN))
         return false;
 
-    return IsMinionStanceWrongForHold(bot, IsMuruPetHoldActive(botAI, GetEncounterBoss()));
+    return IsMinionStanceWrongForHold(bot, IsMuruHeldForBot(botAI, GetEncounterBoss()));
 }
 
-// A passive pet is switched only while the M'uru pet hold is on.
+// A passive pet is switched only while M'uru is held for its owner.
 bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
 {
     Pet* pet = bot->GetPet();
@@ -773,13 +787,14 @@ bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
         return false;
 
     Unit* muru = GetEncounterBoss();
-    if (pet->HasReactState(REACT_PASSIVE) && !IsMuruPetHoldActive(botAI, muru))
+    bool const isHeld = IsMuruHeldForBot(botAI, muru);
+    if (pet->HasReactState(REACT_PASSIVE) && !isHeld)
         return false;
 
     if (Unit* target = GetMuruPetTarget(botAI, pet, muru))
         return pet->GetVictim() != target;
 
-    return IsMuruPetTargetHeld(botAI, muru, pet->GetVictim());
+    return isHeld && muru && pet->GetVictim() == muru;
 }
 
 // Kil'jaeden <The Deceiver>

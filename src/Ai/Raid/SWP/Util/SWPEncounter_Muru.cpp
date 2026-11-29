@@ -180,27 +180,16 @@ bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
             ResolveMuruEncounterTarget(botAI, guid); });
 }
 
-// Phase 1 Darkness, from the pre-effect, and the Void Sentinel hold, whatever the owner's role.
-bool IsMuruPetHoldActive(PlayerbotAI* botAI, Unit* muru)
+// The second assist tank guards the entrance, so it never attacks M'uru.
+bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru)
 {
-    return IsMuruPhaseActive(muru) &&
-        (IsMuruDarknessActive(muru) || IsMuruSentinelHoldActive(botAI, muru));
+    return IsMuruSentinelHoldActive(botAI, muru) || (IsMuruPhaseActive(muru) &&
+        PlayerbotAI::IsAssistTankOfIndex(botAI->GetBot(), 1, true));
 }
 
-// A target inside Darkness, or M'uru himself during the Void Sentinel hold.
-bool IsMuruPetTargetHeld(PlayerbotAI* botAI, Unit* muru, Unit* target)
-{
-    if (!target || !IsMuruPhaseActive(muru))
-        return false;
-
-    if (IsMuruDarknessActive(muru) && IsMeleeTargetInMuruDarkness(muru, target))
-        return true;
-
-    return target == muru && IsMuruSentinelHoldActive(botAI, muru);
-}
-
-// The owner's current target, but never a Dark Fiend or a held target. Damage can't kill a Dark
-// Fiend, so a pet is never sent onto one, even when its owner targets it.
+// The owner's current target, but never a Dark Fiend, and never M'uru while he is held for the
+// owner. Damage can't kill a Dark Fiend, so a pet is never sent onto one, even when its owner
+// targets it.
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
 {
     if (!pet)
@@ -210,7 +199,7 @@ Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
     if (!target || !target->IsAlive() || target->GetEntry() == Id(SwpNpcs::NPC_DARK_FIEND))
         return nullptr;
 
-    if (IsMuruPetTargetHeld(botAI, muru, target))
+    if (target == muru && IsMuruHeldForBot(botAI, muru))
         return nullptr;
 
     return pet->IsValidAttackTarget(target) ? target : nullptr;
