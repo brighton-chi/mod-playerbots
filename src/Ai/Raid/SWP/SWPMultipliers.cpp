@@ -700,6 +700,10 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!muru)
         return 1.0f;
 
+    // Ranged hold the stack all through the M'uru phase, and their targets are kept in range.
+    if (PlayerbotAI::IsRanged(bot) && IsMuruPhaseActive(muru))
+        return 0.0f;
+
     if (!IsMuruDarknessActive(muru))
         return 1.0f;
 
