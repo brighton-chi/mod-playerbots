@@ -392,10 +392,14 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
     std::ranges::sort(darkFiends, {}, [this](Creature* darkFiend)
         { return bot->GetExactDist(darkFiend); });
 
+    uint32 const massDispel = Id(SwpSpells::SPELL_MASS_DISPEL);
     auto const castOnFiend = [&](uint32 spellId)
     {
+        // Mass Dispel is cast at a point, so its reach runs to the target's centre.
+        bool const isCastAtPoint = spellId == massDispel;
         return std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
-            { return botAI->CanCastSpell(spellId, darkFiend) &&
+            { return (!isCastAtPoint || bot->GetExactDist(darkFiend) <= MASS_DISPEL_REACH) &&
+                botAI->CanCastSpell(spellId, darkFiend) &&
                 botAI->CastSpell(spellId, darkFiend); });
     };
 
@@ -404,8 +408,7 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
 
     if (IsMuruPhaseActive(muru))
     {
-        uint32 const massDispel = Id(SwpSpells::SPELL_MASS_DISPEL);
-        if (isFiendNearMuru && bot->IsWithinCombatRange(muru, MASS_DISPEL_REACH) &&
+        if (isFiendNearMuru && bot->GetExactDist(muru) <= MASS_DISPEL_REACH &&
             botAI->CanCastSpell(massDispel, muru) && botAI->CastSpell(massDispel, muru))
         {
             return true;

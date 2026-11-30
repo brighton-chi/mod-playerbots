@@ -356,7 +356,7 @@ public:
             Player* player = it->GetSource();
             PlayerbotAI* botAI = GetCastingSunwellBotAI(player);
             if (!botAI || player->getClass() != CLASS_MAGE ||
-                !player->IsWithinCombatRange(caster, RANGED_ABILITY_REACH))
+                player->GetExactDist(caster) > RANGED_ABILITY_REACH)
             {
                 continue;
             }

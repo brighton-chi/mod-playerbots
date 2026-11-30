@@ -155,11 +155,16 @@ bool SunwellRemoveAuraAction::Execute(Event /*event*/)
         return true;
     }
 
+    return ClearBurnAfterBrutallus();
+}
+
+// It is Blizzlike for Burn to persist after the kill, but bots will murder the raid without a
+// dedicated non-combat strategy for it. It's not enjoyable to wait the Burn out, so just clear it.
+bool SunwellRemoveAuraAction::ClearBurnAfterEncounter()
+{
     if (IsEncounterInProgress(bot, SWP_MAP_ID))
         return false;
 
-    // It is Blizzlike for Burn to persist after the kill, but bots will murder the raid without
-    // a dedicated non-combat strategy for it. That's a waste of time, so just wipe the aura.
     if (!HasBrutallusBurn(bot))
         return false;
 
@@ -193,12 +198,12 @@ bool VolatileFiendMoveAwayAction::Execute(Event /*event*/)
     if (!fiend || !fiend->IsAlive())
         return false;
 
-    float const distance = bot->GetExactDist(fiend);
-    if (distance >= VOLATILE_FIEND_CLEARANCE)
+    float const distanceToFiend = bot->GetExactDist(fiend);
+    if (distanceToFiend >= VOLATILE_FIEND_CLEARANCE)
         return false;
 
     bot->CastStop();
-    return MoveAway(fiend, VOLATILE_FIEND_CLEARANCE - distance);
+    return MoveAway(fiend, VOLATILE_FIEND_CLEARANCE - distanceToFiend);
 }
 
 // At low health, Infernal Defense is cast, granting immunity to all damage but holy.
