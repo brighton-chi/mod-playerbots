@@ -160,7 +160,7 @@ bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 
 // It is Blizzlike for Burn to persist after the kill, but bots will murder the raid without a
 // dedicated non-combat strategy for it. It's not enjoyable to wait the Burn out, so just clear it.
-bool SunwellRemoveAuraAction::ClearBurnAfterEncounter()
+bool SunwellRemoveAuraAction::ClearBurnAfterBrutallus()
 {
     if (IsEncounterInProgress(bot, SWP_MAP_ID))
         return false;
