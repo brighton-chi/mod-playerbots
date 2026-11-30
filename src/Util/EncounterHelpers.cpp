@@ -12,6 +12,7 @@
 #include "CharmInfo.h"
 #include "Creature.h"
 #include "CreatureAI.h"
+#include "DBCStructure.h"
 #include "DKActions.h"
 #include "DruidActions.h"
 #include "DruidBearActions.h"
@@ -34,6 +35,7 @@
 #include "ShamanActions.h"
 #include "Spell.h"
 #include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "WarlockActions.h"
 #include "WarriorActions.h"
 #include <algorithm>
@@ -636,6 +638,95 @@ bool GetPathStepTowardUnit(
 
     return GetPathStepTowardPoint(
         bot, target->GetPosition(), stopDistance, stepDistance, stepX, stepY);
+}
+
+// Spell Range
+
+float GetStandardSpellRange(PlayerbotAI* botAI)
+{
+    return botAI->GetRange("spell") + CONTACT_DISTANCE;
+}
+
+// The test OutOfRangeTrigger::IsActive runs for "enemy out of spell range".
+bool IsWithinStandardSpellRange(Player* bot, Unit* target, float standardSpellRange)
+{
+    return target && bot->IsWithinCombatRange(target, standardSpellRange);
+}
+
+bool IsWithinStandardSpellRange(PlayerbotAI* botAI, Unit* target)
+{
+    return IsWithinStandardSpellRange(botAI->GetBot(), target, GetStandardSpellRange(botAI));
+}
+
+// Classifies the spell the way PlayerbotAI::CastSpell aims it and Spell::CheckRange measures it.
+SpellReach GetSpellReach(Unit* caster, uint32 spellId)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    if (!spellInfo || !spellInfo->RangeEntry)
+        return {};
+
+    auto const getSelfReach = [&]()
+    {
+        float radius = 0.0f;
+        for (SpellEffectInfo const& effect : spellInfo->Effects)
+            radius = std::max(radius, effect.CalcRadius(caster));
+
+        return SpellReach{ SpellReachType::Self, radius, radius };
+    };
+
+    // Range entry 1 is "Self Only", which CheckRange passes without measuring.
+    SpellRangeEntry const* rangeEntry = spellInfo->RangeEntry;
+    if (rangeEntry->ID == 1)
+        return getSelfReach();
+
+    float const hostileRange = spellInfo->GetMaxRange(false, caster);
+    float const friendlyRange = rangeEntry->RangeMax[0] == rangeEntry->RangeMax[1] ?
+        hostileRange : spellInfo->GetMaxRange(true, caster);
+
+    // With no target unit, CheckRange takes the friendly range.
+    if (spellInfo->Targets & TARGET_FLAG_DEST_LOCATION)
+        return { SpellReachType::Point, friendlyRange, friendlyRange };
+
+    // CastSpell aims these at the caster's own position.
+    if (spellInfo->Targets & TARGET_FLAG_SOURCE_LOCATION)
+        return getSelfReach();
+
+    SpellReachType const type =
+        rangeEntry->Flags & SPELL_RANGE_MELEE ? SpellReachType::Melee : SpellReachType::Target;
+    return { type, hostileRange, friendlyRange };
+}
+
+bool IsInSpellReach(Unit* caster, Unit* target, SpellReach const& reach)
+{
+    if (!target)
+        return false;
+
+    float const range = reach.hostileRange == reach.friendlyRange || caster->IsHostileTo(target) ?
+        reach.hostileRange : reach.friendlyRange;
+
+    switch (reach.type)
+    {
+        case SpellReachType::Self:
+        {
+            // An area search adds a creature victim's combat reach for a player-controlled caster.
+            float const victimReach =
+                target->IsControlledByPlayer() ? 0.0f : target->GetCombatReach();
+            return caster->GetExactDist(target) <= range + victimReach;
+        }
+        case SpellReachType::Point:
+            return caster->GetExactDist(target) < range + caster->GetCombatReach();
+        case SpellReachType::Melee:
+            return caster->IsWithinMeleeRange(target, std::max(range - 2 * MIN_MELEE_REACH, 0.0f));
+        case SpellReachType::Target:
+            return caster->IsWithinCombatRange(target, range);
+        default:
+            return false;
+    }
+}
+
+bool IsInSpellReach(Unit* caster, Unit* target, uint32 spellId)
+{
+    return IsInSpellReach(caster, target, GetSpellReach(caster, spellId));
 }
 
 // Player Getters

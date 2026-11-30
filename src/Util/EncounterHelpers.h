@@ -190,6 +190,58 @@ bool GetPathStepTowardPoint(
 bool GetPathStepTowardUnit(
     Player* bot, Unit* target, float stopDistance, float stepDistance, float& stepX, float& stepY);
 
+// Spell Range
+
+// Spell range checks in strategies serve one of three purposes, each with its own tool:
+// (1) Holding a position. Will the standard movement leave the bot where it is? The "enemy out of
+//     spell range" trigger moves a bot toward its current target beyond GetRange("spell") +
+//     CONTACT_DISTANCE (29 yd edge to edge by default, but configurable). Use
+//     IsWithinStandardSpellRange when a ranged bot holds a position (e.g., to skip targets it can't
+//     attack from there). Healers move by a different trigger, "party member to heal out of spell
+//     range", which this does not cover.
+// (2) Casting. Will this cast succeed from here? CanCastSpell will pass an out-of-range target, so
+//     first check IsInSpellReach. It applies the bot's range modifiers (talents, glyphs, gear) and
+//     measures range in the way the server does for the spell's targeting. It takes a spell id. For
+//     a spell with one rank, use its id constant. For a spell with ranks, get the bot's highest
+//     known rank with AI_VALUE2(uint32, "spell id", name). Look the name up once and pass the id
+//     to IsInSpellReach, CanCastSpell, and CastSpell, since the name versions of CanCastSpell and
+//     CastSpell each repeat the lookup, which costs several times the range check. For many
+//     targets, call GetSpellReach once and pass its result to IsInSpellReach for each target.
+// (3) Choosing a position. Where should the bot stand? Use constants, which are the same for every
+//     bot and can build other constexpr values. A position must be within the base range (without
+//     modifiers) of every spell the bot casts from it, so that IsInSpellReach passes there. It
+//     must also be within the standard spell range of whatever the bot attacks there, so that
+//     IsWithinStandardSpellRange passes and the standard movement doesn't pull the bot away.
+
+// GetSpellReach returns this for IsInSpellReach; callers don't need to read it.
+enum class SpellReachType : uint8
+{
+    None,   // no such spell (e.g., id 0 from an unknown name), or no range entry
+    Self,   // an area around the caster
+    Point,  // cast at the target's position
+    Melee,  // melee range
+    Target, // cast on the target
+};
+struct SpellReach
+{
+    SpellReachType type = SpellReachType::None;
+    float hostileRange = 0.0f;
+    float friendlyRange = 0.0f;
+};
+
+// GetRange("spell") + CONTACT_DISTANCE. GetRange is a value lookup; get it once for many targets.
+float GetStandardSpellRange(PlayerbotAI* botAI);
+bool IsWithinStandardSpellRange(Player* bot, Unit* target, float standardSpellRange);
+bool IsWithinStandardSpellRange(PlayerbotAI* botAI, Unit* target);
+// How far the spell reaches from this caster (a bot or its pet), with the owner's modifiers to it
+// from talents, glyphs, and gear.
+SpellReach GetSpellReach(Unit* caster, uint32 spellId);
+// For a spell centered on the caster, whether its area reaches the target (a cone also needs the
+// caster to face it). Tests max range only: CanCastSpell refuses a target within min range or out
+// of line of sight.
+bool IsInSpellReach(Unit* caster, Unit* target, SpellReach const& reach);
+bool IsInSpellReach(Unit* caster, Unit* target, uint32 spellId);
+
 // Player Getters
 
 // Requires the main tank to be alive.
