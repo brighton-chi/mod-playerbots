@@ -15,6 +15,7 @@
 #include "InstanceScript.h"
 #include "MageActions.h"
 #include "PaladinActions.h"
+#include "PriestActions.h"
 #include "ReachTargetActions.h"
 #include "RogueActions.h"
 #include "ShamanActions.h"
@@ -783,6 +784,26 @@ float MuruLetMagesStealSpellFuryMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     return IsSpellFuryReservedForMages(target) ? 0.0f : 1.0f;
+}
+
+// A Dark Fiend whose victim drops or suppresses its threat goes after whoever else has threat on
+// it, often an enslaved Void Spawn. A victim that dies only despawns the fiend.
+float MuruKeepDarkFiendAggroMultiplier::GetValueInEncounter(Action* action)
+{
+    if (dynamic_cast<CastHandOfProtectionOnPartyAction*>(action))
+        return IsMuruDarkFiendVictim(botAI, action->GetTarget()) ? 0.0f : 1.0f;
+
+    if (!dynamic_cast<CastFeignDeathAction*>(action) &&
+        !dynamic_cast<CastVanishAction*>(action) &&
+        !dynamic_cast<CastInvisibilityAction*>(action) &&
+        !dynamic_cast<CastFadeAction*>(action) &&
+        !dynamic_cast<CastIceBlockAction*>(action) &&
+        !dynamic_cast<CastDivineShieldAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    return IsMuruDarkFiendVictim(botAI, bot) ? 0.0f : 1.0f;
 }
 
 // Kil'jaeden <The Deceiver>

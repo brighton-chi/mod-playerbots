@@ -333,6 +333,7 @@ void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new MuruHoldDpsOnEntropiusMultiplier(botAI));
     multipliers.push_back(new MuruHoldDpsOnMuruMultiplier(botAI));
     multipliers.push_back(new MuruLetMagesStealSpellFuryMultiplier(botAI));
+    multipliers.push_back(new MuruKeepDarkFiendAggroMultiplier(botAI));
 
     // Kil'jaeden <The Deceiver>
     multipliers.push_back(new KiljaedenSingleTargetHandsMultiplier(botAI));

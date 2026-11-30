@@ -652,6 +652,15 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
         return commandedAttack;
     }
 
+    // Volley damage can make a fiend's first chase the Void Spawn, which may stand close enough to
+    // set it off at once.
+    bool const isDarkFiendInVolley = std::ranges::any_of(
+        GetMuruDarkFiends(botAI), [voidSpawn](Creature* darkFiend)
+        { return voidSpawn->GetExactDist(darkFiend) <=
+            MURU_SHADOW_BOLT_VOLLEY_RADIUS + darkFiend->GetCombatReach(); });
+    if (isDarkFiendInVolley)
+        return commandedAttack;
+
     constexpr uint32 volleySpellId = Id(SwpSpells::SPELL_SHADOW_BOLT_VOLLEY);
     if (voidSpawn->HasSpellCooldown(volleySpellId))
         return commandedAttack;

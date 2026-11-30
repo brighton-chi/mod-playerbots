@@ -411,6 +411,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class MuruKeepDarkFiendAggroMultiplier : public SunwellEncounterMultiplier
+{
+public:
+    MuruKeepDarkFiendAggroMultiplier(PlayerbotAI* botAI)
+        : SunwellEncounterMultiplier(
+            botAI, "m'uru keep dark fiend aggro", SwpHelpers::SwpBosses::DATA_MURU) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Kil'jaeden <The Deceiver>
 
 class KiljaedenSingleTargetHandsMultiplier : public SunwellEncounterMultiplier

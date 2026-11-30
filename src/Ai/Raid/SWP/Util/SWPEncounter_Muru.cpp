@@ -479,6 +479,15 @@ Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, float radius)
     return nearest;
 }
 
+bool IsMuruDarkFiendVictim(PlayerbotAI* botAI, Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    return std::ranges::any_of(GetMuruDarkFiends(botAI), [unit](Creature* darkFiend)
+        { return darkFiend->GetVictim() == unit; });
+}
+
 // A new zone is about to summon a Dark Fiend at its center.
 float GetMuruVoidZoneClearance(Unit* voidZone)
 {
