@@ -255,11 +255,11 @@ private:
 
 // Felmyst
 
-class FelmystMainTankPositionBossOnGroundAction : public AttackAction
+class FelmystTanksPositionBossOnGroundAction : public AttackAction
 {
 public:
-    FelmystMainTankPositionBossOnGroundAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "felmyst main tank position boss on ground") {}
+    FelmystTanksPositionBossOnGroundAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "felmyst tanks position boss on ground") {}
     bool Execute(Event event) override;
 };
 

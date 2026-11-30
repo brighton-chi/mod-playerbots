@@ -95,7 +95,7 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("felmyst misdirect to main tank", ACTION_RAID + 1) }));
 
     triggers.push_back(new TriggerNode("felmyst ground phase should be tanked",
-        { NextAction("felmyst main tank position boss on ground", ACTION_RAID) }));
+        { NextAction("felmyst tanks position boss on ground", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("felmyst ranged should position to dispel and flee",
         { NextAction("felmyst ranged stack in three groups", ACTION_RAID) }));
@@ -313,8 +313,7 @@ void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     // Felmyst
     multipliers.push_back(new FelmystControlMovementMultiplier(botAI));
     multipliers.push_back(new FelmystWaitForLandingDpsMultiplier(botAI));
-    multipliers.push_back(new FelmystPrioritizeEncapsulateAvoidanceMultiplier(botAI));
-    multipliers.push_back(new FelmystKeepHealersInSideStacksMultiplier(botAI));
+    multipliers.push_back(new FelmystHoldGroundPositionsMultiplier(botAI));
     multipliers.push_back(new FelmystPrioritizeDemonicVaporAvoidanceMultiplier(botAI));
     multipliers.push_back(new FelmystPrioritizeFogAvoidanceMultiplier(botAI));
     multipliers.push_back(new FelmystFocusAttacksOnCharmedPlayerMultiplier(botAI));

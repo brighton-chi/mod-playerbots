@@ -85,8 +85,8 @@ public:
         creators["felmyst misdirect to main tank"] =
             &RaidSwpActionContext::felmyst_misdirect_to_main_tank;
 
-        creators["felmyst main tank position boss on ground"] =
-            &RaidSwpActionContext::felmyst_main_tank_position_boss_on_ground;
+        creators["felmyst tanks position boss on ground"] =
+            &RaidSwpActionContext::felmyst_tanks_position_boss_on_ground;
 
         creators["felmyst ranged stack in three groups"] =
             &RaidSwpActionContext::felmyst_ranged_stack_in_three_groups;
@@ -380,9 +380,9 @@ private:
         return new SunwellMisdirectToMainTankAction(
             botAI, "felmyst misdirect to main tank", SwpHelpers::SwpBosses::DATA_FELMYST);
     }
-    static Action* felmyst_main_tank_position_boss_on_ground(PlayerbotAI* botAI)
+    static Action* felmyst_tanks_position_boss_on_ground(PlayerbotAI* botAI)
     {
-        return new FelmystMainTankPositionBossOnGroundAction(botAI);
+        return new FelmystTanksPositionBossOnGroundAction(botAI);
     }
     static Action* felmyst_ranged_stack_in_three_groups(PlayerbotAI* botAI)
     {

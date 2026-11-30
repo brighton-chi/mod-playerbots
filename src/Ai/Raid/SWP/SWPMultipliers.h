@@ -226,24 +226,12 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class FelmystPrioritizeEncapsulateAvoidanceMultiplier : public SunwellEncounterMultiplier
+class FelmystHoldGroundPositionsMultiplier : public SunwellEncounterMultiplier
 {
 public:
-    FelmystPrioritizeEncapsulateAvoidanceMultiplier(PlayerbotAI* botAI)
+    FelmystHoldGroundPositionsMultiplier(PlayerbotAI* botAI)
         : SunwellEncounterMultiplier(
-            botAI, "felmyst prioritize encapsulate avoidance",
-            SwpHelpers::SwpBosses::DATA_FELMYST) {}
-
-protected:
-    float GetValueInEncounter(Action* action) override;
-};
-
-class FelmystKeepHealersInSideStacksMultiplier : public SunwellEncounterMultiplier
-{
-public:
-    FelmystKeepHealersInSideStacksMultiplier(PlayerbotAI* botAI)
-        : SunwellEncounterMultiplier(
-            botAI, "felmyst keep healers in side stacks", SwpHelpers::SwpBosses::DATA_FELMYST) {}
+            botAI, "felmyst hold ground positions", SwpHelpers::SwpBosses::DATA_FELMYST) {}
 
 protected:
     float GetValueInEncounter(Action* action) override;

@@ -241,7 +241,7 @@ bool FelmystHunterShouldMisdirectTrigger::IsActiveInEncounter()
 
 bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsTank(bot))
         return false;
 
     Unit* felmyst = GetEncounterBoss();
@@ -255,6 +255,10 @@ bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
 
         return false;
     }
+
+    // Another tank that has her holds the position until the main tank takes her back.
+    if (!PlayerbotAI::IsMainTank(bot) && felmyst->GetVictim() != bot)
+        return false;
 
     return !HasFelmystEarlyMoveStarted(botAI);
 }
@@ -276,12 +280,12 @@ bool FelmystRangedShouldPositionToDispelAndFleeTrigger::IsActiveInEncounter()
         return false;
     }
 
-    return !HasFelmystEarlyMoveStarted(botAI) && IsFelmystRangedStackActive(bot, felmyst);
+    return !HasFelmystEarlyMoveStarted(botAI) && ShouldPositionInFelmystGroundStack(bot, felmyst);
 }
 
 bool FelmystMeleeShouldStayTogetherTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsMelee(bot))
         return false;
 
     Unit* felmyst = GetEncounterBoss();
@@ -296,13 +300,7 @@ bool FelmystMeleeShouldStayTogetherTrigger::IsActiveInEncounter()
         return false;
     }
 
-    if (HasFelmystEarlyMoveStarted(botAI))
-        return false;
-
-    if (felmyst->GetVictim() == bot)
-        return false;
-
-    return !GetFelmystEncapsulateTarget(bot) && !DidEncapsulateOccurThisGroundPhase(bot);
+    return !HasFelmystEarlyMoveStarted(botAI) && ShouldPositionInFelmystGroundStack(bot, felmyst);
 }
 
 bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
@@ -317,7 +315,7 @@ bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
     if (isMage)
         return true;
 
-    // Paladins should not bubble if actively tanking, or assigned to tank, Felmyst.
+    // A Paladin should not bubble if it is actively tanking, or assigned to tank, Felmyst.
     if (!PlayerbotAI::IsTank(bot))
         return true;
 

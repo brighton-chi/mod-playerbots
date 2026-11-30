@@ -234,7 +234,7 @@ float KalecgosControlMovementMultiplier::GetValueInEncounter(Action* action)
     return kalecgos && !kalecgos->IsFriendlyTo(bot) ? 0.0f : 1.0f;
 }
 
-// Avoid dueling taunts in the surface and spectral realms.
+// Avoid dueling taunts between tanks in both realms.
 float KalecgosRestrictTauntMultiplier::GetValueInEncounter(Action* action)
 {
     if (!PlayerbotAI::IsTank(bot))
@@ -395,7 +395,7 @@ float FelmystWaitForLandingDpsMultiplier::GetValueInEncounter(Action* action)
     return IsFelmystLandingDpsHoldActive(botAI) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
-float FelmystPrioritizeEncapsulateAvoidanceMultiplier::GetValueInEncounter(Action* action)
+float FelmystHoldGroundPositionsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<CastReachTargetSpellAction*>(action))
@@ -403,31 +403,33 @@ float FelmystPrioritizeEncapsulateAvoidanceMultiplier::GetValueInEncounter(Actio
         return 1.0f;
     }
 
-    if (dynamic_cast<FelmystRunAwayFromEncapsulatedPlayerAction*>(action))
+    if (dynamic_cast<AttackAction*>(action))
         return 1.0f;
 
     Unit* felmyst = GetEncounterBoss();
     if (!felmyst || felmyst->IsFlying())
         return 1.0f;
 
+    if (ShouldPositionInFelmystGroundStack(bot, felmyst))
+    {
+        if (bot->getClass() == CLASS_PRIEST && IsFelmystMassDispelReady(bot) &&
+            GetFelmystGasNovaDispelTarget(bot))
+        {
+            return dynamic_cast<FelmystMoveIntoMassDispelReachAction*>(action) ? 1.0f : 0.0f;
+        }
+
+        return dynamic_cast<FelmystRangedStackInThreeGroupsAction*>(action) ||
+            dynamic_cast<FelmystMeleeStackBehindBossAction*>(action) ||
+            dynamic_cast<FelmystMoveToAirGroupPositionAction*>(action) ? 1.0f : 0.0f;
+    }
+
     Player* encapsulateTarget = GetFelmystEncapsulateTarget(bot);
-    if (!encapsulateTarget)
+    if (!encapsulateTarget || dynamic_cast<FelmystRunAwayFromEncapsulatedPlayerAction*>(action))
         return 1.0f;
 
-    // A healer at one ranged stack cannot reach the other ranged stack to heal. Allow them to leave
-    // their stack to reach the encapsulate target.
+    // A healer at one side stack is out of range of the other side stack.
     return dynamic_cast<ReachPartyMemberToHealAction*>(action) &&
         action->GetTarget() == encapsulateTarget ? 1.0f : 0.0f;
-}
-
-// Healers at the side stacks would otherwise keep reaching for players in the other side stack.
-// This does not impact healers at the rear stack with melee.
-float FelmystKeepHealersInSideStacksMultiplier::GetValueInEncounter(Action* action)
-{
-    if (!dynamic_cast<ReachPartyMemberToHealAction*>(action))
-        return 1.0f;
-
-    return IsFelmystRangedStackActive(bot, GetEncounterBoss()) ? 0.0f : 1.0f;
 }
 
 float FelmystPrioritizeFogAvoidanceMultiplier::GetValueInEncounter(Action* action)
@@ -475,8 +477,8 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
     if (!PlayerbotAI::IsDps(bot))
         return 1.0f;
 
-    // The charmed player is still friendly to group members so is considered to be an
-    // invalid target by bots; blocking "drop target" allows them to be attacked
+    // The charmed player is still friendly to group members so is considered to be an invalid
+    // target by bots; blocking "drop target" allows them to be attacked.
     if (!dynamic_cast<DpsAssistAction*>(action) && !dynamic_cast<DropTargetAction*>(action))
         return 1.0f;
 
@@ -488,16 +490,16 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
     if (!charmedPlayer)
         return 1.0f;
 
-    // Melee: attack only during flight phase when the charmed player is in melee range
+    // Melee: attack only during flight phase when the charmed player is in melee range.
     if (PlayerbotAI::IsMelee(bot) &&
         (!felmyst->IsFlying() || !bot->IsWithinMeleeRange(charmedPlayer)))
     {
         return 0.0f;
     }
 
-    // Ranged: attack at any time the charmed player is in general spell range
+    // Ranged: attack at any time the charmed player is in general spell range.
     return PlayerbotAI::IsRanged(bot) &&
-        bot->GetExactDist2d(charmedPlayer) < FELMYST_CHARMED_TARGET_RANGE ? 0.0f : 1.0f;
+        bot->GetExactDist2d(charmedPlayer) < RANGED_ABILITY_REACH ? 0.0f : 1.0f;
 }
 
 float FelmystDisableDotsOnAddsMultiplier::GetValueInEncounter(Action* action)
@@ -676,7 +678,7 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    // Remainder is checking only for validity of reach actions
+    // Remainder is checking only for validity of reach actions.
 
     if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) &&
         FindThreatTarget(bot, "void sentinel"))

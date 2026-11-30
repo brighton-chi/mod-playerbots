@@ -142,8 +142,6 @@ inline constexpr uint32 ENCAPSULATE_DELAY_MS = 300;
 // Encapsulate (45662) hits friendly units within this distance of its target, center to center.
 inline constexpr float ENCAPSULATE_RADIUS = 20.0f;
 inline constexpr float ENCAPSULATE_CLEARANCE = ENCAPSULATE_RADIUS + 2.0f;
-// How close ranged have to be to a player charmed by Fog to attack.
-inline constexpr float FELMYST_CHARMED_TARGET_RANGE = 30.0f;
 // How long after landing following a flight phase does the raid keeps holding DPS.
 inline constexpr uint32 FELMYST_GROUNDED_DPS_WAIT_MS = 3 * IN_MILLISECONDS;
 // How close Felmyst must be to a specified position to be considered there.
@@ -268,13 +266,13 @@ std::vector<Creature*> GetDemonicVaporHazards(Player* bot);
 Creature* GetFelmystOwnDemonicVapor(Player* bot);
 bool IsNearFelmystDemonicVaporHazard(Player* bot);
 void RecordFelmystDemonicVaporSummon(Player* target);
-Position const& GetFelmystMainTankGroundPosition(Player* bot);
+Position const& GetFelmystActiveTankGroundPosition(Unit* felmyst);
 bool TryGetFelmystGroundStackPosition(
     Player* bot, Unit* felmyst, FelmystGroundStack stack, Position& position);
 FelmystGroundStack GetClosestFelmystGroundStack(Player* bot, Unit* felmyst, Player* reference);
 float GetFelmystFrontAngle(Player* bot, Unit* felmyst);
 bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position);
-bool IsFelmystRangedStackActive(Player* bot, Unit* felmyst);
+bool ShouldPositionInFelmystGroundStack(Player* bot, Unit* felmyst);
 bool IsFelmystLanding(Unit* felmyst);
 void AdvanceFelmystEncounterState(Unit* felmyst);
 FelmystAirEnd GetNearestFelmystAirEnd(Unit* felmyst);

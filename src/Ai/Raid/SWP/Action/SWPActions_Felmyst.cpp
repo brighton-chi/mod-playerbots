@@ -13,7 +13,7 @@
 using namespace SwpHelpers;
 using namespace EncounterHelpers;
 
-bool FelmystMainTankPositionBossOnGroundAction::Execute(Event /*event*/)
+bool FelmystTanksPositionBossOnGroundAction::Execute(Event /*event*/)
 {
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
     if (!felmyst)
@@ -36,8 +36,8 @@ bool FelmystMainTankPositionBossOnGroundAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetTankPathStep(
-            bot, GetFelmystMainTankGroundPosition(bot), SWP_ARRIVAL_DISTANCE, felmyst, moveX, moveY,
-            backwards))
+            bot, GetFelmystActiveTankGroundPosition(felmyst), SWP_ARRIVAL_DISTANCE, felmyst,
+            moveX, moveY, backwards))
     {
         return false;
     }

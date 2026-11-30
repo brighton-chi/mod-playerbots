@@ -617,14 +617,15 @@ void RecordFelmystDemonicVaporSummon(Player* target)
         state.firstDemonicVaporTargetGuid = target->GetGUID();
 }
 
-Position const& GetFelmystMainTankGroundPosition(Player* bot)
+// Nearest to her, so that whichever tank has her keeps her at the same position.
+Position const& GetFelmystActiveTankGroundPosition(Unit* felmyst)
 {
     Position const* bestPosition = &FELMYST_TANK_POSITIONS[0];
     float bestDistance = std::numeric_limits<float>::max();
 
     for (Position const& position : FELMYST_TANK_POSITIONS)
     {
-        float const distance = bot->GetExactDist2d(position);
+        float const distance = felmyst->GetExactDist2d(position);
         if (distance < bestDistance)
         {
             bestDistance = distance;
@@ -683,7 +684,7 @@ FelmystGroundStack GetClosestFelmystGroundStack(Player* bot, Unit* felmyst, Play
 
 float GetFelmystFrontAngle(Player* bot, Unit* felmyst)
 {
-    Position const& defaultTankPosition = GetFelmystMainTankGroundPosition(bot);
+    Position const& defaultTankPosition = GetFelmystActiveTankGroundPosition(felmyst);
     float frontX = defaultTankPosition.GetPositionX();
     float frontY = defaultTankPosition.GetPositionY();
 
@@ -736,31 +737,28 @@ bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position)
     return TryGetFelmystGroundStackPosition(bot, felmyst, stack, position);
 }
 
-// The ranged stack rule, apart from the early move, which the stack trigger checks itself.
-bool IsFelmystRangedStackActive(Player* bot, Unit* felmyst)
+bool ShouldPositionInFelmystGroundStack(Player* bot, Unit* felmyst)
 {
-    if (!felmyst || felmyst->IsFlying() || !PlayerbotAI::IsRanged(bot) ||
-        felmyst->GetVictim() == bot)
-    {
+    // Felmyst casts one Encapsulate per ground phase. After it, running back to a position wastes
+    // time, so they are no longer tethered after Encapsulate.
+    if (!felmyst || felmyst->IsFlying() || DidEncapsulateOccurThisGroundPhase(bot))
         return false;
+
+    // Felmyst's victim needs to stay put so she does not move, and the main tank has no stack
+    // position because it should either be the victim or trying to get aggro.
+    if (felmyst->GetVictim() == bot || PlayerbotAI::IsMainTank(bot))
+        return false;
+
+    // On initial landing, let a tank get aggro before assuming positions.
+    if (felmyst->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
+    {
+        Unit* victim = felmyst->GetVictim();
+        Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+        if (!victimPlayer || !PlayerbotAI::IsTank(victimPlayer))
+            return false;
     }
 
-    // On initial landing, let the main tank get aggro before assuming positions.
-    Player* mainTank = GetGroupMainTank(bot);
-    if (mainTank && felmyst->GetVictim() != mainTank &&
-        felmyst->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
-    {
-        return false;
-    }
-
-    // Priests may leave the stack to Mass Dispel Gas Nova beyond their reach.
-    if (bot->getClass() == CLASS_PRIEST && IsFelmystMassDispelReady(bot) &&
-        GetFelmystGasNovaDispelTarget(bot))
-    {
-        return false;
-    }
-
-    return !GetFelmystEncapsulateTarget(bot) && !DidEncapsulateOccurThisGroundPhase(bot);
+    return !GetFelmystEncapsulateTarget(bot);
 }
 
 bool IsFelmystLanding(Unit* felmyst)
