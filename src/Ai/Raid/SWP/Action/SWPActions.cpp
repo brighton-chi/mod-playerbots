@@ -145,7 +145,7 @@ bool SunwellAssignClassRolesAction::Execute(Event /*event*/)
 
 bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 {
-    // Only the immunities that stop the bot from contributing should be cancelled, so Cloak of
+    // Only the immunities that stop the bot from contributing should be canceled, so Cloak of
     // Shadows and HPal bubbles are excluded.
     uint32 const spellId = GetSelfImmunitySpell(bot);
     if (spellId && bot->getClass() != CLASS_ROGUE && !PlayerbotAI::IsHeal(bot) &&
@@ -214,10 +214,8 @@ bool ApocalypseGuardAttackWithHolyMagicAction::Execute(Event /*event*/)
         return false;
 
     bool const isPriest = bot->getClass() == CLASS_PRIEST;
-    std::string const spell = isPriest ? "smite" : "exorcism";
-    SpellInfo const* spellInfo =
-        sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
-    if (!spellInfo || bot->GetDistance(guard) > spellInfo->GetMaxRange(false, bot))
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", isPriest ? "smite" : "exorcism");
+    if (!IsInSpellReach(bot, guard, spellId))
         return false;
 
     if (isPriest && bot->HasAura(Id(SwpSpells::SPELL_SHADOWFORM)))
@@ -226,7 +224,7 @@ bool ApocalypseGuardAttackWithHolyMagicAction::Execute(Event /*event*/)
             Id(SwpSpells::SPELL_SHADOWFORM), ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
     }
 
-    return botAI->CanCastSpell(spell, guard) && botAI->CastSpell(spell, guard);
+    return botAI->CanCastSpell(spellId, guard) && botAI->CastSpell(spellId, guard);
 }
 
 // Shared Bosses

@@ -457,8 +457,7 @@ void AppendKiljaedenShieldOrbExclusions(
 {
     Player* bot = botAI->GetBot();
     bool const isMelee = PlayerbotAI::IsMelee(bot);
-    // The same test as the standard "enemy out of spell range" trigger
-    float const spellRange = botAI->GetRange("spell") + CONTACT_DISTANCE;
+    float const standardSpellRange = isMelee ? 0.0f : GetStandardSpellRange(botAI);
 
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
@@ -466,7 +465,7 @@ void AppendKiljaedenShieldOrbExclusions(
         if (!attacker || attacker->GetEntry() != Id(SwpNpcs::NPC_SHIELD_ORB))
             continue;
 
-        if (isMelee || !bot->IsWithinCombatRange(attacker, spellRange))
+        if (isMelee || !IsWithinStandardSpellRange(bot, attacker, standardSpellRange))
             exclusions.insert(guid);
     }
 }
@@ -485,8 +484,8 @@ void AppendKiljaedenReflectionExclusions(
     bool const isMetamorphosis = bot->getClass() == CLASS_WARLOCK &&
         bot->HasAura(Id(SwpSpells::SPELL_METAMORPHOSIS));
     bool const isMelee = PlayerbotAI::IsMelee(bot);
-    // The same test as the standard "enemy out of spell range" trigger
-    float const spellRange = botAI->GetRange("spell") + CONTACT_DISTANCE;
+    float const standardSpellRange =
+        isMetamorphosis || isMelee ? 0.0f : GetStandardSpellRange(botAI);
 
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
@@ -503,7 +502,7 @@ void AppendKiljaedenReflectionExclusions(
                 !bot->IsWithinMeleeRange(attacker);
         }
         else
-            isExcluded = !bot->IsWithinCombatRange(attacker, spellRange);
+            isExcluded = !IsWithinStandardSpellRange(bot, attacker, standardSpellRange);
 
         if (isExcluded)
             exclusions.insert(guid);

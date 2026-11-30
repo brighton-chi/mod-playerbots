@@ -307,7 +307,7 @@ bool ShouldMoveAwayFromFelmystEncapsulateTarget(
 bool DidEncapsulateOccurThisGroundPhase(Player* bot);
 Player* GetFelmystGasNovaDispelTarget(Player* bot);
 bool IsFelmystMassDispelReady(Player* bot);
-Player* GetFelmystCharmedTarget(Player* bot, Unit* felmyst);
+Player* GetFelmystCharmedTarget(PlayerbotAI* botAI, Unit* felmyst);
 
 // Shared encounter state
 

@@ -486,7 +486,7 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
     if (!felmyst)
         return 1.0f;
 
-    Player* charmedPlayer = GetFelmystCharmedTarget(bot, felmyst);
+    Player* charmedPlayer = GetFelmystCharmedTarget(botAI, felmyst);
     if (!charmedPlayer)
         return 1.0f;
 
@@ -497,9 +497,9 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
         return 0.0f;
     }
 
-    // Ranged: attack at any time the charmed player is in general spell range.
-    return PlayerbotAI::IsRanged(bot) &&
-        bot->GetDistance2d(charmedPlayer) < RANGED_ABILITY_REACH ? 0.0f : 1.0f;
+    // Ranged: attack at any time the charmed player is in standard spell range.
+    return PlayerbotAI::IsRanged(bot) && IsWithinStandardSpellRange(botAI, charmedPlayer) ?
+        0.0f : 1.0f;
 }
 
 float FelmystDisableDotsOnAddsMultiplier::GetValueInEncounter(Action* action)

@@ -43,7 +43,7 @@ struct MuruTargetFacts
     bool isMuruHeld = false;
     // Ranged hold the stack all through the M'uru phase, so they attack only adds in spell range.
     bool holdsStack = false;
-    float spellRange = 0.0f;
+    float standardSpellRange = 0.0f;
 };
 
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HP_PERCENT = 80.0f;
@@ -162,7 +162,7 @@ Position const& GetAssignedVoidSentinelTankPosition(Unit* voidSentinel);
 bool IsTankingMuruVoidSentinel(PlayerbotAI* botAI);
 Creature* GetNearestMuruSingularity(Player* bot);
 std::vector<Creature*> GetMuruDarkFiends(PlayerbotAI* botAI);
-Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, float radius);
+Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, uint32 spellId);
 bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit);
 bool IsMuruDarkFiendVictim(PlayerbotAI* botAI, Unit* unit);
 float GetMuruVoidZoneClearance(Unit* voidZone);

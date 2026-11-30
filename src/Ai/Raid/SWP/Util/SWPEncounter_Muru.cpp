@@ -38,41 +38,59 @@ Unit* ResolveMuruEncounterTarget(PlayerbotAI* botAI, ObjectGuid const& guid)
         !unit->IsFriendlyTo(botAI->GetBot()) ? unit : nullptr;
 }
 
-float GetBerserkerStunReach(Player* bot)
+// The reach of the spell the bot stuns a Berserker with.
+SpellReach GetBerserkerStunReach(PlayerbotAI* botAI)
 {
+    Player* bot = botAI->GetBot();
+    auto const getReach = [&](char const* name)
+    {
+        AiObjectContext* context = botAI->GetAiObjectContext();
+        return GetSpellReach(bot, context->GetValue<uint32>("spell id", name)->Get());
+    };
+
     switch (bot->getClass())
     {
         case CLASS_DRUID:
-        case CLASS_ROGUE:
-        case CLASS_WARRIOR:
-            return MELEE_ABILITY_REACH;
+            return getReach("bash");
         case CLASS_PALADIN:
-            return HAMMER_OF_JUSTICE_REACH;
+            return getReach("hammer of justice");
+        case CLASS_ROGUE:
+            return getReach("kidney shot");
         case CLASS_WARLOCK:
-            return RANGED_ABILITY_REACH;
+            return getReach("shadowfury");
+        case CLASS_WARRIOR:
+            return GetSpellReach(bot, Id(SwpSpells::SPELL_CONCUSSION_BLOW));
         default:
-            return bot->getRace() == RACE_TAUREN ? SELF_AOE_RACIAL_RADIUS : 0.0f;
+        {
+            return bot->getRace() == RACE_TAUREN ?
+                GetSpellReach(bot, Id(SwpSpells::SPELL_WAR_STOMP)) : SpellReach{};
+        }
     }
 }
 
-float GetFuryMageInterruptReach(Player* bot)
+// The spell the bot, or a Warlock's Felhunter, interrupts a Fury Mage with.
+uint32 GetFuryMageInterruptSpell(Player* bot)
 {
     switch (bot->getClass())
     {
-        case CLASS_ROGUE:
-        case CLASS_WARRIOR:
-            return MELEE_ABILITY_REACH;
-        case CLASS_SHAMAN:
-            return WIND_SHEAR_REACH;
         case CLASS_DEATH_KNIGHT:
-        case CLASS_MAGE:
-        case CLASS_PRIEST:
-        case CLASS_WARLOCK:
-            return RANGED_ABILITY_REACH;
+            return Id(SwpSpells::SPELL_STRANGULATE);
         case CLASS_HUNTER:
-            return SILENCING_SHOT_REACH;
+            return Id(SwpSpells::SPELL_SILENCING_SHOT);
+        case CLASS_MAGE:
+            return Id(SwpSpells::SPELL_COUNTERSPELL);
+        case CLASS_PRIEST:
+            return Id(SwpSpells::SPELL_SILENCE);
+        case CLASS_ROGUE:
+            return Id(SwpSpells::SPELL_KICK);
+        case CLASS_SHAMAN:
+            return Id(SwpSpells::SPELL_WIND_SHEAR);
+        case CLASS_WARLOCK:
+            return Id(SwpSpells::SPELL_SPELL_LOCK_1);
+        case CLASS_WARRIOR:
+            return Id(SwpSpells::SPELL_PUMMEL);
         default:
-            return 0.0f;
+            return 0;
     }
 }
 
@@ -93,7 +111,8 @@ bool IsSpellFuryBuffedFuryMage(Unit* furyMage)
 }
 
 Unit* SelectNearestQualifying(
-    PlayerbotAI* botAI, SwpNpcs npc, float reach, bool (*qualifies)(Unit*))
+    PlayerbotAI* botAI, Unit* caster, SwpNpcs npc, SpellReach const& reach,
+    bool (*qualifies)(Unit*))
 {
     Player* bot = botAI->GetBot();
     Unit* currentTarget = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
@@ -107,16 +126,13 @@ Unit* SelectNearestQualifying(
             continue;
 
         Unit* candidate = ResolveMuruEncounterTarget(botAI, guid);
-        if (!candidate || !qualifies(candidate))
-            continue;
-
-        float const distance = bot->GetExactDist(candidate);
-        if (distance > reach)
+        if (!candidate || !qualifies(candidate) || !IsInSpellReach(caster, candidate, reach))
             continue;
 
         if (candidate == currentTarget)
             return candidate;
 
+        float const distance = caster->GetExactDist(candidate);
         if (distance < bestDistance)
         {
             best = candidate;
@@ -354,32 +370,36 @@ bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSenti
 
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI)
 {
-    float const reach = GetBerserkerStunReach(botAI->GetBot());
-    if (reach <= 0.0f)
+    SpellReach const reach = GetBerserkerStunReach(botAI);
+    if (reach.type == SpellReachType::None)
         return nullptr;
 
     return SelectNearestQualifying(
-        botAI, SwpNpcs::NPC_SHADOWSWORD_BERSERKER, reach, &IsFlurriedBerserker);
+        botAI, botAI->GetBot(), SwpNpcs::NPC_SHADOWSWORD_BERSERKER, reach, &IsFlurriedBerserker);
 }
 
 Unit* FindMuruFuryMageToInterrupt(PlayerbotAI* botAI)
 {
-    float const reach = GetFuryMageInterruptReach(botAI->GetBot());
-    if (reach <= 0.0f)
+    Player* bot = botAI->GetBot();
+    uint32 const spellId = GetFuryMageInterruptSpell(bot);
+    Unit* caster = bot->getClass() == CLASS_WARLOCK ? static_cast<Unit*>(bot->GetPet()) : bot;
+    if (!spellId || !caster)
         return nullptr;
 
     return SelectNearestQualifying(
-        botAI, SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE, reach, &IsCastingFelFireball);
+        botAI, caster, SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE, GetSpellReach(caster, spellId),
+        &IsCastingFelFireball);
 }
 
 Unit* FindMuruFuryMageToSpellsteal(PlayerbotAI* botAI)
 {
-    if (botAI->GetBot()->getClass() != CLASS_MAGE)
+    Player* bot = botAI->GetBot();
+    if (bot->getClass() != CLASS_MAGE)
         return nullptr;
 
     return SelectNearestQualifying(
-        botAI, SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE, RANGED_ABILITY_REACH,
-        &IsSpellFuryBuffedFuryMage);
+        botAI, bot, SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE,
+        GetSpellReach(bot, Id(SwpSpells::SPELL_SPELLSTEAL)), &IsSpellFuryBuffedFuryMage);
 }
 
 Position const& GetAssignedVoidSentinelTankPosition(Unit* voidSentinel)
@@ -458,14 +478,18 @@ std::vector<Creature*> GetMuruDarkFiends(PlayerbotAI* botAI)
     return darkFiends;
 }
 
-Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, float radius)
+Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, uint32 spellId)
 {
     Player* bot = botAI->GetBot();
+    SpellReach const reach = GetSpellReach(bot, spellId);
     Creature* nearest = nullptr;
-    float nearestDistance = radius;
+    float nearestDistance = std::numeric_limits<float>::max();
 
     for (Creature* darkFiend : GetMuruDarkFiends(botAI))
     {
+        if (!IsInSpellReach(bot, darkFiend, reach))
+            continue;
+
         float const distance = bot->GetDistance(darkFiend);
         if (distance > nearestDistance)
             continue;
@@ -622,6 +646,8 @@ float GetSingularityClearance(Player* bot, Unit* entropius)
 Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
+    SpellReach const reach = GetSpellReach(
+        bot, botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "enslave demon")->Get());
 
     Creature* bestSpawn = nullptr;
     float closestDistance = std::numeric_limits<float>::max();
@@ -633,7 +659,7 @@ Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI)
 
         Unit* unit = ResolveMuruEncounterTarget(botAI, guid);
         if (!unit || unit->IsCharmed() || unit->GetCharmer() ||
-            !bot->IsWithinCombatRange(unit, RANGED_ABILITY_REACH))
+            !IsInSpellReach(bot, unit, reach))
         {
             continue;
         }

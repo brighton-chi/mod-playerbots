@@ -1243,15 +1243,18 @@ bool IsFelmystMassDispelReady(Player* bot)
             spellInfo->CalcPowerCost(bot, spellInfo->GetSchoolMask());
 }
 
-Player* GetFelmystCharmedTarget(Player* bot, Unit* felmyst)
+Player* GetFelmystCharmedTarget(PlayerbotAI* botAI, Unit* felmyst)
 {
     if (!felmyst)
         return nullptr;
 
+    Player* bot = botAI->GetBot();
     Group* group = bot->GetGroup();
     if (!group)
         return nullptr;
 
+    bool const isRanged = PlayerbotAI::IsRanged(bot);
+    float const standardSpellRange = isRanged ? GetStandardSpellRange(botAI) : 0.0f;
     Player* lowestHpTarget = nullptr;
     uint32 lowestHp = std::numeric_limits<uint32>::max();
 
@@ -1267,7 +1270,7 @@ Player* GetFelmystCharmedTarget(Player* bot, Unit* felmyst)
         if (PlayerbotAI::IsMelee(bot) && !felmyst->IsFlying() && !bot->IsWithinMeleeRange(member))
             continue;
 
-        if (PlayerbotAI::IsRanged(bot) && bot->GetDistance2d(member) > RANGED_ABILITY_REACH)
+        if (isRanged && !IsWithinStandardSpellRange(bot, member, standardSpellRange))
             continue;
 
         if (member->GetHealth() < lowestHp)

@@ -187,7 +187,7 @@ bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
 bool FelmystMassDispelGasNovaAction::Execute(Event /*event*/)
 {
     Player* gasNovaTarget = GetFelmystGasNovaDispelTarget(bot);
-    if (!gasNovaTarget || bot->GetExactDist(gasNovaTarget) > MASS_DISPEL_REACH)
+    if (!gasNovaTarget || !IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)))
         return false;
 
     return botAI->CanCastSpell(Id(SwpSpells::SPELL_MASS_DISPEL), gasNovaTarget) &&
@@ -197,7 +197,7 @@ bool FelmystMassDispelGasNovaAction::Execute(Event /*event*/)
 bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
 {
     Player* gasNovaTarget = GetFelmystGasNovaDispelTarget(bot);
-    if (!gasNovaTarget || bot->GetExactDist(gasNovaTarget) <= MASS_DISPEL_REACH ||
+    if (!gasNovaTarget || IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)) ||
         !IsFelmystMassDispelReady(bot))
     {
         return false;
@@ -426,7 +426,7 @@ bool FelmystKillCharmedPlayerAction::Execute(Event /*event*/)
     if (!felmyst)
         return false;
 
-    Player* charmedPlayer = GetFelmystCharmedTarget(bot, felmyst);
+    Player* charmedPlayer = GetFelmystCharmedTarget(botAI, felmyst);
     if (!charmedPlayer)
         return false;
 

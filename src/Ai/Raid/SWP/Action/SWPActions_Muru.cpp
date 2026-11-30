@@ -190,7 +190,8 @@ bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
         return false;
 
     bool const isMuru = unit->GetEntry() == Id(SwpNpcs::NPC_MURU);
-    if (!isMuru && facts.holdsStack && !bot->IsWithinCombatRange(unit, facts.spellRange))
+    if (!isMuru && facts.holdsStack &&
+        !IsWithinStandardSpellRange(bot, unit, facts.standardSpellRange))
         return false;
 
     // Melee don't attack any adds within Darkness (M'uru is handled below).
@@ -339,7 +340,7 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
         botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
     facts.isOtherRanged = !facts.isMelee && !facts.isShadowPriest;
     facts.holdsStack = !facts.isMelee && facts.isMuruPhase;
-    facts.spellRange = botAI->GetRange("spell");
+    facts.standardSpellRange = GetStandardSpellRange(botAI);
 
     std::vector<SwpNpcs> const& priority = GetMuruTargetPriority(facts);
 
@@ -384,21 +385,18 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
         std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
             { return darkFiend && darkFiend->GetExactDist2d(muru) < massDispelRadius; });
 
-    // Dispel Magic, Mass Dispel, and Purge all reach 30 yd. A failed cast out of range would still
-    // turn the bot, so only fiends in range are tried, nearest first.
-    std::erase_if(darkFiends, [this](Creature* darkFiend)
-        { return !darkFiend || !darkFiend->IsAlive() ||
-            !bot->IsWithinCombatRange(darkFiend, RANGED_ABILITY_REACH); });
+    std::erase_if(darkFiends, [](Creature* darkFiend)
+        { return !darkFiend || !darkFiend->IsAlive(); });
     std::ranges::sort(darkFiends, {}, [this](Creature* darkFiend)
         { return bot->GetExactDist(darkFiend); });
 
-    uint32 const massDispel = Id(SwpSpells::SPELL_MASS_DISPEL);
+    // A failed cast out of range would still turn the bot, so only fiends in reach are tried,
+    // nearest first.
     auto const castOnFiend = [&](uint32 spellId)
     {
-        // Mass Dispel is cast at a point, so its reach runs to the target's centre.
-        bool const isCastAtPoint = spellId == massDispel;
+        SpellReach const reach = GetSpellReach(bot, spellId);
         return std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
-            { return (!isCastAtPoint || bot->GetExactDist(darkFiend) <= MASS_DISPEL_REACH) &&
+            { return IsInSpellReach(bot, darkFiend, reach) &&
                 botAI->CanCastSpell(spellId, darkFiend) &&
                 botAI->CastSpell(spellId, darkFiend); });
     };
@@ -408,7 +406,8 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
 
     if (IsMuruPhaseActive(muru))
     {
-        if (isFiendNearMuru && bot->GetExactDist(muru) <= MASS_DISPEL_REACH &&
+        uint32 const massDispel = Id(SwpSpells::SPELL_MASS_DISPEL);
+        if (isFiendNearMuru && IsInSpellReach(bot, muru, massDispel) &&
             botAI->CanCastSpell(massDispel, muru) && botAI->CastSpell(massDispel, muru))
         {
             return true;
@@ -526,23 +525,28 @@ bool MuruCastStunOnBerserkerAction::Execute(Event /*event*/)
     if (!berserker)
         return false;
 
-    auto const castStun = [&](auto const& spell)
+    auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
+    auto const castStun = [&](uint32 spellId)
     {
-        return botAI->CanCastSpell(spell, berserker) && botAI->CastSpell(spell, berserker);
+        return IsInSpellReach(bot, berserker, spellId) && botAI->CanCastSpell(spellId, berserker) &&
+            botAI->CastSpell(spellId, berserker);
     };
 
     switch (bot->getClass())
     {
         case CLASS_DRUID:
-            return castStun("bash") || castStun("maim");
+            return castStun(getSpellId("bash")) || castStun(getSpellId("maim"));
         case CLASS_PALADIN:
-            return castStun("hammer of justice");
+            return castStun(getSpellId("hammer of justice"));
         case CLASS_ROGUE:
-            return castStun("kidney shot");
+            return castStun(getSpellId("kidney shot"));
         case CLASS_WARLOCK:
-            return castStun("shadowfury");
+            return castStun(getSpellId("shadowfury"));
         case CLASS_WARRIOR:
-            return castStun(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) || castStun("shockwave");
+        {
+            return castStun(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
+                castStun(getSpellId("shockwave"));
+        }
         default:
             return bot->getRace() == RACE_TAUREN && castStun(Id(SwpSpells::SPELL_WAR_STOMP));
     }
@@ -554,17 +558,17 @@ bool MuruInterruptFelFireballAction::Execute(Event /*event*/)
     if (!furyMage)
         return false;
 
-    auto const castInterrupt = [&](auto const& spell)
+    auto const castInterrupt = [&](uint32 spellId)
     {
-        return botAI->CanCastSpell(spell, furyMage) && botAI->CastSpell(spell, furyMage);
+        return IsInSpellReach(bot, furyMage, spellId) && botAI->CanCastSpell(spellId, furyMage) &&
+            botAI->CastSpell(spellId, furyMage);
     };
 
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
         {
-            return (bot->IsWithinMeleeRange(furyMage) &&
-                    castInterrupt(Id(SwpSpells::SPELL_MIND_FREEZE))) ||
+            return castInterrupt(Id(SwpSpells::SPELL_MIND_FREEZE)) ||
                 castInterrupt(Id(SwpSpells::SPELL_STRANGULATE));
         }
         case CLASS_HUNTER:
@@ -594,8 +598,9 @@ bool MuruInterruptFelFireballAction::Execute(Event /*event*/)
 // 10 rage from Stance Mastery, Pummel's cost, allowing Pummel to be cast on the next tick.
 bool MuruInterruptFelFireballAction::CastWarriorInterrupt(Unit* furyMage)
 {
-    if (botAI->CanCastSpell(Id(SwpSpells::SPELL_SHIELD_BASH), furyMage) &&
-        botAI->CastSpell(Id(SwpSpells::SPELL_SHIELD_BASH), furyMage))
+    uint32 const shieldBash = Id(SwpSpells::SPELL_SHIELD_BASH);
+    if (IsInSpellReach(bot, furyMage, shieldBash) && botAI->CanCastSpell(shieldBash, furyMage) &&
+        botAI->CastSpell(shieldBash, furyMage))
     {
         return true;
     }
@@ -604,6 +609,9 @@ bool MuruInterruptFelFireballAction::CastWarriorInterrupt(Unit* furyMage)
         return false;
 
     uint32 const pummel = Id(SwpSpells::SPELL_PUMMEL);
+    if (!IsInSpellReach(bot, furyMage, pummel))
+        return false;
+
     if (bot->GetShapeshiftForm() == FORM_BERSERKERSTANCE)
         return botAI->CanCastSpell(pummel, furyMage) && botAI->CastSpell(pummel, furyMage);
 

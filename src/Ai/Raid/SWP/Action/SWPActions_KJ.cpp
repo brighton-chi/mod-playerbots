@@ -104,11 +104,11 @@ bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
 {
-    float const distance = bot->GetExactDist(hand);
-    auto const castSpell = [&](auto const& spell, float reach)
+    auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
+    auto const castSpell = [&](uint32 spellId)
     {
-        return distance < reach && botAI->CanCastSpell(spell, hand) &&
-            botAI->CastSpell(spell, hand);
+        return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
+            botAI->CastSpell(spellId, hand);
     };
 
     switch (bot->getClass())
@@ -116,52 +116,48 @@ bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
         case CLASS_DRUID:
         {
             return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
-                    castSpell("bash", MELEE_ABILITY_REACH)) ||
+                    castSpell(getSpellId("bash"))) ||
                 (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
-                 bot->GetComboPoints() >= 4 && castSpell("maim", MELEE_ABILITY_REACH));
+                 bot->GetComboPoints() >= 4 && castSpell(getSpellId("maim")));
         }
         case CLASS_MAGE:
-            return castSpell(Id(SwpSpells::SPELL_DEEP_FREEZE), RANGED_ABILITY_REACH);
+            return castSpell(Id(SwpSpells::SPELL_DEEP_FREEZE));
         case CLASS_PALADIN:
-            return castSpell("hammer of justice", HAMMER_OF_JUSTICE_REACH);
+            return castSpell(getSpellId("hammer of justice"));
         case CLASS_ROGUE:
-            return bot->GetComboPoints() >= 4 && castSpell("kidney shot", MELEE_ABILITY_REACH);
+            return bot->GetComboPoints() >= 4 && castSpell(getSpellId("kidney shot"));
         case CLASS_WARLOCK:
-            return castSpell("shadowfury", RANGED_ABILITY_REACH);
+            return castSpell(getSpellId("shadowfury"));
         case CLASS_WARRIOR:
         {
-            return castSpell(Id(SwpSpells::SPELL_CONCUSSION_BLOW), MELEE_ABILITY_REACH) ||
-                castSpell("shockwave", SHOCKWAVE_RADIUS);
+            return castSpell(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
+                castSpell(getSpellId("shockwave"));
         }
         default:
-        {
-            return bot->getRace() == RACE_TAUREN &&
-                castSpell(Id(SwpSpells::SPELL_WAR_STOMP), SELF_AOE_RACIAL_RADIUS);
-        }
+            return bot->getRace() == RACE_TAUREN && castSpell(Id(SwpSpells::SPELL_WAR_STOMP));
     }
 }
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastSilenceOnHand(Unit* hand)
 {
-    float const distance = bot->GetExactDist(hand);
-    auto const castSpell = [&](auto const& spell, float reach)
+    auto const castSpell = [&](uint32 spellId)
     {
-        return distance < reach && botAI->CanCastSpell(spell, hand) &&
-            botAI->CastSpell(spell, hand);
+        return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
+            botAI->CastSpell(spellId, hand);
     };
 
     switch (bot->getClass())
     {
         case CLASS_HUNTER:
-            return castSpell(Id(SwpSpells::SPELL_SILENCING_SHOT), SILENCING_SHOT_REACH);
+            return castSpell(Id(SwpSpells::SPELL_SILENCING_SHOT));
         case CLASS_PRIEST:
-            return castSpell(Id(SwpSpells::SPELL_SILENCE), RANGED_ABILITY_REACH);
+            return castSpell(Id(SwpSpells::SPELL_SILENCE));
         case CLASS_DEATH_KNIGHT:
-            return castSpell(Id(SwpSpells::SPELL_STRANGULATE), RANGED_ABILITY_REACH);
+            return castSpell(Id(SwpSpells::SPELL_STRANGULATE));
         default:
         {
             return bot->getRace() == RACE_BLOODELF &&
-                castSpell("arcane torrent", SELF_AOE_RACIAL_RADIUS);
+                castSpell(AI_VALUE2(uint32, "spell id", "arcane torrent"));
         }
     }
 }
@@ -223,11 +219,11 @@ bool KiljaedenPositionAndMoveTanksAction::PickUpSinisterReflections(Creature* re
     if (AI_VALUE(Unit*, "current target") != reflection)
         return Attack(reflection);
 
-    float const distance = bot->GetExactDist(reflection);
-    auto const castSpell = [&](char const* spell, float reach)
+    auto const castSpell = [&](char const* name)
     {
-        return distance < reach && botAI->CanCastSpell(spell, reflection) &&
-            botAI->CastSpell(spell, reflection);
+        uint32 const spellId = AI_VALUE2(uint32, "spell id", name);
+        return IsInSpellReach(bot, reflection, spellId) &&
+            botAI->CanCastSpell(spellId, reflection) && botAI->CastSpell(spellId, reflection);
     };
 
     // A charge goes straight to the Reflection, into KJ's Knockback if he is in the way.
@@ -236,25 +232,13 @@ bool KiljaedenPositionAndMoveTanksAction::PickUpSinisterReflections(Creature* re
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-        {
-            return castSpell("death and decay", RANGED_ABILITY_REACH) ||
-                castSpell("icy touch", ICY_TOUCH_REACH);
-        }
+            return castSpell("death and decay") || castSpell("icy touch");
         case CLASS_DRUID:
-        {
-            return (canCharge && castSpell("feral charge - bear", CHARGE_REACH)) ||
-                castSpell("challenging roar", TAUNT_SHOUT_RADIUS);
-        }
+            return (canCharge && castSpell("feral charge - bear")) || castSpell("challenging roar");
         case CLASS_PALADIN:
-        {
-            return castSpell("avenger's shield", RANGED_ABILITY_REACH) ||
-                castSpell("consecration", CONSECRATION_RADIUS);
-        }
+            return castSpell("avenger's shield") || castSpell("consecration");
         case CLASS_WARRIOR:
-        {
-            return (canCharge && castSpell("charge", CHARGE_REACH)) ||
-                castSpell("challenging shout", TAUNT_SHOUT_RADIUS);
-        }
+            return (canCharge && castSpell("charge")) || castSpell("challenging shout");
         default:
             return false;
     }

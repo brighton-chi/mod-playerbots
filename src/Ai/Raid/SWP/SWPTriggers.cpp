@@ -458,7 +458,7 @@ bool FelmystPlayerIsCharmedByFogTrigger::IsActiveInEncounter()
         return false;
 
     Unit* felmyst = GetEncounterBoss();
-    return felmyst && GetFelmystCharmedTarget(bot, felmyst);
+    return felmyst && GetFelmystCharmedTarget(botAI, felmyst);
 }
 
 bool FelmystShouldHoldDpsWhileLandingTrigger::IsActiveInEncounter()
@@ -689,10 +689,11 @@ bool MuruEntranceShouldBeGuardedTrigger::IsActiveInEncounter()
 
 bool MuruDarkFiendsSpawnedTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_PRIEST && bot->getClass() != CLASS_SHAMAN)
-        return false;
+    if (bot->getClass() == CLASS_PRIEST)
+        return GetNearestMuruDarkFiend(botAI, Id(SwpSpells::SPELL_DISPEL_MAGIC_RANK_1));
 
-    return GetNearestMuruDarkFiend(botAI, RANGED_ABILITY_REACH);
+    return bot->getClass() == CLASS_SHAMAN &&
+        GetNearestMuruDarkFiend(botAI, Id(SwpSpells::SPELL_PURGE_RANK_1));
 }
 
 bool MuruDarknessIsActiveTrigger::IsActiveInEncounter()

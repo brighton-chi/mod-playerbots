@@ -356,7 +356,7 @@ public:
             Player* player = it->GetSource();
             PlayerbotAI* botAI = GetCastingSunwellBotAI(player);
             if (!botAI || player->getClass() != CLASS_MAGE ||
-                player->GetExactDist(caster) > RANGED_ABILITY_REACH)
+                !IsInSpellReach(player, caster, spellsteal))
             {
                 continue;
             }
