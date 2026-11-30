@@ -160,7 +160,7 @@ Unit* FindMuruFuryMageToInterrupt(PlayerbotAI* botAI);
 Unit* FindMuruFuryMageToSpellsteal(PlayerbotAI* botAI);
 Position const& GetAssignedVoidSentinelTankPosition(Unit* voidSentinel);
 bool IsTankingMuruVoidSentinel(PlayerbotAI* botAI);
-Creature* GetMuruSingularity(Player* bot);
+Creature* GetNearestMuruSingularity(Player* bot);
 std::vector<Creature*> GetMuruDarkFiends(PlayerbotAI* botAI);
 Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, float radius);
 bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit);

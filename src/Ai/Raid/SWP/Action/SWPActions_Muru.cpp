@@ -594,12 +594,6 @@ bool MuruInterruptFelFireballAction::Execute(Event /*event*/)
 // 10 rage from Stance Mastery, Pummel's cost, allowing Pummel to be cast on the next tick.
 bool MuruInterruptFelFireballAction::CastWarriorInterrupt(Unit* furyMage)
 {
-    if (bot->GetShapeshiftForm() == FORM_BERSERKERSTANCE)
-    {
-        return botAI->CanCastSpell(Id(SwpSpells::SPELL_PUMMEL), furyMage) &&
-            botAI->CastSpell(Id(SwpSpells::SPELL_PUMMEL), furyMage);
-    }
-
     if (botAI->CanCastSpell(Id(SwpSpells::SPELL_SHIELD_BASH), furyMage) &&
         botAI->CastSpell(Id(SwpSpells::SPELL_SHIELD_BASH), furyMage))
     {
@@ -609,8 +603,11 @@ bool MuruInterruptFelFireballAction::CastWarriorInterrupt(Unit* furyMage)
     if (PlayerbotAI::IsTank(bot))
         return false;
 
-    constexpr uint32 pummelRageCost = 100; // 10 rage
     uint32 const pummel = Id(SwpSpells::SPELL_PUMMEL);
+    if (bot->GetShapeshiftForm() == FORM_BERSERKERSTANCE)
+        return botAI->CanCastSpell(pummel, furyMage) && botAI->CastSpell(pummel, furyMage);
+
+    constexpr uint32 pummelRageCost = 100; // 10 rage
     if (!bot->HasSpell(pummel) || bot->HasSpellCooldown(pummel) ||
         bot->GetPower(POWER_RAGE) < pummelRageCost)
     {
@@ -655,8 +652,8 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
         return commandedAttack;
     }
 
-    // Volley damage can make a fiend's first chase the Void Spawn, which may stand close enough to
-    // set it off at once.
+    // Volley damage can make a fiend's target the Void Spawn, which may stand close enough to set
+    // it off at once.
     bool const isDarkFiendInVolley = std::ranges::any_of(
         GetMuruDarkFiends(botAI), [voidSpawn](Creature* darkFiend)
         { return voidSpawn->GetExactDist(darkFiend) <=
@@ -673,7 +670,7 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
     return true;
 }
 
-Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetControlledVoidSpawn() const
+Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetControlledVoidSpawn()
 {
     Unit* voidSpawn = bot->GetCharm();
     if (!voidSpawn || !voidSpawn->IsAlive() ||
@@ -685,8 +682,7 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetControlledVoidSpawn() const
     return voidSpawn;
 }
 
-Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
-    Unit* voidSpawn) const
+Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn)
 {
     MuruEncounterTargets targets;
     GatherMuruEncounterTargets(botAI, targets);
@@ -708,7 +704,7 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
         validMuru = nullptr;
     }
 
-    std::array<Unit*, 5> priorities = {
+    std::array priorities = {
         furyMage, berserker, voidSentinel, validMuru, targets.entropius };
 
     for (Unit* target : priorities)
@@ -752,15 +748,16 @@ bool MuruEscapeTheSingularityAction::Execute(Event /*event*/)
     if (!entropius)
         return false;
 
-    Creature* singularity = GetMuruSingularity(bot);
-    if (!singularity || !singularity->IsAlive())
+    Creature* singularity = GetNearestMuruSingularity(bot);
+    if (!singularity)
         return false;
 
     float const clearance = GetSingularityClearance(bot, entropius);
     if (bot->GetExactDist(singularity) >= clearance)
         return false;
 
-    return FleePosition(singularity->GetPosition(), clearance);
+    constexpr uint32 minInterval = 0;
+    return FleePosition(singularity->GetPosition(), clearance, minInterval);
 }
 
 // Pets are held while M'uru is held for their owner, so that they leave him alone. A held pet

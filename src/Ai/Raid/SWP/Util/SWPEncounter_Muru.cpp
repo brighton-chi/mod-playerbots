@@ -180,16 +180,15 @@ bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
             ResolveMuruEncounterTarget(botAI, guid); });
 }
 
-// The second assist tank guards the entrance, so it never attacks M'uru.
+// The second assist tank guards the entrance when adds are not up, so it never attacks M'uru.
 bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru)
 {
     return IsMuruSentinelHoldActive(botAI, muru) || (IsMuruPhaseActive(muru) &&
         PlayerbotAI::IsAssistTankOfIndex(botAI->GetBot(), 1, true));
 }
 
-// The owner's current target, but never a Dark Fiend, and never M'uru while he is held for the
-// owner. Damage can't kill a Dark Fiend, so a pet is never sent onto one, even when its owner
-// targets it.
+// The owner's current target, but never a Dark Fiend (which would be targeted by a bot only with a
+// dispel), and never M'uru while damage on it is held.
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
 {
     if (!pet)
@@ -218,7 +217,7 @@ bool IsSpellFuryReservedForMages(Unit* furyMage)
     return elapsedMs < static_cast<int32>(SPELL_FURY_MAGE_PRIORITY_MS);
 }
 
-// Before any bot has seen Entropius, the hold counts as active.
+// As is standard, before any bot has seen the hold target (Entropius), the hold counts as active.
 bool IsEntropiusDpsHoldActive(Player* bot)
 {
     MuruEncounterState const* state = FindMuruState(bot->GetInstanceId());
@@ -228,7 +227,7 @@ bool IsEntropiusDpsHoldActive(Player* bot)
     return getMSTimeDiff(*state->entropiusFirstSeenMs, getMSTime()) < ENTROPIUS_DPS_HOLD_MS;
 }
 
-// M'uru, Entropius, their adds, the void zones (Darkness), the Dark Fiends, and the Singularity.
+// M'uru, Entropius, their adds, the void zones (Darkness), the Dark Fiends, and the Singularities.
 GuidVector FindMuruUnitGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
@@ -419,8 +418,7 @@ bool IsTankingMuruVoidSentinel(PlayerbotAI* botAI)
     return false;
 }
 
-// The nearest to the bot within SINGULARITY_SEARCH_RADIUS.
-Creature* GetMuruSingularity(Player* bot)
+Creature* GetNearestMuruSingularity(Player* bot)
 {
     Creature* nearest = nullptr;
     float nearestDistance = SINGULARITY_SEARCH_RADIUS;

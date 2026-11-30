@@ -773,9 +773,8 @@ bool MuruTheSingularityIsNearTrigger::IsActiveInEncounter()
     if (!entropius)
         return false;
 
-    Creature* singularity = GetMuruSingularity(bot);
-    return singularity && singularity->IsAlive() &&
-        bot->GetExactDist(singularity) < GetSingularityClearance(bot, entropius);
+    Creature* singularity = GetNearestMuruSingularity(bot);
+    return singularity && bot->GetExactDist(singularity) < GetSingularityClearance(bot, entropius);
 }
 
 // An enslaved Void Spawn is commanded by its own action, so its warlock's stance is left alone.

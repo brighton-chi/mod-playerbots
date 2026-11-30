@@ -658,8 +658,8 @@ public:
     bool Execute(Event event) override;
 
 private:
-    Unit* GetControlledVoidSpawn() const;
-    Unit* GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn) const;
+    Unit* GetControlledVoidSpawn();
+    Unit* GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn);
 };
 
 class MuruMoveClearOfVoidZonesAndFiendsAction : public MovementAction
