@@ -813,10 +813,29 @@ bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
 
 bool KiljaedenHandsOfTheDeceiverAreActiveTrigger::IsActiveInEncounter()
 {
-    if (bot->GetExactDist2d(SUNWELL_CENTER_POSITION) > KILJAEDEN_ADD_SEARCH_RADIUS)
+    return !GetKiljaedenHands(botAI).empty();
+}
+
+bool KiljaedenHandsShouldBeTankedSeparatelyTrigger::IsActiveInEncounter()
+{
+    return PlayerbotAI::IsTank(bot) && GetKiljaedenTankedHand(botAI);
+}
+
+bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()
+{
+    if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    return FindThreatTarget(bot, "hand of the deceiver");
+    Unit* hand = nullptr;
+    if (!TryGetKiljaedenControlledHand(botAI, hand) || !hand)
+        return false;
+
+    std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);
+    if (!which)
+        return false;
+
+    Player* tank = GetKiljaedenHandTank(botAI, *which);
+    return tank && hand->GetVictim() != tank;
 }
 
 // The tracker starts the hold's clock once Kil'jaeden is attackable (he engages the raid then).

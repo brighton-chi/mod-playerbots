@@ -152,6 +152,92 @@ bool SayKiljaedenDragonOrbUser(PlayerbotAI* botAI, ClassRoleChoice const& choice
     return botAI->SayToRaid(text);
 }
 
+GuidVector const& GetKiljaedenAdds(Player* bot)
+{
+    return GetInstanceCreatureList(
+        SwpState(bot->GetInstanceId()).kiljaedenAdds, KILJAEDEN_ADD_CACHE_INTERVAL_MS, bot,
+        FindKiljaedenAddGuids);
+}
+
+Unit* FindKiljaedenHand(std::vector<Unit*> const& hands, KiljaedenHand which)
+{
+    for (Unit* hand : hands)
+    {
+        if (GetKiljaedenHandIdentity(hand) == which)
+            return hand;
+    }
+
+    return nullptr;
+}
+
+// A stun or silence with the range to reach a Hand other than the one the melee are on.
+bool CanControlKiljaedenSideHand(Player* member)
+{
+    switch (member->getClass())
+    {
+        case CLASS_DEATH_KNIGHT:
+            return member->HasSpell(Id(SwpSpells::SPELL_STRANGULATE));
+        case CLASS_HUNTER:
+            return member->HasSpell(Id(SwpSpells::SPELL_SILENCING_SHOT));
+        case CLASS_MAGE:
+            return member->HasSpell(Id(SwpSpells::SPELL_DEEP_FREEZE));
+        case CLASS_PALADIN:
+            return PlayerbotAI::IsHeal(member);
+        case CLASS_PRIEST:
+            return member->HasSpell(Id(SwpSpells::SPELL_SILENCE));
+        case CLASS_WARLOCK:
+            // Lower ranks stay known, so rank 1 means the warlock has the talent; the cast itself
+            // uses the highest rank known.
+            return member->HasSpell(Id(SwpSpells::SPELL_SHADOWFURY_RANK_1));
+        default:
+            return false;
+    }
+}
+
+void BuildKiljaedenHandsPlan(PlayerbotAI* botAI, KiljaedenHandsPlan& plan)
+{
+    plan.isBuilt = true;
+
+    Player* bot = botAI->GetBot();
+    Group* group = bot->GetGroup();
+    if (!group)
+        return;
+
+    Player* mainTank = GetGroupMainTank(bot);
+    Player* westTank = GetGroupAssistTank(bot, 0);
+    Player* eastTank = GetGroupAssistTank(bot, 1);
+    if (mainTank && westTank && eastTank)
+    {
+        plan.tanks = { mainTank->GetGUID(), westTank->GetGUID(), eastTank->GetGUID() };
+        for (uint8 index = 0; index < KILJAEDEN_HAND_COUNT; ++index)
+            plan.handControllers[plan.tanks[index]] = static_cast<KiljaedenHand>(index);
+    }
+
+    std::array<uint8, MAX_CLASSES> sideHandControllerCounts = {};
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member))
+            continue;
+
+        // Tanks without a Hand of their own control any Hand in reach.
+        if (PlayerbotAI::IsTank(member))
+            continue;
+
+        ObjectGuid const guid = member->GetGUID();
+        if (CanControlKiljaedenSideHand(member))
+        {
+            // Class by class in group order: the 1st on the east Hand (the last to die), the 2nd
+            // on the west Hand, and so on.
+            uint8& count = sideHandControllerCounts[member->getClass()];
+            plan.handControllers[guid] =
+                count++ % 2 == 0 ? KiljaedenHand::East : KiljaedenHand::West;
+        }
+        else if (PlayerbotAI::IsMelee(member))
+            plan.skullControllers.insert(guid);
+    }
+}
+
 } // end anonymous namespace
 
 // Hands of the Deceiver and Sinister Reflections.
@@ -163,18 +249,6 @@ GuidVector FindKiljaedenAddGuids(Player* bot)
     std::sort(guids.begin(), guids.end());
     return guids;
 }
-
-namespace
-{
-
-GuidVector const& GetKiljaedenAdds(Player* bot)
-{
-    return GetInstanceCreatureList(
-        SwpState(bot->GetInstanceId()).kiljaedenAdds, KILJAEDEN_ADD_CACHE_INTERVAL_MS, bot,
-        FindKiljaedenAddGuids);
-}
-
-} // end anonymous namespace
 
 std::vector<Unit*> GetKiljaedenHands(PlayerbotAI* botAI)
 {
@@ -254,6 +328,115 @@ void ClaimKiljaedenHandControl(Unit* hand)
 {
     KiljaedenState(hand->GetInstanceId()).handControlClaims[hand->GetGUID()] =
         getMSTime() + HAND_CONTROL_CLAIM_MS;
+}
+
+std::optional<KiljaedenHand> GetKiljaedenHandIdentity(Unit* hand)
+{
+    Creature* creature = hand ? hand->ToCreature() : nullptr;
+    if (!creature || creature->GetEntry() != Id(SwpNpcs::NPC_HAND_OF_THE_DECEIVER))
+        return std::nullopt;
+
+    Position const& home = creature->GetHomePosition();
+    for (uint8 index = 0; index < KILJAEDEN_HAND_COUNT; ++index)
+    {
+        if (home.GetExactDist2d(KILJAEDEN_HAND_SPAWN_POSITIONS[index]) <= HAND_SPAWN_TOLERANCE)
+            return static_cast<KiljaedenHand>(index);
+    }
+
+    return std::nullopt;
+}
+
+Unit* GetKiljaedenHand(PlayerbotAI* botAI, KiljaedenHand which)
+{
+    return FindKiljaedenHand(GetKiljaedenHands(botAI), which);
+}
+
+// The first living Hand in kill order.
+Unit* GetKiljaedenSkullHand(PlayerbotAI* botAI)
+{
+    Unit* skullHand = nullptr;
+    uint8 skullIndex = KILJAEDEN_HAND_COUNT;
+    for (Unit* hand : GetKiljaedenHands(botAI))
+    {
+        std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);
+        uint8 const index = which ? static_cast<uint8>(*which) : KILJAEDEN_HAND_COUNT;
+        if (!skullHand || index < skullIndex)
+        {
+            skullHand = hand;
+            skullIndex = index;
+        }
+    }
+
+    return skullHand;
+}
+
+KiljaedenHandsPlan const& GetKiljaedenHandsPlan(PlayerbotAI* botAI)
+{
+    KiljaedenHandsPlan& plan = KiljaedenState(botAI->GetBot()->GetInstanceId()).handsPlan;
+    if (!plan.isBuilt && !GetKiljaedenHands(botAI).empty())
+        BuildKiljaedenHandsPlan(botAI, plan);
+
+    return plan;
+}
+
+bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI)
+{
+    return !GetKiljaedenHandsPlan(botAI).tanks[0].IsEmpty();
+}
+
+Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which)
+{
+    ObjectGuid const guid = GetKiljaedenHandsPlan(botAI).tanks[static_cast<uint8>(which)];
+    if (guid.IsEmpty())
+        return nullptr;
+
+    Player* tank = ObjectAccessor::GetPlayer(*botAI->GetBot(), guid);
+    return tank && tank->IsAlive() ? tank : nullptr;
+}
+
+// The bot's own living Hand, for a tank with one.
+Unit* GetKiljaedenTankedHand(PlayerbotAI* botAI)
+{
+    std::array<ObjectGuid, KILJAEDEN_HAND_COUNT> const& tanks =
+        GetKiljaedenHandsPlan(botAI).tanks;
+    ObjectGuid const guid = botAI->GetBot()->GetGUID();
+    for (uint8 index = 0; index < KILJAEDEN_HAND_COUNT; ++index)
+    {
+        if (tanks[index] == guid)
+            return GetKiljaedenHand(botAI, static_cast<KiljaedenHand>(index));
+    }
+
+    return nullptr;
+}
+
+// False for a bot with no assignment, which controls any Hand in reach. Otherwise hand is its own
+// Hand, or once that is dead, the next living Hand in kill order.
+bool TryGetKiljaedenControlledHand(PlayerbotAI* botAI, Unit*& hand)
+{
+    hand = nullptr;
+    KiljaedenHandsPlan const& plan = GetKiljaedenHandsPlan(botAI);
+    ObjectGuid const guid = botAI->GetBot()->GetGUID();
+    if (plan.skullControllers.contains(guid))
+    {
+        hand = GetKiljaedenSkullHand(botAI);
+        return true;
+    }
+
+    auto const controllerItr = plan.handControllers.find(guid);
+    if (controllerItr == plan.handControllers.end())
+        return false;
+
+    std::vector<Unit*> const hands = GetKiljaedenHands(botAI);
+    for (uint8 index = static_cast<uint8>(controllerItr->second); index < KILJAEDEN_HAND_COUNT;
+         ++index)
+    {
+        hand = FindKiljaedenHand(hands, static_cast<KiljaedenHand>(index));
+        if (hand)
+            return true;
+    }
+
+    hand = GetKiljaedenSkullHand(botAI);
+    return true;
 }
 
 void AddKiljaedenArmageddon(

@@ -10,7 +10,6 @@
 #include "RtiTargetValue.h"
 #include "SWPEncounter_KJ.h"
 #include "SWPShared.h"
-#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -31,21 +30,11 @@ bool KiljaedenMarkHandOfTheDeceiverAction::Execute(Event /*event*/)
     if (!group)
         return false;
 
-    std::vector<Unit*> const hands = GetKiljaedenHands(botAI);
-    if (hands.empty())
+    Unit* hand = GetKiljaedenSkullHand(botAI);
+    if (!hand || group->GetTargetIcon(RtiTargetValue::skullIndex) == hand->GetGUID())
         return false;
 
-    ObjectGuid const markedGuid = group->GetTargetIcon(RtiTargetValue::skullIndex);
-    if (std::any_of(hands.begin(), hands.end(),
-            [&markedGuid](Unit* hand) { return hand->GetGUID() == markedGuid; }))
-    {
-        return false;
-    }
-
-    Unit* target = *std::min_element(hands.begin(), hands.end(),
-        [](Unit* left, Unit* right) { return left->GetHealth() < right->GetHealth(); });
-
-    return MarkTargetWithSkull(bot, target);
+    return MarkTargetWithSkull(bot, hand);
 }
 
 // Hammer of Justice!
@@ -54,12 +43,11 @@ bool KiljaedenMoveHolyPaladinIntoStunRangeAction::Execute(Event /*event*/)
     if (bot->getClass() != CLASS_PALADIN || !PlayerbotAI::IsHeal(bot))
         return false;
 
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
+    Unit* hand = nullptr;
+    if (!TryGetKiljaedenControlledHand(botAI, hand))
+        hand = GetKiljaedenSkullHand(botAI);
 
-    Unit* hand = botAI->GetUnit(group->GetTargetIcon(RtiTargetValue::skullIndex));
-    if (!hand || !hand->IsAlive() || hand->GetEntry() != Id(SwpNpcs::NPC_HAND_OF_THE_DECEIVER))
+    if (!hand)
         return false;
 
     float moveX;
@@ -77,9 +65,40 @@ bool KiljaedenMoveHolyPaladinIntoStunRangeAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+bool KiljaedenTankAssignedHandAction::Execute(Event /*event*/)
+{
+    Unit* hand = GetKiljaedenTankedHand(botAI);
+    if (!hand || AI_VALUE(Unit*, "current target") == hand)
+        return false;
+
+    return Attack(hand);
+}
+
+bool KiljaedenMisdirectHandToTankAction::Execute(Event /*event*/)
+{
+    Unit* hand = nullptr;
+    if (!TryGetKiljaedenControlledHand(botAI, hand) || !hand)
+        return false;
+
+    std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);
+    if (!which)
+        return false;
+
+    Player* tank = GetKiljaedenHandTank(botAI, *which);
+    if (!tank || hand->GetVictim() == tank)
+        return false;
+
+    return MisdirectTargetToTank(botAI, hand, tank);
+}
+
 bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
 {
-    std::vector<Unit*> const hands = GetKiljaedenHands(botAI);
+    std::vector<Unit*> hands;
+    Unit* controlledHand = nullptr;
+    if (!TryGetKiljaedenControlledHand(botAI, controlledHand))
+        hands = GetKiljaedenHands(botAI);
+    else if (controlledHand)
+        hands.push_back(controlledHand);
 
     for (Unit* target : hands)
     {
@@ -92,7 +111,7 @@ bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
             continue;
         }
 
-        if ((CastStunOnHand(target)) || CastSilenceOnHand(target))
+        if ((!IsStunDiminished(target) && CastStunOnHand(target)) || CastSilenceOnHand(target))
         {
             ClaimKiljaedenHandControl(target);
             return true;
@@ -100,6 +119,13 @@ bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
     }
 
     return false;
+}
+
+// Stuns share one diminishing returns group on a Hand: the third lasts a quarter as long and the
+// fourth not at all, until 15 s pass without one. Silences don't diminish on creatures.
+bool KiljaedenControlHandsOfTheDeceiverAction::IsStunDiminished(Unit* hand)
+{
+    return hand->GetDiminishing(DIMINISHING_CONTROLLED_STUN) >= DIMINISHING_LEVEL_3;
 }
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)

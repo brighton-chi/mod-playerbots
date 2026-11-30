@@ -7,6 +7,7 @@
 #include "SWPMultipliers.h"
 #include "ChooseTargetActions.h"
 #include "DruidActions.h"
+#include "DruidBearActions.h"
 #include "EncounterHelpers.h"
 #include "FollowActions.h"
 #include "FoodActions.h"
@@ -29,6 +30,7 @@
 #include "ThreatHelpers.h"
 #include "ThreatManager.h"
 #include "Timer.h"
+#include "WarriorActions.h"
 #include "WipeAction.h"
 
 using namespace SwpHelpers;
@@ -810,7 +812,36 @@ float KiljaedenSingleTargetHandsMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    return FindThreatTarget(bot, "hand of the deceiver") ? 0.0f : 1.0f;
+    return GetKiljaedenHands(botAI).empty() ? 1.0f : 0.0f;
+}
+
+// With a tank for each Hand, only a Hand's own tank taunts it, and no hunter misdirects a Hand
+// onto the main tank.
+float KiljaedenHandsControlThreatMultiplier::GetValueInEncounter(Action* action)
+{
+    bool const isMainTankMisdirect = bot->getClass() == CLASS_HUNTER &&
+        dynamic_cast<CastMisdirectionOnMainTankAction*>(action);
+    if (!isMainTankMisdirect && !IsTauntAction(bot, action))
+        return 1.0f;
+
+    if (GetKiljaedenHands(botAI).empty() || !AreKiljaedenHandTanksAssigned(botAI))
+        return 1.0f;
+
+    if (isMainTankMisdirect)
+        return 0.0f;
+
+    if (dynamic_cast<CastChallengingShoutAction*>(action) ||
+        dynamic_cast<CastChallengingRoarAction*>(action) ||
+        dynamic_cast<CastRighteousDefenseAction*>(action))
+    {
+        return 0.0f;
+    }
+
+    std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(action->GetTarget());
+    if (!which)
+        return 1.0f;
+
+    return GetKiljaedenHandTank(botAI, *which) == bot ? 1.0f : 0.0f;
 }
 
 float KiljaedenDisableMainTankAssistMultiplier::GetValueInEncounter(Action* action)

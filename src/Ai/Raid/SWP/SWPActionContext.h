@@ -239,6 +239,12 @@ public:
         creators["kil'jaeden move holy paladin into stun range"] =
             &RaidSwpActionContext::kiljaeden_move_holy_paladin_into_stun_range;
 
+        creators["kil'jaeden tank assigned hand"] =
+            &RaidSwpActionContext::kiljaeden_tank_assigned_hand;
+
+        creators["kil'jaeden misdirect hand to tank"] =
+            &RaidSwpActionContext::kiljaeden_misdirect_hand_to_tank;
+
         creators["kil'jaeden start dps hold timer"] =
             &RaidSwpActionContext::kiljaeden_start_dps_hold_timer;
 
@@ -598,6 +604,14 @@ private:
     static Action* kiljaeden_move_holy_paladin_into_stun_range(PlayerbotAI* botAI)
     {
         return new KiljaedenMoveHolyPaladinIntoStunRangeAction(botAI);
+    }
+    static Action* kiljaeden_tank_assigned_hand(PlayerbotAI* botAI)
+    {
+        return new KiljaedenTankAssignedHandAction(botAI);
+    }
+    static Action* kiljaeden_misdirect_hand_to_tank(PlayerbotAI* botAI)
+    {
+        return new KiljaedenMisdirectHandToTankAction(botAI);
     }
     static Action* kiljaeden_start_dps_hold_timer(PlayerbotAI* botAI)
     {

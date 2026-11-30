@@ -718,6 +718,7 @@ public:
 private:
     bool CastStunOnHand(Unit* hand);
     bool CastSilenceOnHand(Unit* hand);
+    bool IsStunDiminished(Unit* hand);
 };
 
 class KiljaedenMarkHandOfTheDeceiverAction : public Action
@@ -733,6 +734,22 @@ class KiljaedenMoveHolyPaladinIntoStunRangeAction : public MovementAction
 public:
     KiljaedenMoveHolyPaladinIntoStunRangeAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kil'jaeden move holy paladin into stun range") {}
+    bool Execute(Event event) override;
+};
+
+class KiljaedenTankAssignedHandAction : public AttackAction
+{
+public:
+    KiljaedenTankAssignedHandAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "kil'jaeden tank assigned hand") {}
+    bool Execute(Event event) override;
+};
+
+class KiljaedenMisdirectHandToTankAction : public Action
+{
+public:
+    KiljaedenMisdirectHandToTankAction(PlayerbotAI* botAI)
+        : Action(botAI, "kil'jaeden misdirect hand to tank") {}
     bool Execute(Event event) override;
 };
 

@@ -37,6 +37,27 @@ struct KiljaedenArmageddon
     float safeDistance = 0.0f;
 };
 
+// The Hands of the Deceiver, in kill order.
+enum class KiljaedenHand : uint8
+{
+    Center,
+    West,
+    East,
+};
+
+inline constexpr uint8 KILJAEDEN_HAND_COUNT = 3;
+
+// Who controls which Hand, and with three tanks, who tanks each one. Built once when the Hands
+// engage.
+struct KiljaedenHandsPlan
+{
+    bool isBuilt = false;
+    // By KiljaedenHand. Empty unless three tanks were present when the Hands engaged.
+    std::array<ObjectGuid, KILJAEDEN_HAND_COUNT> tanks = {};
+    std::unordered_map<ObjectGuid, KiljaedenHand> handControllers;
+    std::unordered_set<ObjectGuid> skullControllers;
+};
+
 inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
     Id(SwpObjects::GO_DRAGON_ORB_1),
     Id(SwpObjects::GO_DRAGON_ORB_2),
@@ -89,6 +110,8 @@ inline constexpr uint32 HAND_CONTROL_CLAIM_MS = 1500;
 // Hands cast Shadow Infusion (45772) at or below 20% HP, which makes them permanently immune
 // to both stun and silence.
 inline constexpr float HAND_CC_IMMUNE_HP_PERCENT = 20.0f;
+// The controller summons the Hands here, and a summon's home position is its spawn point.
+inline constexpr float HAND_SPAWN_TOLERANCE = 1.0f;
 
 // Throttle assigned ranged position rebuilds since they should be stable during the encounter.
 inline constexpr uint32 KILJAEDEN_RANGED_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
@@ -148,12 +171,27 @@ inline std::array const KILJAEDEN_RANGED_POSITIONS = {
 inline constexpr uint8 KILJAEDEN_TOTAL_RANGED_SLOT_COUNT =
     std::tuple_size_v<decltype(KILJAEDEN_RANGED_POSITIONS)>;
 
+// By KiljaedenHand. The raid enters from the south, so the center Hand is the nearest.
+inline std::array const KILJAEDEN_HAND_SPAWN_POSITIONS = {
+    Position{ 1684.099f, 618.848f, 27.670f },
+    Position{ 1688.380f, 641.100f, 27.500f },
+    Position{ 1702.620f, 611.190f, 27.660f },
+};
+
 GuidVector FindKiljaedenAddGuids(Player* bot);
 std::vector<Unit*> GetKiljaedenHands(PlayerbotAI* botAI);
 bool AreKiljaedenHandsDefeated(Player* bot);
 Creature* GetNearestSinisterReflection(Player* bot);
 bool IsKiljaedenHandControlClaimed(Unit* hand);
 void ClaimKiljaedenHandControl(Unit* hand);
+std::optional<KiljaedenHand> GetKiljaedenHandIdentity(Unit* hand);
+Unit* GetKiljaedenHand(PlayerbotAI* botAI, KiljaedenHand which);
+Unit* GetKiljaedenSkullHand(PlayerbotAI* botAI);
+KiljaedenHandsPlan const& GetKiljaedenHandsPlan(PlayerbotAI* botAI);
+bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI);
+Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which);
+Unit* GetKiljaedenTankedHand(PlayerbotAI* botAI);
+bool TryGetKiljaedenControlledHand(PlayerbotAI* botAI, Unit*& hand);
 void AddKiljaedenArmageddon(
     uint32 instanceId, Position const& destination, uint32 durationMs, float safeDistance);
 bool IsOutsideKiljaedenArmageddons(uint32 instanceId, Position const& position);
@@ -191,6 +229,7 @@ struct KiljaedenEncounterState
     std::unordered_map<ObjectGuid, uint8> rangedAssignments;
     std::unordered_map<ObjectGuid, uint8> rangedArmageddonAssignments;
     std::unordered_map<ObjectGuid, uint32> handControlClaims;
+    KiljaedenHandsPlan handsPlan;
     std::unordered_set<ObjectGuid> dragonOrbUsers;
     std::unordered_set<ObjectGuid> trackedArmageddonTargets;
     uint32 rangedAssignmentRebuildMs = 0;

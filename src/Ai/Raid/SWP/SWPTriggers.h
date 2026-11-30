@@ -838,6 +838,29 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class KiljaedenHandsShouldBeTankedSeparatelyTrigger : public SunwellEncounterTrigger
+{
+public:
+    KiljaedenHandsShouldBeTankedSeparatelyTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "kil'jaeden hands should be tanked separately",
+            SwpHelpers::SwpBosses::DATA_KILJAEDEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class KiljaedenHunterShouldMisdirectTrigger : public SunwellEncounterTrigger
+{
+public:
+    KiljaedenHunterShouldMisdirectTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "kil'jaeden hunter should misdirect", SwpHelpers::SwpBosses::DATA_KILJAEDEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class KiljaedenShouldHoldDpsAtStartTrigger : public SunwellEncounterTrigger
 {
 public:

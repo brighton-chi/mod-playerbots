@@ -228,6 +228,12 @@ public:
         creators["kil'jaeden hands of the deceiver are active"] =
             &RaidSwpTriggerContext::kiljaeden_hands_of_the_deceiver_are_active;
 
+        creators["kil'jaeden hands should be tanked separately"] =
+            &RaidSwpTriggerContext::kiljaeden_hands_should_be_tanked_separately;
+
+        creators["kil'jaeden hunter should misdirect"] =
+            &RaidSwpTriggerContext::kiljaeden_hunter_should_misdirect;
+
         creators["kil'jaeden should hold dps at start"] =
             &RaidSwpTriggerContext::kiljaeden_should_hold_dps_at_start;
 
@@ -563,6 +569,14 @@ private:
     static Trigger* kiljaeden_hands_of_the_deceiver_are_active(PlayerbotAI* botAI)
     {
         return new KiljaedenHandsOfTheDeceiverAreActiveTrigger(botAI);
+    }
+    static Trigger* kiljaeden_hands_should_be_tanked_separately(PlayerbotAI* botAI)
+    {
+        return new KiljaedenHandsShouldBeTankedSeparatelyTrigger(botAI);
+    }
+    static Trigger* kiljaeden_hunter_should_misdirect(PlayerbotAI* botAI)
+    {
+        return new KiljaedenHunterShouldMisdirectTrigger(botAI);
     }
     static Trigger* kiljaeden_should_hold_dps_at_start(PlayerbotAI* botAI)
     {

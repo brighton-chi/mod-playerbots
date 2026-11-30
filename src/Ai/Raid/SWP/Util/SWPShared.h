@@ -116,6 +116,7 @@ enum class SwpSpells : uint32
 
     // Warlock
     SPELL_METAMORPHOSIS                = 47241,
+    SPELL_SHADOWFURY_RANK_1            = 30283,
 
     // Warlock (Felhunter)
     SPELL_SPELL_LOCK_1                 = 19244,

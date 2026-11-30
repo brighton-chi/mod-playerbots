@@ -249,6 +249,12 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
           NextAction("kil'jaeden mark hand of the deceiver", ACTION_RAID + 1),
           NextAction("kil'jaeden move holy paladin into stun range", ACTION_RAID) }));
 
+    triggers.push_back(new TriggerNode("kil'jaeden hands should be tanked separately",
+        { NextAction("kil'jaeden tank assigned hand", ACTION_RAID) }));
+
+    triggers.push_back(new TriggerNode("kil'jaeden hunter should misdirect",
+        { NextAction("kil'jaeden misdirect hand to tank", ACTION_RAID + 2) }));
+
     triggers.push_back(new TriggerNode("kil'jaeden should hold dps at start",
         { NextAction("kil'jaeden start dps hold timer", ACTION_EMERGENCY + 8) }));
 
@@ -336,6 +342,7 @@ void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 
     // Kil'jaeden <The Deceiver>
     multipliers.push_back(new KiljaedenSingleTargetHandsMultiplier(botAI));
+    multipliers.push_back(new KiljaedenHandsControlThreatMultiplier(botAI));
     multipliers.push_back(new KiljaedenDisableMainTankAssistMultiplier(botAI));
     multipliers.push_back(new KiljaedenHoldDpsAtStartMultiplier(botAI));
     multipliers.push_back(new KiljaedenControlMovementMultiplier(botAI));
@@ -450,6 +457,32 @@ void AppendMuruTankExclusions(
     }
 }
 
+// With a tank for each Hand, a tank attacks only its own Hand while that Hand lives.
+void AppendKiljaedenHandTankExclusions(
+    PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
+{
+    Player* bot = botAI->GetBot();
+    if (!PlayerbotAI::IsTank(bot) ||
+        !IsBossInProgress(bot, SWP_MAP_ID, Id(SwpBosses::DATA_KILJAEDEN)))
+    {
+        return;
+    }
+
+    Unit* tankedHand = GetKiljaedenTankedHand(botAI);
+    if (!tankedHand)
+        return;
+
+    for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
+    {
+        Unit* attacker = botAI->GetUnit(guid);
+        if (attacker && attacker != tankedHand &&
+            attacker->GetEntry() == Id(SwpNpcs::NPC_HAND_OF_THE_DECEIVER))
+        {
+            exclusions.insert(guid);
+        }
+    }
+}
+
 // Shield Orbs fly out of melee reach. Ranged skip the ones they cannot hit from where they stand,
 // since they cannot leave their positions to reach them.
 void AppendKiljaedenShieldOrbExclusions(
@@ -528,6 +561,7 @@ void RaidSwpStrategy::AppendTargetExclusions(
     AppendFelmystVaporPhaseMeleeExclusions(bot, exclusions);
     AppendMuruDarkFiendExclusions(botAI, context, exclusions);
     AppendMuruTankExclusions(botAI, context, exclusions);
+    AppendKiljaedenHandTankExclusions(botAI, context, exclusions);
     AppendKiljaedenShieldOrbExclusions(botAI, context, exclusions);
     AppendKiljaedenReflectionExclusions(botAI, context, exclusions);
 }

@@ -423,6 +423,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class KiljaedenHandsControlThreatMultiplier : public SunwellEncounterMultiplier
+{
+public:
+    KiljaedenHandsControlThreatMultiplier(PlayerbotAI* botAI)
+        : SunwellEncounterMultiplier(
+            botAI, "kil'jaeden hands control threat", SwpHelpers::SwpBosses::DATA_KILJAEDEN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class KiljaedenDisableMainTankAssistMultiplier : public SunwellEncounterMultiplier
 {
 public:
