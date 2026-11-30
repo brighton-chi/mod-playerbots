@@ -52,7 +52,6 @@ inline std::array const KILJAEDEN_DRAGON_SPELLS = {
 
 inline constexpr float KILJAEDEN_PHASE3_HP_THRESHOLD = 85.0f;
 inline constexpr float KILJAEDEN_PHASE4_HP_THRESHOLD = 55.0f;
-inline constexpr float KILJAEDEN_PHASE5_HP_THRESHOLD = 25.0f;
 
 // After Kil'jaeden becomes attackable, every bot but the main tank holds DPS on him this long.
 inline constexpr uint32 KILJAEDEN_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
@@ -151,6 +150,7 @@ inline constexpr uint8 KILJAEDEN_TOTAL_RANGED_SLOT_COUNT =
 
 GuidVector FindKiljaedenAddGuids(Player* bot);
 std::vector<Unit*> GetKiljaedenHands(PlayerbotAI* botAI);
+bool AreKiljaedenHandsDefeated(Player* bot);
 Creature* GetNearestSinisterReflection(Player* bot);
 bool IsKiljaedenHandControlClaimed(Unit* hand);
 void ClaimKiljaedenHandControl(Unit* hand);

@@ -192,6 +192,23 @@ std::vector<Unit*> GetKiljaedenHands(PlayerbotAI* botAI)
     return hands;
 }
 
+// Read during the encounter only, where no living Hand means the last one has died. Kil'jaeden is
+// summoned then but engages 11 s later.
+bool AreKiljaedenHandsDefeated(Player* bot)
+{
+    for (ObjectGuid const& guid : GetKiljaedenAdds(bot))
+    {
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_HAND_OF_THE_DECEIVER))
+            continue;
+
+        Creature* hand = ObjectAccessor::GetCreature(*bot, guid);
+        if (hand && hand->IsAlive())
+            return false;
+    }
+
+    return true;
+}
+
 Creature* GetNearestSinisterReflection(Player* bot)
 {
     Creature* nearest = nullptr;

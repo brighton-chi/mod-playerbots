@@ -834,7 +834,7 @@ bool KiljaedenShouldBeTankedTrigger::IsActiveInEncounter()
         return false;
 
     Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden)
+    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
         return false;
 
     if (HasKiljaedenDragonAura(bot))
@@ -849,7 +849,7 @@ bool KiljaedenMeleeShouldSplitIntoTwoGroupsTrigger::IsActiveInEncounter()
         return false;
 
     Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden)
+    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
         return false;
 
     if (HasKiljaedenDragonAura(bot))
@@ -864,7 +864,7 @@ bool KiljaedenRangedShouldKeepFormationTrigger::IsActiveInEncounter()
         return false;
 
     Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden)
+    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
         return false;
 
     if (HasKiljaedenDragonAura(bot))

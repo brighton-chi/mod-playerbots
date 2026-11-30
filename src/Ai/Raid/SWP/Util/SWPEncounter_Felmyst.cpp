@@ -745,7 +745,7 @@ bool IsFelmystRangedStackActive(Player* bot, Unit* felmyst)
         return false;
     }
 
-    // On initial landing, let the MT get aggro before assuming positions
+    // On initial landing, let the main tank get aggro before assuming positions.
     Player* mainTank = GetGroupMainTank(bot);
     if (mainTank && felmyst->GetVictim() != mainTank &&
         felmyst->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)

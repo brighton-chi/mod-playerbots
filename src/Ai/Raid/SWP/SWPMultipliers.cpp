@@ -15,7 +15,6 @@
 #include "InstanceScript.h"
 #include "MageActions.h"
 #include "PaladinActions.h"
-#include "PriestActions.h"
 #include "ReachTargetActions.h"
 #include "RogueActions.h"
 #include "ShamanActions.h"
@@ -144,11 +143,9 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
     {
         case SwpBosses::DATA_KILJAEDEN:
         {
-            if (boss->GetHealthPct() <= KILJAEDEN_PHASE5_HP_THRESHOLD)
-                return 1.0f;
-
-            if (isBloodlust) // Bloodlust is saved for the final phase (25% HP).
-                return 0.0f;
+            // Bloodlust is saved for phase 4 (55% HP), which is the tightest DPS race of the fight.
+            if (isBloodlust)
+                return boss->GetHealthPct() > KILJAEDEN_PHASE4_HP_THRESHOLD ? 0.0f : 1.0f;
 
             // Other DPS cooldowns can be used beginning in phase 3 (85% HP).
             return boss->GetHealthPct() > KILJAEDEN_PHASE3_HP_THRESHOLD ? 0.0f : 1.0f;
@@ -327,12 +324,9 @@ float BrutallusControlMovementMultiplier::GetValueInEncounter(Action* action)
         IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
-// Don't use Killing Spree if any melee member (other than the Brutallus tanks) has Burn
+// Don't use Killing Spree if any melee member (other than the Brutallus tanks) has Burn.
 float BrutallusNoKillingSpreeWhenNearbyBurnMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_ROGUE)
-        return 1.0f;
-
     if (!IsKillingSpree(bot, action))
         return 1.0f;
 
@@ -373,6 +367,7 @@ float BrutallusRestrictTauntMultiplier::GetValueInEncounter(Action* action)
     return playerVictim && PlayerbotAI::IsTank(playerVictim) ? 0.0f : 1.0f;
 }
 
+// Casting Rebirth while burned puts Burn on the newly resurrected player.
 float BrutallusNoRebirthWhileBurningMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_DRUID)
@@ -419,7 +414,8 @@ float FelmystPrioritizeEncapsulateAvoidanceMultiplier::GetValueInEncounter(Actio
     if (!encapsulateTarget)
         return 1.0f;
 
-    // Healers may move to heal the target: the reach stops about 40 yd away, clear of its 20 yd.
+    // A healer at one ranged stack cannot reach the other ranged stack to heal. Allow them to leave
+    // their stack to reach the encapsulate target.
     return dynamic_cast<ReachPartyMemberToHealAction*>(action) &&
         action->GetTarget() == encapsulateTarget ? 1.0f : 0.0f;
 }
@@ -571,13 +567,9 @@ float EredarTwinsControlThreatMultiplier::GetValueInEncounter(Action* action)
     return GetDpsHoldValue(bot, action);
 }
 
-// Avoid-AoE is off: the only hazards are the Blaze patches, which land at the Alythess tank and
-// step-aside positions. The tanks and a bot holding Alythess stand in their own patches, and the
-// moves to the stacks pass them outside Burn but inside avoid-AoE's flee distance.
 float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    // Killing Spree would carry a Conflagration target back to the group, or a rogue in phase 2
-    // onto the Blaze patches; on Sacrolash it reaches nothing else.
+    // Killing Spree is disabled in phase 2 because it makes the rogue teleport into blaze patches.
     if (IsKillingSpree(bot, action))
     {
         Unit* sacrolash = FindSacrolash(bot);
@@ -585,8 +577,6 @@ float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
             0.0f : 1.0f;
     }
 
-    // Follow too: every bot has its own position all fight, and follow would take one in its
-    // non-combat engine back to the group.
     if (dynamic_cast<CombatFormationMoveAction*>(action) ||
         dynamic_cast<FollowAction*>(action) ||
         dynamic_cast<FleeAction*>(action) ||
@@ -602,8 +592,7 @@ float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    // In phase 2 the stack is in Alythess's melee range, and a reach or charge at her would cross
-    // the Alythess tank positions.
+    // In phase 2, a reach or charge on the way to the stack would cross Alythess's tank positions.
     return PlayerbotAI::IsRanged(bot) || IsAlythessTank(bot) || !FindSacrolash(bot) ? 0.0f : 1.0f;
 }
 
@@ -628,14 +617,13 @@ float EredarTwinsIsolateConflagrationMultiplier::GetValueInEncounter(Action* act
     if (conflagTargetGuid.IsEmpty())
         return 1.0f;
 
-    // Block movement for the bot targeted by Conflagration.
     if (conflagTargetGuid == bot->GetGUID())
         return 0.0f;
 
     if (IsAlythessTank(bot))
         return 1.0f;
 
-    // If Sacrolash's victim is targeted by Conflagration, block actions that move toward Sacrolash.
+    // If Sacrolash's victim is targeted by Conflagration, keep others from moving toward Sacrolash.
     if (!sacrolash)
         return 1.0f;
 
@@ -665,7 +653,6 @@ float MuruDisableDefaultTargetingMultiplier::GetValueInEncounter(Action* action)
         return 0.0f;
     }
 
-    // Disable secondary dots on void spawn
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
     return currentTarget && currentTarget->GetEntry() == Id(SwpNpcs::NPC_VOID_SPAWN) ? 0.0f : 1.0f;
 }
@@ -701,11 +688,11 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!muru)
         return 1.0f;
 
-    // Ranged hold the stack all through the M'uru phase, and their targets are kept in range.
+    // Ranged stay stacked through phase 1. The DPS assignment action ensures targets are in range.
     if (PlayerbotAI::IsRanged(bot) && IsMuruPhaseActive(muru))
         return 0.0f;
 
-    // A tank selects a held M'uru only to stay in combat.
+    // Tanks select M'uru as a target when invalid (e.g., during Darkness) only to stay in combat.
     if (action->GetTarget() == muru && PlayerbotAI::IsTank(bot) && IsMuruHeldForBot(botAI, muru))
         return 0.0f;
 
@@ -729,8 +716,8 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (isReachTargetSafeFromDarkness(action))
         return 1.0f;
 
-    // No one reaches a target Darkness covers, M'uru included, except the main tank going in for
-    // Entropius. Tanks may otherwise reach targets outside it, by the final return below.
+    // Moving into Darkness to pick up a target is permitted only for the main tank to pick up
+    // Entropius if a transition happens during Darkness.
     Unit* target = action->GetTarget();
     bool const isEntropiusPickup = target && target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) &&
         PlayerbotAI::IsMainTank(bot);
@@ -740,7 +727,7 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     return PlayerbotAI::IsTank(bot) && !IsMuruDarknessEarly(muru) ? 1.0f : 0.0f;
 }
 
-// Only attacks on Entropius are held; adds may still be attacked.
+// A brief hold, on Entropius only (not adds), for ENTROPIUS_DPS_HOLD_MS at the start of phase 2.
 float MuruHoldDpsOnEntropiusMultiplier::GetValueInEncounter(Action* action)
 {
     if (PlayerbotAI::IsTank(bot))
@@ -769,7 +756,7 @@ float MuruHoldDpsOnMuruMultiplier::GetValueInEncounter(Action* action)
     return IsMuruHeldForBot(botAI, muru) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
-// Standard Purge and Tranquilizing Shot would otherwise take Spell Fury before a mage steals it.
+// Standard Purge and Tranquilizing Shot would otherwise remove Spell Fury before a mage steals it.
 float MuruLetMagesStealSpellFuryMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_HUNTER && bot->getClass() != CLASS_SHAMAN)
@@ -788,8 +775,9 @@ float MuruLetMagesStealSpellFuryMultiplier::GetValueInEncounter(Action* action)
     return IsSpellFuryReservedForMages(target) ? 0.0f : 1.0f;
 }
 
-// M'uru turns unselectable at his killing blow, 9 s before Entropius appears, and a bot that drops
-// him then has no valid target and leaves its combat engine.
+// M'uru turns unselectable when defeated, 9s before Entropius appears. If no adds are up during
+// that period, bots switch to their non-combat engines. Keep them in it to avoid burning mana with
+// non-combat actions (e.g., buffing, tanks/DPS topping off raid members with heals).
 float MuruHoldCombatThroughTransitionMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<DropTargetAction*>(action))
@@ -800,26 +788,6 @@ float MuruHoldCombatThroughTransitionMultiplier::GetValueInEncounter(Action* act
         return 1.0f;
 
     return FindThreatTarget(bot, "entropius") ? 1.0f : 0.0f;
-}
-
-// A Dark Fiend whose victim drops or suppresses its threat goes after whoever else has threat on
-// it, often an enslaved Void Spawn. A victim that dies only despawns the fiend.
-float MuruKeepDarkFiendAggroMultiplier::GetValueInEncounter(Action* action)
-{
-    if (dynamic_cast<CastHandOfProtectionOnPartyAction*>(action))
-        return IsMuruDarkFiendVictim(botAI, action->GetTarget()) ? 0.0f : 1.0f;
-
-    if (!dynamic_cast<CastFeignDeathAction*>(action) &&
-        !dynamic_cast<CastVanishAction*>(action) &&
-        !dynamic_cast<CastInvisibilityAction*>(action) &&
-        !dynamic_cast<CastFadeAction*>(action) &&
-        !dynamic_cast<CastIceBlockAction*>(action) &&
-        !dynamic_cast<CastDivineShieldAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    return IsMuruDarkFiendVictim(botAI, bot) ? 0.0f : 1.0f;
 }
 
 // Kil'jaeden <The Deceiver>
@@ -874,7 +842,7 @@ float KiljaedenHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
 float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
     // Don't hold during the Hands phase.
-    if (!GetEncounterBoss())
+    if (!GetEncounterBoss() && !AreKiljaedenHandsDefeated(bot))
         return 1.0f;
 
     // Charges go straight to their target, into KJ's Knockback if he is in the way.
@@ -894,12 +862,14 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (dynamic_cast<ReachTargetAction*>(action))
         return IsReachTargetHeld(action) ? 0.0f : 1.0f;
 
+    // Follow too: in the 11 s before Kil'jaeden engages, a bot out of combat runs its non-combat
+    // engine, where follow would take it from its position back to the group.
     return dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action) ? 0.0f : 1.0f;
+        IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
-// Once Kil'jaeden is up, everyone but the tanks has a fixed position, and a reach goes straight to
-// its target, often through his Knockback. The Hands of the Deceiver phase has no positions.
+// Once the Hands are down, everyone but the tanks has a fixed position, and a reach goes straight
+// to its target, often through his Knockback. The Hands of the Deceiver phase has no positions.
 bool KiljaedenControlMovementMultiplier::IsReachTargetHeld(Action* action)
 {
     if (PlayerbotAI::IsTank(bot))
