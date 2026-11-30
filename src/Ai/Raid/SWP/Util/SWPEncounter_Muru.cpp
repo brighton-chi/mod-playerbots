@@ -479,6 +479,16 @@ Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, float radius)
     return nearest;
 }
 
+bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit)
+{
+    if (!unit || unit->GetEntry() != Id(SwpNpcs::NPC_VOID_SENTINEL))
+        return false;
+
+    Unit* victim = unit->GetVictim();
+    Player* player = victim ? victim->ToPlayer() : nullptr;
+    return player && player != bot && PlayerbotAI::IsTank(player);
+}
+
 bool IsMuruDarkFiendVictim(PlayerbotAI* botAI, Unit* unit)
 {
     if (!unit)

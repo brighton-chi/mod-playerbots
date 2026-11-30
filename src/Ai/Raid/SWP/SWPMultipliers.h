@@ -411,6 +411,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class MuruHoldCombatThroughTransitionMultiplier : public SunwellEncounterMultiplier
+{
+public:
+    MuruHoldCombatThroughTransitionMultiplier(PlayerbotAI* botAI)
+        : SunwellEncounterMultiplier(
+            botAI, "m'uru hold combat through transition", SwpHelpers::SwpBosses::DATA_MURU) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class MuruKeepDarkFiendAggroMultiplier : public SunwellEncounterMultiplier
 {
 public:

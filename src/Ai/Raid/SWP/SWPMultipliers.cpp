@@ -729,10 +729,12 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (isReachTargetSafeFromDarkness(action))
         return 1.0f;
 
-    // No reaching M'uru during Darkness. This applies to all bots but is necessary only for tanks.
-    // The tank exclusion stops them picking M'uru as a target but does not clear their target, and
-    // tanks are permitted to otherwise reach targets by the final return below.
-    if (action->GetTarget() == muru)
+    // No one reaches a target Darkness covers, M'uru included, except the main tank going in for
+    // Entropius. Tanks may otherwise reach targets outside it, by the final return below.
+    Unit* target = action->GetTarget();
+    bool const isEntropiusPickup = target && target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) &&
+        PlayerbotAI::IsMainTank(bot);
+    if (!isEntropiusPickup && IsMeleeTargetInMuruDarkness(muru, target))
         return 0.0f;
 
     return PlayerbotAI::IsTank(bot) && !IsMuruDarknessEarly(muru) ? 1.0f : 0.0f;
@@ -784,6 +786,20 @@ float MuruLetMagesStealSpellFuryMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     return IsSpellFuryReservedForMages(target) ? 0.0f : 1.0f;
+}
+
+// M'uru turns unselectable at his killing blow, 9 s before Entropius appears, and a bot that drops
+// him then has no valid target and leaves its combat engine.
+float MuruHoldCombatThroughTransitionMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<DropTargetAction*>(action))
+        return 1.0f;
+
+    Unit* muru = GetEncounterBoss();
+    if (!muru || !muru->IsAlive() || IsMuruPhaseActive(muru))
+        return 1.0f;
+
+    return FindThreatTarget(bot, "entropius") ? 1.0f : 0.0f;
 }
 
 // A Dark Fiend whose victim drops or suppresses its threat goes after whoever else has threat on

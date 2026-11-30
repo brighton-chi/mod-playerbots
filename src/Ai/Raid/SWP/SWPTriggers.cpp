@@ -635,13 +635,14 @@ bool MuruTankIsAttackingHeldMuruTrigger::IsActiveInEncounter()
 }
 
 // Without a target a tank drops to its non-combat engine, and tank assist won't pick a held M'uru.
-bool MuruTankHasNoTargetWhileMuruIsHeldTrigger::IsActiveInEncounter()
+// Exclusions don't clear a current target, so another tank's Sentinel counts as nothing to tank.
+bool MuruTankHasNothingToTankWhileMuruIsHeldTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsTank(bot))
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
-    if (target && target->IsAlive())
+    if (target && target->IsAlive() && !IsMuruVoidSentinelTankedByOther(bot, target))
         return false;
 
     Unit* muru = GetEncounterBoss();
@@ -693,8 +694,13 @@ bool MuruDarknessIsActiveTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsMelee(bot))
         return false;
 
+    // The zone outlasts M'uru's phase, but the main tank goes in to pick up Entropius.
     Unit* muru = GetEncounterBoss();
-    return IsMuruPhaseActive(muru) && IsMuruDarknessActive(muru);
+    if (!IsMuruDarknessActive(muru))
+        return false;
+
+    return IsMuruPhaseActive(muru) || !PlayerbotAI::IsMainTank(bot) ||
+        !FindThreatTarget(bot, "entropius");
 }
 
 bool MuruBerserkerHasFlurryTrigger::IsActiveInEncounter()

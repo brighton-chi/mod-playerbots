@@ -637,11 +637,11 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class MuruTankHasNoTargetWhileMuruIsHeldTrigger : public SunwellEncounterTrigger
+class MuruTankHasNothingToTankWhileMuruIsHeldTrigger : public SunwellEncounterTrigger
 {
 public:
-    MuruTankHasNoTargetWhileMuruIsHeldTrigger(PlayerbotAI* botAI)
-        : SunwellEncounterTrigger(botAI, "m'uru tank has no target while m'uru is held",
+    MuruTankHasNothingToTankWhileMuruIsHeldTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(botAI, "m'uru tank has nothing to tank while m'uru is held",
             SwpHelpers::SwpBosses::DATA_MURU) {}
 
 protected:

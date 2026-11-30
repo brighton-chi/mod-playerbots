@@ -192,7 +192,7 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("m'uru tank is attacking held m'uru",
         { NextAction("m'uru tank stop attacking m'uru", ACTION_RAID + 2) }));
 
-    triggers.push_back(new TriggerNode("m'uru tank has no target while m'uru is held",
+    triggers.push_back(new TriggerNode("m'uru tank has nothing to tank while m'uru is held",
         { NextAction("m'uru tank select m'uru", ACTION_RAID + 2) }));
 
     triggers.push_back(new TriggerNode("m'uru ranged should stack or spread",
@@ -334,6 +334,7 @@ void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new MuruHoldDpsOnMuruMultiplier(botAI));
     multipliers.push_back(new MuruLetMagesStealSpellFuryMultiplier(botAI));
     multipliers.push_back(new MuruKeepDarkFiendAggroMultiplier(botAI));
+    multipliers.push_back(new MuruHoldCombatThroughTransitionMultiplier(botAI));
 
     // Kil'jaeden <The Deceiver>
     multipliers.push_back(new KiljaedenSingleTargetHandsMultiplier(botAI));
@@ -426,8 +427,16 @@ void AppendMuruTankExclusions(
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
         Unit* attacker = botAI->GetUnit(guid);
-        if (!attacker || attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
+        if (!attacker)
             continue;
+
+        // A Sentinel is left to the tank that has it, wherever it is.
+        if (attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
+        {
+            if (IsMuruVoidSentinelTankedByOther(bot, attacker))
+                exclusions.insert(guid);
+            continue;
+        }
 
         if (isMuruExcluded && guid == muruGuid)
         {
