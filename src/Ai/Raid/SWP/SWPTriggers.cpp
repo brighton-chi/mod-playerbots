@@ -307,17 +307,25 @@ bool FelmystMeleeShouldStayTogetherTrigger::IsActiveInEncounter()
 
 bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
 {
-    bool const isPaladin = bot->getClass() == CLASS_PALADIN;
-    if (!isPaladin && bot->getClass() != CLASS_MAGE)
+    bool const isMage = bot->getClass() == CLASS_MAGE;
+    if (!isMage && bot->getClass() != CLASS_PALADIN)
         return false;
 
     if (!bot->HasAura(Id(SwpSpells::SPELL_ENCAPSULATE)))
         return false;
 
-    if (isPaladin)
-        return !PlayerbotAI::IsMainTank(bot);
+    if (isMage)
+        return true;
 
-    return true;
+    // Paladins should not bubble if actively tanking, or assigned to tank, Felmyst.
+    if (!PlayerbotAI::IsTank(bot))
+        return true;
+
+    Unit* felmyst = GetEncounterBoss();
+    if (!felmyst)
+        return false;
+
+    return felmyst->GetVictim() != bot && !PlayerbotAI::IsMainTank(bot);
 }
 
 bool FelmystNearEncapsulatedPlayerTrigger::IsActiveInEncounter()
