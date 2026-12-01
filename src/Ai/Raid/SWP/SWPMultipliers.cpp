@@ -387,7 +387,8 @@ float BrutallusNoRebirthWhileBurningMultiplier::GetValueInEncounter(Action* acti
 float FelmystControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
     return dynamic_cast<CombatFormationMoveAction*>(action) ||
-        dynamic_cast<FleeAction*>(action) || IsRepositionAction(bot, action) ? 0.0f : 1.0f;
+        dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
+        IsRepositionAction(bot, action) ? 0.0f : 1.0f;
 }
 
 float FelmystWaitForLandingDpsMultiplier::GetValueInEncounter(Action* action)
@@ -458,8 +459,7 @@ float FelmystPrioritizeFogAvoidanceMultiplier::GetValueInEncounter(Action* actio
 
 float FelmystPrioritizeDemonicVaporAvoidanceMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<FollowAction*>(action) &&
-        !dynamic_cast<ReachTargetAction*>(action) &&
+    if (!dynamic_cast<ReachTargetAction*>(action) &&
         !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
         return 1.0f;
