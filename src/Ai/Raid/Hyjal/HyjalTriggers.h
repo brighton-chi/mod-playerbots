@@ -18,7 +18,7 @@ class HyjalEncounterTrigger : public Trigger
 {
 public:
     HyjalEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, HyjalHelpers::HyjalBosses boss)
+        PlayerbotAI* botAI, std::string const& name, HyjalHelpers::HyjalBosses boss)
         : Trigger(botAI, name), _boss(boss) {}
 
     bool IsActive() final

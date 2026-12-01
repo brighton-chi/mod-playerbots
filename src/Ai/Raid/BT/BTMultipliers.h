@@ -18,10 +18,10 @@
 class BlackTempleEncounterMultiplier : public Multiplier
 {
 public:
-    BlackTempleEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    BlackTempleEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     BlackTempleEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, BtHelpers::BtBosses boss)
+        PlayerbotAI* botAI, std::string const& name, BtHelpers::BtBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

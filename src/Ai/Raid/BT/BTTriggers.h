@@ -18,7 +18,7 @@ class BlackTempleEncounterTrigger : public Trigger
 {
 public:
     BlackTempleEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, BtHelpers::BtBosses boss,
+        PlayerbotAI* botAI, std::string const& name, BtHelpers::BtBosses boss,
         int32 checkInterval = 1)
         : Trigger(botAI, name, checkInterval), _boss(boss) {}
 

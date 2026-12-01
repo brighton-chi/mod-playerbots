@@ -18,10 +18,10 @@
 class TempestKeepEncounterMultiplier : public Multiplier
 {
 public:
-    TempestKeepEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    TempestKeepEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     TempestKeepEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, TkHelpers::TkBosses boss)
+        PlayerbotAI* botAI, std::string const& name, TkHelpers::TkBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

@@ -18,10 +18,10 @@
 class SscEncounterMultiplier : public Multiplier
 {
 public:
-    SscEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    SscEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     SscEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, SscHelpers::SscBosses boss)
+        PlayerbotAI* botAI, std::string const& name, SscHelpers::SscBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

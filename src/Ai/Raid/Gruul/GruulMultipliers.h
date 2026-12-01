@@ -18,10 +18,10 @@
 class GruulsLairEncounterMultiplier : public Multiplier
 {
 public:
-    GruulsLairEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    GruulsLairEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     GruulsLairEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, GruulHelpers::GruulBosses boss)
+        PlayerbotAI* botAI, std::string const& name, GruulHelpers::GruulBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

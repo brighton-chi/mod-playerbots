@@ -18,7 +18,7 @@ class TempestKeepEncounterTrigger : public Trigger
 {
 public:
     TempestKeepEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, TkHelpers::TkBosses boss)
+        PlayerbotAI* botAI, std::string const& name, TkHelpers::TkBosses boss)
         : Trigger(botAI, name), _boss(boss) {}
 
     bool IsActive() final

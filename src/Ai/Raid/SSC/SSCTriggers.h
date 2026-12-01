@@ -18,7 +18,7 @@ class SscEncounterTrigger : public Trigger
 {
 public:
     SscEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, SscHelpers::SscBosses boss,
+        PlayerbotAI* botAI, std::string const& name, SscHelpers::SscBosses boss,
         int32 checkInterval = 1)
         : Trigger(botAI, name, checkInterval), _boss(boss) {}
 

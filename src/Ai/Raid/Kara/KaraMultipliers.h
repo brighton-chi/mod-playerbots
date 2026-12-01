@@ -18,10 +18,10 @@
 class KarazhanEncounterMultiplier : public Multiplier
 {
 public:
-    KarazhanEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    KarazhanEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     KarazhanEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, KaraHelpers::KaraBosses boss)
+        PlayerbotAI* botAI, std::string const& name, KaraHelpers::KaraBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

@@ -18,11 +18,11 @@
 class ZulAmanEncounterMultiplier : public Multiplier
 {
 public:
-    ZulAmanEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    ZulAmanEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
 
     ZulAmanEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, ZaHelpers::ZaBosses boss)
+        PlayerbotAI* botAI, std::string const& name, ZaHelpers::ZaBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

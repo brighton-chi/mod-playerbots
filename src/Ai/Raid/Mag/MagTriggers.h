@@ -15,7 +15,7 @@
 class MagtheridonEncounterTrigger : public Trigger
 {
 public:
-    MagtheridonEncounterTrigger(PlayerbotAI* botAI, std::string const name)
+    MagtheridonEncounterTrigger(PlayerbotAI* botAI, std::string const& name)
         : Trigger(botAI, name) {}
 
     bool IsActive() final

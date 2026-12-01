@@ -15,7 +15,7 @@
 class MagtheridonEncounterMultiplier : public Multiplier
 {
 public:
-    MagtheridonEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    MagtheridonEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
 
     float GetValue(Action* action) final

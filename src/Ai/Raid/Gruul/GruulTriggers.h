@@ -18,7 +18,7 @@ class GruulsLairEncounterTrigger : public Trigger
 {
 public:
     GruulsLairEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, GruulHelpers::GruulBosses boss)
+        PlayerbotAI* botAI, std::string const& name, GruulHelpers::GruulBosses boss)
         : Trigger(botAI, name), _boss(boss) {}
 
     bool IsActive() final

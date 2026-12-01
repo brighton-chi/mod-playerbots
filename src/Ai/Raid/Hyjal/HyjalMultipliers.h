@@ -18,10 +18,10 @@
 class HyjalEncounterMultiplier : public Multiplier
 {
 public:
-    HyjalEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    HyjalEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     HyjalEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, HyjalHelpers::HyjalBosses boss)
+        PlayerbotAI* botAI, std::string const& name, HyjalHelpers::HyjalBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final

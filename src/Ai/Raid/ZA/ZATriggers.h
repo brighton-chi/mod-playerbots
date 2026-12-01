@@ -18,7 +18,7 @@ class ZulAmanEncounterTrigger : public Trigger
 {
 public:
     ZulAmanEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, ZaHelpers::ZaBosses boss)
+        PlayerbotAI* botAI, std::string const& name, ZaHelpers::ZaBosses boss)
         : Trigger(botAI, name), _boss(boss) {}
 
     bool IsActive() final
