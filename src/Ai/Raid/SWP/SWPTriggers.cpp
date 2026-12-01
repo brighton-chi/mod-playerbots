@@ -105,9 +105,9 @@ bool KalecgosSpectralRiftIsOpenTrigger::IsActiveInEncounter()
     return botAI->GetGameObject(AI_VALUE(ObjectGuid, "kalecgos spectral rift"));
 }
 
-bool KalecgosRangedShouldSpreadTrigger::IsActiveInEncounter()
+bool KalecgosRangedShouldSpreadOnSurfaceTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsRanged(bot))
+    if (!PlayerbotAI::IsRanged(bot) || IsInSpectralRealm(bot))
         return false;
 
     Unit* kalecgos = GetEncounterBoss();

@@ -62,6 +62,7 @@ inline constexpr float KALECGOS_HEALTH_GAP_HOLD_PCT = 20.0f;
 // Kalecgos's banish at 1% ends his Spectral Blasts, so nobody else can reach Sathrovarr. The
 // surface holds DPS on Kalecgos under this health until Sathrovarr is banished.
 inline constexpr float KALECGOS_END_HOLD_PCT = 5.0f;
+inline constexpr float KALECGOS_ENRAGE_HEALTH_PCT = 10.0f;
 
 // Measured from Kalecgos's spawn position. The tank and ranged positions are within 29 yd of it.
 inline constexpr float KALECGOS_UNIT_SEARCH_RADIUS = 100.0f;

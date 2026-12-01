@@ -172,10 +172,15 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
         }
         case SwpBosses::DATA_KALECGOS:
         {
-            // Use cooldowns against Sathrovarr only, and not if damage on him is being held due to
-            // damage on Kalecgos needing to catch up.
-            return IsInSpectralRealm(bot) &&
-                GetKalecgosDpsHoldWindow(bot) == KalecgosDpsHold::None ? 1.0f : 0.0f;
+            if (GetKalecgosDpsHoldWindow(bot) != KalecgosDpsHold::None)
+                return 0.0f;
+
+            // Cooldowns are always available against Sathrovarr.
+            if (IsInSpectralRealm(bot))
+                return 1.0f;
+
+            Unit* kalecgos = GetSwpBoss(bot, SwpBosses::DATA_KALECGOS);
+            return kalecgos && kalecgos->GetHealthPct() < KALECGOS_ENRAGE_HEALTH_PCT ? 1.0f : 0.0f;
         }
         case SwpBosses::DATA_FELMYST:
         {

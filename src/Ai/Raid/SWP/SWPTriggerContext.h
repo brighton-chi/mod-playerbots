@@ -44,8 +44,8 @@ public:
         creators["kalecgos spectral rift is open"] =
             &RaidSwpTriggerContext::kalecgos_spectral_rift_is_open;
 
-        creators["kalecgos ranged should spread"] =
-            &RaidSwpTriggerContext::kalecgos_ranged_should_spread;
+        creators["kalecgos ranged should spread on surface"] =
+            &RaidSwpTriggerContext::kalecgos_ranged_should_spread_on_surface;
 
         creators["kalecgos too many arcane buffet stacks"] =
             &RaidSwpTriggerContext::kalecgos_too_many_arcane_buffet_stacks;
@@ -311,9 +311,9 @@ private:
     {
         return new KalecgosSpectralRiftIsOpenTrigger(botAI);
     }
-    static Trigger* kalecgos_ranged_should_spread(PlayerbotAI* botAI)
+    static Trigger* kalecgos_ranged_should_spread_on_surface(PlayerbotAI* botAI)
     {
-        return new KalecgosRangedShouldSpreadTrigger(botAI);
+        return new KalecgosRangedShouldSpreadOnSurfaceTrigger(botAI);
     }
     static Trigger* kalecgos_humanoid_kalec_tanks_sathrovarr(PlayerbotAI* botAI)
     {

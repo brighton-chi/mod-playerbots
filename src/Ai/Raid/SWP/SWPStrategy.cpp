@@ -52,7 +52,7 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kalecgos spectral rift is open",
         { NextAction("kalecgos enter spectral rift", ACTION_EMERGENCY + 1) }));
 
-    triggers.push_back(new TriggerNode("kalecgos ranged should spread",
+    triggers.push_back(new TriggerNode("kalecgos ranged should spread on surface",
         { NextAction("kalecgos spread ranged", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("kalecgos too many arcane buffet stacks",

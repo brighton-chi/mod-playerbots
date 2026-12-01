@@ -129,12 +129,13 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KalecgosRangedShouldSpreadTrigger : public SunwellEncounterTrigger
+class KalecgosRangedShouldSpreadOnSurfaceTrigger : public SunwellEncounterTrigger
 {
 public:
-    KalecgosRangedShouldSpreadTrigger(PlayerbotAI* botAI)
+    KalecgosRangedShouldSpreadOnSurfaceTrigger(PlayerbotAI* botAI)
         : SunwellEncounterTrigger(
-            botAI, "kalecgos ranged should spread", SwpHelpers::SwpBosses::DATA_KALECGOS) {}
+            botAI, "kalecgos ranged should spread on surface",
+            SwpHelpers::SwpBosses::DATA_KALECGOS) {}
 
 protected:
     bool IsActiveInEncounter() override;
