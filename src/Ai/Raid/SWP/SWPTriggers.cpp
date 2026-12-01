@@ -504,13 +504,17 @@ bool EredarTwinsSacrolashShouldBeTankedTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsTank(bot))
         return false;
 
-    if (!FindSacrolash(bot))
+    Unit* sacrolash = FindSacrolash(bot);
+    if (!sacrolash)
         return false;
 
     if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z)
         return false;
 
-    return IsAnySacrolashTank(bot);
+    if (!IsAnySacrolashTank(bot))
+        return false;
+
+    return !IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash);
 }
 
 bool EredarTwinsAlythessShouldBeTankedTrigger::IsActiveInEncounter()

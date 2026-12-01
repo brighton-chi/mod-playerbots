@@ -887,7 +887,7 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     }
 
     // Killing Spree teleports the rogue into KJ's Knockback.
-    if (IsKillingSpree(bot, action))
+    if (IsRepositionAction(bot, action) || IsKillingSpree(bot, action))
         return 0.0f;
 
     if (!dynamic_cast<MovementAction*>(action))
@@ -899,7 +899,7 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     // Follow too: in the 11 s before Kil'jaeden engages, a bot out of combat runs its non-combat
     // engine, where follow would take it from its position back to the group.
     return dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
+        dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Once the Hands are down, everyone but the tanks has a fixed position, and a reach goes straight
