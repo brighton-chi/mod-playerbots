@@ -49,7 +49,7 @@ enum class MagSpells : uint32
 
     // Hunter
     SPELL_MISDIRECTION      = 34477,
-    SPELL_MISDIRECTION_AURA = 35079, // the aura on the hunter
+    SPELL_MISDIRECTION_AURA = 35079,
 };
 
 enum class MagNpcs : uint32

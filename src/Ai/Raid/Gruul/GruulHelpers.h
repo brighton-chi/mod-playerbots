@@ -43,7 +43,7 @@ enum class GruulSpells : uint32
 
     // Hunter
     SPELL_MISDIRECTION      = 34477,
-    SPELL_MISDIRECTION_AURA = 35079, // the aura on the hunter
+    SPELL_MISDIRECTION_AURA = 35079,
 
     // Mage
     SPELL_SPELLSTEAL        = 30449,

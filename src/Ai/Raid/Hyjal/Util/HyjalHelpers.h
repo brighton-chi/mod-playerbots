@@ -66,7 +66,7 @@ enum class HyjalSpells : uint32
     // Hunter
     SPELL_ASPECT_OF_THE_VIPER = 34074,
     SPELL_MISDIRECTION        = 34477,
-    SPELL_MISDIRECTION_AURA   = 35079, // the aura on the hunter
+    SPELL_MISDIRECTION_AURA   = 35079,
 
     // Shaman
     SPELL_TREMOR_TOTEM        = 8143,
