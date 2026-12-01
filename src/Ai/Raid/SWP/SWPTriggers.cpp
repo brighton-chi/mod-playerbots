@@ -611,6 +611,15 @@ bool EredarTwinsSacrolashVictimHasConflagrationTrigger::IsActiveInEncounter()
     return victim && victim->GetGUID() == conflagTargetGuid;
 }
 
+bool EredarTwinsConflagrationTargetIsStunnedTrigger::IsActiveInEncounter()
+{
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_PALADIN && botClass != CLASS_PRIEST)
+        return false;
+
+    return FindEredarTwinsStunnedConflagrationTarget(bot);
+}
+
 // M'uru
 
 bool MuruHunterShouldMisdirectTrigger::IsActiveInEncounter()

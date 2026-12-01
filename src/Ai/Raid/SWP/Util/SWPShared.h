@@ -68,6 +68,7 @@ enum class SwpSpells : uint32
     SPELL_FLAME_TOUCHED                = 45348,
     SPELL_FLAME_SEAR                   = 46771,
     SPELL_EMPOWER                      = 45366,
+    SPELL_SHADOWFURY                   = 45270, // Shadow Image; the stun is magic
 
     // M'uru
     SPELL_DARKNESS                     = 45996,
@@ -100,6 +101,9 @@ enum class SwpSpells : uint32
     SPELL_COUNTERSPELL                 = 2139,
     SPELL_SPELLSTEAL                   = 30449,
     SPELL_DEEP_FREEZE                  = 44572,
+
+    // Paladin
+    SPELL_CLEANSE                      = 4987,
 
     // Priest
     SPELL_DISPEL_MAGIC_RANK_1          = 527,

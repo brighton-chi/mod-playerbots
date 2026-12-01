@@ -517,6 +517,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class EredarTwinsDispelConflagrationTargetAction : public Action
+{
+public:
+    EredarTwinsDispelConflagrationTargetAction(PlayerbotAI* botAI)
+        : Action(botAI, "eredar twins dispel conflagration target") {}
+    bool Execute(Event event) override;
+};
+
 // M'uru
 
 class MuruMisdirectEnemyToTankAction : public Action

@@ -172,6 +172,9 @@ public:
         creators["eredar twins move away from sacrolash victim"] =
             &RaidSwpActionContext::eredar_twins_move_away_from_sacrolash_victim;
 
+        creators["eredar twins dispel conflagration target"] =
+            &RaidSwpActionContext::eredar_twins_dispel_conflagration_target;
+
         // M'uru
         creators["m'uru misdirect enemy to tank"] =
             &RaidSwpActionContext::muru_misdirect_enemy_to_tank;
@@ -508,6 +511,10 @@ private:
     static Action* eredar_twins_move_away_from_sacrolash_victim(PlayerbotAI* botAI)
     {
         return new EredarTwinsMoveAwayFromSacrolashVictimAction(botAI);
+    }
+    static Action* eredar_twins_dispel_conflagration_target(PlayerbotAI* botAI)
+    {
+        return new EredarTwinsDispelConflagrationTargetAction(botAI);
     }
 
     // M'uru

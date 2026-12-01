@@ -183,6 +183,7 @@ std::vector<Position> FindEredarTwinsBlazePositions(Player* bot);
 bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position);
 ObjectGuid GetEredarTwinsConflagrationTargetGuid(Unit* alythess, Unit* sacrolash);
 bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrolash);
+Player* FindEredarTwinsStunnedConflagrationTarget(Player* bot);
 void RecordEredarTwinsConflagrationImpact(Player* target);
 
 // Shared encounter state

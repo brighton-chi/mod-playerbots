@@ -603,6 +603,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class EredarTwinsConflagrationTargetIsStunnedTrigger : public SunwellEncounterTrigger
+{
+public:
+    EredarTwinsConflagrationTargetIsStunnedTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "eredar twins conflagration target is stunned",
+            SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 // M'uru
 
 class MuruHunterShouldMisdirectTrigger : public SunwellEncounterTrigger

@@ -182,6 +182,9 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("eredar twins sacrolash victim has conflagration",
         { NextAction("eredar twins move away from sacrolash victim", ACTION_EMERGENCY + 10) }));
 
+    triggers.push_back(new TriggerNode("eredar twins conflagration target is stunned",
+        { NextAction("eredar twins dispel conflagration target", ACTION_EMERGENCY + 11) }));
+
     // M'uru
     triggers.push_back(new TriggerNode("m'uru hunter should misdirect",
         { NextAction("m'uru misdirect enemy to tank", ACTION_RAID + 2) }));

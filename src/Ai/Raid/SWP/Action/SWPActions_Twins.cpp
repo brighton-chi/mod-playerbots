@@ -339,3 +339,17 @@ bool EredarTwinsMoveAwayFromSacrolashVictimAction::Execute(Event /*event*/)
     bot->CastStop();
     return MoveFromGroup(CONFLAGRATION_CLEARANCE);
 }
+
+bool EredarTwinsDispelConflagrationTargetAction::Execute(Event /*event*/)
+{
+    Player* target = FindEredarTwinsStunnedConflagrationTarget(bot);
+    if (!target)
+        return false;
+
+    // Rank 1 Dispel Magic removes one effect, all the stun needs.
+    uint32 const spellId = Id(bot->getClass() == CLASS_PALADIN ?
+        SwpSpells::SPELL_CLEANSE : SwpSpells::SPELL_DISPEL_MAGIC_RANK_1);
+
+    return IsInSpellReach(bot, target, spellId) && botAI->CanCastSpell(spellId, target) &&
+        botAI->CastSpell(spellId, target);
+}

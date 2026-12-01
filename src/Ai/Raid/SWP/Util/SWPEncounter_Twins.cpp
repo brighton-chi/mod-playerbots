@@ -481,6 +481,23 @@ bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrola
     return !targetGuid.IsEmpty() && targetGuid == bot->GetGUID();
 }
 
+// Another player, targeted by Conflagration and held in place by a Shadow Image's Shadowfury.
+// Images are Sacrolash's summons and despawn with her.
+Player* FindEredarTwinsStunnedConflagrationTarget(Player* bot)
+{
+    Unit* sacrolash = FindSacrolash(bot);
+    if (!sacrolash)
+        return nullptr;
+
+    ObjectGuid const targetGuid =
+        GetEredarTwinsConflagrationTargetGuid(FindAlythess(bot), sacrolash);
+    if (targetGuid.IsEmpty() || targetGuid == bot->GetGUID())
+        return nullptr;
+
+    Player* target = ObjectAccessor::GetPlayer(*bot, targetGuid);
+    return target && target->HasAura(Id(SwpSpells::SPELL_SHADOWFURY)) ? target : nullptr;
+}
+
 // For the spell listener, when a Conflagration cast completes (a Vanish that stops it never does).
 void RecordEredarTwinsConflagrationImpact(Player* target)
 {
