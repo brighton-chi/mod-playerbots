@@ -128,6 +128,8 @@ inline constexpr float FELMYST_ROUTE_POINT_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr float FELMYST_EARLY_MOVE_FREE_DISTANCE = 35.0f;
 inline constexpr float FELMYST_EARLY_MOVE_SPEED = 7.0f;
 inline constexpr uint32 FELMYST_TAKEOFF_AFTER_TOUCHDOWN_MS = 60 * IN_MILLISECONDS;
+// A 1 s rise, then 27 s over the takeoff point before she leaves for a side point.
+inline constexpr uint32 FELMYST_TAKEOFF_HOVER_END_MS = 28 * IN_MILLISECONDS;
 // The lane is read once Felmyst is this far from the side point she is leaving.
 inline constexpr float FELMYST_LANE_READ_DISTANCE = 5.0f;
 // The fog move stops this far past a lane's threshold line; a bot is clear of the lane from
@@ -293,6 +295,7 @@ bool TryGetFelmystPostThirdPassWindow(Unit* felmyst, FogLane& lane);
 bool IsFelmystFogActiveForBot(Player* bot, Unit* felmyst);
 bool IsFelmystFogMovementSuppressed(Unit* felmyst);
 bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst);
+bool IsFelmystOverTakeoffPoint(Unit* felmyst);
 bool TryGetFelmystLandingApproachDestination(
     Player* bot, FogLane lastCompletedLane, Unit* felmyst, Position& destination);
 bool IsFelmystLandingHoldWindowActive(Player* bot);
@@ -317,6 +320,7 @@ struct FelmystEncounterState
     bool encapsulateOccurredThisGroundPhase = false;
     FelmystFlightState lastSeenFlightState = FelmystFlightState::Unknown;
     uint32 touchdownMs = 0;
+    uint32 takeoffMs = 0;
     FelmystAirEnd airPhaseEnd = FelmystAirEnd::None;
     uint8 demonicVaporCount = 0;
     ObjectGuid firstDemonicVaporTargetGuid = ObjectGuid::Empty;

@@ -388,6 +388,7 @@ void AdvanceFelmystFogTracker(Unit* felmyst, FelmystEncounterState& state)
 
 void ClearFelmystAirPhaseState(FelmystEncounterState& state)
 {
+    state.takeoffMs = 0;
     state.airPhaseEnd = FelmystAirEnd::None;
     state.demonicVaporCount = 0;
     state.firstDemonicVaporTargetGuid = ObjectGuid::Empty;
@@ -789,6 +790,7 @@ void AdvanceFelmystEncounterState(Unit* felmyst)
     {
         state.airPhaseEnd = GetNearestFelmystAirEnd(felmyst);
         state.touchdownMs = 0;
+        state.takeoffMs = getMSTime();
     }
 
     state.lastSeenFlightState = flying ? FelmystFlightState::Flying : FelmystFlightState::Grounded;
@@ -1065,6 +1067,17 @@ bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst)
         return true;
 
     return !IsNearLandingPosition(destination);
+}
+
+// From takeoff until she leaves for the side point; never at the pull, which records no takeoff.
+bool IsFelmystOverTakeoffPoint(Unit* felmyst)
+{
+    if (!felmyst || !felmyst->IsFlying())
+        return false;
+
+    FelmystEncounterState const* state = FindFelmystState(felmyst->GetInstanceId());
+    return state && state->takeoffMs &&
+        GetMSTimeDiffToNow(state->takeoffMs) < FELMYST_TAKEOFF_HOVER_END_MS;
 }
 
 bool TryGetFelmystLandingApproachDestination(

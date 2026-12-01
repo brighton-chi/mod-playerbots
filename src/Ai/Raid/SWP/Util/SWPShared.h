@@ -149,6 +149,7 @@ enum class SwpNpcs : uint32
     NPC_FELMYST                  = 25038,
     NPC_DEMONIC_VAPOR            = 25265, // The vapor "head" that chases a player
     NPC_DEMONIC_VAPOR_TRAIL      = 25267,
+    NPC_UNYIELDING_DEAD          = 25268,
 
     // Eredar Twins
     NPC_LADY_SACROLASH           = 25165,

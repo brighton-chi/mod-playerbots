@@ -399,6 +399,28 @@ void AppendFelmystVaporPhaseMeleeExclusions(Player* bot, GuidSet& exclusions)
         exclusions.insert(felmyst->GetGUID());
 }
 
+// In the air she can't drop below 1 HP, so damage beyond that is wasted until she lands.
+void AppendFelmystTakeoffRangedExclusions(
+    PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
+{
+    Player* bot = botAI->GetBot();
+    if (!PlayerbotAI::IsRangedDps(bot))
+        return;
+
+    Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
+    if (!felmyst || felmyst->GetHealth() <= 1 || !IsFelmystOverTakeoffPoint(felmyst) ||
+        !IsWithinStandardSpellRange(botAI, felmyst))
+    {
+        return;
+    }
+
+    for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
+    {
+        if (guid.GetEntry() == Id(SwpNpcs::NPC_UNYIELDING_DEAD))
+            exclusions.insert(guid);
+    }
+}
+
 void AppendMuruDarkFiendExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
 {
@@ -559,6 +581,7 @@ void RaidSwpStrategy::AppendTargetExclusions(
         return;
 
     AppendFelmystVaporPhaseMeleeExclusions(bot, exclusions);
+    AppendFelmystTakeoffRangedExclusions(botAI, context, exclusions);
     AppendMuruDarkFiendExclusions(botAI, context, exclusions);
     AppendMuruTankExclusions(botAI, context, exclusions);
     AppendKiljaedenHandTankExclusions(botAI, context, exclusions);
