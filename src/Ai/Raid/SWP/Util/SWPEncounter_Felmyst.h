@@ -300,6 +300,7 @@ bool IsFelmystFogActiveForBot(Player* bot, Unit* felmyst);
 bool IsFelmystFogMovementSuppressed(Unit* felmyst);
 bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst);
 bool IsFelmystOverTakeoffPoint(Unit* felmyst);
+bool IsFelmystTakeoffFocusActive(Unit* felmyst);
 bool IsFelmystDpsCooldownWindowOpen(Player* bot, Unit* felmyst);
 bool TryGetFelmystLandingApproachDestination(
     Player* bot, FogLane lastCompletedLane, Unit* felmyst, Position& destination);

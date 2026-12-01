@@ -1080,6 +1080,12 @@ bool IsFelmystOverTakeoffPoint(Unit* felmyst)
         GetMSTimeDiffToNow(state->takeoffMs) < FELMYST_TAKEOFF_HOVER_END_MS;
 }
 
+// In the air she can't drop below 1 HP, so damage beyond that is wasted until she lands.
+bool IsFelmystTakeoffFocusActive(Unit* felmyst)
+{
+    return felmyst && felmyst->GetHealth() > 1 && IsFelmystOverTakeoffPoint(felmyst);
+}
+
 bool IsFelmystDpsCooldownWindowOpen(Player* bot, Unit* felmyst)
 {
     if (!felmyst || felmyst->IsFlying())
@@ -1128,12 +1134,28 @@ bool IsFelmystLandingDpsHoldActive(PlayerbotAI* botAI)
 }
 
 // While Felmyst is flying and through the landing hold window, whatever the bot's role.
-// TEST: pets are held for the whole air phase, so they stop starting chases after Felmyst that
-// fail partway. Held pets don't fight the Unyielding Dead either.
+// TEST: pets are held in the air, so they stop starting chases after Felmyst that fail partway.
+// Held pets don't fight the Unyielding Dead either.
 bool IsFelmystPetHoldActive(Player* bot)
 {
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
-    return felmyst && (felmyst->IsFlying() || IsFelmystLandingHoldWindowActive(bot));
+    if (!felmyst)
+        return false;
+
+    if (IsFelmystLandingHoldWindowActive(bot))
+        return true;
+
+    if (!felmyst->IsFlying())
+        return false;
+
+    // Imps and water elementals cast at her without a path, so they stay on her with their owners.
+    Pet* pet = bot->GetPet();
+    bool const isRangedPet = pet &&
+        (pet->GetEntry() == Id(SwpNpcs::NPC_IMP) ||
+         pet->GetEntry() == Id(SwpNpcs::NPC_WATER_ELEMENTAL) ||
+         pet->GetEntry() == Id(SwpNpcs::NPC_WATER_ELEMENTAL_PERM));
+
+    return !isRangedPet || !IsFelmystTakeoffFocusActive(felmyst);
 }
 
 bool TryGetActiveFogOfCorruptionState(Player* bot, Unit* felmyst, FogOfCorruptionState& state)

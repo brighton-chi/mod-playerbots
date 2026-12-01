@@ -178,6 +178,11 @@ enum class SwpNpcs : uint32
     NPC_POWER_OF_THE_BLUE_FLIGHT = 25653,
     NPC_SINISTER_REFLECTION      = 25708,
     NPC_ARMAGEDDON_TARGET        = 25735,
+
+    // Player pets
+    NPC_IMP                      = 416,
+    NPC_WATER_ELEMENTAL          = 510,
+    NPC_WATER_ELEMENTAL_PERM     = 37994,
 };
 
 enum class SwpObjects : uint32
