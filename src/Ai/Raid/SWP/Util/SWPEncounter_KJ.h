@@ -48,7 +48,7 @@ enum class KiljaedenHand : uint8
 inline constexpr uint8 KILJAEDEN_HAND_COUNT = 3;
 
 // Who controls which Hand, and with three tanks, who tanks each one. Built once when the Hands
-// engage.
+// engage. The main tank takes the last Hand to die, and the assist tanks take the two before it.
 struct KiljaedenHandsPlan
 {
     bool isBuilt = false;
@@ -56,6 +56,8 @@ struct KiljaedenHandsPlan
     std::array<ObjectGuid, KILJAEDEN_HAND_COUNT> tanks = {};
     std::unordered_map<ObjectGuid, KiljaedenHand> handControllers;
     std::unordered_set<ObjectGuid> skullControllers;
+    // By hunter, in group order: the first Hand in kill order, then the second, then the third.
+    std::unordered_map<ObjectGuid, KiljaedenHand> misdirectControllers;
 };
 
 inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
@@ -187,6 +189,7 @@ void ClaimKiljaedenHandControl(Unit* hand);
 std::optional<KiljaedenHand> GetKiljaedenHandIdentity(Unit* hand);
 Unit* GetKiljaedenHand(PlayerbotAI* botAI, KiljaedenHand which);
 Unit* GetKiljaedenSkullHand(PlayerbotAI* botAI);
+Unit* GetKiljaedenMisdirectHand(PlayerbotAI* botAI);
 KiljaedenHandsPlan const& GetKiljaedenHandsPlan(PlayerbotAI* botAI);
 bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI);
 Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which);

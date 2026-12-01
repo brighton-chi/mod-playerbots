@@ -76,8 +76,8 @@ bool KiljaedenTankAssignedHandAction::Execute(Event /*event*/)
 
 bool KiljaedenMisdirectHandToTankAction::Execute(Event /*event*/)
 {
-    Unit* hand = nullptr;
-    if (!TryGetKiljaedenControlledHand(botAI, hand) || !hand)
+    Unit* hand = GetKiljaedenMisdirectHand(botAI);
+    if (!hand)
         return false;
 
     std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);

@@ -826,8 +826,8 @@ bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    Unit* hand = nullptr;
-    if (!TryGetKiljaedenControlledHand(botAI, hand) || !hand)
+    Unit* hand = GetKiljaedenMisdirectHand(botAI);
+    if (!hand)
         return false;
 
     std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);

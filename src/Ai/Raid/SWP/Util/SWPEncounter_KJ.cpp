@@ -203,16 +203,18 @@ void BuildKiljaedenHandsPlan(PlayerbotAI* botAI, KiljaedenHandsPlan& plan)
     if (!group)
         return;
 
-    Player* mainTank = GetGroupMainTank(bot);
-    Player* westTank = GetGroupAssistTank(bot, 0);
-    Player* eastTank = GetGroupAssistTank(bot, 1);
-    if (mainTank && westTank && eastTank)
+    Player* eastTank = GetGroupMainTank(bot);
+    Player* centerTank = GetGroupAssistTank(bot, 0);
+    Player* westTank = GetGroupAssistTank(bot, 1);
+    if (eastTank && centerTank && westTank)
     {
-        plan.tanks = { mainTank->GetGUID(), westTank->GetGUID(), eastTank->GetGUID() };
+        // Hands are in kill order, so the main tank holds the last one.
+        plan.tanks = { centerTank->GetGUID(), westTank->GetGUID(), eastTank->GetGUID() };
         for (uint8 index = 0; index < KILJAEDEN_HAND_COUNT; ++index)
             plan.handControllers[plan.tanks[index]] = static_cast<KiljaedenHand>(index);
     }
 
+    uint8 misdirectCount = 0;
     std::array<uint8, MAX_CLASSES> sideHandControllerCounts = {};
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
@@ -220,11 +222,17 @@ void BuildKiljaedenHandsPlan(PlayerbotAI* botAI, KiljaedenHandsPlan& plan)
         if (!member || !member->IsAlive() || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member))
             continue;
 
-        // Tanks without a Hand of their own control any Hand in reach.
+        // Tanks without a living assigned Hand may attack any Hand.
         if (PlayerbotAI::IsTank(member))
             continue;
 
         ObjectGuid const guid = member->GetGUID();
+        if (member->getClass() == CLASS_HUNTER)
+        {
+            plan.misdirectControllers[guid] =
+                static_cast<KiljaedenHand>(misdirectCount++ % KILJAEDEN_HAND_COUNT);
+        }
+
         if (CanControlKiljaedenSideHand(member))
         {
             // Class by class in group order: the 1st on the east Hand (the last to die), the 2nd
@@ -382,6 +390,18 @@ KiljaedenHandsPlan const& GetKiljaedenHandsPlan(PlayerbotAI* botAI)
 bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI)
 {
     return !GetKiljaedenHandsPlan(botAI).tanks[0].IsEmpty();
+}
+
+// The Hand a hunter misdirects onto its tank. Its turn decides the tank: the first assist tank's
+// Hand in kill order, then the second assist tank's, then the main tank's.
+Unit* GetKiljaedenMisdirectHand(PlayerbotAI* botAI)
+{
+    KiljaedenHandsPlan const& plan = GetKiljaedenHandsPlan(botAI);
+    auto const assignmentItr = plan.misdirectControllers.find(botAI->GetBot()->GetGUID());
+    if (assignmentItr == plan.misdirectControllers.end())
+        return nullptr;
+
+    return GetKiljaedenHand(botAI, assignmentItr->second);
 }
 
 Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which)
