@@ -183,17 +183,13 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
             return kalecgos && kalecgos->GetHealthPct() < KALECGOS_ENRAGE_HEALTH_PCT ? 1.0f : 0.0f;
         }
         case SwpBosses::DATA_FELMYST:
-        {
-            if (boss->IsFlying())
-                return 0.0f;
-            break;
-        }
+            return IsFelmystDpsCooldownWindowOpen(bot, boss) ? 1.0f : 0.0f;
         // Brutallus
         default:
             break;
     }
 
-    // Brutallus and Felmyst: standard hold on pull until 95%.
+    // Brutallus: standard hold on pull until 95%.
     return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 

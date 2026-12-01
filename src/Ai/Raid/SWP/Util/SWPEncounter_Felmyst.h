@@ -130,6 +130,10 @@ inline constexpr float FELMYST_EARLY_MOVE_SPEED = 7.0f;
 inline constexpr uint32 FELMYST_TAKEOFF_AFTER_TOUCHDOWN_MS = 60 * IN_MILLISECONDS;
 // A 1 s rise, then 27 s over the takeoff point before she leaves for a side point.
 inline constexpr uint32 FELMYST_TAKEOFF_HOVER_END_MS = 28 * IN_MILLISECONDS;
+// DPS cooldowns wait this long after touchdown for her to be positioned.
+inline constexpr uint32 FELMYST_DPS_COOLDOWN_START_MS = 15 * IN_MILLISECONDS;
+// Ranged keep hitting her over the takeoff point, so only melee stop starting cooldowns here.
+inline constexpr uint32 FELMYST_MELEE_DPS_COOLDOWN_END_MS = 50 * IN_MILLISECONDS;
 // The lane is read once Felmyst is this far from the side point she is leaving.
 inline constexpr float FELMYST_LANE_READ_DISTANCE = 5.0f;
 // The fog move stops this far past a lane's threshold line; a bot is clear of the lane from
@@ -296,6 +300,7 @@ bool IsFelmystFogActiveForBot(Player* bot, Unit* felmyst);
 bool IsFelmystFogMovementSuppressed(Unit* felmyst);
 bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst);
 bool IsFelmystOverTakeoffPoint(Unit* felmyst);
+bool IsFelmystDpsCooldownWindowOpen(Player* bot, Unit* felmyst);
 bool TryGetFelmystLandingApproachDestination(
     Player* bot, FogLane lastCompletedLane, Unit* felmyst, Position& destination);
 bool IsFelmystLandingHoldWindowActive(Player* bot);

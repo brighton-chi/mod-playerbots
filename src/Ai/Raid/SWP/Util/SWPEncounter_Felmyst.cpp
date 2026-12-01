@@ -1080,6 +1080,22 @@ bool IsFelmystOverTakeoffPoint(Unit* felmyst)
         GetMSTimeDiffToNow(state->takeoffMs) < FELMYST_TAKEOFF_HOVER_END_MS;
 }
 
+bool IsFelmystDpsCooldownWindowOpen(Player* bot, Unit* felmyst)
+{
+    if (!felmyst || felmyst->IsFlying())
+        return false;
+
+    FelmystEncounterState const* state = FindFelmystState(felmyst->GetInstanceId());
+    if (!state || !state->touchdownMs)
+        return false;
+
+    uint32 const sinceTouchdownMs = GetMSTimeDiffToNow(state->touchdownMs);
+    if (sinceTouchdownMs < FELMYST_DPS_COOLDOWN_START_MS)
+        return false;
+
+    return !PlayerbotAI::IsMelee(bot) || sinceTouchdownMs < FELMYST_MELEE_DPS_COOLDOWN_END_MS;
+}
+
 bool TryGetFelmystLandingApproachDestination(
     Player* bot, FogLane lastCompletedLane, Unit* felmyst, Position& destination)
 {
