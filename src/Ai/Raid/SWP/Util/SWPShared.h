@@ -151,7 +151,7 @@ enum class SwpNpcs : uint32
 
     // Felmyst
     NPC_FELMYST                  = 25038,
-    NPC_DEMONIC_VAPOR            = 25265, // The vapor "head" that chases a player
+    NPC_DEMONIC_VAPOR            = 25265, // Felmyst's beam targets it as it chases a player
     NPC_DEMONIC_VAPOR_TRAIL      = 25267,
     NPC_UNYIELDING_DEAD          = 25268,
 
@@ -207,6 +207,11 @@ inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float PATH_BACKWARD_STEP_DISTANCE = 2.25f;
 inline constexpr float SWP_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr uint32 MIN_GLOBAL_COOLDOWN_MS = 1000; // Spell.cpp MIN_GCD
+
+// The location of a large, infamous crate, half-buried in the ground, centrally located in the Dead
+// Scar and near Brutallus's starting position. Can interfere with Brutallus positioning and Felmyst
+// fog avoidance, and the bane of this strategy and retail players alike.
+inline Position const DEAD_SCAR_CRATE_POSITION = { 1482.8f, 591.4f, 23.4f };
 
 Unit* GetSwpBoss(Player* bot, SwpBosses boss);
 uint32 GetCancelableSelfImmunity(Player* bot);

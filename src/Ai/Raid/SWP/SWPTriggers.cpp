@@ -205,7 +205,7 @@ bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
     if (!felmyst || felmyst->IsFlying())
         return false;
 
-    // Another tank that has Felmyst holds the position until the main tank takes her back.
+    // An assist tank that pulls aggro on Felmyst holds position until the main tank takes her back.
     if (!PlayerbotAI::IsMainTank(bot) && felmyst->GetVictim() != bot)
         return false;
 
@@ -272,7 +272,7 @@ bool FelmystPlayerHasGasNovaTrigger::IsActiveInEncounter()
     return GetFelmystGasNovaDispelTarget(bot);
 }
 
-// Takeoff clears the touchdown time, which ends the mark.
+// The early move ends at takeoff, which clears the touchdown time it started under.
 bool FelmystTakeoffIsNearTrigger::HasEarlyMoveStarted() const
 {
     FelmystEncounterState const* state = FindFelmystState(bot->GetInstanceId());
@@ -287,8 +287,8 @@ bool FelmystTakeoffIsNearTrigger::IsActiveInEncounter()
 
     AdvanceFelmystEncounterState(felmyst);
 
-    // Once started, the early move stays on until takeoff, or it would switch itself off as the
-    // bot nears G0 and the ground action would take the bot back out.
+    // Once started, the early move stays on until takeoff. Otherwise it would switch off as the bot
+    // nears G0, and its ground position action would take it back to its stack.
     if (HasEarlyMoveStarted())
         return true;
 
@@ -326,7 +326,7 @@ bool FelmystShouldAvoidDemonicVaporTrailsTrigger::IsActiveInEncounter()
     if (!felmyst->IsFlying() || GetFelmystOwnDemonicVapor(bot))
         return false;
 
-    return GetFelmystFogLaneForBot(bot, felmyst) == FogLane::None;
+    return GetFelmystFogLaneToClear(bot, felmyst) == FogLane::None;
 }
 
 bool FelmystTargetedByDemonicVaporTrigger::IsActiveInEncounter()
@@ -345,8 +345,8 @@ bool FelmystFogOfCorruptionIsActiveTrigger::IsActiveInEncounter()
     if (!felmyst->IsFlying())
         return false;
 
-    return GetFelmystFogLaneForBot(bot, felmyst) != FogLane::None ||
-        GetFelmystPostThirdPassLane(felmyst) != FogLane::None;
+    return GetFelmystFogLaneToClear(bot, felmyst) != FogLane::None ||
+        GetFelmystPostThirdBreathLane(felmyst) != FogLane::None;
 }
 
 bool FelmystMeleeCannotReachFlyingBossTrigger::IsActiveInEncounter()

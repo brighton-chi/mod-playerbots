@@ -131,8 +131,6 @@ inline constexpr float BRUTALLUS_BURN_PAD_RADIUS = BRUTALLUS_NORMAL_RANGED_RADIU
 // Where Brutallus is held: open floor 19 yd from his spawn point, with room for the ranged layout
 // (Meteor Slash cones and Burn positions/run paths) on all sides.
 inline Position const BRUTALLUS_ANCHOR_POSITION = { 1472.0f, 594.0f, 22.4f };
-// The location of a large crate, half-buried in the ground, near Brutallus's starting position.
-inline Position const BRUTALLUS_CRATE_POSITION =  { 1482.8f, 591.4f, 23.4f };
 
 float GetBrutallusMainTankAngle(Unit& brutallus, Player* mainTank);
 float GetBrutallusAssistTankAngle(Unit& brutallus, Player* assistTank, float mainTankAngle);

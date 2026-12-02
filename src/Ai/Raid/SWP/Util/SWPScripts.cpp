@@ -95,13 +95,17 @@ Player* GetFirstPlayerSpellTarget(Spell* spell, Unit* caster)
 // trail avoidance.
 bool IsFelmystMoveDueForBot(Player* player, PlayerbotAI* botAI, Creature* felmyst)
 {
-    if (GetFelmystFogLaneForBot(player, felmyst) != FogLane::None)
+    if (GetFelmystFogLaneToClear(player, felmyst) != FogLane::None)
         return true;
 
+    if (!IsFelmystAirGroupMoveActive(player, felmyst) && !HasFelmystEarlyMoveStarted(botAI) &&
+        !IsFelmystEarlyMoveDue(player, felmyst))
+    {
+        return false;
+    }
+
     Position groupPosition;
-    if ((IsFelmystAirGroupMoveActive(player, felmyst) || HasFelmystEarlyMoveStarted(botAI) ||
-         IsFelmystEarlyMoveDue(player, felmyst)) &&
-        TryGetFelmystAirGroupPosition(felmyst, groupPosition) &&
+    if (TryGetFelmystAirGroupPosition(felmyst, groupPosition) &&
         player->GetExactDist2d(groupPosition) > FELMYST_GROUP_ARRIVAL_DISTANCE)
     {
         return true;
@@ -145,8 +149,8 @@ void RequestInterruptForBotsWithFelmystEncapsulate(Creature* felmyst)
     }
 }
 
-// The Conflagration target moves away from the raid, and a bot that pulls aggro on Alythess
-// steps aside from its stack.
+// The Conflagration target moves away from the raid, and a bot that pulls aggro on Alythess steps
+// aside from its stack.
 void RequestInterruptForEredarTwinsAlythessTargets(Creature* alythess)
 {
     if (!alythess)

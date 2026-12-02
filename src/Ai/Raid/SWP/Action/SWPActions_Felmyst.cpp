@@ -22,8 +22,8 @@ bool FelmystTanksPositionBossOnGroundAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != felmyst)
         return Attack(felmyst);
 
-    constexpr float waitForHealHealthPct = 50.0f;
-    if (felmyst->GetVictim() != bot || bot->GetHealthPct() < waitForHealHealthPct ||
+    constexpr float stopForHealHealthPct = 50.0f;
+    if (felmyst->GetVictim() != bot || bot->GetHealthPct() < stopForHealHealthPct ||
         !bot->IsWithinMeleeRange(felmyst))
     {
         return false;
@@ -86,7 +86,7 @@ bool FelmystMeleeStackBehindBossAction::Execute(Event /*event*/)
         return false;
 
     Position const position =
-        GetFelmystGroundStackPosition(bot, *felmyst, FelmystGroundStack::Melee);
+        GetFelmystGroundStackPosition(bot, *felmyst, FelmystGroundStack::Back);
 
     float moveX;
     float moveY;
@@ -143,10 +143,10 @@ bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
             true, false);
     };
 
-    FelmystGroundStack first = FelmystGroundStack::Melee;
+    FelmystGroundStack first = FelmystGroundStack::Back;
     FelmystGroundStack second = targetStack == FelmystGroundStack::Left ?
         FelmystGroundStack::Right : FelmystGroundStack::Left;
-    if (targetStack == FelmystGroundStack::Melee)
+    if (targetStack == FelmystGroundStack::Back)
     {
         Position const left =
             GetFelmystGroundStackPosition(bot, *felmyst, FelmystGroundStack::Left);
@@ -211,7 +211,8 @@ bool FelmystMoveToAirGroupPositionAction::Execute(Event /*event*/)
         return false;
     }
 
-    // Hold rather than cross a patch: it is gone within 20s, and the sidestep keeps the bot safe.
+    // The bot waits rather than cross a vapor trail, or the beam chasing another player, to reach
+    // its position because trails are gone within 20s, and vapor avoidance keeps it clear.
     float stepX;
     float stepY;
     if (TryGetFelmystAirStep(
@@ -234,7 +235,7 @@ bool FelmystAvoidDemonicVaporAction::Execute(Event /*event*/)
         return false;
 
     Position destination;
-    if (!TryGetFelmystSidestepPosition(bot, GetDemonicVaporHazards(bot), destination))
+    if (!TryGetFelmystVaporAvoidancePosition(bot, GetDemonicVaporHazards(bot), destination))
         return false;
 
     float stepX;
@@ -285,7 +286,7 @@ bool FelmystKiteDemonicVaporAction::Execute(Event /*event*/)
 
     Position const& target = _throughPosition ? *_throughPosition : (*_route)[_routePointIndex];
 
-    // The route is not turned aside for patches, heads, or the crate; it passes clear of all three.
+    // No detours for trails, beams, or the crate: the route already keeps clear of all three.
     float stepX;
     float stepY;
     bool backwards;
@@ -301,7 +302,7 @@ bool FelmystKiteDemonicVaporAction::Execute(Event /*event*/)
         true, false);
 }
 
-// The route is chosen by the vapor count when the head appears.
+// The route depends on whether this is the first or second beam of the air phase.
 void FelmystKiteDemonicVaporAction::StartRoute(Unit* felmyst, ObjectGuid const& demonicVaporGuid)
 {
     FelmystEncounterState const* state = FindFelmystState(bot->GetInstanceId());
@@ -314,7 +315,7 @@ void FelmystKiteDemonicVaporAction::StartRoute(Unit* felmyst, ObjectGuid const& 
     _demonicVaporGuid = demonicVaporGuid;
     _route = &GetFelmystDemonicVaporRoute(end, demonicVaporCount);
     _routePointIndex = 0;
-    _throughPosition = demonicVaporCount >= 2 &&
+    _throughPosition = demonicVaporCount == 2 &&
         state->firstDemonicVaporTargetGuid == bot->GetGUID() ?
         &GetFelmystGroupPosition(end, 1) : nullptr;
 }
@@ -340,17 +341,17 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
     if (!felmyst)
         return false;
 
-    FogLane const fogLane = GetFelmystFogLaneForBot(bot, felmyst);
-    FogLane const thirdPassLane =
-        fogLane == FogLane::None ? GetFelmystPostThirdPassLane(felmyst) : FogLane::None;
-    if (fogLane == FogLane::None && thirdPassLane == FogLane::None)
+    FogLane const fogLane = GetFelmystFogLaneToClear(bot, felmyst);
+    FogLane const thirdBreathLane =
+        fogLane == FogLane::None ? GetFelmystPostThirdBreathLane(felmyst) : FogLane::None;
+    if (fogLane == FogLane::None && thirdBreathLane == FogLane::None)
         return false;
 
-    // After the third pass, steps are kept out of that lane's fog, which is still down.
+    // After the third breath, the move to her landing never enters the last lane's lingering fog.
     Position destination;
-    if (thirdPassLane != FogLane::None)
+    if (thirdBreathLane != FogLane::None)
     {
-        if (!TryGetFelmystLandingApproachDestination(bot, thirdPassLane, felmyst, destination))
+        if (!TryGetFelmystLandingApproachDestination(bot, thirdBreathLane, felmyst, destination))
             return false;
     }
     else
@@ -358,12 +359,13 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
         destination = GetFelmystFogStopPosition(bot, fogLane);
     }
 
-    // Cross a patch when nothing else is allowed: a charmed bot costs the raid more.
+    // If every heading runs over a trail, cross one anyway because getting charmed by the fog is
+    // much worse than taking damage and spawning skeletons from the trail.
     float stepX;
     float stepY;
     if (TryGetFelmystAirStep(
-            bot, destination, GetDemonicVaporHazards(bot), FOG_MOVE_VAPOR_CLEARANCE, thirdPassLane,
-            stepX, stepY) == FelmystAirStep::Blocked)
+            bot, destination, GetDemonicVaporHazards(bot), FOG_MOVE_VAPOR_CLEARANCE,
+            thirdBreathLane, stepX, stepY) == FelmystAirStep::Blocked)
     {
         return false;
     }
@@ -414,8 +416,8 @@ bool FelmystManageLandingDpsTimerAction::Execute(Event /*event*/)
 
     if (felmyst->IsFlying())
     {
-        // At the pull she lands on the engaging unit's position, not a landing point, so above 95%
-        // counts as landing.
+        // When engaged, Felmyst lands on the pulling player, so the landing points used after each
+        // air phase don't apply. Use above 95% health instead as a proxy for the initial landing.
         if (!IsFelmystLanding(felmyst) && felmyst->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT)
             return clearTimers();
 
@@ -449,10 +451,10 @@ bool FelmystStopAttackingForLandingAction::Execute(Event /*event*/)
 
 bool FelmystSelectTargetForHoldAction::Execute(Event /*event*/)
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
+    if (PlayerbotAI::IsTank(bot))
+        return SelectTarget(botAI, AI_VALUE(Unit*, "tank target"));
 
-    return SelectTarget(botAI, AI_VALUE(Unit*, "tank target"));
+    return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
 }
 
 bool FelmystSelectTargetForHoldAction::isUseful()

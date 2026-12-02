@@ -52,7 +52,7 @@ Position GetMainTankTankingPosition(Player* bot, Unit& brutallus)
 // the destination becomes a point just outside it, on the side of the crate the line passes.
 void RouteAroundCrate(Player* bot, Position& destination)
 {
-    Position const& crate = BRUTALLUS_CRATE_POSITION;
+    Position const& crate = DEAD_SCAR_CRATE_POSITION;
     if (crate.GetExactDist2d(destination) < BRUTALLUS_CRATE_CLEARANCE)
         return;
 
@@ -359,7 +359,7 @@ bool GetBrutallusMainTankStep(
         float const x = bot->GetPositionX() + std::cos(angle) * stepDistance;
         float const y = bot->GetPositionY() + std::sin(angle) * stepDistance;
 
-        if (BRUTALLUS_CRATE_POSITION.GetExactDist2d(x, y) < BRUTALLUS_CRATE_CLEARANCE ||
+        if (DEAD_SCAR_CRATE_POSITION.GetExactDist2d(x, y) < BRUTALLUS_CRATE_CLEARANCE ||
             !CanTakeStepTowards(bot, x, y, stepDistance, stepX, stepY, stepZ))
         {
             continue;

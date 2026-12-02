@@ -436,7 +436,7 @@ float FelmystPrioritizeDemonicVaporAvoidanceMultiplier::GetValueInEncounter(Acti
     if (!felmyst || !felmyst->IsFlying())
         return 1.0f;
 
-    if (GetFelmystFogLaneForBot(bot, felmyst) != FogLane::None)
+    if (GetFelmystFogLaneToClear(bot, felmyst) != FogLane::None)
         return 1.0f;
 
     return IsFelmystLanding(felmyst) ? 1.0f : 0.0f;
@@ -469,8 +469,8 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
         return 1.0f;
 
     // The charmed player is still friendly to group members so is considered to be an invalid
-    // target by bots; blocking "drop target" allows them to be attacked.
-    if (!dynamic_cast<DpsAssistAction*>(action) && !dynamic_cast<DropTargetAction*>(action))
+    // target by bots. Blocking drop target allows a charmed player to be attacked.
+    if (!dynamic_cast<DropTargetAction*>(action) && !dynamic_cast<DpsAssistAction*>(action))
         return 1.0f;
 
     Unit* felmyst = GetEncounterBoss();
@@ -481,15 +481,14 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
     if (!charmedPlayer)
         return 1.0f;
 
-    // Melee: attack only during flight phase when the charmed player is in melee range.
     if (PlayerbotAI::IsMelee(bot))
         return felmyst->IsFlying() && bot->IsWithinMeleeRange(charmedPlayer) ? 0.0f : 1.0f;
 
-    // Ranged: attack at any time the charmed player is in standard spell range.
     return PlayerbotAI::IsRanged(bot) && IsWithinStandardSpellRange(botAI, charmedPlayer) ?
         0.0f : 1.0f;
 }
 
+// Due to their low health, putting DoTs on skeletons and charmed players wastes time and mana.
 float FelmystDisableDotsOnAddsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CastDebuffSpellOnAttackerAction*>(action))
