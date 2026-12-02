@@ -75,8 +75,8 @@ public:
             &RaidBlackTempleActionContext::supremus_reach_around_fire;
 
         // Shade of Akama
-        creators["shade of akama attack channelers and sorcerers"] =
-            &RaidBlackTempleActionContext::shade_of_akama_attack_channelers_and_sorcerers;
+        creators["shade of akama attack and mark channelers and sorcerers"] =
+            &RaidBlackTempleActionContext::shade_of_akama_attack_and_mark_channelers_and_sorcerers;
 
         // Teron Gorefiend
         creators["teron gorefiend misdirect to main tank"] =
@@ -367,9 +367,9 @@ private:
     }
 
     // Shade of Akama
-    static Action* shade_of_akama_attack_channelers_and_sorcerers(PlayerbotAI* botAI)
+    static Action* shade_of_akama_attack_and_mark_channelers_and_sorcerers(PlayerbotAI* botAI)
     {
-        return new ShadeOfAkamaAttackChannelersAndSorcerersAction(botAI);
+        return new ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction(botAI);
     }
 
     // Teron Gorefiend

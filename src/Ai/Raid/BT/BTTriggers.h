@@ -230,12 +230,13 @@ protected:
 
 // Shade of Akama
 
-class ShadeOfAkamaShouldAttackChannelersAndSorcerersTrigger : public BlackTempleEncounterTrigger
+class ShadeOfAkamaShouldFocusAttacksOnChannelersAndSorcerersTrigger
+    : public BlackTempleEncounterTrigger
 {
 public:
-    ShadeOfAkamaShouldAttackChannelersAndSorcerersTrigger(PlayerbotAI* botAI)
+    ShadeOfAkamaShouldFocusAttacksOnChannelersAndSorcerersTrigger(PlayerbotAI* botAI)
         : BlackTempleEncounterTrigger(
-            botAI, "shade of akama should attack channelers and sorcerers",
+            botAI, "shade of akama should focus attacks on channelers and sorcerers",
             BtHelpers::BtBosses::DATA_SHADE_OF_AKAMA) {}
 
 protected:

@@ -203,7 +203,7 @@ bool SupremusReachBlockedByFireTrigger::IsActiveInEncounter()
 
 // Shade of Akama
 
-bool ShadeOfAkamaShouldAttackChannelersAndSorcerersTrigger::IsActiveInEncounter()
+bool ShadeOfAkamaShouldFocusAttacksOnChannelersAndSorcerersTrigger::IsActiveInEncounter()
 {
     bool const isMeleeDps = PlayerbotAI::IsDps(bot) && PlayerbotAI::IsMelee(bot);
     bool const isShadowPriest =

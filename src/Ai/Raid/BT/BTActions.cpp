@@ -876,7 +876,7 @@ bool SupremusReachAroundFireAction::Execute(Event /*event*/)
 
 // Shade of Akama
 
-bool ShadeOfAkamaAttackChannelersAndSorcerersAction::Execute(Event /*event*/)
+bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*event*/)
 {
     Unit* target = GetShadeOfAkamaKillTarget(botAI);
     if (!target)

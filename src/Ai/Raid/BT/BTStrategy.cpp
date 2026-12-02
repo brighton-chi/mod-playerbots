@@ -80,8 +80,10 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("supremus reach around fire", ACTION_RAID - 1) }));
 
     // Shade of Akama
-    triggers.push_back(new TriggerNode("shade of akama should attack channelers and sorcerers",
-        { NextAction("shade of akama attack channelers and sorcerers", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode(
+        "shade of akama should focus attacks on channelers and sorcerers",
+        { NextAction(
+            "shade of akama focus attacks on channelers and sorcerers", ACTION_RAID + 1) }));
 
     // Teron Gorefiend
     triggers.push_back(new TriggerNode("teron gorefiend hunter should misdirect",

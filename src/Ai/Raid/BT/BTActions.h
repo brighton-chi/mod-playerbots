@@ -285,11 +285,11 @@ private:
 
 // Channelers stand on a platform out of sight from below, and Attack refuses a target out of
 // sight, so a bot follows the path toward its target until it can see it.
-class ShadeOfAkamaAttackChannelersAndSorcerersAction : public AttackAction
+class ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction : public AttackAction
 {
 public:
-    ShadeOfAkamaAttackChannelersAndSorcerersAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "shade of akama attack channelers and sorcerers") {}
+    ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "shade of akama attack and mark channelers and sorcerers") {}
     bool Execute(Event event) override;
 };
 

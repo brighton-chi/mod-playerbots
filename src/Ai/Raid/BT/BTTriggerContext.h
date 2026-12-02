@@ -76,8 +76,9 @@ public:
             &RaidBlackTempleTriggerContext::supremus_reach_blocked_by_fire;
 
         // Shade of Akama
-        creators["shade of akama should attack channelers and sorcerers"] =
-            &RaidBlackTempleTriggerContext::shade_of_akama_should_attack_channelers_and_sorcerers;
+        creators["shade of akama should focus attacks on channelers and sorcerers"] =
+            &RaidBlackTempleTriggerContext::
+                shade_of_akama_should_focus_attacks_on_channelers_and_sorcerers;
 
         // Teron Gorefiend
         creators["teron gorefiend hunter should misdirect"] =
@@ -360,9 +361,10 @@ private:
     }
 
     // Shade of Akama
-    static Trigger* shade_of_akama_should_attack_channelers_and_sorcerers(PlayerbotAI* botAI)
+    static Trigger* shade_of_akama_should_focus_attacks_on_channelers_and_sorcerers(
+        PlayerbotAI* botAI)
     {
-        return new ShadeOfAkamaShouldAttackChannelersAndSorcerersTrigger(botAI);
+        return new ShadeOfAkamaShouldFocusAttacksOnChannelersAndSorcerersTrigger(botAI);
     }
 
     // Teron Gorefiend
