@@ -20,7 +20,7 @@ void RaidKarazhanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("karazhan shaman should protect against fear",
         { NextAction("karazhan set tremor totem", ACTION_RAID) }));
 
-    // Trash
+    // Trash (Mana Warps)
     triggers.push_back(new TriggerNode("mana warp incoming warp breach",
         { NextAction("mana warp cast stun spell", ACTION_EMERGENCY + 6) }));
 

@@ -22,7 +22,7 @@ public:
         creators["karazhan set tremor totem"] =
             &RaidKarazhanActionContext::karazhan_set_tremor_totem;
 
-        // Trash
+        // Trash (Mana Warps)
         creators["mana warp cast stun spell"] =
             &RaidKarazhanActionContext::mana_warp_cast_stun_spell;
 
@@ -200,7 +200,7 @@ private:
         return new KarazhanSetTremorTotemAction(botAI);
     }
 
-    // Trash
+    // Trash (Mana Warps)
     static Action* mana_warp_cast_stun_spell(PlayerbotAI* botAI)
     {
         return new ManaWarpCastStunSpellAction(botAI);

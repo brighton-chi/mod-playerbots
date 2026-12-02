@@ -170,11 +170,11 @@ float KarazhanDisableCombatFormationMoveMultiplier::GetValueInEncounter(Action* 
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Trash
+// Trash (Mana Warps)
 
 // Block all stuns used by the stun action for as long as a Mana Warp is among the attackers. Some
-// of these are not currently part of standard rotations but are included anyway in case they are
-// eventually added to class strategies.
+// of these stuns are not currently part of standard rotations but are included anyway in case they
+// are eventually added to class strategies.
 float ManaWarpSaveStunsMultiplier::GetValue(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT || !IsNearManaWarpPacks(bot))

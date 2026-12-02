@@ -122,7 +122,7 @@ bool KarazhanSetTremorTotemAction::Execute(Event /*event*/)
     return botAI->CanCastSpell(tremorTotem, bot) && botAI->CastSpell(tremorTotem, bot);
 }
 
-// Trash
+// Trash (Mana Warps)
 
 bool ManaWarpCastStunSpellAction::Execute(Event /*event*/)
 {
@@ -130,15 +130,13 @@ bool ManaWarpCastStunSpellAction::Execute(Event /*event*/)
     if (!warp)
         return false;
 
-    auto const castStun = [&](char const* spell)
+    auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
+    auto const castStun = [&](uint32 spellId)
     {
-        return botAI->CanCastSpell(spell, warp) && botAI->CastSpell(spell, warp);
+        return IsInSpellReach(bot, warp, spellId) && botAI->CanCastSpell(spellId, warp) &&
+            botAI->CastSpell(spellId, warp);
     };
 
-    // The warp is within the bot's stun reach, but a Tauren's reach is War Stomp's, so melee stuns
-    // still test melee range: CanCastSpell passes targets out of range, and a failed cast still
-    // turns the bot.
-    bool const inMeleeRange = bot->IsWithinMeleeRange(warp);
     bool stunned = false;
     switch (bot->getClass())
     {
@@ -146,23 +144,26 @@ bool ManaWarpCastStunSpellAction::Execute(Event /*event*/)
         {
             ShapeshiftForm const form = bot->GetShapeshiftForm();
             if (form == FORM_BEAR || form == FORM_DIREBEAR)
-                stunned = inMeleeRange && castStun("bash");
+                stunned = castStun(getSpellId("bash"));
             else if (form == FORM_CAT)
-                stunned = inMeleeRange && castStun("maim");
+                stunned = castStun(getSpellId("maim"));
             break;
         }
         case CLASS_PALADIN:
-            stunned = castStun("hammer of justice");
+            stunned = castStun(getSpellId("hammer of justice"));
             break;
         case CLASS_ROGUE:
-            stunned = inMeleeRange && castStun("kidney shot");
+            stunned = castStun(getSpellId("kidney shot"));
             break;
         case CLASS_WARLOCK:
-            stunned = castStun("shadowfury");
+            stunned = castStun(getSpellId("shadowfury"));
             break;
         case CLASS_WARRIOR:
-            stunned = inMeleeRange && (castStun("concussion blow") || castStun("shockwave"));
+        {
+            stunned = castStun(Id(KaraSpells::SPELL_CONCUSSION_BLOW)) ||
+                castStun(Id(KaraSpells::SPELL_SHOCKWAVE));
             break;
+        }
         default:
             break;
     }
@@ -170,7 +171,8 @@ bool ManaWarpCastStunSpellAction::Execute(Event /*event*/)
     if (stunned)
         return true;
 
-    if (bot->getRace() != RACE_TAUREN || bot->GetExactDist(warp) > WAR_STOMP_RADIUS)
+    constexpr uint32 warStomp = Id(KaraSpells::SPELL_WAR_STOMP);
+    if (bot->getRace() != RACE_TAUREN || !IsInSpellReach(bot, warp, warStomp))
         return false;
 
     // Too late if Warp Breach would finish before War Stomp lands.
@@ -178,7 +180,7 @@ bool ManaWarpCastStunSpellAction::Execute(Event /*event*/)
     if (breach && breach->GetCastTimeRemaining() <= static_cast<int32>(WAR_STOMP_CAST_MS))
         return false;
 
-    if (!botAI->CanCastSpell("war stomp", bot) || !botAI->CastSpell("war stomp", bot))
+    if (!botAI->CanCastSpell(warStomp, bot) || !botAI->CastSpell(warStomp, bot))
         return false;
 
     ClaimManaWarpForWarStomp(warp);
@@ -192,13 +194,13 @@ bool ManaWarpStandByToStunAction::Execute(Event /*event*/)
     if (!warp)
         return false;
 
-    float const reach = GetManaWarpStunReach(botAI);
-    if (bot->GetExactDist(warp) <= reach)
+    ManaWarpStun const stun = GetManaWarpStun(botAI);
+    if (IsInSpellReach(bot, warp, stun.reach))
         return true;
 
     // MoveTo measures edge to edge.
     float const distance = std::max(
-        0.0f, reach - MANA_WARP_STUN_APPROACH_MARGIN - bot->GetCombatReach() -
+        0.0f, stun.approachDistance - MANA_WARP_STUN_APPROACH_MARGIN - bot->GetCombatReach() -
             warp->GetCombatReach());
     return MoveTo(warp, distance, MovementPriority::MOVEMENT_COMBAT);
 }
@@ -597,13 +599,14 @@ bool BigBadWolfProtectRedHoodAction::Execute(Event /*event*/)
         case CLASS_PALADIN:
         {
             return CastOnTarget(
-                "hand of protection", GetBigBadWolfTargetToProtect(wolf), HAND_OF_PROTECTION_RANGE);
+                AI_VALUE2(uint32, "spell id", "hand of protection"),
+                GetBigBadWolfTargetToProtect(wolf));
         }
         // Weakened Soul fails CanCastSpell, so only one priest shields at a time.
         case CLASS_PRIEST:
         {
             return CastOnTarget(
-                "power word: shield", GetBigBadWolfRedHood(wolf), POWER_WORD_SHIELD_RANGE);
+                AI_VALUE2(uint32, "spell id", "power word: shield"), GetBigBadWolfRedHood(wolf));
         }
         // The next swing at the target hits the warrior instead. Defensive Stance only, which
         // CanCastSpell tests.
@@ -612,19 +615,17 @@ bool BigBadWolfProtectRedHoodAction::Execute(Event /*event*/)
             Player* target = GetBigBadWolfRedHood(wolf);
             return target && !target->HasAura(Id(KaraSpells::SPELL_INTERVENE)) &&
                 !bot->IsWithinCombatRange(target, INTERVENE_MIN_RANGE) &&
-                CastOnTarget("intervene", target, INTERVENE_MAX_RANGE);
+                CastOnTarget(Id(KaraSpells::SPELL_INTERVENE), target);
         }
         default:
             return false;
     }
 }
 
-// Range is edge to edge. As I've noted ad nauseam across raid strategy comments, CanCastSpell
-// passes targets out of range.
-bool BigBadWolfProtectRedHoodAction::CastOnTarget(char const* spell, Player* target, float range)
+bool BigBadWolfProtectRedHoodAction::CastOnTarget(uint32 spellId, Player* target)
 {
-    return target && target != bot && bot->IsWithinCombatRange(target, range) &&
-        botAI->CanCastSpell(spell, target) && botAI->CastSpell(spell, target);
+    return target && target != bot && IsInSpellReach(bot, target, spellId) &&
+        botAI->CanCastSpell(spellId, target) && botAI->CastSpell(spellId, target);
 }
 
 // Romulo and Julianne
@@ -685,14 +686,14 @@ bool WizardOfOzCastScorchOnStrawmanAction::Execute(Event /*event*/)
     if (!strawman)
         return false;
 
-    // Both measure edge to edge.
-    if (!bot->IsWithinCombatRange(strawman, SCORCH_RANGE))
+    uint32 const scorch = AI_VALUE2(uint32, "spell id", "scorch");
+    if (!IsInSpellReach(bot, strawman, scorch))
     {
         return MoveTo(
             strawman, SCORCH_RANGE - SCORCH_APPROACH_MARGIN, MovementPriority::MOVEMENT_COMBAT);
     }
 
-    return botAI->CanCastSpell("scorch", strawman) && botAI->CastSpell("scorch", strawman);
+    return botAI->CanCastSpell(scorch, strawman) && botAI->CastSpell(scorch, strawman);
 }
 
 // The Curator

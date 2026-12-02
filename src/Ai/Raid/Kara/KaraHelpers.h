@@ -108,6 +108,10 @@ enum class KaraSpells : uint32
     // Warlock
     SPELL_BANISH_RANK_1           = 710,
     SPELL_BANISH_RANK_2           = 18647,
+
+    SPELL_CONCUSSION_BLOW         = 12809,
+    SPELL_SHOCKWAVE               = 46968,
+    SPELL_WAR_STOMP               = 20549,
 };
 
 enum class KaraNpcs : uint32
@@ -169,7 +173,13 @@ Unit* GetOperaActor(Player* bot, std::string_view name);
 
 bool IsKarazhanFearCasterActive(Player* bot);
 
-// Trash
+// Trash (Mana Warps)
+
+struct ManaWarpStun
+{
+    SpellReach reach;
+    float approachDistance = 0.0f;
+};
 
 // A Mana Warp casts Warp Breach at 10% HP. A stun that is on then and lasts past the cast's first
 // retry (1.2s later) stops it for good, and so does a stun during its 1s cast. Interrupts do
@@ -182,19 +192,22 @@ inline constexpr float MANA_WARP_STAND_BY_HEALTH_PCT = 30.0f;
 // War Stomp has a 0.5s cast; other stunners leave its warp alone until it lands.
 inline constexpr uint32 WAR_STOMP_CAST_MS = 500;
 inline constexpr uint32 WAR_STOMP_CLAIM_MS = WAR_STOMP_CAST_MS + 200;
-// Stun spell reaches, center to center.
-inline constexpr float MELEE_STUN_REACH = 5.0f; // Kidney Shot, Bash, Maim, Concussion Blow
+// A stunner out of reach moves to MANA_WARP_STUN_APPROACH_MARGIN inside the applicable distance
+// below, center to center. Each is inside its stun's base reach. MELEE_STUN_REACH covers Kidney
+// Shot, Bash, Maim, Concussion Blow, and Shockwave.
+inline constexpr float MELEE_STUN_REACH = 5.0f;
 inline constexpr float HAMMER_OF_JUSTICE_REACH = 10.0f;
 inline constexpr float SHADOWFURY_REACH = 30.0f;
 inline constexpr float WAR_STOMP_RADIUS = 8.0f;
-// A stunner out of reach moves to this far inside max range.
 inline constexpr float MANA_WARP_STUN_APPROACH_MARGIN = 1.0f;
+// The nine Mana Warps spawn in four packs within 30 yd of MANA_WARP_PACKS_CENTER. Using 60 yd
+// provides enough distance to cover a plausible area in which the raid would fight them.
 inline constexpr float MANA_WARP_PACKS_RADIUS = 60.0f;
-// The nine Mana Warps spawn in four packs within 30 yd of this point.
+
 inline Position const MANA_WARP_PACKS_CENTER = { -11326.0f, -1781.0f, 179.8f };
 
 bool IsNearManaWarpPacks(Player* bot);
-float GetManaWarpStunReach(PlayerbotAI* botAI);
+ManaWarpStun GetManaWarpStun(PlayerbotAI* botAI);
 Unit* GetManaWarpToStun(PlayerbotAI* botAI);
 void ClaimManaWarpForWarStomp(Unit* warp);
 Unit* GetManaWarpToStunNext(PlayerbotAI* botAI);
@@ -281,10 +294,7 @@ inline constexpr float BIG_BAD_WOLF_RUN_TURN_DISTANCE = 3.5f;
 // No step for this long means a new Hood or the end of a fear or stun, so the run is replanned.
 inline constexpr uint32 BIG_BAD_WOLF_RUN_RESTART_MS = 1000;
 inline constexpr int32 BIG_BAD_WOLF_PROTECT_REACTION_MS = 500;
-inline constexpr float HAND_OF_PROTECTION_RANGE = 30.0f;
-inline constexpr float POWER_WORD_SHIELD_RANGE = 40.0f;
 inline constexpr float INTERVENE_MIN_RANGE = 8.0f;
-inline constexpr float INTERVENE_MAX_RANGE = 25.0f;
 // Hand of Protection (rank 3) lasts 10s, so it waits for the end of Hood or a target in trouble.
 // One hit does 6.8-9.6k damage (Hood reduces armor to 0).
 inline constexpr int32 HAND_OF_PROTECTION_DURATION_MS = 10 * IN_MILLISECONDS;

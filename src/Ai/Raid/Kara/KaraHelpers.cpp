@@ -123,7 +123,7 @@ bool IsKarazhanFearCasterActive(Player* bot)
         GetOperaActor(bot, "roar");
 }
 
-// Trash
+// Trash (Mana Warps)
 
 namespace
 {
@@ -148,10 +148,10 @@ bool IsManaWarpClaimedForWarStomp(Unit* warp)
 
 // First, attempt to stun between 10% and 20% HP because if the mob is stunned at 10%, it will not
 // cast Warp Breach. If that fails, then there is a second opportunity to stun while it is casting.
-bool IsManaWarpToStun(Player* bot, Unit* unit, float reach)
+bool IsManaWarpToStun(Player* bot, Unit* unit, SpellReach const& reach)
 {
     if (!unit || unit->GetEntry() != Id(KaraNpcs::NPC_MANA_WARP) || !unit->IsAlive() ||
-        bot->GetExactDist(unit) > reach || unit->HasUnitState(UNIT_STATE_STUNNED))
+        !IsInSpellReach(bot, unit, reach) || unit->HasUnitState(UNIT_STATE_STUNNED))
     {
         return false;
     }
@@ -163,70 +163,67 @@ bool IsManaWarpToStun(Player* bot, Unit* unit, float reach)
     return isDue && !IsManaWarpClaimedForWarStomp(unit);
 }
 
-} // end anonymous namespace (Trash)
+} // end anonymous namespace (Trash (Mana Warps))
 
 bool IsNearManaWarpPacks(Player* bot)
 {
     return bot->GetExactDist(MANA_WARP_PACKS_CENTER) <= MANA_WARP_PACKS_RADIUS;
 }
 
-float GetManaWarpStunReach(PlayerbotAI* botAI)
+ManaWarpStun GetManaWarpStun(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
     // A stun counts only if the bot knows it (some are talents) and it is off cooldown, so bots
     // never stand by with a stun they cannot cast.
-    auto const isReady = [botAI, bot](char const* spell)
+    auto const isReady = [bot](uint32 spellId)
+    {
+        return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId);
+    };
+    auto const getReadySpell = [botAI, &isReady](char const* name) -> uint32
     {
         uint32 const spellId =
-            botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
-        return spellId && !bot->HasSpellCooldown(spellId);
+            botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+        return isReady(spellId) ? spellId : 0;
+    };
+    auto const getStun = [bot](uint32 spellId, float approachDistance)
+    {
+        return spellId ? ManaWarpStun{ GetSpellReach(bot, spellId), approachDistance } :
+            ManaWarpStun{};
     };
 
-    float reach = 0.0f;
+    constexpr uint32 warStomp = Id(KaraSpells::SPELL_WAR_STOMP);
+    if (bot->getRace() == RACE_TAUREN && isReady(warStomp))
+        return getStun(warStomp, WAR_STOMP_RADIUS);
+
     switch (bot->getClass())
     {
         case CLASS_DRUID:
         {
             ShapeshiftForm const form = bot->GetShapeshiftForm();
-            if (((form == FORM_BEAR || form == FORM_DIREBEAR) && isReady("bash")) ||
-                (form == FORM_CAT && isReady("maim")))
-            {
-                reach = MELEE_STUN_REACH;
-            }
-            break;
+            if (form == FORM_BEAR || form == FORM_DIREBEAR)
+                return getStun(getReadySpell("bash"), MELEE_STUN_REACH);
+
+            return form == FORM_CAT ? getStun(getReadySpell("maim"), MELEE_STUN_REACH) :
+                ManaWarpStun{};
         }
         case CLASS_PALADIN:
-        {
-            if (isReady("hammer of justice"))
-                reach = HAMMER_OF_JUSTICE_REACH;
-            break;
-        }
+            return getStun(getReadySpell("hammer of justice"), HAMMER_OF_JUSTICE_REACH);
         case CLASS_ROGUE:
-        {
-            if (isReady("kidney shot"))
-                reach = MELEE_STUN_REACH;
-            break;
-        }
+            return getStun(getReadySpell("kidney shot"), MELEE_STUN_REACH);
         case CLASS_WARRIOR:
         {
-            if (isReady("concussion blow") || isReady("shockwave"))
-                reach = MELEE_STUN_REACH;
-            break;
+            constexpr uint32 concussionBlow = Id(KaraSpells::SPELL_CONCUSSION_BLOW);
+            constexpr uint32 shockwave = Id(KaraSpells::SPELL_SHOCKWAVE);
+            if (isReady(concussionBlow))
+                return getStun(concussionBlow, MELEE_STUN_REACH);
+
+            return isReady(shockwave) ? getStun(shockwave, MELEE_STUN_REACH) : ManaWarpStun{};
         }
         case CLASS_WARLOCK:
-        {
-            if (isReady("shadowfury"))
-                reach = SHADOWFURY_REACH;
-            break;
-        }
+            return getStun(getReadySpell("shadowfury"), SHADOWFURY_REACH);
         default:
-            break;
+            return {};
     }
-
-    if (bot->getRace() == RACE_TAUREN && isReady("war stomp"))
-        reach = std::max(reach, WAR_STOMP_RADIUS);
-
-    return reach;
 }
 
 // Picks a Mana Warp for this bot to stun: its current target, else any other warp in reach. A warp
@@ -238,8 +235,8 @@ Unit* GetManaWarpToStun(PlayerbotAI* botAI)
     if (!IsNearManaWarpPacks(bot))
         return nullptr;
 
-    float const reach = GetManaWarpStunReach(botAI);
-    if (reach <= 0.0f)
+    SpellReach const reach = GetManaWarpStun(botAI).reach;
+    if (reach.type == SpellReachType::None)
         return nullptr;
 
     AiObjectContext* context = botAI->GetAiObjectContext();
@@ -285,7 +282,7 @@ Unit* GetManaWarpToStunNext(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
     if (!IsNearManaWarpPacks(bot) || PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot) ||
-        GetManaWarpStunReach(botAI) <= 0.0f)
+        GetManaWarpStun(botAI).reach.type == SpellReachType::None)
     {
         return nullptr;
     }
@@ -1388,7 +1385,7 @@ std::optional<Position> FindPositionInRangeOfTarget(
             ringCenter->GetPositionX() + ringRadius * std::cos(angle),
             ringCenter->GetPositionY() + ringRadius * std::sin(angle), origin.GetPositionZ());
 
-        bool const isInReach = ringCenter == target || target->GetExactDist2d(candidate) <= reach;
+        bool const isInReach = !isRanged || target->GetExactDist2d(candidate) <= reach;
         if (isInReach && IsClearOfInfernals(candidate, infernals, MALC_HELLFIRE_CLEARANCE))
             candidates.emplace_back(origin.GetExactDist2d(candidate), candidate);
     }

@@ -52,7 +52,7 @@ public:
     bool IsActive() override;
 };
 
-// Trash
+// Trash (Mana Warps)
 
 class ManaWarpIncomingWarpBreachTrigger : public Trigger
 {

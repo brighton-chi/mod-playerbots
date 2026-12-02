@@ -33,7 +33,7 @@ public:
     bool Execute(Event event) override;
 };
 
-// Trash
+// Trash (Mana Warps)
 
 class ManaWarpCastStunSpellAction : public Action
 {
@@ -199,7 +199,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool CastOnTarget(char const* spell, Player* target, float range);
+    bool CastOnTarget(uint32 spellId, Player* target);
 };
 
 // Romulo and Julianne

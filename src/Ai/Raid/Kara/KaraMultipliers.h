@@ -74,7 +74,7 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-// Trash
+// Trash (Mana Warps)
 
 class ManaWarpSaveStunsMultiplier : public Multiplier
 {

@@ -22,7 +22,7 @@ public:
         creators["karazhan shaman should protect against fear"] =
             &RaidKarazhanTriggerContext::karazhan_shaman_should_protect_against_fear;
 
-        // Trash
+        // Trash (Mana Warps)
         creators["mana warp incoming warp breach"] =
             &RaidKarazhanTriggerContext::mana_warp_incoming_warp_breach;
 
@@ -191,7 +191,7 @@ private:
         return new KarazhanShamanShouldProtectAgainstFearTrigger(botAI);
     }
 
-    // Trash
+    // Trash (Mana Warps)
     static Trigger* mana_warp_incoming_warp_breach(PlayerbotAI* botAI)
     {
         return new ManaWarpIncomingWarpBreachTrigger(botAI);

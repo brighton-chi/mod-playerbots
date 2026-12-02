@@ -32,7 +32,7 @@ bool KarazhanShamanShouldProtectAgainstFearTrigger::IsActive()
     return IsKarazhanFearCasterActive(bot);
 }
 
-// Trash
+// Trash (Mana Warps)
 
 bool ManaWarpIncomingWarpBreachTrigger::IsActive()
 {
