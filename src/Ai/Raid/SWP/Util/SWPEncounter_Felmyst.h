@@ -118,7 +118,7 @@ inline constexpr uint8 FOG_PASSES_PER_AIR_PHASE = 3;
 // How close Felmyst must be to a specified position to be considered there.
 inline constexpr float FELMYST_LOCATION_MATCH_DISTANCE = 2.0f;
 
-// How long after landing following a flight phase does the raid keeps holding DPS.
+// The landing DPS hold ends this long after touchdown, at the pull and after each air phase.
 inline constexpr uint32 FELMYST_GROUNDED_DPS_WAIT_MS = 3 * IN_MILLISECONDS;
 // DPS cooldowns wait this long after touchdown for her to be positioned.
 inline constexpr uint32 FELMYST_DPS_COOLDOWN_START_MS = 15 * IN_MILLISECONDS;
@@ -127,7 +127,7 @@ inline constexpr uint32 FELMYST_MELEE_DPS_COOLDOWN_END_MS = 50 * IN_MILLISECONDS
 
 inline constexpr float FELMYST_MELEE_STACK_DISTANCE = 12.5f;
 inline constexpr float FELMYST_SIDE_STACK_DISTANCE = 24.0f;
-// The back stack, where all melee is, is 12.5 yd behind her, only 0.33 yd inside her melee range.
+// The melee stack is only 0.33 yd inside her melee range (0.78 yd with Bloodlust).
 inline constexpr float FELMYST_MELEE_STACK_ARRIVAL_DISTANCE = 0.25f;
 
 // Bots wait this long to react to Encapsulate (to make the action look less artificial).
@@ -136,8 +136,7 @@ inline constexpr uint32 ENCAPSULATE_DELAY_MS = 300;
 inline constexpr float ENCAPSULATE_RADIUS = 20.0f;
 inline constexpr float ENCAPSULATE_CLEARANCE = ENCAPSULATE_RADIUS + 2.0f;
 
-// Mass Dispel's base range from SpellRange.dbc, for determining where a movement to dispel an
-// out-of-reach stack stops.
+// Mass Dispel's base range (SpellRange.dbc). The move into reach stops 2 yd inside it.
 inline constexpr float MASS_DISPEL_REACH = 30.0f;
 
 // Before takeoff, a bot farther than this from G0 leaves early by what the excess needs at
@@ -145,15 +144,17 @@ inline constexpr float MASS_DISPEL_REACH = 30.0f;
 inline constexpr float FELMYST_EARLY_MOVE_FREE_DISTANCE = 35.0f;
 inline constexpr float FELMYST_EARLY_MOVE_SPEED = 7.0f;
 
-// The group stands within this distance of its position in the air.
+// The group stands within this distance of its position in the air. A loose group keeps bots
+// from stacking on one point and from stepping back and forth to reach it.
 inline constexpr float FELMYST_GROUP_ARRIVAL_DISTANCE = 5.0f;
 // The navmesh treats most of the crate as floor, so stepped moves keep this far from its center.
 inline constexpr float FELMYST_CRATE_CLEARANCE = 4.0f;
 
 inline constexpr uint32 DEMONIC_VAPOR_CACHE_INTERVAL_MS = 200;
-// Measured from the center of Felmyst's room.
-inline constexpr float DEMONIC_VAPOR_SEARCH_RADIUS = 110.0f;
-// A trail patch's reach, center to center.
+// Measured from FELMYST_ROOM_CENTER, 2D. Vapors appear within 5 yd of their target, and the targets
+// stand at the group positions or run the routes, which reach 57 yd from it.
+inline constexpr float DEMONIC_VAPOR_SEARCH_RADIUS = 65.0f;
+// Heads and trail patches hit within this distance, center to center.
 inline constexpr float DEMONIC_VAPOR_HAZARD_RADIUS = 3.0f;
 // How far bots keep from a patch or another player's head, except in the fog move.
 inline constexpr float DEMONIC_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 2.0f;
@@ -168,14 +169,15 @@ inline constexpr float FELMYST_LANE_READ_DISTANCE = 5.0f;
 // FOG_CLEAR_PAST_THRESHOLD past it.
 inline constexpr float FOG_STOP_PAST_THRESHOLD = 3.0f;
 inline constexpr float FOG_CLEAR_PAST_THRESHOLD = 2.5f;
-// How far a fog destination must be from any vapor. Vapor has a 3 yd radius and no real buffer is
-// needed since this distance is for a non-moving bot, but the visual looks much wider than 3 yd
-// so a bit of leeway allows for some more realism as players would not stand so close.
+// How far the destination after the third pass must be from any vapor.
+// Vapor has a 3 yd radius and no real buffer is needed since this distance is for a non-moving bot,
+// but the visual looks much wider than 3 yd so a bit of leeway allows for some more realism as
+// players would not stand so close.
 inline constexpr float FOG_DESTINATION_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 5.0f;
 
 inline Position const FELMYST_LEFT_LANDING_POSITION =  { 1476.770f, 665.094f, 20.642f };
 inline Position const FELMYST_RIGHT_LANDING_POSITION = { 1469.930f, 557.009f, 22.632f };
-// Midway between the landing positions. Every bot position in this file is within 97 yd of it.
+// Midway between the landing positions.
 inline Position const FELMYST_ROOM_CENTER = { 1473.350f, 611.052f, 21.637f };
 
 inline std::array const FELMYST_TANK_POSITIONS = {
@@ -259,7 +261,7 @@ inline std::array const FOG_RIGHT_LANES = {
     Position{ 1441.640f, 520.520f, 50.083f, 1.449f },
 };
 
-// Note that WoW coordinates are rotated 90° from real-life coordinates.
+// In WoW, X points north and Y west.
 inline std::array const FOG_SAFE_THRESHOLDS = {
     FogSafeThreshold{ // Top lane safe threshold (west→east: safe = south)
         Position{ 1470.122f, 660.345f, 20.462f },

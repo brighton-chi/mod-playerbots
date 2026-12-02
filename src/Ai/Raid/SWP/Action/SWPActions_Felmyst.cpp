@@ -301,8 +301,7 @@ bool FelmystKiteDemonicVaporAction::Execute(Event /*event*/)
         true, false);
 }
 
-// The route is chosen by the vapor count when the head appears. The first vapor's target, if the
-// second vapor picks it again, goes back through G1 first.
+// The route is chosen by the vapor count when the head appears.
 void FelmystKiteDemonicVaporAction::StartRoute(Unit* felmyst, ObjectGuid const& demonicVaporGuid)
 {
     FelmystEncounterState const* state = FindFelmystState(bot->GetInstanceId());
@@ -320,7 +319,6 @@ void FelmystKiteDemonicVaporAction::StartRoute(Unit* felmyst, ObjectGuid const& 
         &GetFelmystGroupPosition(end, 1) : nullptr;
 }
 
-// Try ccing skeletons in place before first pass move
 bool FelmystCcUnyieldingDeadAction::Execute(Event /*event*/)
 {
     std::string const spell = bot->getClass() == CLASS_MAGE ? "frost nova" : "frost trap";
@@ -348,7 +346,7 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
     if (fogLane == FogLane::None && thirdPassLane == FogLane::None)
         return false;
 
-    // After the third pass, steps are kept out of that lane's fog, which is still down
+    // After the third pass, steps are kept out of that lane's fog, which is still down.
     Position destination;
     if (thirdPassLane != FogLane::None)
     {
@@ -416,7 +414,8 @@ bool FelmystManageLandingDpsTimerAction::Execute(Event /*event*/)
 
     if (felmyst->IsFlying())
     {
-        // Felmyst is coming down for the pull on the engaging unit's position (95% health proxy).
+        // At the pull she lands on the engaging unit's position, not a landing point, so above 95%
+        // counts as landing.
         if (!IsFelmystLanding(felmyst) && felmyst->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT)
             return clearTimers();
 
@@ -428,7 +427,6 @@ bool FelmystManageLandingDpsTimerAction::Execute(Event /*event*/)
         return true;
     }
 
-    // Grounded
     if (!state.landingDpsWaitStartMs)
         return false;
 
@@ -462,8 +460,6 @@ bool FelmystSelectTargetForHoldAction::isUseful()
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
-// Owners stop attacking for the landing hold, but an imp or water elemental still casting at
-// Felmyst from the air phase keeps her as its target, so every pet is held.
 bool FelmystSetPetStanceAction::Execute(Event /*event*/)
 {
     return SetMinionStancesForHold(bot, IsFelmystPetHoldActive(bot), _previousReactStates);

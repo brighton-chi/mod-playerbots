@@ -342,7 +342,7 @@ protected:
     bool IsActiveInEncounter() override;
 
 private:
-    // The touchdown the bot's early move started under
+    // The touchdown the bot's early move started under.
     uint32 _earlyMoveTouchdownMs = 0;
 };
 

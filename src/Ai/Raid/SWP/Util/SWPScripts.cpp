@@ -91,8 +91,8 @@ Player* GetFirstPlayerSpellTarget(Spell* spell, Unit* caster)
     return nullptr;
 }
 
-// Must match the triggers it mirrors: fog lanes, the air group position (with the early move),
-// and vapor trail avoidance.
+// Mirrors the triggers for fog lanes, the air group position (with the early move), and vapor
+// trail avoidance.
 bool IsFelmystMoveDueForBot(Player* player, PlayerbotAI* botAI, Creature* felmyst)
 {
     if (GetFelmystFogLaneForBot(player, felmyst) != FogLane::None)

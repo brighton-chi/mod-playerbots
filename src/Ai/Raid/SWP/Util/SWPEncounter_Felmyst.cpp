@@ -19,8 +19,6 @@ using namespace EncounterHelpers;
 namespace SwpHelpers
 {
 
-// Felmyst's combat reach is 10 yd.
-
 namespace
 {
 
@@ -340,7 +338,6 @@ FelmystEncounterState const* GetFelmystAirborneState(Unit* felmyst)
 
 } // end anonymous namespace
 
-// Demonic Vapor heads and their trails.
 GuidVector FindFelmystDemonicVaporGuids(Player* player)
 {
     return FindCreatureGuidsAround(
@@ -348,7 +345,7 @@ GuidVector FindFelmystDemonicVaporGuids(Player* player)
         { Id(SwpNpcs::NPC_DEMONIC_VAPOR), Id(SwpNpcs::NPC_DEMONIC_VAPOR_TRAIL) });
 }
 
-// Other players' heads, then every trail.
+// Other players' heads and every trail.
 std::vector<Creature*> GetDemonicVaporHazards(Player* player)
 {
     GuidVector const& guids = GetDemonicVapors(player);
@@ -374,7 +371,7 @@ std::vector<Creature*> GetDemonicVaporHazards(Player* player)
     return hazards;
 }
 
-// Any living head the bot summoned, which is the head chasing it.
+// Any living head the player summoned, which is the head chasing it.
 Creature* GetFelmystOwnDemonicVapor(Player* player)
 {
     for (ObjectGuid const& guid : GetDemonicVapors(player))
@@ -397,7 +394,7 @@ bool IsNearFelmystDemonicVaporHazard(Player* player)
         DEMONIC_VAPOR_CLEARANCE);
 }
 
-// Called by the summon hook for every vapor, before the head appears.
+// Counts each vapor before its head appears, so the head's route reads its own count.
 void RecordFelmystDemonicVaporSummon(Player* target)
 {
     if (!target)
@@ -437,7 +434,6 @@ Position GetFelmystGroundStackPosition(Player* bot, Unit& felmyst, FelmystGround
     if (destinationZ <= INVALID_HEIGHT)
         destinationZ = bot->GetPositionZ();
 
-    // No raycast clamp from the bot: it froze bots behind a tree. The path step goes around.
     return Position(center.GetPositionX(), center.GetPositionY(), destinationZ);
 }
 
@@ -501,7 +497,7 @@ bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position)
             ++stackIndex;
     }
 
-    // Healers spread across all three stacks; ranged DPS alternates between the two sides
+    // Healers spread across all three stacks; ranged DPS alternates between the two sides.
     FelmystGroundStack const stack = botIsHealer ?
         static_cast<FelmystGroundStack>(stackIndex % 3) :
         (stackIndex % 2 == 0 ? FelmystGroundStack::Left : FelmystGroundStack::Right);
@@ -512,8 +508,7 @@ bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position)
 
 bool ShouldPositionInFelmystGroundStack(Player* bot, Unit* felmyst)
 {
-    // Felmyst casts one Encapsulate per ground phase. After it, running back to a position wastes
-    // time, so they are no longer tethered after Encapsulate.
+    // Felmyst casts at most one Encapsulate a ground phase; after it, bots stay where they ran to.
     if (!felmyst || felmyst->IsFlying() || DidEncapsulateOccurThisGroundPhase(bot))
         return false;
 
@@ -546,7 +541,8 @@ bool IsFelmystLanding(Unit* felmyst)
         leftDistance <= FELMYST_LOCATION_MATCH_DISTANCE;
 }
 
-// The only function that writes Felmyst's air-phase state, apart from the summon hook's count.
+// The only function that writes Felmyst's air-phase state, apart from the summon hook's vapor
+// count and first target.
 void AdvanceFelmystEncounterState(Unit* felmyst)
 {
     if (!felmyst)
@@ -578,7 +574,6 @@ void AdvanceFelmystEncounterState(Unit* felmyst)
     AdvanceFelmystFogTracker(felmyst, state);
 }
 
-// The end whose G0 is nearer Felmyst.
 FelmystAirEnd GetNearestFelmystAirEnd(Unit* felmyst)
 {
     if (!felmyst)
@@ -638,8 +633,6 @@ bool IsFelmystAirGroupMoveActive(Player* player, Unit* felmyst)
         !GetFelmystOwnDemonicVapor(player);
 }
 
-// Takeoff is no further away than the time the bot needs to cover its distance to G0 beyond
-// FELMYST_EARLY_MOVE_FREE_DISTANCE.
 bool IsFelmystEarlyMoveDue(Player* player, Unit* felmyst)
 {
     if (!felmyst || felmyst->IsFlying())
@@ -830,7 +823,7 @@ bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst)
     if (!felmyst || !felmyst->IsFlying())
         return false;
 
-    // HP threshold to preserve melee targeting during the initial airborne pull
+    // HP threshold to preserve melee targeting during the initial airborne pull.
     if (felmyst->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
         return false;
 
@@ -932,7 +925,6 @@ bool TryGetFelmystLandingApproachDestination(
     if (bestDistance == std::numeric_limits<float>::max())
         return false;
 
-    // No raycast clamp from the bot: it held bots at obstacles. The air step goes around.
     float z = bot->GetMapWaterOrGroundLevel(bestX, bestY, bot->GetPositionZ());
     if (z <= INVALID_HEIGHT)
         z = bot->GetPositionZ();
@@ -949,7 +941,6 @@ bool IsFelmystLandingHoldWindowActive(Player* bot)
     return state && state->landingDpsWaitStartMs;
 }
 
-// The landing hold window, for everyone but the main tank.
 bool IsFelmystLandingDpsHoldActive(Player* bot)
 {
     return !PlayerbotAI::IsMainTank(bot) && IsFelmystLandingHoldWindowActive(bot);

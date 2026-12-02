@@ -333,7 +333,7 @@ private:
     ObjectGuid _demonicVaporGuid;
     std::vector<Position> const* _route = nullptr;
     size_t _routePointIndex = 0;
-    // G1, which the first vapor's target passes through if the second vapor picks it again
+    // G1, which the first vapor's target passes through if the second vapor picks it again.
     Position const* _throughPosition = nullptr;
 };
 

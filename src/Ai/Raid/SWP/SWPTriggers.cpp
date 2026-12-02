@@ -239,10 +239,10 @@ bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
     if (!bot->HasAura(Id(SwpSpells::SPELL_ENCAPSULATE)))
         return false;
 
-    // A Paladin should not bubble if it is actively tanking, or assigned to tank, Felmyst.
     if (isMage || !PlayerbotAI::IsTank(bot))
         return true;
 
+    // A Paladin should not bubble if it is actively tanking, or assigned to tank, Felmyst.
     Unit* felmyst = GetEncounterBoss();
     if (!felmyst)
         return false;
@@ -300,7 +300,6 @@ bool FelmystTakeoffIsNearTrigger::IsActiveInEncounter()
     return true;
 }
 
-// Read by the ground-position triggers and Felmyst's update hook.
 bool HasFelmystEarlyMoveStarted(PlayerbotAI* botAI)
 {
     Trigger* trigger = botAI->GetAiObjectContext()->GetTrigger("felmyst takeoff is near");
