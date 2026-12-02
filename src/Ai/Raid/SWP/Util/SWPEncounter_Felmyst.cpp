@@ -947,11 +947,7 @@ bool TryGetFelmystLandingApproachDestination(
 // the bot's role.
 bool IsFelmystLandingHoldWindowActive(Player* bot)
 {
-    Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
-    if (!felmyst)
-        return false;
-
-    FelmystEncounterState const* state = FindFelmystState(felmyst->GetInstanceId());
+    FelmystEncounterState const* state = FindFelmystState(bot->GetInstanceId());
     return state && state->landingDpsWaitStartMs;
 }
 

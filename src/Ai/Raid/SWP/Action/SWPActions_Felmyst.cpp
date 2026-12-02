@@ -101,12 +101,6 @@ bool FelmystMeleeStackBehindBossAction::Execute(Event /*event*/)
         true, false);
 }
 
-bool FelmystRemoveEncapsulateAction::Execute(Event /*event*/)
-{
-    uint32 const spellId = GetSelfImmunitySpell(bot);
-    return spellId && botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
-}
-
 bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
 {
     Player* encapsulateTarget = GetFelmystEncapsulateTarget(bot);
@@ -184,11 +178,8 @@ bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
         return false;
 
     Player* gasNovaTarget = GetFelmystGasNovaDispelTarget(bot);
-    if (!gasNovaTarget || IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)) ||
-        !IsFelmystMassDispelReady(bot))
-    {
+    if (!gasNovaTarget || IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)))
         return false;
-    }
 
     constexpr float stopDistance = MASS_DISPEL_REACH - 2.0f;
 
@@ -200,6 +191,11 @@ bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
+}
+
+bool FelmystMoveIntoMassDispelReachAction::isUseful()
+{
+    return IsFelmystMassDispelReady(bot);
 }
 
 bool FelmystMoveToAirGroupPositionAction::Execute(Event /*event*/)
@@ -238,9 +234,6 @@ bool FelmystAvoidDemonicVaporAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    if (!IsNearFelmystDemonicVaporHazard(bot))
-        return false;
-
     Position destination;
     if (!TryGetFelmystSidestepPosition(bot, GetDemonicVaporHazards(bot), destination))
         return false;
@@ -255,6 +248,11 @@ bool FelmystAvoidDemonicVaporAction::Execute(Event /*event*/)
     return MoveTo(
         SWP_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
+}
+
+bool FelmystAvoidDemonicVaporAction::isUseful()
+{
+    return IsNearFelmystDemonicVaporHazard(bot);
 }
 
 bool FelmystKiteDemonicVaporAction::Execute(Event /*event*/)

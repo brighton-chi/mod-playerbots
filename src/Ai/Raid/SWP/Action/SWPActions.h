@@ -268,14 +268,6 @@ public:
     bool Execute(Event event) override;
 };
 
-class FelmystRemoveEncapsulateAction : public Action
-{
-public:
-    FelmystRemoveEncapsulateAction(PlayerbotAI* botAI)
-        : Action(botAI, "felmyst remove encapsulate") {}
-    bool Execute(Event event) override;
-};
-
 class FelmystRunAwayFromEncapsulatedPlayerAction : public MovementAction
 {
 public:
@@ -298,6 +290,7 @@ public:
     FelmystMoveIntoMassDispelReachAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "felmyst move into mass dispel reach") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class FelmystMoveToAirGroupPositionAction : public MovementAction
@@ -314,6 +307,7 @@ public:
     FelmystAvoidDemonicVaporAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "felmyst avoid demonic vapor") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class FelmystKiteDemonicVaporAction : public MovementAction

@@ -400,7 +400,7 @@ private:
     }
     static Action* felmyst_remove_encapsulate(PlayerbotAI* botAI)
     {
-        return new FelmystRemoveEncapsulateAction(botAI);
+        return new SunwellRemoveDebuffWithImmunityAction(botAI, "felmyst remove encapsulate");
     }
     static Action* felmyst_run_away_from_encapsulated_player(PlayerbotAI* botAI)
     {
