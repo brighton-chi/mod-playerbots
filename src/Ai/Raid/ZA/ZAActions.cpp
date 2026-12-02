@@ -50,13 +50,19 @@ bool ZulAmanMisdirectBossToMainTankAction::Execute(Event /*event*/)
     if (!mainTank || !mainTank->IsAlive())
         return false;
 
-    if (botAI->CanCastSpell(Id(ZaSpells::SPELL_MISDIRECTION), mainTank))
-        return botAI->CastSpell(Id(ZaSpells::SPELL_MISDIRECTION), mainTank);
+    constexpr uint32 misdirection = Id(ZaSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, mainTank, misdirection) &&
+        botAI->CanCastSpell(misdirection, mainTank))
+    {
+        return botAI->CastSpell(misdirection, mainTank);
+    }
 
     if (!bot->HasAura(Id(ZaSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", boss) && botAI->CastSpell("steady shot", boss);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, boss, steadyShot) && botAI->CanCastSpell(steadyShot, boss) &&
+        botAI->CastSpell(steadyShot, boss);
 }
 
 bool ZulAmanTanksPositionBossAction::Execute(Event /*event*/)
@@ -379,15 +385,18 @@ bool ZuljinHealGrievousThrowTargetToFullAction::Execute(Event /*event*/)
             return false;
     }
 
-    return botAI->CanCastSpell(heal, target) && botAI->CastSpell(heal, target);
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", heal);
+    return IsInSpellReach(bot, target, spellId) && botAI->CanCastSpell(spellId, target) &&
+        botAI->CastSpell(spellId, target);
 }
 
 bool ZuljinMassDispelCreepingParalysisAction::Execute(Event /*event*/)
 {
     Player* paralysisTarget = GetZuljinCreepingParalysisDispelTarget(bot);
-    return paralysisTarget &&
-        botAI->CanCastSpell(Id(ZaSpells::SPELL_MASS_DISPEL), paralysisTarget) &&
-        botAI->CastSpell(Id(ZaSpells::SPELL_MASS_DISPEL), paralysisTarget);
+    constexpr uint32 massDispel = Id(ZaSpells::SPELL_MASS_DISPEL);
+    return paralysisTarget && IsInSpellReach(bot, paralysisTarget, massDispel) &&
+        botAI->CanCastSpell(massDispel, paralysisTarget) &&
+        botAI->CastSpell(massDispel, paralysisTarget);
 }
 
 bool ZuljinPositionRangedForCyclonesAction::Execute(Event /*event*/)
