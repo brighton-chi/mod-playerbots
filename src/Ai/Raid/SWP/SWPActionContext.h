@@ -19,9 +19,9 @@ public:
         creators["sunwell reset encounter states"] =
             &RaidSwpActionContext::sunwell_reset_encounter_states;
 
-        creators["sunwell remove aura"] = &RaidSwpActionContext::sunwell_remove_aura;
-
         creators["sunwell assign class roles"] = &RaidSwpActionContext::sunwell_assign_class_roles;
+
+        creators["sunwell remove aura"] = &RaidSwpActionContext::sunwell_remove_aura;
 
         // Trash
         creators["volatile fiend intercept"] = &RaidSwpActionContext::volatile_fiend_intercept;

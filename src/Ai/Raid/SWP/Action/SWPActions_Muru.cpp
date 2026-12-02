@@ -6,6 +6,7 @@
 
 #include "SWPActions.h"
 #include "EncounterHelpers.h"
+#include "PetDefines.h"
 #include "Playerbots.h"
 #include "SWPEncounter_Muru.h"
 #include "SWPShared.h"
@@ -51,7 +52,7 @@ bool MuruMainTankPickUpEntropiusAction::Execute(Event /*event*/)
     return AI_VALUE(Unit*, "current target") != entropius && Attack(entropius);
 }
 
-// Exclusions keep tanks from picking up a held M'uru, but not from attacking him when he is already
+// Exclusions keep tanks from picking up a held M'uru, but not from attacking it when it is already
 // their target.
 bool MuruTankStopAttackingMuruAction::Execute(Event /*event*/)
 {
@@ -59,7 +60,6 @@ bool MuruTankStopAttackingMuruAction::Execute(Event /*event*/)
     return muru && StopAttackingTarget(bot, muru);
 }
 
-// Selected without attacking, so the tank stays in its combat engine.
 bool MuruTankSelectMuruAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
@@ -301,7 +301,6 @@ bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
         }
     }
 
-    // Select a held boss without attacking him.
     bool const isHeld =
         (target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) && IsEntropiusDpsHoldActive(bot)) ||
         (target->GetEntry() == Id(SwpNpcs::NPC_MURU) && IsMuruSentinelHoldActive(botAI, target));
@@ -379,7 +378,7 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
 
     std::vector<Creature*> darkFiends = GetMuruDarkFiends(botAI);
 
-    // Mass Dispel on M'uru reaches 15 yd around him, whatever the bot's distance to the fiends.
+    // Mass Dispel on M'uru reaches 15 yd around it, whatever the bot's distance to the fiends.
     constexpr float massDispelRadius = 15.0f;
     bool const isFiendNearMuru = IsMuruPhaseActive(muru) &&
         std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
@@ -397,8 +396,7 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
         SpellReach const reach = GetSpellReach(bot, spellId);
         return std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
             { return IsInSpellReach(bot, darkFiend, reach) &&
-                botAI->CanCastSpell(spellId, darkFiend) &&
-                botAI->CastSpell(spellId, darkFiend); });
+                botAI->CanCastSpell(spellId, darkFiend) && botAI->CastSpell(spellId, darkFiend); });
     };
 
     if (bot->getClass() != CLASS_PRIEST)
@@ -439,8 +437,8 @@ bool MuruTanksMoveSentinelToSafePositionAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, GetAssignedVoidSentinelTankPosition(voidSentinel),
-            SWP_ARRIVAL_DISTANCE, voidSentinel, moveX, moveY, backwards))
+            bot, GetAssignedVoidSentinelTankPosition(voidSentinel), SWP_ARRIVAL_DISTANCE,
+            voidSentinel, moveX, moveY, backwards))
     {
         return false;
     }
@@ -491,8 +489,8 @@ bool MuruMeleeFleeTheDarknessAction::Execute(Event /*event*/)
 
         if (!PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) && IsMuruDarknessEarly(muru))
         {
-            Position const& holdingPosition = PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ?
-                entrancePosition : stackPosition;
+            Position const& holdingPosition =
+                PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ? entrancePosition : stackPosition;
             return StepToPosition(holdingPosition);
         }
 
@@ -594,6 +592,35 @@ bool MuruInterruptFelFireballAction::Execute(Event /*event*/)
     }
 }
 
+// The Spell Lock rank a living Felhunter can cast at the target now, checked because CanCastSpell
+// passes any spell the pet knows without checking range or cooldown.
+uint32 MuruInterruptFelFireballAction::GetReadySpellLock(Creature* pet, Unit* furyMage)
+{
+    if (!pet || !furyMage || !pet->IsAlive() || pet->GetEntry() != NPC_FELHUNTER)
+        return 0;
+
+    static constexpr std::array spellLockRanks = {
+        Id(SwpSpells::SPELL_SPELL_LOCK_RANK_2),
+        Id(SwpSpells::SPELL_SPELL_LOCK_RANK_1),
+    };
+
+    for (uint32 spellLock : spellLockRanks)
+    {
+        if (!pet->HasSpell(spellLock))
+            continue;
+
+        if (pet->HasSpellCooldown(spellLock) || !IsInSpellReach(pet, furyMage, spellLock) ||
+            !pet->IsWithinLOSInMap(furyMage))
+        {
+            return 0;
+        }
+
+        return spellLock;
+    }
+
+    return 0;
+}
+
 // Pummel requires Berserker Stance. This function makes Arms Warriors stance change, which keeps
 // 10 rage from Stance Mastery, Pummel's cost, allowing Pummel to be cast on the next tick.
 bool MuruInterruptFelFireballAction::CastWarriorInterrupt(Unit* furyMage)
@@ -660,8 +687,8 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
         return commandedAttack;
     }
 
-    // Volley damage can make a fiend's target the Void Spawn, which may stand close enough to set
-    // it off at once.
+    // Volley damage can make a fiend target the Void Spawn, which may be close enough to set it off
+    // at once.
     bool const isDarkFiendInVolley = std::ranges::any_of(
         GetMuruDarkFiends(botAI), [voidSpawn](Creature* darkFiend)
         { return voidSpawn->GetExactDist(darkFiend) <=
@@ -681,11 +708,8 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
 Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetControlledVoidSpawn()
 {
     Unit* voidSpawn = bot->GetCharm();
-    if (!voidSpawn || !voidSpawn->IsAlive() ||
-        voidSpawn->GetEntry() != Id(SwpNpcs::NPC_VOID_SPAWN))
-    {
+    if (!voidSpawn || !voidSpawn->IsAlive() || voidSpawn->GetEntry() != Id(SwpNpcs::NPC_VOID_SPAWN))
         return nullptr;
-    }
 
     return voidSpawn;
 }

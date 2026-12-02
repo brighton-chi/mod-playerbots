@@ -64,7 +64,6 @@ bool IsCastingOrChanneling(Player* player)
         player->GetCurrentSpell(CURRENT_CHANNELED_SPELL));
 }
 
-// The bot's AI, if the player is a living Sunwell bot mid-cast or channel; otherwise nullptr.
 PlayerbotAI* GetCastingSunwellBotAI(Player* player)
 {
     if (!player || !player->IsAlive() || !IsCastingOrChanneling(player))
@@ -92,8 +91,8 @@ Player* GetFirstPlayerSpellTarget(Spell* spell, Unit* caster)
     return nullptr;
 }
 
-// Each test is the one the move's trigger uses: the fog move, the group move (the early move
-// included), and the sidestep.
+// Must match the triggers it mirrors: fog lanes, the air group position (with the early move),
+// and vapor trail avoidance.
 bool IsFelmystMoveDueForBot(Player* player, PlayerbotAI* botAI, Creature* felmyst)
 {
     FogOfCorruptionState fogState;
@@ -115,7 +114,6 @@ bool IsFelmystMoveDueForBot(Player* player, PlayerbotAI* botAI, Creature* felmys
 
 void RequestInterruptForBotsNeedingFelmystMovement(Creature* felmyst)
 {
-    // No state before the bots' triggers first see the encounter in progress
     if (!felmyst || !FindFelmystState(felmyst->GetInstanceId()))
         return;
 
@@ -155,28 +153,28 @@ void RequestInterruptForEredarTwinsAlythessTargets(Creature* alythess)
     if (!alythess)
         return;
 
-    ObjectGuid const conflagTargetGuid = GetEredarTwinsConflagrationTargetGuid(alythess, nullptr);
-    if (!conflagTargetGuid.IsEmpty())
+    ObjectGuid const conflagrationTargetGuid =
+        GetEredarTwinsConflagrationTargetGuid(alythess, nullptr);
+    if (!conflagrationTargetGuid.IsEmpty())
     {
-        Player* conflagTarget = ObjectAccessor::GetPlayer(*alythess, conflagTargetGuid);
-        if (PlayerbotAI* botAI = GetCastingSunwellBotAI(conflagTarget))
+        Player* conflagrationTarget = ObjectAccessor::GetPlayer(*alythess, conflagrationTargetGuid);
+        if (PlayerbotAI* botAI = GetCastingSunwellBotAI(conflagrationTarget))
             botAI->RequestSpellInterrupt();
     }
 
     Unit* victim = alythess->GetVictim();
     Player* player = victim ? victim->ToPlayer() : nullptr;
-    if (!IsHoldingAlythessAggro(player, alythess))
+    PlayerbotAI* botAI = GetCastingSunwellBotAI(player);
+    if (!botAI || !IsHoldingAlythessAggro(player, alythess))
         return;
 
     Position const aside = GetEredarTwinsStepAsidePosition(
         alythess, player->GetPositionZ() > EREDAR_TWINS_BALCONY_Z);
-    PlayerbotAI* botAI = GetCastingSunwellBotAI(player);
-    if (botAI && player->GetExactDist2d(aside) > EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE)
+    if (player->GetExactDist2d(aside) > EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE)
         botAI->RequestSpellInterrupt();
 }
 
-// A bot in a long cast can't move until it ends, so a new void zone (about to summon a fiend) stops
-// the casts of bots within the fiend's clearance.
+// A new void zone is about to summon a fiend, so bots within the fiend's clearance stop casting.
 void RequestInterruptForBotsNearNewMuruVoidZone(Creature* voidZone)
 {
     if (!voidZone || !voidZone->HasAura(Id(SwpSpells::SPELL_VOID_ZONE_VISUAL)))
@@ -192,16 +190,16 @@ void RequestInterruptForBotsNearNewMuruVoidZone(Creature* voidZone)
     }
 }
 
-// In phase 2, where bots keep clear of fiends, a fiend's victim in a long cast stops it to move.
+// In phase 2, where bots keep clear of Dark Fiends, a fiend's victim stops casting to move away.
 void RequestInterruptForMuruDarkFiendVictim(Creature* darkFiend)
 {
     if (!darkFiend)
         return;
 
-    Unit* victimUnit = darkFiend->GetVictim();
-    Player* victim = victimUnit ? victimUnit->ToPlayer() : nullptr;
-    PlayerbotAI* botAI = GetCastingSunwellBotAI(victim);
-    if (!botAI || victim->GetExactDist(darkFiend) >= DARK_FIEND_CLEARANCE)
+    Unit* victim = darkFiend->GetVictim();
+    Player* player = victim ? victim->ToPlayer() : nullptr;
+    PlayerbotAI* botAI = GetCastingSunwellBotAI(player);
+    if (!botAI || player->GetExactDist(darkFiend) >= DARK_FIEND_CLEARANCE)
         return;
 
     InstanceScript* instance = darkFiend->GetInstanceScript();
@@ -212,6 +210,7 @@ void RequestInterruptForMuruDarkFiendVictim(Creature* darkFiend)
     botAI->RequestSpellInterrupt();
 }
 
+// Records a new Armageddon as a hazard and stops the casts of bots within its clearance.
 void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
 {
     uint32 const instanceId = armageddonTarget->GetInstanceId();
@@ -219,31 +218,28 @@ void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
     if (state && state->trackedArmageddonTargets.contains(armageddonTarget->GetGUID()))
         return;
 
-    bool hasSunwellStrategy = false;
+    bool hasSunwellBot = false;
     std::vector<PlayerbotAI*> botsToInterrupt;
     Map::PlayerList const& players = armageddonTarget->GetMap()->GetPlayers();
     for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
     {
         Player* player = it->GetSource();
-        if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
-            botAI && botAI->HasStrategy("sunwell", BOT_STATE_COMBAT))
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+        if (!botAI || !botAI->HasStrategy("sunwell", BOT_STATE_COMBAT))
+            continue;
+
+        hasSunwellBot = true;
+        if (!player->IsAlive() || !IsCastingOrChanneling(player) ||
+            HasKiljaedenDragonAura(player) ||
+            armageddonTarget->GetExactDist2d(player) > ARMAGEDDON_CLEARANCE)
         {
-            hasSunwellStrategy = true;
-
-            if (!player->IsAlive() || !IsCastingOrChanneling(player) ||
-                HasKiljaedenDragonAura(player))
-            {
-                continue;
-            }
-
-            if (armageddonTarget->GetExactDist2d(player) > ARMAGEDDON_CLEARANCE)
-                continue;
-
-            botsToInterrupt.push_back(botAI);
+            continue;
         }
+
+        botsToInterrupt.push_back(botAI);
     }
 
-    if (!hasSunwellStrategy)
+    if (!hasSunwellBot)
         return;
 
     KiljaedenState(instanceId).trackedArmageddonTargets.insert(armageddonTarget->GetGUID());
@@ -318,7 +314,8 @@ public:
     }
 };
 
-// Records a completed Conflagration cast, so its target holds position while the missile flies.
+// Records a completed Conflagration cast, so its target continues to hold position until the
+// missile hits.
 class EredarTwinsConflagrationSpellListenerScript : public AllSpellScript
 {
 public:
@@ -337,7 +334,6 @@ public:
     }
 };
 
-// A mage mid-cast when a Fury Mage gains Spell Fury stops the cast to steal it.
 class MuruSpellFurySpellListenerScript : public AllSpellScript
 {
 public:
@@ -445,7 +441,6 @@ public:
         }
     }
 
-    // Ungated: cleanup runs whatever the encounter state.
     void OnCreatureRemoveWorld(Creature* creature) override
     {
         if (!creature || creature->GetEntry() != Id(SwpNpcs::NPC_ARMAGEDDON_TARGET))
@@ -458,12 +453,10 @@ public:
 
 void AddSC_SunwellBotScripts()
 {
-    // AllSpellScript
     new KalecgosPortalSpellListenerScript();
     new FelmystSpellListenerScript();
     new EredarTwinsConflagrationSpellListenerScript();
     new MuruSpellFurySpellListenerScript();
     new KiljaedenDarknessSpellListenerScript();
-    // AllCreatureScript
     new SunwellCreatureUpdateScript();
 }

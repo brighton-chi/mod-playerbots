@@ -22,7 +22,7 @@
 using namespace SwpHelpers;
 using namespace EncounterHelpers;
 
-// General
+// Shared
 
 bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
 {
@@ -119,7 +119,6 @@ bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
     // in-combat release (KiljaedenReleaseStaleRootAction) can no longer run.
     reset |= ReleaseStaleRootFlag(bot);
 
-    // Records shared across the raid, so one bot clears them all
     if (!IsMechanicTrackerBot(bot, SWP_MAP_ID))
         return reset;
 
@@ -138,11 +137,7 @@ bool SunwellAssignClassRolesAction::Execute(Event /*event*/)
 
 bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 {
-    // Only the immunities that stop the bot from contributing should be canceled, so Cloak of
-    // Shadows and HPal bubbles are excluded.
-    uint32 const spellId = GetSelfImmunitySpell(bot);
-    if (spellId && bot->getClass() != CLASS_ROGUE && !PlayerbotAI::IsHeal(bot) &&
-        bot->HasAura(spellId))
+    if (uint32 const spellId = GetCancelableSelfImmunity(bot))
     {
         bot->RemoveOwnedAura(spellId, ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
         return true;
@@ -165,29 +160,46 @@ bool SunwellRemoveAuraAction::ClearBurnAfterBrutallus()
     return true;
 }
 
-// Trash
-
-bool VolatileFiendInterceptAction::isUseful()
+bool SunwellRemoveDebuffWithImmunityAction::Execute(Event /*event*/)
 {
-    Creature* fiend = GetSwpVolatileFiend(botAI);
-    return fiend && fiend->IsAlive() && fiend->IsSummon() &&
-        AI_VALUE(Unit*, "current target") != fiend && IsVolatileFiendInterceptor(bot);
+    uint32 const spellId = GetSelfImmunitySpell(bot);
+    return spellId && botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
 }
+
+bool SunwellMisdirectToMainTankAction::Execute(Event /*event*/)
+{
+    Unit* boss = GetSwpBoss(bot, _boss);
+    if (!boss)
+        return false;
+
+    Player* mainTank = GetGroupMainTank(bot);
+    if (!mainTank || !mainTank->IsAlive())
+        return false;
+
+    return MisdirectTargetToTank(botAI, boss, mainTank);
+}
+
+// Trash
 
 bool VolatileFiendInterceptAction::Execute(Event /*event*/)
 {
-    Creature* fiend = GetSwpVolatileFiend(botAI);
+    Creature* fiend = GetNearestVolatileFiend(botAI);
     return fiend && Attack(fiend);
 }
 
-bool VolatileFiendMoveAwayAction::isUseful()
+bool VolatileFiendInterceptAction::isUseful()
 {
-    return !PlayerbotAI::IsTank(bot);
+    if (!IsVolatileFiendInterceptor(bot))
+        return false;
+
+    Creature* fiend = GetNearestVolatileFiend(botAI);
+    return fiend && fiend->IsAlive() && fiend->IsSummon() &&
+        AI_VALUE(Unit*, "current target") != fiend;
 }
 
 bool VolatileFiendMoveAwayAction::Execute(Event /*event*/)
 {
-    Creature* fiend = GetSwpVolatileFiend(botAI);
+    Creature* fiend = GetNearestVolatileFiend(botAI);
     if (!fiend || !fiend->IsAlive())
         return false;
 
@@ -199,7 +211,11 @@ bool VolatileFiendMoveAwayAction::Execute(Event /*event*/)
     return MoveAway(fiend, VOLATILE_FIEND_CLEARANCE - distanceToFiend);
 }
 
-// At low health, Infernal Defense is cast, granting immunity to all damage but holy.
+bool VolatileFiendMoveAwayAction::isUseful()
+{
+    return !PlayerbotAI::IsTank(bot);
+}
+
 bool ApocalypseGuardAttackWithHolyMagicAction::Execute(Event /*event*/)
 {
     Unit* guard = GetInfernalDefenseGuard(botAI);
@@ -218,26 +234,4 @@ bool ApocalypseGuardAttackWithHolyMagicAction::Execute(Event /*event*/)
     }
 
     return botAI->CanCastSpell(spellId, guard) && botAI->CastSpell(spellId, guard);
-}
-
-// Shared Bosses
-
-// Clear Kalecgos's Arcane Buffet, the Eredar Twins' Flame Sear, and Kil'jaeden's Fire Bloom.
-bool SunwellRemoveDebuffWithImmunityAction::Execute(Event /*event*/)
-{
-    uint32 const spellId = GetSelfImmunitySpell(bot);
-    return spellId && botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
-}
-
-bool SunwellMisdirectToMainTankAction::Execute(Event /*event*/)
-{
-    Unit* boss = GetSwpBoss(bot, _boss);
-    if (!boss)
-        return false;
-
-    Player* mainTank = GetGroupMainTank(bot);
-    if (!mainTank || !mainTank->IsAlive())
-        return false;
-
-    return MisdirectTargetToTank(botAI, boss, mainTank);
 }

@@ -40,7 +40,7 @@ enum class SwpBosses : uint32
 enum class SwpSpells : uint32
 {
     // Trash - Apocalypse Guard
-    SPELL_INFERNAL_DEFENSE             = 46287,
+    SPELL_INFERNAL_DEFENSE             = 46287, // At 20% health; immune to all but holy damage
 
     // Kalecgos
     SPELL_SPECTRAL_EXHAUSTION          = 44867,
@@ -68,7 +68,7 @@ enum class SwpSpells : uint32
     SPELL_FLAME_TOUCHED                = 45348,
     SPELL_FLAME_SEAR                   = 46771,
     SPELL_EMPOWER                      = 45366,
-    SPELL_SHADOWFURY                   = 45270, // Shadow Image; the stun is magic
+    SPELL_SHADOWFURY                   = 45270, // Shadow Image; the stun is magic and dispellable
 
     // M'uru
     SPELL_DARKNESS                     = 45996,
@@ -94,7 +94,7 @@ enum class SwpSpells : uint32
 
     // Hunter
     SPELL_MISDIRECTION                 = 34477,
-    SPELL_MISDIRECTION_AURA            = 35079, // the aura on the hunter
+    SPELL_MISDIRECTION_AURA            = 35079,
     SPELL_SILENCING_SHOT               = 34490,
 
     // Mage
@@ -123,8 +123,8 @@ enum class SwpSpells : uint32
     SPELL_SHADOWFURY_RANK_1            = 30283,
 
     // Warlock (Felhunter)
-    SPELL_SPELL_LOCK_1                 = 19244,
-    SPELL_SPELL_LOCK_2                 = 19647,
+    SPELL_SPELL_LOCK_RANK_1            = 19244,
+    SPELL_SPELL_LOCK_RANK_2            = 19647,
 
     // Warrior
     SPELL_SHIELD_BASH                  = 72,
@@ -156,7 +156,6 @@ enum class SwpNpcs : uint32
     NPC_UNYIELDING_DEAD          = 25268,
 
     // Eredar Twins
-    NPC_LADY_SACROLASH           = 25165,
     NPC_GRAND_WARLOCK_ALYTHESS   = 25166,
 
     // M'uru
@@ -200,32 +199,26 @@ enum class SwpObjects : uint32
     GO_DRAGON_ORB_4  = 188116,
 };
 
+// Shared
+
 inline constexpr uint32 SWP_MAP_ID = 580;
 
-// Steps short enough to navigate poor terrain, matching the standard in EncounterHelpers.
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float PATH_BACKWARD_STEP_DISTANCE = 2.25f;
 inline constexpr float SWP_ARRIVAL_DISTANCE = 2.0f;
-
-// Mass Dispel's base range from SpellRange.dbc, for positioning (see Spell Range in
-// EncounterHelpers.h).
-inline constexpr float MASS_DISPEL_REACH = 30.0f;
+inline constexpr uint32 MIN_GLOBAL_COOLDOWN_MS = 1000; // Spell.cpp MIN_GCD
 
 Unit* GetSwpBoss(Player* bot, SwpBosses boss);
-float GetCenteredArcSlotAngleOffset(uint8 slotIndex, uint8 slotCount, float arcWidth);
+uint32 GetCancelableSelfImmunity(Player* bot);
 uint32 GetManualCastCooldown(uint32 spellId);
-uint32 GetManualCastGlobalCooldown(uint32 spellId);
 bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank);
-uint32 GetReadySpellLock(Creature* pet, Unit* target);
-// A path step for a tank that keeps the unit it is tanking in front of it. While the bot is
-// tankedUnit's victim and in melee range, the step takes the shorter backward length and is moved
-// backwards when it leads away from that unit; otherwise it is a normal forward step. Returns
-// false once the bot is within arrivalDist or when there is no path. Pass the bot's Z to MoveTo().
 bool GetTankPathStep(
     Player* bot, Position const& position, float arrivalDist, Unit* tankedUnit, float& stepX,
     float& stepY, bool& backwards);
 
-// Volatile Fiends: one entry, two types:
+// Trash
+
+// Volatile Fiends: one entry, two types (and not to be confused with Volatile Felfire Fiends):
 // (1) a gauntlet (summoned) fiend explodes 2s after it engages, dealing from itself and every other
 // mob in combat reach (!) 6013+ fire damage within 12 yd of their centers, and
 // (2) a static fiend explodes on death, dealing 2025+ fire damage within 10 yd of its center.
@@ -234,21 +227,18 @@ inline constexpr uint32 VOLATILE_FIEND_CACHE_INTERVAL_MS = 200;
 // A fiend's aggro radius against a level 70 player.
 inline constexpr float VOLATILE_FIEND_AGGRO_RADIUS = 21.0f;
 inline constexpr float VOLATILE_FIEND_CLEARANCE = VOLATILE_FIEND_AGGRO_RADIUS + 1.0f;
-// Do not try to reach targets if within this distance of a fiend. The intent (and effect) is to
-// keep bots from approaching a fiend, since the raid moves forwards only through the gauntlet.
 inline constexpr float VOLATILE_FIEND_APPROACH_SUPPRESSION_RADIUS =
     VOLATILE_FIEND_AGGRO_RADIUS + 5.0f;
-inline constexpr float VOLATILE_FIEND_SEARCH_RADIUS = VOLATILE_FIEND_AGGRO_RADIUS + 10.0f;
+inline constexpr float VOLATILE_FIEND_SEARCH_RADIUS = 35.0f;
 
 // The smallest sphere holding every point of the gauntlet fiends' path and their summoner.
 inline Position const GAUNTLET_CENTER = { 1628.0f, 536.0f, 59.6f };
 inline constexpr float GAUNTLET_PATH_RADIUS = 82.4f;
-// Gauntlet fiends can engage bots only within this distance of GAUNTLET_CENTER.
 inline constexpr float GAUNTLET_RADIUS = GAUNTLET_PATH_RADIUS + VOLATILE_FIEND_AGGRO_RADIUS;
 
 bool IsNearGauntlet(Player* bot);
 GuidVector FindGauntletVolatileFiendGuids(Player* bot);
-Creature* GetSwpVolatileFiend(PlayerbotAI* botAI);
+Creature* GetNearestVolatileFiend(PlayerbotAI* botAI);
 bool IsVolatileFiendInterceptor(Player* bot);
 
 // Apocalypse Guards

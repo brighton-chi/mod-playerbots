@@ -86,7 +86,7 @@ uint32 GetFuryMageInterruptSpell(Player* bot)
         case CLASS_SHAMAN:
             return Id(SwpSpells::SPELL_WIND_SHEAR);
         case CLASS_WARLOCK:
-            return Id(SwpSpells::SPELL_SPELL_LOCK_1);
+            return Id(SwpSpells::SPELL_SPELL_LOCK_RANK_1);
         case CLASS_WARRIOR:
             return Id(SwpSpells::SPELL_PUMMEL);
         default:
@@ -576,8 +576,8 @@ Creature* FindMuruDarkFiendToAvoid(PlayerbotAI* botAI)
     return nearest;
 }
 
-// The nearest position clear of every void zone and Dark Fiend, in 16 directions out to
-// MURU_CLEAR_POSITION_SEARCH_RADIUS, that the bot can reach in a straight line.
+// The nearest position clear of every void zone and Dark Fiend that the bot can reach in a straight
+// line, in 16 directions out to MURU_CLEAR_POSITION_SEARCH_RADIUS.
 bool TryGetMuruClearPosition(PlayerbotAI* botAI, Position& destination)
 {
     Player* bot = botAI->GetBot();
@@ -658,11 +658,8 @@ Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI)
             continue;
 
         Unit* unit = ResolveMuruEncounterTarget(botAI, guid);
-        if (!unit || unit->IsCharmed() || unit->GetCharmer() ||
-            !IsInSpellReach(bot, unit, reach))
-        {
+        if (!unit || unit->IsCharmed() || unit->GetCharmer() || !IsInSpellReach(bot, unit, reach))
             continue;
-        }
 
         Creature* creature = unit->ToCreature();
         if (!creature)

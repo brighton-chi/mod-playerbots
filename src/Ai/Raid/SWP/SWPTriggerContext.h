@@ -19,10 +19,10 @@ public:
         creators["sunwell no encounter in progress"] =
             &RaidSwpTriggerContext::sunwell_no_encounter_in_progress;
 
-        creators["sunwell aura to remove"] = &RaidSwpTriggerContext::sunwell_aura_to_remove;
-
         creators["sunwell class roles should be assigned"] =
             &RaidSwpTriggerContext::sunwell_class_roles_should_be_assigned;
+
+        creators["sunwell aura to remove"] = &RaidSwpTriggerContext::sunwell_aura_to_remove;
 
         // Trash
         creators["volatile fiend self destructs when near"] =

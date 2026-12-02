@@ -20,7 +20,7 @@
 
 class Creature;
 
-// General
+// Shared
 
 class SunwellResetEncounterStatesAction : public Action
 {
@@ -46,6 +46,26 @@ public:
 
 private:
     bool ClearBurnAfterBrutallus();
+};
+
+class SunwellRemoveDebuffWithImmunityAction : public Action
+{
+public:
+    SunwellRemoveDebuffWithImmunityAction(PlayerbotAI* botAI, std::string const& name)
+        : Action(botAI, name) {}
+    bool Execute(Event event) override;
+};
+
+class SunwellMisdirectToMainTankAction : public Action
+{
+public:
+    SunwellMisdirectToMainTankAction(
+        PlayerbotAI* botAI, std::string const& name, SwpHelpers::SwpBosses boss)
+        : Action(botAI, name), _boss(boss) {}
+    bool Execute(Event event) override;
+
+private:
+    SwpHelpers::SwpBosses const _boss;
 };
 
 // Trash
@@ -74,28 +94,6 @@ public:
     ApocalypseGuardAttackWithHolyMagicAction(PlayerbotAI* botAI)
         : Action(botAI, "apocalypse guard attack with holy magic") {}
     bool Execute(Event event) override;
-};
-
-// Shared Bosses
-
-class SunwellRemoveDebuffWithImmunityAction : public Action
-{
-public:
-    SunwellRemoveDebuffWithImmunityAction(PlayerbotAI* botAI, std::string const name)
-        : Action(botAI, name) {}
-    bool Execute(Event event) override;
-};
-
-class SunwellMisdirectToMainTankAction : public Action
-{
-public:
-    SunwellMisdirectToMainTankAction(
-        PlayerbotAI* botAI, std::string const& name, SwpHelpers::SwpBosses boss)
-        : Action(botAI, name), _boss(boss) {}
-    bool Execute(Event event) override;
-
-private:
-    SwpHelpers::SwpBosses const _boss;
 };
 
 // Kalecgos
@@ -639,6 +637,7 @@ public:
     bool Execute(Event event) override;
 
 private:
+    uint32 GetReadySpellLock(Creature* pet, Unit* furyMage);
     bool CastWarriorInterrupt(Unit* furyMage);
 };
 

@@ -34,12 +34,8 @@ bool SunwellClassRolesShouldBeAssignedTrigger::IsActive()
 
 bool SunwellAuraToRemoveTrigger::IsActive()
 {
-    uint32 const spellId = GetSelfImmunitySpell(bot);
-    if (spellId && bot->getClass() != CLASS_ROGUE && !PlayerbotAI::IsHeal(bot) &&
-        bot->HasAura(spellId))
-    {
+    if (GetCancelableSelfImmunity(bot))
         return true;
-    }
 
     if (IsEncounterInProgress(bot, SWP_MAP_ID))
         return false;
@@ -47,11 +43,20 @@ bool SunwellAuraToRemoveTrigger::IsActive()
     return HasBrutallusBurn(bot);
 }
 
+bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()
+{
+    if (bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    Unit* boss = GetEncounterBoss();
+    return boss && boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;
+}
+
 // Trash
 
 bool VolatileFiendSelfDestructsWhenNearTrigger::IsActive()
 {
-    Unit* fiend = GetSwpVolatileFiend(botAI);
+    Unit* fiend = GetNearestVolatileFiend(botAI);
     return fiend && fiend->IsAlive();
 }
 
@@ -61,17 +66,6 @@ bool ApocalypseGuardProtectedByInfernalDefenseTrigger::IsActive()
         return false;
 
     return GetInfernalDefenseGuard(botAI);
-}
-
-// Shared Bosses
-
-bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()
-{
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    Unit* boss = GetEncounterBoss();
-    return boss && boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;
 }
 
 // Kalecgos

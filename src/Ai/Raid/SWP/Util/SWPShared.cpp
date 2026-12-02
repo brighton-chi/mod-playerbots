@@ -6,11 +6,10 @@
 
 #include "SWPShared.h"
 #include "EncounterHelpers.h"
-#include "PetDefines.h"
 #include "Playerbots.h"
 #include "SWPInstanceState.h"
 #include "ThreatHelpers.h"
-#include <array>
+#include <algorithm>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -20,6 +19,8 @@ using namespace EncounterHelpers;
 
 namespace SwpHelpers
 {
+
+// Shared
 
 namespace
 {
@@ -59,72 +60,28 @@ Unit* GetSwpBoss(Player* bot, SwpBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-// Offset from the center of an arc for assigning positioning slots, filling outward and
-// alternating sides. Slot 0 is the center when the count is odd and straddles it when even.
-float GetCenteredArcSlotAngleOffset(uint8 slotIndex, uint8 slotCount, float arcWidth)
+// Ice Block and Divine Shield stop a bot from contributing so should be cancelled; a Holy Paladin's
+// Divine Shield and Cloak of Shadows don't so they can remain for their duration.
+uint32 GetCancelableSelfImmunity(Player* bot)
 {
-    if (slotCount <= 1)
-        return 0.0f;
+    uint32 const spellId = GetSelfImmunitySpell(bot);
+    if (!spellId || bot->getClass() == CLASS_ROGUE || PlayerbotAI::IsHeal(bot))
+        return 0;
 
-    float const angleStep = arcWidth / static_cast<float>(slotCount - 1);
-    if (slotCount % 2 == 1)
-    {
-        if (slotIndex == 0)
-            return 0.0f;
-
-        uint8 const stepIndex = (slotIndex + 1) / 2;
-        float angleOffset = angleStep * stepIndex;
-        if (slotIndex % 2 == 0)
-            angleOffset = -angleOffset;
-
-        return angleOffset;
-    }
-
-    float const halfStep = angleStep / 2.0f;
-    uint8 const pairIndex = slotIndex / 2;
-    float angleOffset = halfStep + angleStep * pairIndex;
-    if (slotIndex % 2 == 1)
-        angleOffset = -angleOffset;
-
-    return angleOffset;
+    return bot->HasAura(spellId) ? spellId : 0;
 }
 
-// The minimum interval between spells cast by a charmed creature. This is in effect a manually
-// enforced cooldown because the path being used for the spellcast skips cooldowns.
+// The cooldown to set by hand after a triggered cast, which skips cooldowns.
 uint32 GetManualCastCooldown(uint32 spellId)
 {
-    constexpr uint32 minGlobalCooldown = 1000; // Spell.cpp MIN_GCD
-
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
     if (!spellInfo)
-        return minGlobalCooldown;
+        return MIN_GLOBAL_COOLDOWN_MS;
 
-    uint32 cooldownMs = spellInfo->GetRecoveryTime();
-    if (spellInfo->CategoryRecoveryTime > cooldownMs)
-        cooldownMs = spellInfo->CategoryRecoveryTime;
-    if (spellInfo->StartRecoveryTime > cooldownMs)
-        cooldownMs = spellInfo->StartRecoveryTime;
-
-    return cooldownMs ? cooldownMs : minGlobalCooldown;
+    uint32 const cooldownMs = std::max(spellInfo->GetRecoveryTime(), spellInfo->StartRecoveryTime);
+    return cooldownMs ? cooldownMs : MIN_GLOBAL_COOLDOWN_MS;
 }
 
-// Same as above, except for enforcing a GCD for abilities with no cooldowns.
-uint32 GetManualCastGlobalCooldown(uint32 spellId)
-{
-    constexpr uint32 minGlobalCooldown = 1000; // Spell.cpp MIN_GCD
-
-    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
-    if (!spellInfo)
-        return minGlobalCooldown;
-
-    if (spellInfo->StartRecoveryTime)
-        return spellInfo->StartRecoveryTime;
-
-    // A charmed caster still gets MIN_GCD for a cooldownless spell.
-    return spellInfo->RecoveryTime || spellInfo->CategoryRecoveryTime ? 0 : minGlobalCooldown;
-}
-
-// Misdirection on the tank, then Steady Shot on the target while it is up, to spend it.
 bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank)
 {
     if (!target || !tank)
@@ -139,35 +96,8 @@ bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank)
     return botAI->CanCastSpell("steady shot", target) && botAI->CastSpell("steady shot", target);
 }
 
-// The Spell Lock rank a living Felhunter can cast at the target now. This is needed because
-// PlayerbotAI::CanCastSpell passes any spell the pet knows without checking range or cooldown.
-uint32 GetReadySpellLock(Creature* pet, Unit* target)
-{
-    if (!pet || !target || !pet->IsAlive() || pet->GetEntry() != NPC_FELHUNTER)
-        return 0;
-
-    static constexpr std::array spellLockRanks = {
-        Id(SwpSpells::SPELL_SPELL_LOCK_2),
-        Id(SwpSpells::SPELL_SPELL_LOCK_1),
-    };
-
-    for (uint32 spellLock : spellLockRanks)
-    {
-        if (!pet->HasSpell(spellLock))
-            continue;
-
-        if (pet->HasSpellCooldown(spellLock) || !IsInSpellReach(pet, target, spellLock) ||
-            !pet->IsWithinLOSInMap(target))
-        {
-            return 0;
-        }
-
-        return spellLock;
-    }
-
-    return 0;
-}
-
+// A path step that keeps the unit a tank is meleeing in front of it, flagged backwards when it
+// leads away from that unit. Pass the bot's Z to MoveTo().
 bool GetTankPathStep(
     Player* bot, Position const& position, float arrivalDist, Unit* tankedUnit, float& stepX,
     float& stepY, bool& backwards)
@@ -176,8 +106,8 @@ bool GetTankPathStep(
     if (bot->GetExactDist2d(position) <= arrivalDist)
         return false;
 
-    // Whether the step is backwards is known only once the path is, so a tank takes the backward
-    // length either way rather than paying for a second path.
+    // A step's direction is known only once its path is built, so a tank always takes the shorter
+    // backward length rather than build a second path.
     bool const tanking = tankedUnit && tankedUnit->GetVictim() == bot &&
         bot->IsWithinMeleeRange(tankedUnit);
     float const stepDistance = tanking ? PATH_BACKWARD_STEP_DISTANCE : PATH_STEP_DISTANCE;
@@ -193,6 +123,48 @@ bool GetTankPathStep(
     return true;
 }
 
+SwpInstanceState& SwpState(uint32 instanceId)
+{
+    std::lock_guard lock(swpStateMutex);
+    return swpStates[instanceId];
+}
+
+SwpInstanceState* FindSwpState(uint32 instanceId)
+{
+    std::lock_guard lock(swpStateMutex);
+    auto it = swpStates.find(instanceId);
+    return it != swpStates.end() ? &it->second : nullptr;
+}
+
+bool SwpResetInstance(uint32 instanceId)
+{
+    std::lock_guard lock(swpStateMutex);
+    auto it = swpStates.find(instanceId);
+    if (it == swpStates.end())
+        return false;
+
+    SwpInstanceState& state = it->second;
+    bool const wasSet = state.kalecgos || state.brutallus || state.felmyst ||
+        state.eredarTwins || state.muru || state.kiljaeden;
+    SwpInstanceState kept;
+    kept.alythessPaladinTank = state.alythessPaladinTank;
+    kept.kiljaedenDragonOrbUser = state.kiljaedenDragonOrbUser;
+    state = std::move(kept);
+    return wasSet;
+}
+
+bool UpdateSwpClassRoles(PlayerbotAI* botAI)
+{
+    SwpInstanceState& state = SwpState(botAI->GetBot()->GetInstanceId());
+    bool const classRolesChanged = UpdateClassRoleAssignments(botAI, SWP_MAP_ID, {
+        { ALYTHESS_PALADIN_TANK_ROLE, state.alythessPaladinTank },
+    });
+
+    return UpdateKiljaedenDragonOrbUser(botAI) || classRolesChanged;
+}
+
+// Trash
+
 // Volatile Fiends
 
 bool IsNearGauntlet(Player* bot)
@@ -200,7 +172,7 @@ bool IsNearGauntlet(Player* bot)
     return bot->GetExactDist(GAUNTLET_CENTER) <= GAUNTLET_RADIUS;
 }
 
-// No static fiends stand within GAUNTLET_RADIUS, so these are all gauntlet fiends.
+// No static fiends are within GAUNTLET_RADIUS, so these are all gauntlet fiends.
 GuidVector FindGauntletVolatileFiendGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
@@ -208,39 +180,26 @@ GuidVector FindGauntletVolatileFiendGuids(Player* bot)
 }
 
 // Gauntlet fiends: the nearest, engaged or not, since they explode right after engaging.
-// Static fiends: only those engaged (on attackers) since they are harmless until they die.
-Creature* GetSwpVolatileFiend(PlayerbotAI* botAI)
+// Static fiends: only those engaged since they explode only upon death.
+Creature* GetNearestVolatileFiend(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
+    bool const nearGauntlet = IsNearGauntlet(bot);
+    GuidVector const& guids = nearGauntlet ?
+        GetInstanceCreatureList(
+            SwpState(bot->GetInstanceId()).gauntletVolatileFiends,
+            VOLATILE_FIEND_CACHE_INTERVAL_MS, bot, FindGauntletVolatileFiendGuids) :
+        botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet();
+
     Creature* nearest = nullptr;
     float nearestDistance = VOLATILE_FIEND_SEARCH_RADIUS;
-    if (IsNearGauntlet(bot))
+    for (ObjectGuid const& guid : guids)
     {
-        GuidVector const& guids = GetInstanceCreatureList(
-            SwpState(bot->GetInstanceId()).gauntletVolatileFiends,
-            VOLATILE_FIEND_CACHE_INTERVAL_MS, bot, FindGauntletVolatileFiendGuids);
-        for (ObjectGuid const& guid : guids)
-        {
-            Creature* fiend = botAI->GetCreature(guid);
-            if (!fiend || !fiend->IsAlive())
-                continue;
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_VOLATILE_FIEND))
+            continue;
 
-            float const distance = bot->GetDistance(fiend);
-            if (distance <= nearestDistance)
-            {
-                nearestDistance = distance;
-                nearest = fiend;
-            }
-        }
-
-        return nearest;
-    }
-
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    for (ObjectGuid const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
-    {
         Creature* fiend = botAI->GetCreature(guid);
-        if (!fiend || fiend->GetEntry() != Id(SwpNpcs::NPC_VOLATILE_FIEND) || !fiend->IsAlive())
+        if (!fiend || !fiend->IsAlive())
             continue;
 
         float const distance = bot->GetExactDist(fiend);
@@ -273,64 +232,18 @@ Unit* GetInfernalDefenseGuard(PlayerbotAI* botAI)
     AiObjectContext* context = botAI->GetAiObjectContext();
     for (ObjectGuid const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        Unit* unit = botAI->GetUnit(guid);
-        if (!unit || unit->GetEntry() != Id(SwpNpcs::NPC_APOCALYPSE_GUARD) || !unit->IsAlive() ||
-            !unit->HasAura(Id(SwpSpells::SPELL_INFERNAL_DEFENSE)))
-        {
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_APOCALYPSE_GUARD))
             continue;
-        }
+
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || !unit->HasAura(Id(SwpSpells::SPELL_INFERNAL_DEFENSE)))
+            continue;
 
         if (!guard || guid < guard->GetGUID())
             guard = unit;
     }
 
     return guard;
-}
-
-// Shared encounter state
-
-SwpInstanceState& SwpState(uint32 instanceId)
-{
-    std::lock_guard lock(swpStateMutex);
-    return swpStates[instanceId];
-}
-
-SwpInstanceState* FindSwpState(uint32 instanceId)
-{
-    std::lock_guard lock(swpStateMutex);
-    auto it = swpStates.find(instanceId);
-    return it != swpStates.end() ? &it->second : nullptr;
-}
-
-// Clears every boss's state and creature list but keeps the class roles and the orb user. Returns
-// true if any boss state was set.
-bool SwpResetInstance(uint32 instanceId)
-{
-    std::lock_guard lock(swpStateMutex);
-    auto it = swpStates.find(instanceId);
-    if (it == swpStates.end())
-        return false;
-
-    SwpInstanceState& state = it->second;
-    bool const wasSet = state.kalecgos || state.brutallus || state.felmyst ||
-        state.eredarTwins || state.muru || state.kiljaeden;
-    SwpInstanceState kept;
-    kept.alythessPaladinTank = state.alythessPaladinTank;
-    kept.kiljaedenDragonOrbUser = state.kiljaedenDragonOrbUser;
-    state = std::move(kept);
-    return wasSet;
-}
-
-// Picks every class role player, and Kil'jaeden's orb user, again out of encounters; during one,
-// only fills an empty role or replaces a player who died or left.
-bool UpdateSwpClassRoles(PlayerbotAI* botAI)
-{
-    SwpInstanceState& state = SwpState(botAI->GetBot()->GetInstanceId());
-    bool const classRolesChanged = UpdateClassRoleAssignments(botAI, SWP_MAP_ID, {
-        { ALYTHESS_PALADIN_TANK_ROLE, state.alythessPaladinTank },
-    });
-
-    return UpdateKiljaedenDragonOrbUser(botAI) || classRolesChanged;
 }
 
 }

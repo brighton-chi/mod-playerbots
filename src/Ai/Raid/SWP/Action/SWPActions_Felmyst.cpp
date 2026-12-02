@@ -22,7 +22,8 @@ bool FelmystTanksPositionBossOnGroundAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != felmyst)
         return Attack(felmyst);
 
-    if (felmyst->GetVictim() != bot || bot->GetHealthPct() < 50.0f ||
+    constexpr float waitForHealHealthPct = 50.0f;
+    if (felmyst->GetVictim() != bot || bot->GetHealthPct() < waitForHealHealthPct ||
         !bot->IsWithinMeleeRange(felmyst))
     {
         return false;
@@ -64,7 +65,7 @@ bool FelmystRangedStackInThreeGroupsAction::Execute(Event /*event*/)
     float moveX;
     float moveY;
     if (!GetPathStepTowardPoint(
-            bot, position, FELMYST_RANGED_GROUP_RADIUS, PATH_STEP_DISTANCE, moveX, moveY))
+            bot, position, FELMYST_RANGED_STACK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
     {
         return false;
     }
@@ -84,16 +85,17 @@ bool FelmystMeleeStackBehindBossAction::Execute(Event /*event*/)
     if (!TryGetFelmystGroundStackPosition(bot, felmyst, FelmystGroundStack::Melee, position))
         return false;
 
-    // The stack is 12.5 yd behind her, only 0.33 yd inside her melee range.
-    constexpr float arrivalDist = 0.25f;
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
     if (IsWaitingForLastMove(priority))
         return false;
 
     float moveX;
     float moveY;
-    if (!GetPathStepTowardPoint(bot, position, arrivalDist, PATH_STEP_DISTANCE, moveX, moveY))
+    if (!GetPathStepTowardPoint(
+            bot, position, FELMYST_MELEE_STACK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,
@@ -141,7 +143,8 @@ bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
         float moveX;
         float moveY;
         if (!GetPathStepTowardPoint(
-                bot, position, FELMYST_RANGED_GROUP_RADIUS, PATH_STEP_DISTANCE, moveX, moveY))
+                bot, position, FELMYST_RANGED_STACK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX,
+                moveY))
         {
             return false;
         }

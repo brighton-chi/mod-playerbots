@@ -18,10 +18,10 @@
 class SunwellEncounterMultiplier : public Multiplier
 {
 public:
-    SunwellEncounterMultiplier(PlayerbotAI* botAI, std::string const name)
+    SunwellEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
         : Multiplier(botAI, name) {}
     SunwellEncounterMultiplier(
-        PlayerbotAI* botAI, std::string const name, SwpHelpers::SwpBosses boss)
+        PlayerbotAI* botAI, std::string const& name, SwpHelpers::SwpBosses boss)
         : Multiplier(botAI, name), _boss(boss) {}
 
     float GetValue(Action* action) final
@@ -44,27 +44,15 @@ private:
     std::optional<SwpHelpers::SwpBosses> const _boss;
 };
 
-class SunwellNoEncounterDrinkingMultiplier : public SunwellEncounterMultiplier
+class SunwellNoDrinkingInEncounterMultiplier : public SunwellEncounterMultiplier
 {
 public:
-    SunwellNoEncounterDrinkingMultiplier(PlayerbotAI* botAI)
-        : SunwellEncounterMultiplier(botAI, "sunwell no encounter drinking") {}
+    SunwellNoDrinkingInEncounterMultiplier(PlayerbotAI* botAI)
+        : SunwellEncounterMultiplier(botAI, "sunwell no drinking in encounter") {}
 
 protected:
     float GetValueInEncounter(Action* action) override;
 };
-
-// Trash
-
-class VolatileFiendRestrictApproachMultiplier : public Multiplier
-{
-public:
-    VolatileFiendRestrictApproachMultiplier(PlayerbotAI* botAI)
-        : Multiplier(botAI, "volatile fiend restrict approach") {}
-    float GetValue(Action* action) override;
-};
-
-// Shared Boss
 
 class SunwellControlMisdirectionMultiplier : public SunwellEncounterMultiplier
 {
@@ -84,6 +72,16 @@ public:
 
 protected:
     float GetValueInEncounter(Action* action) override;
+};
+
+// Trash
+
+class VolatileFiendRestrictApproachMultiplier : public Multiplier
+{
+public:
+    VolatileFiendRestrictApproachMultiplier(PlayerbotAI* botAI)
+        : Multiplier(botAI, "volatile fiend restrict approach") {}
+    float GetValue(Action* action) override;
 };
 
 // Kalecgos

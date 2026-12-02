@@ -141,13 +141,17 @@ inline constexpr float FELMYST_LANE_READ_DISTANCE = 5.0f;
 inline constexpr float FOG_STOP_PAST_THRESHOLD = 3.0f;
 inline constexpr float FOG_CLEAR_PAST_THRESHOLD = 2.5f;
 
-// How close to the center of a ground stack a bot stops, center to center.
-inline constexpr float FELMYST_RANGED_GROUP_RADIUS = 2.0f;
+inline constexpr float FELMYST_RANGED_STACK_ARRIVAL_DISTANCE = 2.0f;
+// The back stack, where all melee is, is 12.5 yd behind her, only 0.33 yd inside her melee range.
+inline constexpr float FELMYST_MELEE_STACK_ARRIVAL_DISTANCE = 0.25f;
 // Bots wait this long to react to Encapsulate (to make the action look less artificial).
 inline constexpr uint32 ENCAPSULATE_DELAY_MS = 300;
 // Encapsulate (45662) hits friendly units within this distance of its target, center to center.
 inline constexpr float ENCAPSULATE_RADIUS = 20.0f;
 inline constexpr float ENCAPSULATE_CLEARANCE = ENCAPSULATE_RADIUS + 2.0f;
+// Mass Dispel's base range from SpellRange.dbc, for determining where a movement to dispel an
+// out-of-reach stack stops.
+inline constexpr float MASS_DISPEL_REACH = 30.0f;
 // How long after landing following a flight phase does the raid keeps holding DPS.
 inline constexpr uint32 FELMYST_GROUNDED_DPS_WAIT_MS = 3 * IN_MILLISECONDS;
 // How close Felmyst must be to a specified position to be considered there.

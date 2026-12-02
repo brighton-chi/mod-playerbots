@@ -18,7 +18,7 @@ class SunwellEncounterTrigger : public Trigger
 {
 public:
     SunwellEncounterTrigger(
-        PlayerbotAI* botAI, std::string const name, SwpHelpers::SwpBosses boss,
+        PlayerbotAI* botAI, std::string const& name, SwpHelpers::SwpBosses boss,
         int32 checkInterval = 1)
         : Trigger(botAI, name, checkInterval), _boss(boss) {}
 
@@ -60,6 +60,17 @@ public:
     bool IsActive() override;
 };
 
+class SunwellHunterShouldMisdirectTrigger : public SunwellEncounterTrigger
+{
+public:
+    SunwellHunterShouldMisdirectTrigger(
+        PlayerbotAI* botAI, std::string const& name, SwpHelpers::SwpBosses boss)
+        : SunwellEncounterTrigger(botAI, name, boss) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 // Trash
 
 class VolatileFiendSelfDestructsWhenNearTrigger : public Trigger
@@ -76,21 +87,6 @@ public:
     ApocalypseGuardProtectedByInfernalDefenseTrigger(PlayerbotAI* botAI)
         : Trigger(botAI, "apocalypse guard protected by infernal defense") {}
     bool IsActive() override;
-};
-
-// Shared Bosses
-
-// For Misdirection before BOSS_ENGAGED_HEALTH_PCT (i.e., shortly after pull). Used for Kalecgos
-// and Brutallus.
-class SunwellHunterShouldMisdirectTrigger : public SunwellEncounterTrigger
-{
-public:
-    SunwellHunterShouldMisdirectTrigger(
-        PlayerbotAI* botAI, std::string const& name, SwpHelpers::SwpBosses boss)
-        : SunwellEncounterTrigger(botAI, name, boss) {}
-
-protected:
-    bool IsActiveInEncounter() override;
 };
 
 // Kalecgos

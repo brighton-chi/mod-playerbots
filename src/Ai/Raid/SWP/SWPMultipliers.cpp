@@ -56,37 +56,13 @@ bool IsKillingSpree(Player* bot, Action* action)
 
 // Without this, bots are able to drink after Kil'jaeden's Hands go down. I assume it's due to the
 // issue reported here: https://github.com/azerothcore/azerothcore-wotlk/issues/22122.
-float SunwellNoEncounterDrinkingMultiplier::GetValueInEncounter(Action* action)
+float SunwellNoDrinkingInEncounterMultiplier::GetValueInEncounter(Action* action)
 {
     return dynamic_cast<DrinkAction*>(action) || dynamic_cast<EatAction*>(action) ? 0.0f : 1.0f;
 }
 
-// Trash
-
-float VolatileFiendRestrictApproachMultiplier::GetValue(Action* action)
-{
-    if (bot->GetMapId() != SWP_MAP_ID || IsEncounterInProgress(bot, SwpHelpers::SWP_MAP_ID))
-        return 1.0f;
-
-    if (!dynamic_cast<CastReachTargetSpellAction*>(action) &&
-        !dynamic_cast<ReachTargetAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    if (PlayerbotAI::IsTank(bot))
-        return 1.0f;
-
-    Creature* volatileFiend = GetSwpVolatileFiend(botAI);
-    if (!volatileFiend || !volatileFiend->IsAlive())
-        return 1.0f;
-
-    return bot->GetExactDist(volatileFiend) < VOLATILE_FIEND_APPROACH_SUPPRESSION_RADIUS ?
-        0.0f : 1.0f;
-}
-
-// Shared Boss
-
+// Holds the standard Misdirection on the main tank for bosses where some targets are intended to
+// be held by other tanks.
 float SunwellControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_HUNTER)
@@ -179,18 +155,40 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
             if (IsInSpectralRealm(bot))
                 return 1.0f;
 
-            Unit* kalecgos = GetSwpBoss(bot, SwpBosses::DATA_KALECGOS);
-            return kalecgos && kalecgos->GetHealthPct() < KALECGOS_ENRAGE_HEALTH_PCT ? 1.0f : 0.0f;
+            return boss->GetHealthPct() < KALECGOS_ENRAGE_HEALTH_PCT ? 1.0f : 0.0f;
         }
         case SwpBosses::DATA_FELMYST:
             return IsFelmystDpsCooldownWindowOpen(bot, boss) ? 1.0f : 0.0f;
-        // Brutallus
         default:
             break;
     }
 
     // Brutallus: standard hold on pull until 95%.
     return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
+}
+
+// Trash
+
+float VolatileFiendRestrictApproachMultiplier::GetValue(Action* action)
+{
+    if (!dynamic_cast<CastReachTargetSpellAction*>(action) &&
+        !dynamic_cast<ReachTargetAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    if (PlayerbotAI::IsTank(bot))
+        return 1.0f;
+
+    if (bot->GetMapId() != SWP_MAP_ID || IsEncounterInProgress(bot, SWP_MAP_ID))
+        return 1.0f;
+
+    Creature* volatileFiend = GetNearestVolatileFiend(botAI);
+    if (!volatileFiend || !volatileFiend->IsAlive())
+        return 1.0f;
+
+    return bot->GetExactDist(volatileFiend) < VOLATILE_FIEND_APPROACH_SUPPRESSION_RADIUS ?
+        0.0f : 1.0f;
 }
 
 // Kalecgos

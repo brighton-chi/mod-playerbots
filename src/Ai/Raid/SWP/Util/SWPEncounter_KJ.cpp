@@ -246,6 +246,19 @@ void BuildKiljaedenHandsPlan(PlayerbotAI* botAI, KiljaedenHandsPlan& plan)
     }
 }
 
+// Spell::TriggerGlobalCooldown's rule for a charmed caster, which a triggered cast skips.
+uint32 GetManualCastGlobalCooldown(uint32 spellId)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    if (!spellInfo)
+        return MIN_GLOBAL_COOLDOWN_MS;
+
+    if (spellInfo->StartRecoveryTime)
+        return spellInfo->StartRecoveryTime;
+
+    return spellInfo->GetRecoveryTime() ? 0 : MIN_GLOBAL_COOLDOWN_MS;
+}
+
 } // end anonymous namespace
 
 // Hands of the Deceiver and Sinister Reflections.

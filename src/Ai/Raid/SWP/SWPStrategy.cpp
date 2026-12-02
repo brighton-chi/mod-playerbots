@@ -13,6 +13,7 @@
 #include "SWPEncounter_Twins.h"
 #include "SWPMultipliers.h"
 #include "SWPShared.h"
+#include <optional>
 
 using namespace SwpHelpers;
 using namespace EncounterHelpers;
@@ -292,14 +293,12 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     // Shared
-    multipliers.push_back(new SunwellNoEncounterDrinkingMultiplier(botAI));
+    multipliers.push_back(new SunwellNoDrinkingInEncounterMultiplier(botAI));
+    multipliers.push_back(new SunwellControlMisdirectionMultiplier(botAI));
+    multipliers.push_back(new SunwellDelayDpsCooldownsMultiplier(botAI));
 
     // Trash
     multipliers.push_back(new VolatileFiendRestrictApproachMultiplier(botAI));
-
-    // Shared Boss
-    multipliers.push_back(new SunwellControlMisdirectionMultiplier(botAI));
-    multipliers.push_back(new SunwellDelayDpsCooldownsMultiplier(botAI));
 
     // Kalecgos
     multipliers.push_back(new KalecgosWaitToDecurseMultiplier(botAI));
@@ -361,8 +360,7 @@ void AppendVolatileFiendMeleeDpsExclusions(
 
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        Unit* attacker = botAI->GetUnit(guid);
-        if (attacker && attacker->GetEntry() == Id(SwpNpcs::NPC_VOLATILE_FIEND))
+        if (guid.GetEntry() == Id(SwpNpcs::NPC_VOLATILE_FIEND))
             exclusions.insert(guid);
     }
 }
@@ -379,12 +377,12 @@ void AppendApocalypseGuardInfernalDefenseExclusions(
 
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_APOCALYPSE_GUARD))
+            continue;
+
         Unit* attacker = botAI->GetUnit(guid);
-        if (attacker && attacker->GetEntry() == Id(SwpNpcs::NPC_APOCALYPSE_GUARD) &&
-            attacker->HasAura(Id(SwpSpells::SPELL_INFERNAL_DEFENSE)))
-        {
+        if (attacker && attacker->HasAura(Id(SwpSpells::SPELL_INFERNAL_DEFENSE)))
             exclusions.insert(guid);
-        }
     }
 }
 
@@ -416,13 +414,11 @@ void AppendFelmystTakeoffRangedExclusions(
     }
 }
 
-void AppendMuruDarkFiendExclusions(
-    PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
+void AppendMuruDarkFiendExclusions(AiObjectContext* context, GuidSet& exclusions)
 {
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        Unit* attacker = botAI->GetUnit(guid);
-        if (attacker && attacker->GetEntry() == Id(SwpNpcs::NPC_DARK_FIEND))
+        if (guid.GetEntry() == Id(SwpNpcs::NPC_DARK_FIEND))
             exclusions.insert(guid);
     }
 }
@@ -489,14 +485,11 @@ void AppendKiljaedenHandTankExclusions(
     if (!tankedHand)
         return;
 
+    ObjectGuid const tankedHandGuid = tankedHand->GetGUID();
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        Unit* attacker = botAI->GetUnit(guid);
-        if (attacker && attacker != tankedHand &&
-            attacker->GetEntry() == Id(SwpNpcs::NPC_HAND_OF_THE_DECEIVER))
-        {
+        if (guid != tankedHandGuid && guid.GetEntry() == Id(SwpNpcs::NPC_HAND_OF_THE_DECEIVER))
             exclusions.insert(guid);
-        }
     }
 }
 
@@ -511,11 +504,17 @@ void AppendKiljaedenShieldOrbExclusions(
 
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        Unit* attacker = botAI->GetUnit(guid);
-        if (!attacker || attacker->GetEntry() != Id(SwpNpcs::NPC_SHIELD_ORB))
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_SHIELD_ORB))
             continue;
 
-        if (isMelee || !IsWithinStandardSpellRange(bot, attacker, standardSpellRange))
+        if (isMelee)
+        {
+            exclusions.insert(guid);
+            continue;
+        }
+
+        Unit* attacker = botAI->GetUnit(guid);
+        if (attacker && !IsWithinStandardSpellRange(bot, attacker, standardSpellRange))
             exclusions.insert(guid);
     }
 }
@@ -539,8 +538,11 @@ void AppendKiljaedenReflectionExclusions(
 
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_SINISTER_REFLECTION))
+            continue;
+
         Unit* attacker = botAI->GetUnit(guid);
-        if (!attacker || attacker->GetEntry() != Id(SwpNpcs::NPC_SINISTER_REFLECTION))
+        if (!attacker)
             continue;
 
         bool isExcluded = false;
@@ -572,14 +574,32 @@ void RaidSwpStrategy::AppendTargetExclusions(
     AppendVolatileFiendMeleeDpsExclusions(botAI, context, exclusions);
     AppendApocalypseGuardInfernalDefenseExclusions(botAI, context, exclusions);
 
-    if (!IsEncounterInProgress(bot, SWP_MAP_ID))
+    std::optional<uint32> const bossId = GetBossInProgress(bot, SWP_MAP_ID);
+    if (!bossId)
         return;
 
-    AppendFelmystVaporPhaseMeleeExclusions(bot, exclusions);
-    AppendFelmystTakeoffRangedExclusions(botAI, context, exclusions);
-    AppendMuruDarkFiendExclusions(botAI, context, exclusions);
-    AppendMuruTankExclusions(botAI, context, exclusions);
-    AppendKiljaedenHandTankExclusions(botAI, context, exclusions);
-    AppendKiljaedenShieldOrbExclusions(botAI, context, exclusions);
-    AppendKiljaedenReflectionExclusions(botAI, context, exclusions);
+    switch (static_cast<SwpBosses>(*bossId))
+    {
+        case SwpBosses::DATA_FELMYST:
+        {
+            AppendFelmystVaporPhaseMeleeExclusions(bot, exclusions);
+            AppendFelmystTakeoffRangedExclusions(botAI, context, exclusions);
+            break;
+        }
+        case SwpBosses::DATA_MURU:
+        {
+            AppendMuruDarkFiendExclusions(context, exclusions);
+            AppendMuruTankExclusions(botAI, context, exclusions);
+            break;
+        }
+        case SwpBosses::DATA_KILJAEDEN:
+        {
+            AppendKiljaedenHandTankExclusions(botAI, context, exclusions);
+            AppendKiljaedenShieldOrbExclusions(botAI, context, exclusions);
+            AppendKiljaedenReflectionExclusions(botAI, context, exclusions);
+            break;
+        }
+        default:
+            break;
+    }
 }
