@@ -42,7 +42,7 @@ inline constexpr float DEGREE_TO_RADIAN = M_PI / 180.0f;
 
 inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
 
-inline constexpr float BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET = -(2.0f * M_PI / 3.0f);
+inline constexpr float BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET = -120.0f * DEGREE_TO_RADIAN;
 inline constexpr float BRUTALLUS_TANK_POSITION_RADIUS = 15.0f;
 // Ranged slots are 4.4 yd apart, so neighbors stopped this far off still stand outside Burn's
 // 2 yd spread.
@@ -68,7 +68,7 @@ inline constexpr float BRUTALLUS_TANK_LINE_UP_ANGLE = 12.0f * DEGREE_TO_RADIAN;
 inline constexpr float BRUTALLUS_TANK_MIN_RADIUS = 12.0f;
 // The main tank steps forward only within this angle of Brutallus, and backward only within
 // this angle of straight away from him, so he is never behind the tank (more than 90°).
-inline constexpr float BRUTALLUS_TANK_STEER_ANGLE = M_PI / 3.0f;
+inline constexpr float BRUTALLUS_TANK_STEER_ANGLE = 60.0f * DEGREE_TO_RADIAN;
 // CanTakeStepTowards refuses moves under 0.5 yd, so a nearer destination is overrun to this.
 inline constexpr float BRUTALLUS_TANK_MIN_STEP = 0.6f;
 // The navmesh treats most of the crate as floor, so the main tank's steps keep this far from
@@ -103,13 +103,12 @@ inline constexpr std::array BRUTALLUS_MELEE_POSITIONS = {
 inline constexpr uint8 BRUTALLUS_TOTAL_MELEE_POSITIONS = BRUTALLUS_MELEE_POSITIONS.size();
 
 inline constexpr float BRUTALLUS_RANGED_TANK_OFFSET = 10.0f;
-inline constexpr float BRUTALLUS_RANGED_GROUP_ARC_WIDTH = M_PI_2;
+inline constexpr float BRUTALLUS_RANGED_GROUP_ARC_WIDTH = 90.0f * DEGREE_TO_RADIAN;
 inline constexpr uint8 BRUTALLUS_RANGED_POSITIONS_PER_GROUP = 10;
-inline constexpr uint8 BRUTALLUS_BURN_PADS_PER_GROUP = 4;
 inline constexpr float BRUTALLUS_LANE_OFFSET = 5.0f;
 // Ranged double up if every slot is taken (unlikely even though TBC hates melee, as there are 20).
 inline constexpr uint8 BRUTALLUS_TOTAL_RANGED_POSITIONS = BRUTALLUS_RANGED_POSITIONS_PER_GROUP * 2;
-inline constexpr uint8 BRUTALLUS_TOTAL_BURN_PADS = BRUTALLUS_BURN_PADS_PER_GROUP * 2;
+inline constexpr uint8 BRUTALLUS_TOTAL_BURN_PADS = 8;
 inline constexpr float BRUTALLUS_NORMAL_RANGED_RADIUS =
     BRUTALLUS_TANK_POSITION_RADIUS + BRUTALLUS_RANGED_TANK_OFFSET;
 inline constexpr float BRUTALLUS_INNER_LANE_RADIUS =

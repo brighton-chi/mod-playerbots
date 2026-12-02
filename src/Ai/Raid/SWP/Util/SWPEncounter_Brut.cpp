@@ -21,48 +21,74 @@ namespace SwpHelpers
 namespace
 {
 
-bool TryGetBurnPadIndex(
-    BrutallusEncounterState& state, Player* bot, uint8 rangedIndex, uint8& padIndex)
+float GetTankAngle(Unit& brutallus, Player* tank, float fallbackAngle)
 {
-    auto& assignments = state.rangedBurnPadAssignments;
-    std::erase_if(assignments,
-        [&state, bot](auto const& assignment)
-        {
-            return assignment.first != bot->GetGUID() &&
-                GetBrutallusBurnState(state, assignment.first) == BrutallusRangedBurnState::None;
-        });
+    if (!tank)
+        return Position::NormalizeOrientation(fallbackAngle);
 
-    auto const existingItr = assignments.find(bot->GetGUID());
-    if (existingItr != assignments.end() &&
-        existingItr->second < BRUTALLUS_TOTAL_BURN_PADS)
+    return brutallus.GetAbsoluteAngle(tank);
+}
+
+// The signed difference between two world angles, from -pi to pi.
+float GetAngleOffset(float angle, float reference)
+{
+    float offset = Position::NormalizeOrientation(angle - reference);
+    if (offset > static_cast<float>(M_PI))
+        offset -= 2.0f * static_cast<float>(M_PI);
+
+    return offset;
+}
+
+Position GetMainTankStandInPosition(Player* bot, Unit& brutallus)
+{
+    float const offset = std::clamp(
+        GetAngleOffset(brutallus.GetAbsoluteAngle(bot), BRUTALLUS_MAIN_TANK_BEARING),
+        -BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE, BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE);
+
+    return GetBrutallusPositionAtAngle(
+        bot, brutallus, BRUTALLUS_MAIN_TANK_BEARING + offset, BRUTALLUS_TANK_POSITION_RADIUS);
+}
+
+// If the straight line from the bot to the destination passes inside the crate's clearance,
+// the destination becomes a point just outside it, on the side of the crate the line passes.
+void RouteAroundCrate(Player* bot, Position& destination)
+{
+    Position const& crate = BRUTALLUS_CRATE_POSITION;
+    if (crate.GetExactDist2d(destination) < BRUTALLUS_CRATE_CLEARANCE)
+        return;
+
+    float const botX = bot->GetPositionX();
+    float const botY = bot->GetPositionY();
+    float const lineX = destination.GetPositionX() - botX;
+    float const lineY = destination.GetPositionY() - botY;
+    float const lineLength = std::hypot(lineX, lineY);
+    if (lineLength < 0.1f)
+        return;
+
+    float const along = std::clamp(
+        ((crate.GetPositionX() - botX) * lineX + (crate.GetPositionY() - botY) * lineY) /
+        (lineLength * lineLength), 0.0f, 1.0f);
+
+    float const nearestX = botX + lineX * along;
+    float const nearestY = botY + lineY * along;
+    float const nearestDist = crate.GetExactDist2d(nearestX, nearestY);
+    if (nearestDist >= BRUTALLUS_CRATE_CLEARANCE)
+        return;
+
+    // A line through the crate's center has no side, so take the line's left.
+    float sideX = -lineY / lineLength;
+    float sideY = lineX / lineLength;
+    if (nearestDist > 0.1f)
     {
-        padIndex = existingItr->second;
-        return true;
+        sideX = (nearestX - crate.GetPositionX()) / nearestDist;
+        sideY = (nearestY - crate.GetPositionY()) / nearestDist;
     }
 
-    std::array<bool, BRUTALLUS_TOTAL_BURN_PADS> usedPads = {};
-    for (auto const& assignment : assignments)
-    {
-        if (assignment.second < BRUTALLUS_TOTAL_BURN_PADS)
-            usedPads[assignment.second] = true;
-    }
-
-    // The main tank's group fills the pads from the main tank's side, the assist tank's group
-    // from the other end.
-    bool const isMainTankGroup = rangedIndex % 2 == 0;
-    for (uint8 i = 0; i < BRUTALLUS_TOTAL_BURN_PADS; ++i)
-    {
-        uint8 const pad =
-            isMainTankGroup ? i : static_cast<uint8>(BRUTALLUS_TOTAL_BURN_PADS - 1 - i);
-        if (usedPads[pad])
-            continue;
-
-        assignments[bot->GetGUID()] = pad;
-        padIndex = pad;
-        return true;
-    }
-
-    return false;
+    constexpr float waypointMargin = 1.5f;
+    float const waypointDist = BRUTALLUS_CRATE_CLEARANCE + waypointMargin;
+    destination.Relocate(
+        crate.GetPositionX() + sideX * waypointDist, crate.GetPositionY() + sideY * waypointDist,
+        destination.GetPositionZ());
 }
 
 bool ShouldRebuildAssignments(uint32& lastRebuildMs)
@@ -176,76 +202,6 @@ void EnsureMeleeAssignments(Player* bot, Group* group, BrutallusEncounterState& 
     AssignOpenSlots(assignments, eligibleGuids, unassigned, BRUTALLUS_TOTAL_MELEE_POSITIONS);
 }
 
-float GetTankAngle(Unit& brutallus, Player* tank, float fallbackAngle)
-{
-    if (!tank)
-        return Position::NormalizeOrientation(fallbackAngle);
-
-    return brutallus.GetAbsoluteAngle(tank);
-}
-
-// The signed difference between two world angles, from -pi to pi.
-float GetAngleOffset(float angle, float reference)
-{
-    float offset = Position::NormalizeOrientation(angle - reference);
-    if (offset > static_cast<float>(M_PI))
-        offset -= 2.0f * static_cast<float>(M_PI);
-
-    return offset;
-}
-
-Position GetMainTankStandInPosition(Player* bot, Unit& brutallus)
-{
-    float const offset = std::clamp(
-        GetAngleOffset(brutallus.GetAbsoluteAngle(bot), BRUTALLUS_MAIN_TANK_BEARING),
-        -BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE, BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE);
-
-    return GetBrutallusPositionAtAngle(
-        bot, brutallus, BRUTALLUS_MAIN_TANK_BEARING + offset, BRUTALLUS_TANK_POSITION_RADIUS);
-}
-
-// If the straight line from the bot to the destination passes inside the crate's clearance,
-// the destination becomes a point just outside it, on the side of the crate the line passes.
-void RouteAroundCrate(Player* bot, Position& destination)
-{
-    Position const& crate = BRUTALLUS_CRATE_POSITION;
-    if (crate.GetExactDist2d(destination) < BRUTALLUS_CRATE_CLEARANCE)
-        return;
-
-    float const botX = bot->GetPositionX();
-    float const botY = bot->GetPositionY();
-    float const lineX = destination.GetPositionX() - botX;
-    float const lineY = destination.GetPositionY() - botY;
-    float const lineLength = std::hypot(lineX, lineY);
-    if (lineLength < 0.1f)
-        return;
-
-    float const along = std::clamp(
-        ((crate.GetPositionX() - botX) * lineX + (crate.GetPositionY() - botY) * lineY) /
-        (lineLength * lineLength), 0.0f, 1.0f);
-
-    float const nearestX = botX + lineX * along;
-    float const nearestY = botY + lineY * along;
-    float const nearestDist = crate.GetExactDist2d(nearestX, nearestY);
-    if (nearestDist >= BRUTALLUS_CRATE_CLEARANCE)
-        return;
-
-    // A line through the crate's center has no side, so take the line's left.
-    float sideX = -lineY / lineLength;
-    float sideY = lineX / lineLength;
-    if (nearestDist > 0.1f)
-    {
-        sideX = (nearestX - crate.GetPositionX()) / nearestDist;
-        sideY = (nearestY - crate.GetPositionY()) / nearestDist;
-    }
-
-    constexpr float waypointMargin = 1.5f;
-    float const waypointDist = BRUTALLUS_CRATE_CLEARANCE + waypointMargin;
-    destination.Relocate(
-        crate.GetPositionX() + sideX * waypointDist, crate.GetPositionY() + sideY * waypointDist,
-        destination.GetPositionZ());
-}
-
 // Ranged slots fill outward from the tank's bearing, alternating sides.
 float GetRangedSlotAngleOffset(uint8 arcIndex)
 {
@@ -254,6 +210,50 @@ float GetRangedSlotAngleOffset(uint8 arcIndex)
         BRUTALLUS_RANGED_GROUP_ARC_WIDTH / (BRUTALLUS_RANGED_POSITIONS_PER_GROUP - 1);
     float const angleOffset = angleStep * (arcIndex / 2 + 0.5f);
     return arcIndex % 2 ? -angleOffset : angleOffset;
+}
+
+bool TryGetBurnPadIndex(
+    BrutallusEncounterState& state, Player* bot, uint8 rangedIndex, uint8& padIndex)
+{
+    auto& assignments = state.rangedBurnPadAssignments;
+    std::erase_if(assignments,
+        [&state, bot](auto const& assignment)
+        {
+            return assignment.first != bot->GetGUID() &&
+                GetBrutallusBurnState(state, assignment.first) == BrutallusRangedBurnState::None;
+        });
+
+    auto const existingItr = assignments.find(bot->GetGUID());
+    if (existingItr != assignments.end() &&
+        existingItr->second < BRUTALLUS_TOTAL_BURN_PADS)
+    {
+        padIndex = existingItr->second;
+        return true;
+    }
+
+    std::array<bool, BRUTALLUS_TOTAL_BURN_PADS> usedPads = {};
+    for (auto const& assignment : assignments)
+    {
+        if (assignment.second < BRUTALLUS_TOTAL_BURN_PADS)
+            usedPads[assignment.second] = true;
+    }
+
+    // The main tank's group fills the pads from the main tank's side, the assist tank's group
+    // from the other end.
+    bool const isMainTankGroup = rangedIndex % 2 == 0;
+    for (uint8 i = 0; i < BRUTALLUS_TOTAL_BURN_PADS; ++i)
+    {
+        uint8 const pad =
+            isMainTankGroup ? i : static_cast<uint8>(BRUTALLUS_TOTAL_BURN_PADS - 1 - i);
+        if (usedPads[pad])
+            continue;
+
+        assignments[bot->GetGUID()] = pad;
+        padIndex = pad;
+        return true;
+    }
+
+    return false;
 }
 
 } // end anonymous namespace
@@ -431,8 +431,8 @@ bool TryGetBrutallusMeleePosition(
     float const baseAngle =
         mainTankAngle + GetAngleOffset(assistTankAngle, mainTankAngle) / 2.0f + M_PI;
 
-    float const angle = Position::NormalizeOrientation(baseAngle + meleePosition.angleOffset);
-    position = GetBrutallusPositionAtAngle(bot, brutallus, angle, meleePosition.radius);
+    position = GetBrutallusPositionAtAngle(
+        bot, brutallus, baseAngle + meleePosition.angleOffset, meleePosition.radius);
     return true;
 }
 
@@ -445,8 +445,8 @@ Position GetBrutallusRangedPosition(
     float const tankAngle = isMainTankGroup ?
         mainTankAngle : GetBrutallusAssistTankAngle(brutallus, assistTank, mainTankAngle);
 
-    float const angle = Position::NormalizeOrientation(
-        tankAngle + GetRangedSlotAngleOffset(static_cast<uint8>(rangedIndex / 2)));
+    float const angle =
+        tankAngle + GetRangedSlotAngleOffset(static_cast<uint8>(rangedIndex / 2));
 
     return GetBrutallusPositionAtAngle(bot, brutallus, angle, radius);
 }
@@ -475,9 +475,7 @@ bool TryGetBrutallusBurnPadPosition(
     static_assert(burnPadAngleOffsets.size() == BRUTALLUS_TOTAL_BURN_PADS);
 
     float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
-    float const angle = Position::NormalizeOrientation(
-        mainTankAngle + burnPadAngleOffsets[padIndex]);
-
+    float const angle = mainTankAngle + burnPadAngleOffsets[padIndex];
     position = GetBrutallusPositionAtAngle(bot, brutallus, angle, radius);
     return true;
 }

@@ -156,14 +156,11 @@ bool BrutallusRequiresTwoTanksTrigger::IsActiveInEncounter()
 
 bool BrutallusMeleeShouldStandInPlaceTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot))
+    if (!PlayerbotAI::IsMelee(bot) || IsBrutallusTank(bot))
         return false;
 
     Unit* brutallus = GetEncounterBoss();
-    if (!brutallus || brutallus->GetVictim() == bot)
-        return false;
-
-    return !IsBrutallusTank(bot);
+    return brutallus && brutallus->GetVictim() != bot;
 }
 
 bool BrutallusRangedShouldSoakMeteorSlashTrigger::IsActiveInEncounter()

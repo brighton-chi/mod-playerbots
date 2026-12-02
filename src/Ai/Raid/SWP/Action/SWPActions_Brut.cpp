@@ -97,11 +97,9 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
             return false;
 
         float const mainTankAngle = GetBrutallusMainTankAngle(*brutallus, mainTank);
-        float const assistTankAngle = Position::NormalizeOrientation(
-            mainTankAngle + BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET);
-
         Position const position = GetBrutallusPositionAtAngle(
-            bot, *brutallus, assistTankAngle, BRUTALLUS_TANK_POSITION_RADIUS);
+            bot, *brutallus, mainTankAngle + BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET,
+            BRUTALLUS_TANK_POSITION_RADIUS);
 
         float moveX;
         float moveY;
@@ -236,10 +234,8 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
         return StepToPosition(position);
     }
 
-    Position const position = GetBrutallusRangedPosition(
-        bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS);
-
-    return StepToPosition(position);
+    return StepToPosition(GetBrutallusRangedPosition(
+        bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS));
 }
 
 bool BrutallusPositionRangedInTwoGroupsAction::StepToPosition(Position const& position)
@@ -267,11 +263,11 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
     if (!brutallus)
         return false;
 
-    ObjectGuid const guid = bot->GetGUID();
     Player* mainTank = GetGroupMainTank(bot);
     Player* assistTank = GetGroupAssistTank(bot, 0);
-    uint8 rangedIndex = 0;
 
+    ObjectGuid const guid = bot->GetGUID();
+    uint8 rangedIndex = 0;
     if (!TryGetBrutallusAssignedPositionIndex(bot, rangedIndex))
         return false;
 
