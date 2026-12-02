@@ -131,14 +131,19 @@ bool MagtheridonMisdirectChannelersToMainTankAction::Execute(Event /*event*/)
     if (!channeler)
         return false;
 
-    if (botAI->CanCastSpell(Id(MagSpells::SPELL_MISDIRECTION), mainTank))
-        return botAI->CastSpell(Id(MagSpells::SPELL_MISDIRECTION), mainTank);
+    constexpr uint32 misdirection = Id(MagSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, mainTank, misdirection) &&
+        botAI->CanCastSpell(misdirection, mainTank))
+    {
+        return botAI->CastSpell(misdirection, mainTank);
+    }
 
     if (!bot->HasAura(Id(MagSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", channeler) &&
-        botAI->CastSpell("steady shot", channeler);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, channeler, steadyShot) &&
+        botAI->CanCastSpell(steadyShot, channeler) && botAI->CastSpell(steadyShot, channeler);
 }
 
 bool MagtheridonAssignDpsPriorityAction::Execute(Event /*event*/)
@@ -207,21 +212,30 @@ bool MagtheridonWarlockCcBurningAbyssalAction::Execute(Event /*event*/)
     if (warlockIndex < static_cast<int>(abyssals.size()))
     {
         Unit* assignedAbyssal = abyssals[warlockIndex];
+        uint32 const banish = AI_VALUE2(uint32, "spell id", "banish");
         if (!botAI->HasAura("banish", assignedAbyssal) &&
-            botAI->CanCastSpell("banish", assignedAbyssal))
+            IsInSpellReach(bot, assignedAbyssal, banish) &&
+            botAI->CanCastSpell(banish, assignedAbyssal))
         {
-            return botAI->CastSpell("banish", assignedAbyssal);
+            return botAI->CastSpell(banish, assignedAbyssal);
         }
     }
 
-    for (size_t i = warlocks.size() + warlockIndex; i < abyssals.size(); i += warlocks.size())
+    size_t const firstExcessIndex = warlocks.size() + warlockIndex;
+    if (firstExcessIndex >= abyssals.size())
+        return false;
+
+    uint32 const fear = AI_VALUE2(uint32, "spell id", "fear");
+    SpellReach const fearReach = GetSpellReach(bot, fear);
+    for (size_t i = firstExcessIndex; i < abyssals.size(); i += warlocks.size())
     {
         Unit* excessAbyssal = abyssals[i];
         if (!botAI->HasAura("banish", excessAbyssal) &&
             !botAI->HasAura("fear", excessAbyssal) &&
-            botAI->CanCastSpell("fear", excessAbyssal))
+            IsInSpellReach(bot, excessAbyssal, fearReach) &&
+            botAI->CanCastSpell(fear, excessAbyssal))
         {
-            return botAI->CastSpell("fear", excessAbyssal);
+            return botAI->CastSpell(fear, excessAbyssal);
         }
     }
 
