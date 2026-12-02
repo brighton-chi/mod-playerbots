@@ -40,30 +40,38 @@ struct BrutallusMeleePosition
 
 inline constexpr float DEGREE_TO_RADIAN = M_PI / 180.0f;
 
+// Ranged slots are 4.4 yd apart, so neighbors stopped this far from each other remain outside
+// Burn's 2 yd spread.
+inline constexpr float BRUTALLUS_ARRIVAL_DISTANCE = 1.0f;
 inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
 
-inline constexpr float BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET = -120.0f * DEGREE_TO_RADIAN;
-inline constexpr float BRUTALLUS_TANK_POSITION_RADIUS = 15.0f;
-// Ranged slots are 4.4 yd apart, so neighbors stopped this far off still stand outside Burn's
-// 2 yd spread.
-inline constexpr float BRUTALLUS_ARRIVAL_DISTANCE = 1.0f;
+// Meteor Slash splits 20,000 fire damage between the players in its 120° cone, and each player hit
+// takes 75% more fire damage per stack. With a typical raid configuration, the 4th slash hits hard
+// enough to potentially one-shot ranged players.
 inline constexpr uint8 BRUTALLUS_METEOR_SLASH_SWAP_STACKS = 3;
+inline constexpr float BRUTALLUS_TANK_POSITION_RADIUS = 15.0f;
+// The tanks stand 120° apart, Meteor Slash's cone width, so the ranged group behind the tank he
+// faces is inside the cone and the other group is outside it.
+inline constexpr float BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET = -120.0f * DEGREE_TO_RADIAN;
 
-// Main tank placement: whatever the pull, the main tank draws Brutallus to within this distance of
-// the anchor, then stands in at BRUTALLUS_TANK_POSITION_RADIUS on the bearing below.
 inline constexpr float BRUTALLUS_ANCHOR_TOLERANCE = 4.0f;
-// Bearing from Brutallus to the main tank. Within the tolerance of it, the whole layout is on floor
-// and no position is at the crate, wherever on the anchor he stands.
+// Bearing from Brutallus to the main tank. With the tolerance below, every final position of the
+// layout is on walkable floor and off the crate, wherever on the anchor he stands.
 inline constexpr float BRUTALLUS_MAIN_TANK_BEARING = -52.0f * DEGREE_TO_RADIAN;
 inline constexpr float BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE = 10.0f * DEGREE_TO_RADIAN;
-// A victim that backs out past 20 yd sends Brutallus toward it until his range check (every
-// 400 ms) finds it standing within 20 yd: up to 8 yd. Backing out to just past 20 yd on his line
-// to the anchor moves him at most that far toward it, so never more than 4 yd past it.
-inline constexpr float BRUTALLUS_DRAG_DISTANCE = 20.1f;
-// Before drawing Brutallus, the main tank lines up between him and the anchor, close enough that
-// he does not follow.
+// The main tank gives up and stops moving if it has not finished positioning Brutallus after trying
+// for this long. Based on modeling, this result should be very rare.
+inline constexpr uint32 BRUTALLUS_PLACEMENT_TIMEOUT_MS = 25 * IN_MILLISECONDS;
+
+// Before backing away, the main tank moves around Brutallus onto the line from him to the anchor,
+// at this radius so he doesn't follow yet. The tank is lined up once within the angle below of
+// that line.
 inline constexpr float BRUTALLUS_TANK_LINE_UP_RADIUS = 17.0f;
 inline constexpr float BRUTALLUS_TANK_LINE_UP_ANGLE = 12.0f * DEGREE_TO_RADIAN;
+// Just past the 20 yd at which Brutallus stops chasing. Each time the main tank backs out to here,
+// he follows it up to 8 yd toward the anchor.
+inline constexpr float BRUTALLUS_DRAG_DISTANCE = 20.1f;
+
 // Brutallus backs away from a victim within 9.75 yd of his center (9.98 yd with Bloodlust).
 inline constexpr float BRUTALLUS_TANK_MIN_RADIUS = 12.0f;
 // The main tank steps forward only within this angle of Brutallus, and backward only within
@@ -71,19 +79,17 @@ inline constexpr float BRUTALLUS_TANK_MIN_RADIUS = 12.0f;
 inline constexpr float BRUTALLUS_TANK_STEER_ANGLE = 60.0f * DEGREE_TO_RADIAN;
 // CanTakeStepTowards refuses moves under 0.5 yd, so a nearer destination is overrun to this.
 inline constexpr float BRUTALLUS_TANK_MIN_STEP = 0.6f;
-// The navmesh treats most of the crate as floor, so the main tank's steps keep this far from
-// its center.
+// The crate blocks movement (players have to jump over it), but the navmesh treats most of it as
+// floor. So while placing Brutallus, the main tank's steps keep this far from its center.
 inline constexpr float BRUTALLUS_CRATE_CLEARANCE = 3.0f;
-// Placement ends where the main tank stands if it has not finished by then.
-inline constexpr uint32 BRUTALLUS_PLACEMENT_TIMEOUT_MS = 25000;
 
-// Melee within 90° of his facing can be parried; the arcs below keep clear of that only for bots
-// this close to their position.
 inline constexpr float BRUTALLUS_MELEE_ARRIVAL_DISTANCE = 0.5f;
-// Rings at 4 to 16 yd, angles from the middle of the 60° behind both tanks. Each ring keeps
-// inside it by the angle of BRUTALLUS_MELEE_ARRIVAL_DISTANCE at its radius, plus 3° for the tanks.
-// Neighbors are at least 3 yd apart, so Burn doesn't spread and burning melee hold their
-// positions. Filled in order, the least margin last.
+// Arcs at 4, 8, 12, and 16 yd from Brutallus, centered opposite the direction halfway between the
+// tanks. They keep melee more than 90° from both tanks, so melee stay behind Brutallus whichever
+// tank he faces and cannot be parried. A bot up to 0.5 yd off its position still clears that 90°
+// by 3°. Each position is at least 3 yd from its neighbors, so Burn doesn't spread, and melee
+// never need to leave their positions. Positions fill by angle from the center line, smallest
+// first, and nearest Brutallus first at the same angle.
 inline constexpr std::array BRUTALLUS_MELEE_POSITIONS = {
     BrutallusMeleePosition{ 4.0f, 0.0f },
     BrutallusMeleePosition{ 8.0f, 0.0f },
@@ -103,22 +109,29 @@ inline constexpr std::array BRUTALLUS_MELEE_POSITIONS = {
 inline constexpr uint8 BRUTALLUS_TOTAL_MELEE_POSITIONS = BRUTALLUS_MELEE_POSITIONS.size();
 
 inline constexpr float BRUTALLUS_RANGED_TANK_OFFSET = 10.0f;
-inline constexpr float BRUTALLUS_RANGED_GROUP_ARC_WIDTH = 90.0f * DEGREE_TO_RADIAN;
-inline constexpr uint8 BRUTALLUS_RANGED_POSITIONS_PER_GROUP = 10;
-inline constexpr float BRUTALLUS_LANE_OFFSET = 5.0f;
-// Ranged double up if every slot is taken (unlikely even though TBC hates melee, as there are 20).
-inline constexpr uint8 BRUTALLUS_TOTAL_RANGED_POSITIONS = BRUTALLUS_RANGED_POSITIONS_PER_GROUP * 2;
-inline constexpr uint8 BRUTALLUS_TOTAL_BURN_PADS = 8;
 inline constexpr float BRUTALLUS_NORMAL_RANGED_RADIUS =
     BRUTALLUS_TANK_POSITION_RADIUS + BRUTALLUS_RANGED_TANK_OFFSET;
+inline constexpr float BRUTALLUS_RANGED_GROUP_ARC_WIDTH = 90.0f * DEGREE_TO_RADIAN;
+inline constexpr uint8 BRUTALLUS_RANGED_POSITIONS_PER_GROUP = 10;
+// Ranged double up if every slot is taken (unlikely even though TBC hates melee, as there are 20).
+inline constexpr uint8 BRUTALLUS_TOTAL_RANGED_POSITIONS = BRUTALLUS_RANGED_POSITIONS_PER_GROUP * 2;
+
+// Burning ranged step in to the inner lane and move along it until level with their Burn pad, then
+// step out to the pad. Once Burn ends, they step out to the outer lane and move along it until
+// level with their own position, then step in to it. This way, a burning bot never passes within
+// 2 yd of a bot without Burn.
+inline constexpr float BRUTALLUS_LANE_OFFSET = 5.0f;
 inline constexpr float BRUTALLUS_INNER_LANE_RADIUS =
     BRUTALLUS_NORMAL_RANGED_RADIUS - BRUTALLUS_LANE_OFFSET;
 inline constexpr float BRUTALLUS_OUTER_LANE_RADIUS =
     BRUTALLUS_NORMAL_RANGED_RADIUS + BRUTALLUS_LANE_OFFSET;
+inline constexpr uint8 BRUTALLUS_TOTAL_BURN_PADS = 8;
 inline constexpr float BRUTALLUS_BURN_PAD_RADIUS = BRUTALLUS_NORMAL_RANGED_RADIUS;
 
-// Where Brutallus is held: open floor 19 yd from his spawn, with room for the layout on all sides.
+// Where Brutallus is held: open floor 19 yd from his spawn point, with room for the ranged layout
+// (Meteor Slash cones and Burn positions/run paths) on all sides.
 inline Position const BRUTALLUS_ANCHOR_POSITION = { 1472.0f, 594.0f, 22.4f };
+// The location of a large crate, half-buried in the ground, near Brutallus's starting position.
 inline Position const BRUTALLUS_CRATE_POSITION =  { 1482.8f, 591.4f, 23.4f };
 
 float GetBrutallusMainTankAngle(Unit& brutallus, Player* mainTank);
@@ -130,9 +143,8 @@ bool GetBrutallusMainTankStep(
     float& stepZ, bool& backwards);
 bool IsBrutallusMainTankInPlace(Player* bot, Unit& brutallus);
 bool TryGetBrutallusAssignedPositionIndex(Player* bot, uint8& positionIndex);
-bool TryGetBrutallusMeleePosition(
-    Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 meleeIndex,
-    Position& position);
+Position GetBrutallusMeleePosition(
+    Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 meleeIndex);
 Position GetBrutallusRangedPosition(
     Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 rangedIndex,
     float radius);

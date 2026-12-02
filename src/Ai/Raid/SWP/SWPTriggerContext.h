@@ -66,8 +66,8 @@ public:
         creators["brutallus hunter should misdirect"] =
             &RaidSwpTriggerContext::brutallus_hunter_should_misdirect;
 
-        creators["brutallus requires two tanks"] =
-            &RaidSwpTriggerContext::brutallus_requires_two_tanks;
+        creators["brutallus should be tanked by two"] =
+            &RaidSwpTriggerContext::brutallus_should_be_tanked_by_two;
 
         creators["brutallus melee should stand in place"] =
             &RaidSwpTriggerContext::brutallus_melee_should_stand_in_place;
@@ -339,9 +339,9 @@ private:
         return new SunwellHunterShouldMisdirectTrigger(
             botAI, "brutallus hunter should misdirect", SwpHelpers::SwpBosses::DATA_BRUTALLUS);
     }
-    static Trigger* brutallus_requires_two_tanks(PlayerbotAI* botAI)
+    static Trigger* brutallus_should_be_tanked_by_two(PlayerbotAI* botAI)
     {
-        return new BrutallusRequiresTwoTanksTrigger(botAI);
+        return new BrutallusShouldBeTankedByTwoTrigger(botAI);
     }
     static Trigger* brutallus_melee_should_stand_in_place(PlayerbotAI* botAI)
     {

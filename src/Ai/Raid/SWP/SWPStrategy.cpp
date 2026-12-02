@@ -76,7 +76,7 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("brutallus hunter should misdirect",
         { NextAction("brutallus misdirect to main tank", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("brutallus requires two tanks",
+    triggers.push_back(new TriggerNode("brutallus should be tanked by two",
         { NextAction("brutallus tanks position and swap", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("brutallus melee should stand in place",

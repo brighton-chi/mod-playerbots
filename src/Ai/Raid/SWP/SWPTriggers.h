@@ -197,12 +197,12 @@ protected:
 
 // Brutallus
 
-class BrutallusRequiresTwoTanksTrigger : public SunwellEncounterTrigger
+class BrutallusShouldBeTankedByTwoTrigger : public SunwellEncounterTrigger
 {
 public:
-    BrutallusRequiresTwoTanksTrigger(PlayerbotAI* botAI)
+    BrutallusShouldBeTankedByTwoTrigger(PlayerbotAI* botAI)
         : SunwellEncounterTrigger(
-            botAI, "brutallus requires two tanks", SwpHelpers::SwpBosses::DATA_BRUTALLUS) {}
+            botAI, "brutallus should be tanked by two", SwpHelpers::SwpBosses::DATA_BRUTALLUS) {}
 
 protected:
     bool IsActiveInEncounter() override;

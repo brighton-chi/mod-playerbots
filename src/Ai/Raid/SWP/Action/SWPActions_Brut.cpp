@@ -25,8 +25,8 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
     Player* mainTank = GetGroupMainTank(bot);
     Player* assistTank = GetGroupAssistTank(bot, 0);
 
-    // Without a living main tank and a second living tank, just bail and fall back to standard
-    // tank logic. You're screwed anyway unless Brutallus is almost dead.
+    // Without two living tanks, just bail and fall back to standard tank logic. You're screwed
+    // anyway unless Brutallus is almost dead.
     if (!mainTank || !assistTank)
         return false;
 
@@ -69,21 +69,16 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
         float moveY;
         float moveZ;
         bool backwards;
-        if (!GetBrutallusMainTankStep(
-                bot, *brutallus, destination, moveX, moveY, moveZ, backwards))
-        {
+        if (!GetBrutallusMainTankStep(bot, *brutallus, destination, moveX, moveY, moveZ, backwards))
             return false;
-        }
 
-        // A step away from Brutallus waits until he has closed to melee range, so that he is
-        // drawn along and not left behind.
         if (backwards && !bot->IsWithinMeleeRange(brutallus))
             return false;
 
         return MoveTo(
-            SWP_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true,
-            backwards);
+            SWP_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, backwards);
     }
+
     if (assistTank == bot)
     {
         if (brutallus->GetVictim() != bot && !assistTankStacks &&
@@ -135,12 +130,8 @@ bool BrutallusPositionMeleeAtRearCenterAction::Execute(Event /*event*/)
     if (!TryGetBrutallusAssignedPositionIndex(bot, meleeIndex))
         return false;
 
-    Position position;
-    if (!TryGetBrutallusMeleePosition(
-            bot, *brutallus, mainTank, assistTank, meleeIndex, position))
-    {
-        return false;
-    }
+    Position const position =
+        GetBrutallusMeleePosition(bot, *brutallus, mainTank, assistTank, meleeIndex);
 
     float moveX;
     float moveY;

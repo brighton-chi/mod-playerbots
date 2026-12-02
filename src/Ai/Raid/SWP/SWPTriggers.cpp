@@ -57,10 +57,8 @@ bool VolatileFiendSelfDestructsWhenNearTrigger::IsActive()
 
 bool ApocalypseGuardProtectedByInfernalDefenseTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_PALADIN && bot->getClass() != CLASS_PRIEST)
-        return false;
-
-    return GetInfernalDefenseGuard(botAI);
+    return (bot->getClass() == CLASS_PALADIN || bot->getClass() == CLASS_PRIEST) &&
+        GetInfernalDefenseGuard(botAI);
 }
 
 // Kalecgos
@@ -149,7 +147,7 @@ bool KalecgosShouldManagePetAggressionTrigger::IsActiveInEncounter()
 
 // Brutallus
 
-bool BrutallusRequiresTwoTanksTrigger::IsActiveInEncounter()
+bool BrutallusShouldBeTankedByTwoTrigger::IsActiveInEncounter()
 {
     return IsBrutallusTank(bot);
 }
@@ -165,10 +163,7 @@ bool BrutallusMeleeShouldStandInPlaceTrigger::IsActiveInEncounter()
 
 bool BrutallusRangedShouldSoakMeteorSlashTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsRanged(bot))
-        return false;
-
-    if (HasBrutallusBurn(bot))
+    if (!PlayerbotAI::IsRanged(bot) || HasBrutallusBurn(bot))
         return false;
 
     Unit* brutallus = GetEncounterBoss();
@@ -177,10 +172,7 @@ bool BrutallusRangedShouldSoakMeteorSlashTrigger::IsActiveInEncounter()
 
 bool BrutallusBurnOnNonTankTrigger::IsActiveInEncounter()
 {
-    if (!HasBrutallusBurn(bot))
-        return false;
-
-    return !IsBrutallusTank(bot);
+    return HasBrutallusBurn(bot) && !IsBrutallusTank(bot);
 }
 
 // Felmyst
@@ -221,7 +213,7 @@ bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
         return false;
     }
 
-    // Another tank that has her holds the position until the main tank takes her back.
+    // Another tank that has Felmyst holds the position until the main tank takes her back.
     if (!PlayerbotAI::IsMainTank(bot) && felmyst->GetVictim() != bot)
         return false;
 
