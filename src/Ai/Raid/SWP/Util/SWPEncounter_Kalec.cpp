@@ -19,10 +19,6 @@
 namespace SwpHelpers
 {
 
-// Kalecgos's combat reach is 10.5 yd, and Sathrovarr's is 4.5 yd.
-// Note: Kalecgos remains on player threat lists for the duration of the encounter, even for
-// players in the Spectral Realm and after he turns friendly after Sathrovarr is killed.
-
 namespace
 {
 
@@ -50,15 +46,16 @@ uint8 GetAssignedGroup(KalecgosEncounterState const& state, ObjectGuid playerGui
     return assignment != state.playerToGroup.end() ? assignment->second : KALECGOS_INVALID_GROUP;
 }
 
-// For the spell listener, which can't wait for the tracker's next update.
+// The spell listener runs when Spectral Blast lands or a player enters the realm, not on a bot's
+// tick. The tracker refreshes the state only once a second, so the listener refreshes it first:
+// what it records needs the current groups and tank slots, and no expired rift left over.
 KalecgosEncounterState& GetPreparedEncounterState(Player* player)
 {
     UpdateKalecgosEncounterState(player);
     return KalecgosState(player->GetInstanceId());
 }
 
-// Exhaustion must end before what is left of the rift's life, not its whole life.
-bool CanReachPortalBeforeExpiry(Player* player, KalecgosEncounterState const& state)
+bool CanEnterRiftBeforeExpiry(Player* player, KalecgosEncounterState const& state)
 {
     Aura const* exhaustion = player->GetAura(Id(SwpSpells::SPELL_SPECTRAL_EXHAUSTION));
     if (!exhaustion)
@@ -71,34 +68,22 @@ bool CanReachPortalBeforeExpiry(Player* player, KalecgosEncounterState const& st
     return exhaustion->GetDuration() <= riftRemainingMs;
 }
 
-bool IsPortalCandidate(Player* player)
+bool IsRiftCandidate(Player* player)
 {
-    if (!player->IsAlive() || !GET_PLAYERBOT_AI(player))
-        return false;
-
-    return !IsInSpectralRealm(player);
-}
-
-bool IsPortalEligibleCandidate(Player* player, KalecgosEncounterState const& state)
-{
-    return IsPortalCandidate(player) && CanReachPortalBeforeExpiry(player, state);
+    return player->IsAlive() && GET_PLAYERBOT_AI(player) && !IsInSpectralRealm(player);
 }
 
 void AnnounceTankTransition(
     PlayerbotAI* botAI, std::string const& textId, std::string const& defaultText,
     std::map<std::string, std::string> const& placeholders)
 {
-    std::string const text = PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        textId, defaultText, placeholders);
-
-    if (botAI)
-        botAI->SayToRaid(text);
+    botAI->SayToRaid(
+        PlayerbotTextMgr::instance().GetBotTextOrDefault(textId, defaultText, placeholders));
 }
 
-std::array<ObjectGuid, KALECGOS_TANK_COUNT> GetExpectedTankAssignmentGuids(Player* player)
+KalecgosTankGuids GetExpectedTankAssignmentGuids(Player* player)
 {
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> tankGuids = {
-        ObjectGuid::Empty, ObjectGuid::Empty, ObjectGuid::Empty };
+    KalecgosTankGuids tankGuids{};
 
     Group* group = player->GetGroup();
     if (!group)
@@ -140,38 +125,16 @@ std::array<ObjectGuid, KALECGOS_TANK_COUNT> GetExpectedTankAssignmentGuids(Playe
     };
 
     assignSlot(0, mainTank);
-    for (uint8 index = 0; index < KALECGOS_TANK_COUNT - 1 && index < assistTanks.size(); ++index)
+    for (uint8 index = 0; index < KALECGOS_MAX_ROTATION_TANKS - 1 && index < assistTanks.size();
+        ++index)
+    {
         assignSlot(index + 1, assistTanks[index]);
+    }
 
     return tankGuids;
 }
 
-std::array<ObjectGuid, KALECGOS_TANK_COUNT> BuildInitialTankPortalRotationGuids(
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> const& tankAssignmentGuids)
-{
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> rotationGuids = {
-        ObjectGuid::Empty, ObjectGuid::Empty, ObjectGuid::Empty };
-
-    uint8 nextIndex = 0;
-
-    auto const appendGuid = [&](ObjectGuid guid)
-    {
-        if (guid == ObjectGuid::Empty || nextIndex >= KALECGOS_TANK_COUNT)
-            return;
-
-        if (std::find(rotationGuids.begin(), rotationGuids.end(), guid) == rotationGuids.end())
-            rotationGuids[nextIndex++] = guid;
-    };
-
-    appendGuid(tankAssignmentGuids[2]);
-    appendGuid(tankAssignmentGuids[1]);
-    appendGuid(tankAssignmentGuids[0]);
-
-    return rotationGuids;
-}
-
-bool HasKalecgosTankAssignment(
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> const& tankAssignmentGuids, ObjectGuid guid)
+bool HasKalecgosTankAssignment(KalecgosTankGuids const& tankAssignmentGuids, ObjectGuid guid)
 {
     if (guid == ObjectGuid::Empty)
         return false;
@@ -180,19 +143,17 @@ bool HasKalecgosTankAssignment(
         tankAssignmentGuids.end();
 }
 
-std::array<ObjectGuid, KALECGOS_TANK_COUNT> RebuildTankPortalRotationGuids(
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> const& existingRotationGuids,
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> const& tankAssignmentGuids)
+KalecgosTankGuids RebuildTankRiftRotationGuids(
+    KalecgosTankGuids const& existingRotationGuids, KalecgosTankGuids const& tankAssignmentGuids)
 {
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> rotationGuids = {
-        ObjectGuid::Empty, ObjectGuid::Empty, ObjectGuid::Empty };
+    KalecgosTankGuids rotationGuids{};
 
     uint8 nextIndex = 0;
 
     auto const appendGuid = [&](ObjectGuid guid)
     {
         if (!HasKalecgosTankAssignment(tankAssignmentGuids, guid) ||
-            nextIndex >= KALECGOS_TANK_COUNT)
+            nextIndex >= KALECGOS_MAX_ROTATION_TANKS)
         {
             return;
         }
@@ -204,35 +165,31 @@ std::array<ObjectGuid, KALECGOS_TANK_COUNT> RebuildTankPortalRotationGuids(
     for (ObjectGuid guid : existingRotationGuids)
         appendGuid(guid);
 
-    for (ObjectGuid guid : BuildInitialTankPortalRotationGuids(tankAssignmentGuids))
-        appendGuid(guid);
+    // New tanks join from the last slot, so the main tank starts on Kalecgos and is the last tank
+    // to enter a rift in the initial rotation.
+    for (auto guid = tankAssignmentGuids.rbegin(); guid != tankAssignmentGuids.rend(); ++guid)
+        appendGuid(*guid);
 
     return rotationGuids;
 }
 
 Player* ResolveSurfaceTank(Player* player, ObjectGuid guid)
 {
-    Group* group = player->GetGroup();
-    if (!group || guid == ObjectGuid::Empty)
+    if (!player->GetGroup() || guid == ObjectGuid::Empty)
         return nullptr;
 
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    Player* tank = ObjectAccessor::GetPlayer(*player, guid);
+    if (!tank || !player->IsInSameRaidWith(tank) || !tank->IsAlive() || !player->IsInMap(tank) ||
+        IsInSpectralRealm(tank))
     {
-        Player* member = ref->GetSource();
-        if (!member || member->GetGUID() != guid)
-            continue;
-
-        if (!member->IsAlive() || !player->IsInMap(member) || IsInSpectralRealm(member))
-            return nullptr;
-
-        return member;
+        return nullptr;
     }
 
-    return nullptr;
+    return tank;
 }
 
 Player* GetFirstResolvedSurfaceTank(
-    Player* player, std::array<ObjectGuid, KALECGOS_TANK_COUNT> const& orderedGuids,
+    Player* player, KalecgosTankGuids const& orderedGuids,
     ObjectGuid firstExcludedGuid = ObjectGuid::Empty,
     ObjectGuid secondExcludedGuid = ObjectGuid::Empty)
 {
@@ -248,37 +205,20 @@ Player* GetFirstResolvedSurfaceTank(
     return nullptr;
 }
 
-Player* GetNextSurfaceTankForPortal(
+// The first tank in the rotation who is alive on the surface. Until every tank has been down once,
+// the order is by slot, last slot first. A tank moves to the back each time it enters the realm, so
+// after the initial rotation, the next tank is the one that went down longest ago.
+Player* GetNextSurfaceTankInRotation(
     Player* player, KalecgosEncounterState const& state,
     ObjectGuid firstExcludedGuid = ObjectGuid::Empty,
     ObjectGuid secondExcludedGuid = ObjectGuid::Empty)
 {
-    if (Player* tank = GetFirstResolvedSurfaceTank(
-            player, state.tankPortalRotationGuids, firstExcludedGuid, secondExcludedGuid))
-    {
-        return tank;
-    }
-
     return GetFirstResolvedSurfaceTank(
-        player, state.tankAssignmentGuids, firstExcludedGuid, secondExcludedGuid);
+        player, state.tankRiftRotationGuids, firstExcludedGuid, secondExcludedGuid);
 }
 
-// The next tank in the rotation is the surface tank that has been out of the Spectral Realm
-// longest.
-Player* GetReplacementSurfaceTank(
-    Player* player, KalecgosEncounterState const& state, ObjectGuid departingGuid,
-    ObjectGuid excludedGuid = ObjectGuid::Empty)
-{
-    if (Player* replacement = GetFirstResolvedSurfaceTank(
-            player, state.tankPortalRotationGuids, departingGuid, excludedGuid))
-    {
-        return replacement;
-    }
-
-    return GetFirstResolvedSurfaceTank(
-        player, state.tankAssignmentGuids, departingGuid, excludedGuid);
-}
-
+// When the current tank is the one leaving for the realm (sent down or blasted), the next tank in
+// the rotation takes over Kalecgos.
 Player* GetSurfaceTankAfterCurrentHandOff(Player* player, KalecgosEncounterState const& state)
 {
     ObjectGuid const currentTankGuid = state.currentTankGuid;
@@ -291,24 +231,18 @@ Player* GetSurfaceTankAfterCurrentHandOff(Player* player, KalecgosEncounterState
         return nullptr;
     }
 
-    return GetReplacementSurfaceTank(player, state, currentTankGuid);
+    return GetNextSurfaceTankInRotation(player, state, currentTankGuid);
 }
 
 Player* GetKalecgosCurrentVictimTank(Player* player, KalecgosEncounterState const& state)
 {
-    Unit* kalecgos = GetSwpBoss(player, SwpBosses::DATA_KALECGOS);
-
-    if (!kalecgos)
-        kalecgos = GetKalecgosUnit(player, SwpNpcs::NPC_KALECGOS_DRAGON);
-
-    if (kalecgos)
+    if (Creature* kalecgos = GetKalecgosUnit(player, SwpNpcs::NPC_KALECGOS_DRAGON))
     {
         Unit* victim = kalecgos->GetVictim();
-        if (victim && victim->IsPlayer())
+        if (victim && victim->IsPlayer() &&
+            HasKalecgosTankAssignment(state.tankAssignmentGuids, victim->GetGUID()))
         {
-            Player* currentVictim = victim->ToPlayer();
-            if (HasKalecgosTankAssignment(state.tankAssignmentGuids, currentVictim->GetGUID()))
-                return currentVictim;
+            return victim->ToPlayer();
         }
     }
 
@@ -336,22 +270,15 @@ Player* SelectOutgoingTankForRift(Player* player, KalecgosEncounterState const& 
         return nullptr;
     }
 
-    uint8 surfaceTankCount = 0;
-    for (ObjectGuid guid : state.tankAssignmentGuids)
-    {
-        if (ResolveSurfaceTank(player, guid))
-            ++surfaceTankCount;
-    }
+    KalecgosTankGuids const& tankGuids = state.tankAssignmentGuids;
+    auto const surfaceTankCount = std::count_if(
+        tankGuids.begin(), tankGuids.end(),
+        [player](ObjectGuid guid) -> bool { return ResolveSurfaceTank(player, guid); });
     if (surfaceTankCount <= 1)
         return nullptr;
 
-    if (Player* nextTank = GetNextSurfaceTankForPortal(player, state);
-        nextTank && !IsExhausted(nextTank))
-    {
-        return nextTank;
-    }
-
-    return nullptr;
+    Player* nextTank = GetNextSurfaceTankInRotation(player, state);
+    return nextTank && !IsExhausted(nextTank) ? nextTank : nullptr;
 }
 
 void AssignKalecgosTankTargetsForActiveRift(Player* player, KalecgosEncounterState& state)
@@ -364,36 +291,21 @@ void AssignKalecgosTankTargetsForActiveRift(Player* player, KalecgosEncounterSta
 
     if (!currentTank)
     {
-        currentTank = GetNextSurfaceTankForPortal(
+        currentTank = GetNextSurfaceTankInRotation(
             player, state, state.activeRiftOutgoingTankGuid);
     }
 
     state.currentTankGuid = currentTank ? currentTank->GetGUID() : ObjectGuid::Empty;
 }
 
-void AdvanceKalecgosTankPortalRotation(KalecgosEncounterState& state, ObjectGuid tankGuid)
+void AdvanceKalecgosTankRiftRotation(KalecgosEncounterState& state, ObjectGuid tankGuid)
 {
-    if (!HasKalecgosTankAssignment(state.tankAssignmentGuids, tankGuid))
+    KalecgosTankGuids& rotation = state.tankRiftRotationGuids;
+    auto const tank = std::find(rotation.begin(), rotation.end(), tankGuid);
+    if (tank == rotation.end())
         return;
 
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> rotationGuids = {
-        ObjectGuid::Empty, ObjectGuid::Empty, ObjectGuid::Empty };
-
-    uint8 nextIndex = 0;
-
-    for (ObjectGuid guid : state.tankPortalRotationGuids)
-    {
-        if (guid == ObjectGuid::Empty || guid == tankGuid)
-            continue;
-
-        rotationGuids[nextIndex++] = guid;
-    }
-
-    if (nextIndex < KALECGOS_TANK_COUNT)
-        rotationGuids[nextIndex] = tankGuid;
-
-    state.tankPortalRotationGuids = RebuildTankPortalRotationGuids(
-        rotationGuids, state.tankAssignmentGuids);
+    std::rotate(tank, tank + 1, std::find(tank, rotation.end(), ObjectGuid::Empty));
 }
 
 bool GroupHasEligibleEntrant(Player* player, KalecgosEncounterState const& state, uint8 groupIndex)
@@ -405,21 +317,20 @@ bool GroupHasEligibleEntrant(Player* player, KalecgosEncounterState const& state
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member || !player->IsInMap(member) ||
+        if (!member || !player->IsInMap(member) || member->GetGUID() == state.blastedPlayerGuid ||
             GetAssignedGroup(state, member->GetGUID()) != groupIndex)
         {
             continue;
         }
 
-        if (IsPortalEligibleCandidate(member, state) &&
-            state.blastedPlayerGuid != member->GetGUID())
+        if (IsRiftCandidate(member) && CanEnterRiftBeforeExpiry(member, state))
             return true;
     }
 
     return false;
 }
 
-uint8 GetNextAvailablePortalGroup(Player* player, KalecgosEncounterState const& state)
+uint8 GetNextAvailableRiftGroup(Player* player, KalecgosEncounterState const& state)
 {
     for (uint8 groupIndex = 0; groupIndex < KALECGOS_GROUP_COUNT; ++groupIndex)
     {
@@ -430,7 +341,7 @@ uint8 GetNextAvailablePortalGroup(Player* player, KalecgosEncounterState const& 
     return KALECGOS_INVALID_GROUP;
 }
 
-uint8 ResolveActivePortalGroup(Player* player, KalecgosEncounterState const& state)
+uint8 ResolveActiveRiftGroup(Player* player, KalecgosEncounterState const& state)
 {
     if (state.blastedPlayerGuid == ObjectGuid::Empty)
         return KALECGOS_INVALID_GROUP;
@@ -442,38 +353,19 @@ uint8 ResolveActivePortalGroup(Player* player, KalecgosEncounterState const& sta
         return blastedGroup;
     }
 
-    return GetNextAvailablePortalGroup(player, state);
-}
-
-void AssignPlayerToGroup(
-    KalecgosEncounterState& state, std::array<size_t, KALECGOS_GROUP_COUNT>& groupSizes,
-    std::array<bool, KALECGOS_GROUP_COUNT>& groupHasDecurser,
-    std::array<bool, KALECGOS_GROUP_COUNT>& groupHasHealer, Player* member, uint8 groupIndex)
-{
-    if (!member || groupIndex >= KALECGOS_GROUP_COUNT)
-        return;
-
-    state.playerToGroup[member->GetGUID()] = groupIndex;
-    ++groupSizes[groupIndex];
-
-    if (GET_PLAYERBOT_AI(member))
-        groupHasDecurser[groupIndex] = groupHasDecurser[groupIndex] || IsKalecgosDecurser(member);
-
-    // Resto shamans and druids are placed as decursers, so they count here too.
-    groupHasHealer[groupIndex] = groupHasHealer[groupIndex] || PlayerbotAI::IsHeal(member);
+    return GetNextAvailableRiftGroup(player, state);
 }
 
 uint8 GetLeastFilledGroup(
     std::array<size_t, KALECGOS_GROUP_COUNT> const& groupSizes,
-    std::array<bool, KALECGOS_GROUP_COUNT> const* requiredFlags = nullptr,
-    bool preferMissingFlag = false)
+    std::array<bool, KALECGOS_GROUP_COUNT> const* filledRoles = nullptr)
 {
     uint8 bestGroup = KALECGOS_INVALID_GROUP;
     size_t smallestSize = std::numeric_limits<size_t>::max();
 
     for (uint8 groupIndex = 0; groupIndex < KALECGOS_GROUP_COUNT; ++groupIndex)
     {
-        if (requiredFlags && preferMissingFlag && (*requiredFlags)[groupIndex])
+        if (filledRoles && (*filledRoles)[groupIndex])
             continue;
 
         if (groupSizes[groupIndex] < smallestSize)
@@ -483,7 +375,7 @@ uint8 GetLeastFilledGroup(
         }
     }
 
-    if (bestGroup != KALECGOS_INVALID_GROUP || !requiredFlags || !preferMissingFlag)
+    if (bestGroup != KALECGOS_INVALID_GROUP || !filledRoles)
         return bestGroup;
 
     return GetLeastFilledGroup(groupSizes);
@@ -491,38 +383,24 @@ uint8 GetLeastFilledGroup(
 
 } // end anonymous namespace
 
-bool IsExhausted(Player* bot)
+bool IsExhausted(Player* player)
 {
-    return bot->HasAura(Id(SwpSpells::SPELL_SPECTRAL_EXHAUSTION));
+    return player->HasAura(Id(SwpSpells::SPELL_SPECTRAL_EXHAUSTION));
 }
 
-bool IsInSpectralRealm(Player* bot)
+bool IsInSpectralRealm(Player* player)
 {
-    return bot->HasAura(Id(SwpSpells::SPELL_SPECTRAL_REALM));
+    return player->HasAura(Id(SwpSpells::SPELL_SPECTRAL_REALM));
 }
 
-bool IsKalecgosDecurser(Player* bot)
+bool IsKalecgosDecurser(Player* player)
 {
-    switch (bot->getClass())
-    {
-        case CLASS_MAGE:
-        case CLASS_SHAMAN:
-            break;
-        case CLASS_DRUID:
-        {
-            if (!PlayerbotAI::IsRanged(bot))
-                return false;
-            break;
-        }
-        default:
-            return false;
-    }
-
-    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-    return botAI->HasStrategy("cure", BOT_STATE_COMBAT);
+    uint8 const playerClass = player->getClass();
+    bool const canDecurse = playerClass == CLASS_MAGE || playerClass == CLASS_SHAMAN ||
+        (playerClass == CLASS_DRUID && PlayerbotAI::IsRanged(player));
+    return canDecurse && GET_PLAYERBOT_AI(player)->HasStrategy("cure", BOT_STATE_COMBAT);
 }
 
-// Returns true if the assignments were rebuilt.
 bool EnsureKalecgosRaidAssignments(Player* player)
 {
     Group* group = player->GetGroup();
@@ -531,8 +409,7 @@ bool EnsureKalecgosRaidAssignments(Player* player)
 
     KalecgosEncounterState& state = KalecgosState(player->GetInstanceId());
     std::vector<Player*> botMembers;
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> const expectedTankAssignmentGuids =
-        GetExpectedTankAssignmentGuids(player);
+    KalecgosTankGuids const expectedTankAssignmentGuids = GetExpectedTankAssignmentGuids(player);
 
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
@@ -544,42 +421,43 @@ bool EnsureKalecgosRaidAssignments(Player* player)
             botMembers.push_back(member);
     }
 
-    bool needsRebuild = state.playerToGroup.size() != botMembers.size() ||
-        state.tankAssignmentGuids != expectedTankAssignmentGuids;
-    if (!needsRebuild)
-    {
-        for (Player* member : botMembers)
-        {
-            if (state.playerToGroup.find(member->GetGUID()) == state.playerToGroup.end())
-            {
-                needsRebuild = true;
-                break;
-            }
-        }
-    }
-
+    bool const needsRebuild = state.tankAssignmentGuids != expectedTankAssignmentGuids ||
+        state.playerToGroup.size() != botMembers.size() ||
+        std::any_of(
+            botMembers.begin(), botMembers.end(),
+            [&state](Player* member) { return !state.playerToGroup.contains(member->GetGUID()); });
     if (!needsRebuild)
         return false;
 
     state.playerToGroup.clear();
     state.tankAssignmentGuids = expectedTankAssignmentGuids;
-    state.tankPortalRotationGuids = RebuildTankPortalRotationGuids(
-        state.tankPortalRotationGuids, state.tankAssignmentGuids);
+    state.tankRiftRotationGuids = RebuildTankRiftRotationGuids(
+        state.tankRiftRotationGuids, state.tankAssignmentGuids);
 
     if (!HasKalecgosTankAssignment(state.tankAssignmentGuids, state.currentTankGuid))
     {
-        if (Player* fallbackTank = GetKalecgosCurrentVictimTank(player, state))
-            state.currentTankGuid = fallbackTank->GetGUID();
-        else
-            state.currentTankGuid = ObjectGuid::Empty;
+        Player* fallbackTank = GetKalecgosCurrentVictimTank(player, state);
+        state.currentTankGuid = fallbackTank ? fallbackTank->GetGUID() : ObjectGuid::Empty;
     }
 
     if (!HasKalecgosTankAssignment(state.tankAssignmentGuids, state.activeRiftOutgoingTankGuid))
         state.activeRiftOutgoingTankGuid = ObjectGuid::Empty;
 
-    std::array<size_t, KALECGOS_GROUP_COUNT> groupSizes = { 0, 0, 0, 0 };
-    std::array<bool, KALECGOS_GROUP_COUNT> groupHasDecurser = { false, false, false, false };
-    std::array<bool, KALECGOS_GROUP_COUNT> groupHasHealer = { false, false, false, false };
+    std::array<size_t, KALECGOS_GROUP_COUNT> groupSizes{};
+    std::array<bool, KALECGOS_GROUP_COUNT> groupHasDecurser{};
+    std::array<bool, KALECGOS_GROUP_COUNT> groupHasHealer{};
+
+    auto const assignToGroup = [&](Player* member, uint8 groupIndex)
+    {
+        if (groupIndex >= KALECGOS_GROUP_COUNT)
+            return;
+
+        state.playerToGroup[member->GetGUID()] = groupIndex;
+        ++groupSizes[groupIndex];
+        groupHasDecurser[groupIndex] = groupHasDecurser[groupIndex] || IsKalecgosDecurser(member);
+        // A resto shaman or druid placed as a decurser also counts as its group's healer.
+        groupHasHealer[groupIndex] = groupHasHealer[groupIndex] || PlayerbotAI::IsHeal(member);
+    };
 
     std::vector<Player*> decursers;
     std::vector<Player*> healers;
@@ -589,9 +467,6 @@ bool EnsureKalecgosRaidAssignments(Player* player)
 
     for (Player* member : botMembers)
     {
-        if (state.playerToGroup.find(member->GetGUID()) != state.playerToGroup.end())
-            continue;
-
         if (IsKalecgosDecurser(member))
             decursers.push_back(member);
         else if (PlayerbotAI::IsHeal(member))
@@ -605,48 +480,23 @@ bool EnsureKalecgosRaidAssignments(Player* player)
     }
 
     for (Player* decurser : decursers)
-    {
-        uint8 groupIndex = GetLeastFilledGroup(groupSizes, &groupHasDecurser, true);
-        AssignPlayerToGroup(
-            state, groupSizes, groupHasDecurser, groupHasHealer, decurser, groupIndex);
-    }
+        assignToGroup(decurser, GetLeastFilledGroup(groupSizes, &groupHasDecurser));
 
     for (Player* healer : healers)
-    {
-        uint8 groupIndex = GetLeastFilledGroup(groupSizes, &groupHasHealer, true);
-        AssignPlayerToGroup(
-            state, groupSizes, groupHasDecurser, groupHasHealer, healer, groupIndex);
-    }
+        assignToGroup(healer, GetLeastFilledGroup(groupSizes, &groupHasHealer));
 
-    for (Player* ranged : rangedDps)
+    for (auto const* role : { &rangedDps, &meleeDps, &others })
     {
-        AssignPlayerToGroup(
-            state, groupSizes, groupHasDecurser, groupHasHealer, ranged,
-            GetLeastFilledGroup(groupSizes));
-    }
-
-    for (Player* melee : meleeDps)
-    {
-        AssignPlayerToGroup(
-            state, groupSizes, groupHasDecurser, groupHasHealer, melee,
-            GetLeastFilledGroup(groupSizes));
-    }
-
-    for (Player* other : others)
-    {
-        AssignPlayerToGroup(
-            state, groupSizes, groupHasDecurser, groupHasHealer, other,
-            GetLeastFilledGroup(groupSizes));
+        for (Player* member : *role)
+            assignToGroup(member, GetLeastFilledGroup(groupSizes));
     }
 
     if (state.activeRiftGroup == KALECGOS_INVALID_GROUP)
-        state.activeRiftGroup = ResolveActivePortalGroup(player, state);
+        state.activeRiftGroup = ResolveActiveRiftGroup(player, state);
 
     return true;
 }
 
-// The tracker's once-a-second upkeep: the start time, an expired rift, and the assignments. Returns
-// true if anything changed.
 bool UpdateKalecgosEncounterState(Player* player)
 {
     KalecgosEncounterState& state = KalecgosState(player->GetInstanceId());
@@ -656,7 +506,6 @@ bool UpdateKalecgosEncounterState(Player* player)
     return isStarted || isRiftCleared || isRebuilt;
 }
 
-// Read-only companion to GetKalecgosDesignatedTank below.
 Player* FindKalecgosDesignatedTank(Player* player)
 {
     if (!player->GetGroup())
@@ -691,7 +540,6 @@ ObjectGuid FindKalecgosSpectralRiftGuid(Player* bot)
     return rift ? rift->GetGUID() : ObjectGuid::Empty;
 }
 
-// Kalecgos (the dragon) on the surface and Kalec (the humanoid) in the Spectral Realm.
 GuidVector FindKalecgosUnitGuids(Player* bot)
 {
     return EncounterHelpers::FindCreatureGuidsAround(
@@ -699,17 +547,17 @@ GuidVector FindKalecgosUnitGuids(Player* bot)
         { Id(SwpNpcs::NPC_KALECGOS_DRAGON), Id(SwpNpcs::NPC_KALECGOS_HUMANOID) });
 }
 
-Creature* GetKalecgosUnit(Player* bot, SwpNpcs npc)
+Creature* GetKalecgosUnit(Player* player, SwpNpcs npc)
 {
     GuidVector const& guids = EncounterHelpers::GetInstanceCreatureList(
-        SwpState(bot->GetInstanceId()).kalecgosUnits, KALECGOS_UNIT_CACHE_INTERVAL_MS, bot,
+        SwpState(player->GetInstanceId()).kalecgosUnits, KALECGOS_UNIT_CACHE_INTERVAL_MS, player,
         FindKalecgosUnitGuids);
     for (ObjectGuid const& guid : guids)
     {
         if (guid.GetEntry() != Id(npc))
             continue;
 
-        Creature* unit = ObjectAccessor::GetCreature(*bot, guid);
+        Creature* unit = ObjectAccessor::GetCreature(*player, guid);
         if (unit && unit->IsAlive())
             return unit;
     }
@@ -717,14 +565,13 @@ Creature* GetKalecgosUnit(Player* bot, SwpNpcs npc)
     return nullptr;
 }
 
-// Reads only, so a multiplier may call it. An expired rift not yet cleared counts as closed.
-bool ShouldEnterKalecgosPortal(Player* bot)
+bool ShouldEnterKalecgosRift(Player* bot)
 {
-    if (!IsPortalCandidate(bot))
+    if (!IsRiftCandidate(bot))
         return false;
 
     KalecgosEncounterState const* state = FindKalecgosState(bot->GetInstanceId());
-    if (!state || !IsActiveRiftOpen(*state) || !CanReachPortalBeforeExpiry(bot, *state))
+    if (!state || !IsActiveRiftOpen(*state) || !CanEnterRiftBeforeExpiry(bot, *state))
         return false;
 
     if (HasKalecgosTankAssignment(state->tankAssignmentGuids, bot->GetGUID()))
@@ -742,8 +589,8 @@ bool ShouldEnterKalecgosPortal(Player* bot)
         return false;
     }
 
-    // Once Sathrovarr is banished, only healers go down, so a blasted player isn't left alone with
-    // Curse of Boundless Agony.
+    // Once Sathrovarr is banished, there is nothing to attack in the Spectral Realm. Only healers
+    // continue to enter rifts, so the blasted player isn't left there with no one to heal them.
     if (state->sathrovarrBanishCalled && !PlayerbotAI::IsHeal(bot))
         return false;
 
@@ -756,11 +603,9 @@ void RecordSpectralBlastTarget(Player* player, PlayerbotAI* announcerAI)
         return;
 
     KalecgosEncounterState& state = GetPreparedEncounterState(player);
-    uint32 const now = getMSTime();
-
-    state.activeRiftOpenedMs = now;
+    state.activeRiftOpenedMs = getMSTime();
     state.blastedPlayerGuid = player->GetGUID();
-    state.activeRiftGroup = ResolveActivePortalGroup(player, state);
+    state.activeRiftGroup = ResolveActiveRiftGroup(player, state);
     AssignKalecgosTankTargetsForActiveRift(player, state);
 
     Player* currentTank = GetSurfaceTankAfterCurrentHandOff(player, state);
@@ -802,39 +647,36 @@ void RecordSpectralRealmEnter(Player* player)
         return;
 
     KalecgosEncounterState& state = GetPreparedEncounterState(player);
-    ObjectGuid const guid = player->GetGUID();
-    bool const wasCurrentTank = state.currentTankGuid == guid;
-    Player* replacementTank = nullptr;
-
-    if (wasCurrentTank)
-    {
-        replacementTank =
-            GetReplacementSurfaceTank(player, state, guid, state.activeRiftOutgoingTankGuid);
-    }
-
     if (state.activeRiftOpenedMs && state.activeRiftGroup == KALECGOS_INVALID_GROUP)
-        state.activeRiftGroup = ResolveActivePortalGroup(player, state);
+        state.activeRiftGroup = ResolveActiveRiftGroup(player, state);
 
-    if (HasKalecgosTankAssignment(state.tankAssignmentGuids, player->GetGUID()))
+    ObjectGuid const guid = player->GetGUID();
+    if (!HasKalecgosTankAssignment(state.tankAssignmentGuids, guid))
+        return;
+
+    if (state.currentTankGuid == guid)
     {
-        AdvanceKalecgosTankPortalRotation(state, guid);
-
-        if (state.activeRiftOutgoingTankGuid == guid)
-            state.activeRiftOutgoingTankGuid = ObjectGuid::Empty;
-
-        if (wasCurrentTank)
-        {
-            state.currentTankGuid =
-                replacementTank ? replacementTank->GetGUID() : ObjectGuid::Empty;
-        }
+        Player* replacementTank =
+            GetNextSurfaceTankInRotation(player, state, guid, state.activeRiftOutgoingTankGuid);
+        state.currentTankGuid = replacementTank ? replacementTank->GetGUID() : ObjectGuid::Empty;
     }
+
+    AdvanceKalecgosTankRiftRotation(state, guid);
+    if (state.activeRiftOutgoingTankGuid == guid)
+        state.activeRiftOutgoingTankGuid = ObjectGuid::Empty;
 }
 
-// Kalecgos for a surface bot, Sathrovarr for a bot in the Spectral Realm.
+Unit* FindSathrovarr(Player* bot)
+{
+    return FindThreatTarget(bot, "sathrovarr the corruptor");
+}
+
+// FYI, Kalecgos remains on player threat lists for the duration of the encounter, even for players
+// in the Spectral Realm and even after he turns friendly after Sathrovarr is killed.
 Unit* GetKalecgosSideBoss(Player* bot)
 {
     if (IsInSpectralRealm(bot))
-        return FindThreatTarget(bot, "sathrovarr the corruptor");
+        return FindSathrovarr(bot);
 
     return GetSwpBoss(bot, SwpBosses::DATA_KALECGOS);
 }
@@ -854,7 +696,7 @@ KalecgosCall GetDueKalecgosCall(Player* bot)
     switch (state ? state->healthCall : KalecgosHealthCall::None)
     {
         case KalecgosHealthCall::None:
-            if (healthPct < KALECGOS_HEALTH_CALL_PCT)
+            if (healthPct < KALECGOS_CALL_HEALTH_PCT)
                 return KalecgosCall::FirstUnder;
             break;
         case KalecgosHealthCall::FirstUnder:
@@ -862,7 +704,7 @@ KalecgosCall GetDueKalecgosCall(Player* bot)
                 return KalecgosCall::OtherHealth;
             break;
         case KalecgosHealthCall::GapHold:
-            if (isOtherSide && healthPct < KALECGOS_HEALTH_CALL_PCT)
+            if (isOtherSide && healthPct < KALECGOS_CALL_HEALTH_PCT)
                 return KalecgosCall::GapHoldRelease;
             break;
         default:
@@ -879,12 +721,10 @@ KalecgosCall GetDueKalecgosCall(Player* bot)
     }
 
     bool const isEndHoldCalled = state && state->endHoldCalled;
-    return !isEndHoldCalled && healthPct < KALECGOS_END_HOLD_PCT ?
+    return !isEndHoldCalled && healthPct < KALECGOS_END_HOLD_HEALTH_PCT ?
         KalecgosCall::EndHold : KalecgosCall::None;
 }
 
-// The hold on one side of the realms, whatever the role.
-// Each side of the realms has one enemy, so a held side holds everything.
 KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool isRealmSide)
 {
     KalecgosEncounterState const* state = FindKalecgosState(instanceId);
@@ -903,22 +743,18 @@ KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool isRealmSide)
     return KalecgosDpsHold::None;
 }
 
-// The hold on the bot's side of the realms, whatever its role. For cooldowns.
 KalecgosDpsHold GetKalecgosDpsHoldWindow(Player* bot)
 {
     return GetKalecgosSideHoldWindow(bot->GetInstanceId(), IsInSpectralRealm(bot));
 }
 
-// The hold that applies to the bot itself. Tanks are never held.
 KalecgosDpsHold GetKalecgosDpsHold(Player* bot)
 {
     return PlayerbotAI::IsTank(bot) ? KalecgosDpsHold::None : GetKalecgosDpsHoldWindow(bot);
 }
 
-// True if any of the bot's controllable minions is on a held side.
-// The portal unsummons a player's pet and resummons it beside its owner, but a guardian (Feral
-// Spirit, Force of Nature, Army of the Dead) has no path through the floor and stays on the
-// surface, so each minion's own side decides.
+// A pet follows its owner between realms, but a guardian (Feral Spirit, Force of Nature, Army of
+// the Dead) stays in the realm it was summoned in, so each minion is checked against its own realm.
 bool IsKalecgosPetHoldActive(Player* bot)
 {
     uint32 const instanceId = bot->GetInstanceId();

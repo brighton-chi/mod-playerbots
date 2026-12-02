@@ -40,100 +40,100 @@ enum class SwpBosses : uint32
 enum class SwpSpells : uint32
 {
     // Trash - Apocalypse Guard
-    SPELL_INFERNAL_DEFENSE             = 46287, // At 20% health; immune to all but holy damage
+    SPELL_INFERNAL_DEFENSE              = 46287, // At 20% health; immune to all but holy damage
 
     // Kalecgos
-    SPELL_SPECTRAL_EXHAUSTION          = 44867,
-    SPELL_SPECTRAL_BLAST_PORTAL        = 44866,
-    SPELL_ARCANE_BUFFET                = 45018,
-    SPELL_CURSE_OF_BOUNDLESS_AGONY     = 45032,
-    SPELL_CURSE_OF_BOUNDLESS_AGONY_SEC = 45034,
-    SPELL_TELEPORT_SPECTRAL            = 46019,
-    SPELL_SPECTRAL_REALM               = 46021,
-    SPELL_KALECGOS_BANISH              = 44836, // Kalecgos and Sathrovarr at 1%
+    SPELL_SPECTRAL_EXHAUSTION           = 44867,
+    SPELL_SPECTRAL_BLAST_PORTAL         = 44866,
+    SPELL_ARCANE_BUFFET                 = 45018,
+    SPELL_CURSE_OF_BOUNDLESS_AGONY      = 45032,
+    SPELL_CURSE_OF_BOUNDLESS_AGONY_JUMP = 45034, // Cast on the next player when the curse ends
+    SPELL_TELEPORT_SPECTRAL             = 46019,
+    SPELL_SPECTRAL_REALM                = 46021,
+    SPELL_KALECGOS_BANISH               = 44836, // Kalecgos and Sathrovarr at 1%
 
     // Brutallus
-    SPELL_METEOR_SLASH                 = 45150, // 120° cone
-    SPELL_BURN                         = 46394, // Spread radius is 2 yd, no combat reaches added
+    SPELL_METEOR_SLASH                  = 45150, // 120° cone
+    SPELL_BURN                          = 46394, // Spread radius is 2 yd, no combat reaches added
 
     // Felmyst
-    SPELL_SUMMON_DEMONIC_VAPOR         = 45391,
-    SPELL_ENCAPSULATE                  = 45661,
-    SPELL_GAS_NOVA                     = 45855,
-    SPELL_FELMYST_SPEED_BURST          = 45495,
-    SPELL_FOG_OF_CORRUPTION_CHARM      = 45717,
+    SPELL_SUMMON_DEMONIC_VAPOR          = 45391,
+    SPELL_ENCAPSULATE                   = 45661,
+    SPELL_GAS_NOVA                      = 45855,
+    SPELL_FELMYST_SPEED_BURST           = 45495,
+    SPELL_FOG_OF_CORRUPTION_CHARM       = 45717,
 
     // Eredar Twins
-    SPELL_CONFLAGRATION                = 45342,
-    SPELL_FLAME_TOUCHED                = 45348,
-    SPELL_FLAME_SEAR                   = 46771,
-    SPELL_EMPOWER                      = 45366,
-    SPELL_SHADOWFURY                   = 45270, // Shadow Image; the stun is magic and dispellable
+    SPELL_CONFLAGRATION                 = 45342,
+    SPELL_FLAME_TOUCHED                 = 45348,
+    SPELL_FLAME_SEAR                    = 46771,
+    SPELL_EMPOWER                       = 45366,
+    SPELL_SHADOWFURY                    = 45270, // Shadow Image; the stun is magic and dispellable
 
     // M'uru
-    SPELL_DARKNESS                     = 45996,
-    SPELL_DARKNESS_PRE_EFFECT          = 45999,
-    SPELL_VOID_ZONE_VISUAL             = 46265,
-    SPELL_SHADOW_BOLT_VOLLEY           = 46082,
-    SPELL_FEL_FIREBALL                 = 46101,
-    SPELL_SPELL_FURY                   = 46102,
-    SPELL_FLURRY                       = 46160,
+    SPELL_DARKNESS                      = 45996,
+    SPELL_DARKNESS_PRE_EFFECT           = 45999,
+    SPELL_VOID_ZONE_VISUAL              = 46265,
+    SPELL_SHADOW_BOLT_VOLLEY            = 46082,
+    SPELL_FEL_FIREBALL                  = 46101,
+    SPELL_SPELL_FURY                    = 46102,
+    SPELL_FLURRY                        = 46160,
 
     // Kil'jaeden <The Deceiver>
-    SPELL_FIRE_BLOOM                   = 45641,
-    SPELL_SHIELD_OF_THE_BLUE           = 45848,
-    SPELL_DRAGON_BREATH_HASTE          = 45856,
-    SPELL_DRAGON_BREATH_REVITALIZE     = 45860,
-    SPELL_VENGEANCE_OF_THE_BLUE_FLIGHT = 45839,
-    SPELL_DARKNESS_OF_A_THOUSAND_SOULS = 46605,
-    SPELL_SHADOW_SPIKE                 = 46680,
+    SPELL_FIRE_BLOOM                    = 45641,
+    SPELL_SHIELD_OF_THE_BLUE            = 45848,
+    SPELL_DRAGON_BREATH_HASTE           = 45856,
+    SPELL_DRAGON_BREATH_REVITALIZE      = 45860,
+    SPELL_VENGEANCE_OF_THE_BLUE_FLIGHT  = 45839,
+    SPELL_DARKNESS_OF_A_THOUSAND_SOULS  = 46605,
+    SPELL_SHADOW_SPIKE                  = 46680,
 
     // Death Knight
-    SPELL_STRANGULATE                  = 47476,
-    SPELL_MIND_FREEZE                  = 47528,
+    SPELL_STRANGULATE                   = 47476,
+    SPELL_MIND_FREEZE                   = 47528,
 
     // Hunter
-    SPELL_MISDIRECTION                 = 34477,
-    SPELL_MISDIRECTION_AURA            = 35079,
-    SPELL_SILENCING_SHOT               = 34490,
+    SPELL_MISDIRECTION                  = 34477,
+    SPELL_MISDIRECTION_AURA             = 35079,
+    SPELL_SILENCING_SHOT                = 34490,
 
     // Mage
-    SPELL_COUNTERSPELL                 = 2139,
-    SPELL_SPELLSTEAL                   = 30449,
-    SPELL_DEEP_FREEZE                  = 44572,
+    SPELL_COUNTERSPELL                  = 2139,
+    SPELL_SPELLSTEAL                    = 30449,
+    SPELL_DEEP_FREEZE                   = 44572,
 
     // Paladin
-    SPELL_CLEANSE                      = 4987,
+    SPELL_CLEANSE                       = 4987,
 
     // Priest
-    SPELL_DISPEL_MAGIC_RANK_1          = 527,
-    SPELL_SHADOWFORM                   = 15473,
-    SPELL_SILENCE                      = 15487,
-    SPELL_MASS_DISPEL                  = 32375,
+    SPELL_DISPEL_MAGIC_RANK_1           = 527,
+    SPELL_SHADOWFORM                    = 15473,
+    SPELL_SILENCE                       = 15487,
+    SPELL_MASS_DISPEL                   = 32375,
 
     // Rogue
-    SPELL_KICK                         = 1766,
+    SPELL_KICK                          = 1766,
 
     // Shaman
-    SPELL_PURGE_RANK_1                 = 370,
-    SPELL_WIND_SHEAR                   = 57994,
+    SPELL_PURGE_RANK_1                  = 370,
+    SPELL_WIND_SHEAR                    = 57994,
 
     // Warlock
-    SPELL_METAMORPHOSIS                = 47241,
-    SPELL_SHADOWFURY_RANK_1            = 30283,
+    SPELL_METAMORPHOSIS                 = 47241,
+    SPELL_SHADOWFURY_RANK_1             = 30283,
 
     // Warlock (Felhunter)
-    SPELL_SPELL_LOCK_RANK_1            = 19244,
-    SPELL_SPELL_LOCK_RANK_2            = 19647,
+    SPELL_SPELL_LOCK_RANK_1             = 19244,
+    SPELL_SPELL_LOCK_RANK_2             = 19647,
 
     // Warrior
-    SPELL_SHIELD_BASH                  = 72,
-    SPELL_BERSERKER_STANCE             = 2458,
-    SPELL_PUMMEL                       = 6552,
-    SPELL_CONCUSSION_BLOW              = 12809,
+    SPELL_SHIELD_BASH                   = 72,
+    SPELL_BERSERKER_STANCE              = 2458,
+    SPELL_PUMMEL                        = 6552,
+    SPELL_CONCUSSION_BLOW               = 12809,
 
     // Tauren
-    SPELL_WAR_STOMP                    = 20549,
+    SPELL_WAR_STOMP                     = 20549,
 };
 
 enum class SwpNpcs : uint32

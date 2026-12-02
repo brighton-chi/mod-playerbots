@@ -15,7 +15,6 @@
 #include <optional>
 #include <unordered_map>
 
-class Group;
 class Player;
 class PlayerbotAI;
 class Unit;
@@ -24,57 +23,56 @@ namespace SwpHelpers
 {
 
 inline constexpr uint8 KALECGOS_INVALID_GROUP = std::numeric_limits<uint8>::max();
-inline constexpr uint8 KALECGOS_TANK_COUNT = 3;
-// Non-tank bots are sorted into this many groups, with dispellers and healers as evenly distributed
-// as possible.
+// The most tanks included in the rift rotation: the main tank, then assistant tanks. Three are
+// recommended; any more and tanks will spend too long on the surface. TBC content never needs more
+// than three tanks, but this code supports up to four. If a player is insane and brings more than
+// four tanks, the excess tanks will not enter rifts unless blasted.
+inline constexpr uint8 KALECGOS_MAX_ROTATION_TANKS = 4;
+// Non-tank bots are sorted into this many groups, with decursers and healers spread evenly.
 inline constexpr uint8 KALECGOS_GROUP_COUNT = 4;
 
 // How long assist tanks hold off on attacking after the pull.
 inline constexpr uint32 KALECGOS_PULL_THREAT_SUPPRESSION_MS = 5 * IN_MILLISECONDS;
-// Curse of Boundless Agony doubles its tick damage every 5 ticks and, when removed by dispel or
-// expiration, bounces to another player. Hold off on dispelling while damage is low.
+// Curse of Boundless Agony doubles its tick damage every 5s and, when removed or expired, bounces
+// to another player. Decursers wait until this much time is left on the curse to remove it.
 inline constexpr int32 KALECGOS_DISPEL_REMAINING_MS = 15 * IN_MILLISECONDS;
+// Rogues, mages, and paladins clear Arcane Buffet with an immunity at this many stacks.
+inline constexpr uint8 KALECGOS_ARCANE_BUFFET_CLEAR_STACKS = 10;
 
 // A rift lasts 15s after the Spectral Blast that opens it.
 inline constexpr uint32 SPECTRAL_RIFT_ACTIVE_WINDOW_MS = 15 * IN_MILLISECONDS;
-// Exhaustion must end this long before the rift does, for AI tick delay and latency.
+// Exhaustion must end this long before the rift does for a bot to attempt to enter it (delay for
+// AI ticks and latency).
 inline constexpr int32 SPECTRAL_RIFT_ENTRY_MARGIN_MS = 200;
 inline constexpr float SPECTRAL_RIFT_SEARCH_RADIUS = 75.0f;
 inline constexpr uint32 SPECTRAL_RIFT_CACHE_INTERVAL_MS = 200;
-// Approximate Z-coordinate of the Spectral Realm, used to force teleport bots down if they are
-// struggling with gravity.
-inline constexpr float SPECTRAL_REALM_Z = -74.5f;
-// Anything under this Z is in the Spectral Realm, the core's own test in Spectral Blast's target
-// filter. Pets never get the Spectral Realm aura, so their side is read from their Z.
+// Anything under Z 50 is treated as being in the Spectral Realm, the same test the core uses in
+// Spectral Blast's target filter.
 inline constexpr float SPECTRAL_REALM_MAX_Z = 50.0f;
 
-// Spectral Blast hits every other player within 10 yd of the blasted player's center.
+// Spectral Blast hits everyone else within 10 yd of the blasted player's center, pets included.
 inline constexpr float KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS = 10.0f;
 // ...But there isn't really enough room to spread out that far, so the spread is limited to 6 yd.
 inline constexpr float KALECGOS_RANGED_SPREAD_CLEARANCE =
     KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS - 4.0f;
 
-// The first boss under this health is called, then the other's health.
-inline constexpr float KALECGOS_HEALTH_CALL_PCT = 15.0f;
-// If the other boss is at this health or more, DPS on the first is held until the other is under
-// KALECGOS_HEALTH_CALL_PCT, so neither boss reaches Crazed Rage at 10% while the other is high.
-inline constexpr float KALECGOS_HEALTH_GAP_HOLD_PCT = 20.0f;
-// Kalecgos's banish at 1% ends his Spectral Blasts, so nobody else can reach Sathrovarr. The
-// surface holds DPS on Kalecgos under this health until Sathrovarr is banished.
-inline constexpr float KALECGOS_END_HOLD_PCT = 5.0f;
+// Both bosses gain Crazed Rage (+attack speed and +physical damage) as soon as one hits 10% health.
 inline constexpr float KALECGOS_ENRAGE_HEALTH_PCT = 10.0f;
+// The first boss under this health triggers the health comparison raid message.
+inline constexpr float KALECGOS_CALL_HEALTH_PCT = 15.0f;
+// If the higher-health boss is at this health or more, DPS on the lower-health boss is held until
+// the higher is under KALECGOS_CALL_HEALTH_PCT, so the bosses hit 10% concurrently.
+inline constexpr float KALECGOS_GAP_HOLD_HEALTH_PCT = 20.0f;
+// Kalecgos's banish at 1% ends his Spectral Blasts, so no more players can enter the Spectral
+// Realm. Thus, bots hold DPS on Kalecgos under this health until Sathrovarr is banished.
+inline constexpr float KALECGOS_END_HOLD_HEALTH_PCT = 5.0f;
 
-// Measured from Kalecgos's spawn position. The tank and ranged positions are within 29 yd of it.
-inline constexpr float KALECGOS_UNIT_SEARCH_RADIUS = 100.0f;
+// The Spectral Realm is on the same map as the surface, 128 yd below it, kept apart only by
+// invisibility, which a grid search ignores. One 2D search around Kalecgos's spawn point finds both
+// the dragon and humanoid. This radius easily covers the whole encounter area.
+inline constexpr float KALECGOS_UNIT_SEARCH_RADIUS = 50.0f;
 inline constexpr uint32 KALECGOS_UNIT_CACHE_INTERVAL_MS = 1000;
 
-// The Spectral Realm is the same arena, 128 yd under the surface; it is neither a separate place
-// nor a phase. Teleport Spectral Realm (46019) and Teleport Normal Realm (46020) land at the same X
-// and Y, (1704.34, 928.17), at Z -74.56 and 53.08, and Kalecgos summons Kalec and Sathrovarr at
-// that X and Y at about Z -74. Only invisibility keeps the realms apart: the Spectral Realm aura
-// (46021) makes a player invisible and lets it see invisibility, and Kalec and Sathrovarr carry
-// Spectral Invisibility (44801). A grid search ignores both Z and visibility, so one search around
-// Kalecgos's spawn finds the units of both realms.
 inline Position const KALECGOS_SPAWN_POSITION =          { 1704.220f, 924.758f, 53.161f };
 inline Position const KALECGOS_TANK_POSITION =           { 1703.584f, 895.626f, 53.076f };
 inline Position const KALECGOS_INITIAL_RANGED_POSITION = { 1704.634f, 938.080f, 53.076f };
@@ -85,47 +83,48 @@ enum class KalecgosBoss : uint8
     Sathrovarr,
 };
 
-// The raid calls about the bosses' health, in order. Each call is made by a bot that can see the
-// boss it names.
+// How far the fight has proceeded through the health raid calls.
 enum class KalecgosHealthCall : uint8
 {
-    None,
-    FirstUnder, // one boss is called under 15%; the other's health is due
-    GapHold,    // the other was at 20% or more, so DPS on the first is held
-    Together,   // no hold, or the hold is over
+    None,       // neither boss has been called under 15% yet
+    FirstUnder, // one boss was called under 15%, but not yet the other boss's health
+    GapHold,    // the other boss was at 20% or more, so DPS on the first is held
+    Together,   // the other boss was under 20%, or has since dropped under 15%; both are attacked
 };
 
-// The call a bot's side of the realms has due now.
+// The message a bot should send now, if any. A bot sends messages only about the boss on its own
+// side of the realms, the one a player there could see.
 enum class KalecgosCall : uint8
 {
     None,
-    FirstUnder,
-    OtherHealth,
-    GapHoldRelease,
-    EndHold,
-    SathrovarrBanished,
+    FirstUnder,         // this boss is under 15%
+    OtherHealth,        // this boss's health, and whether to hold DPS on the first boss
+    GapHoldRelease,     // this boss is under 15%, so attack the first boss again
+    EndHold,            // Kalecgos is under 5%; stop attacking him until Sathrovarr is banished
+    SathrovarrBanished, // Sathrovarr is banished; finish Kalecgos
 };
 
 enum class KalecgosDpsHold : uint8
 {
     None,
-    HealthGap, // the side of the first boss under 15%, until the other is under 15%
-    End,       // the surface, from Kalecgos under 5% until Sathrovarr is banished
+    HealthGap, // DPS stops on the first boss under 15% until the other is under 15% too
+    End,       // DPS stops on Kalecgos under 5% until Sathrovarr is banished
 };
 
-bool IsExhausted(Player* bot);
-bool IsInSpectralRealm(Player* bot);
-bool IsKalecgosDecurser(Player* bot);
+bool IsExhausted(Player* player);
+bool IsInSpectralRealm(Player* player);
+bool IsKalecgosDecurser(Player* player);
 bool EnsureKalecgosRaidAssignments(Player* player);
 bool UpdateKalecgosEncounterState(Player* player);
 Player* FindKalecgosDesignatedTank(Player* player);
 Player* GetKalecgosDesignatedTank(Player* player);
 ObjectGuid FindKalecgosSpectralRiftGuid(Player* bot);
 GuidVector FindKalecgosUnitGuids(Player* bot);
-Creature* GetKalecgosUnit(Player* bot, SwpNpcs npc);
-bool ShouldEnterKalecgosPortal(Player* bot);
+Creature* GetKalecgosUnit(Player* player, SwpNpcs npc);
+bool ShouldEnterKalecgosRift(Player* bot);
 void RecordSpectralBlastTarget(Player* player, PlayerbotAI* announcerAI);
 void RecordSpectralRealmEnter(Player* player);
+Unit* FindSathrovarr(Player* bot);
 Unit* GetKalecgosSideBoss(Player* bot);
 KalecgosCall GetDueKalecgosCall(Player* bot);
 KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool isRealmSide);
@@ -134,6 +133,8 @@ KalecgosDpsHold GetKalecgosDpsHold(Player* bot);
 bool IsKalecgosPetHoldActive(Player* bot);
 
 // Shared encounter state
+
+using KalecgosTankGuids = std::array<ObjectGuid, KALECGOS_MAX_ROTATION_TANKS>;
 
 struct KalecgosEncounterState
 {
@@ -147,10 +148,8 @@ struct KalecgosEncounterState
     std::optional<KalecgosBoss> firstLowBoss;
     bool endHoldCalled = false;
     bool sathrovarrBanishCalled = false;
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> tankAssignmentGuids = {
-        ObjectGuid::Empty, ObjectGuid::Empty, ObjectGuid::Empty };
-    std::array<ObjectGuid, KALECGOS_TANK_COUNT> tankPortalRotationGuids = {
-        ObjectGuid::Empty, ObjectGuid::Empty, ObjectGuid::Empty };
+    KalecgosTankGuids tankAssignmentGuids{};
+    KalecgosTankGuids tankRiftRotationGuids{};
     std::unordered_map<ObjectGuid, uint8> playerToGroup;
 };
 

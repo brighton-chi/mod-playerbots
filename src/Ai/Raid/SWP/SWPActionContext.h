@@ -52,9 +52,6 @@ public:
         creators["kalecgos sathrovarr tank stand with kalec"] =
             &RaidSwpActionContext::kalecgos_sathrovarr_tank_stand_with_kalec;
 
-        creators["kalecgos return to spectral realm ground"] =
-            &RaidSwpActionContext::kalecgos_return_to_spectral_realm_ground;
-
         creators["kalecgos update raid assignments"] =
             &RaidSwpActionContext::kalecgos_update_raid_assignments;
 
@@ -308,14 +305,14 @@ private:
     }
 
     // Kalecgos
+    static Action* kalecgos_announce_boss_health(PlayerbotAI* botAI)
+    {
+        return new KalecgosAnnounceBossHealthAction(botAI);
+    }
     static Action* kalecgos_misdirect_to_main_tank(PlayerbotAI* botAI)
     {
         return new SunwellMisdirectToMainTankAction(
             botAI, "kalecgos misdirect to main tank", SwpHelpers::SwpBosses::DATA_KALECGOS);
-    }
-    static Action* kalecgos_announce_boss_health(PlayerbotAI* botAI)
-    {
-        return new KalecgosAnnounceBossHealthAction(botAI);
     }
     static Action* kalecgos_surface_tank_position_dragon(PlayerbotAI* botAI)
     {
@@ -336,10 +333,6 @@ private:
     static Action* kalecgos_sathrovarr_tank_stand_with_kalec(PlayerbotAI* botAI)
     {
         return new KalecgosSathrovarrTankStandWithKalecAction(botAI);
-    }
-    static Action* kalecgos_return_to_spectral_realm_ground(PlayerbotAI* botAI)
-    {
-        return new KalecgosReturnToSpectralRealmGroundAction(botAI);
     }
     static Action* kalecgos_update_raid_assignments(PlayerbotAI* botAI)
     {

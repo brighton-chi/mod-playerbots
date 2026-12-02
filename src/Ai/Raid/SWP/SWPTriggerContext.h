@@ -50,11 +50,8 @@ public:
         creators["kalecgos too many arcane buffet stacks"] =
             &RaidSwpTriggerContext::kalecgos_too_many_arcane_buffet_stacks;
 
-        creators["kalecgos humanoid kalec tanks sathrovarr"] =
-            &RaidSwpTriggerContext::kalecgos_humanoid_kalec_tanks_sathrovarr;
-
-        creators["kalecgos bots don't observe gravity"] =
-            &RaidSwpTriggerContext::kalecgos_bots_dont_observe_gravity;
+        creators["kalecgos tank in spectral realm"] =
+            &RaidSwpTriggerContext::kalecgos_tank_in_spectral_realm;
 
         creators["kalecgos should manage raid assignments"] =
             &RaidSwpTriggerContext::kalecgos_should_manage_raid_assignments;
@@ -294,14 +291,14 @@ private:
     }
 
     // Kalecgos
+    static Trigger* kalecgos_should_communicate_boss_health(PlayerbotAI* botAI)
+    {
+        return new KalecgosShouldCommunicateBossHealthTrigger(botAI);
+    }
     static Trigger* kalecgos_hunter_should_misdirect(PlayerbotAI* botAI)
     {
         return new SunwellHunterShouldMisdirectTrigger(
             botAI, "kalecgos hunter should misdirect", SwpHelpers::SwpBosses::DATA_KALECGOS);
-    }
-    static Trigger* kalecgos_should_communicate_boss_health(PlayerbotAI* botAI)
-    {
-        return new KalecgosShouldCommunicateBossHealthTrigger(botAI);
     }
     static Trigger* kalecgos_requires_tank_rotation(PlayerbotAI* botAI)
     {
@@ -315,17 +312,13 @@ private:
     {
         return new KalecgosRangedShouldSpreadOnSurfaceTrigger(botAI);
     }
-    static Trigger* kalecgos_humanoid_kalec_tanks_sathrovarr(PlayerbotAI* botAI)
-    {
-        return new KalecgosHumanoidKalecTanksSathrovarrTrigger(botAI);
-    }
     static Trigger* kalecgos_too_many_arcane_buffet_stacks(PlayerbotAI* botAI)
     {
         return new KalecgosTooManyArcaneBuffetStacksTrigger(botAI);
     }
-    static Trigger* kalecgos_bots_dont_observe_gravity(PlayerbotAI* botAI)
+    static Trigger* kalecgos_tank_in_spectral_realm(PlayerbotAI* botAI)
     {
-        return new KalecgosBotsDontObserveGravityTrigger(botAI);
+        return new KalecgosTankInSpectralRealmTrigger(botAI);
     }
     static Trigger* kalecgos_should_manage_raid_assignments(PlayerbotAI* botAI)
     {

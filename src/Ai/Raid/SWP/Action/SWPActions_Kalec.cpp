@@ -6,12 +6,10 @@
 
 #include "SWPActions.h"
 #include "EncounterHelpers.h"
-#include "LastMovementValue.h"
 #include "Playerbots.h"
 #include "PlayerbotTextMgr.h"
 #include "SWPEncounter_Kalec.h"
 #include "SWPShared.h"
-#include "ThreatHelpers.h"
 #include <cmath>
 #include <map>
 
@@ -43,7 +41,7 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
             state.firstLowBoss = isRealmSide ? KalecgosBoss::Sathrovarr : KalecgosBoss::Kalecgos;
             text = textMgr.GetBotTextOrDefault(
                 "kalecgos_health_call_first_under", "%boss is at 15% health!",
-                std::map<std::string, std::string>{ { "%boss", bossName } });
+                { { "%boss", bossName } });
             break;
         }
         case KalecgosCall::OtherHealth:
@@ -56,7 +54,7 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
                 { "%low", otherName },
             };
 
-            if (healthPct >= KALECGOS_HEALTH_GAP_HOLD_PCT)
+            if (healthPct >= KALECGOS_GAP_HOLD_HEALTH_PCT)
             {
                 state.healthCall = KalecgosHealthCall::GapHold;
                 text = textMgr.GetBotTextOrDefault(
@@ -78,7 +76,7 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
             state.healthCall = KalecgosHealthCall::Together;
             text = textMgr.GetBotTextOrDefault(
                 "kalecgos_health_call_release", "%boss has reached 15%. Attack %low again!",
-                std::map<std::string, std::string>{ { "%boss", bossName }, { "%low", otherName } });
+                { { "%boss", bossName }, { "%low", otherName } });
             break;
         }
         case KalecgosCall::EndHold:
@@ -102,38 +100,6 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
 
     botAI->SayToRaid(text);
     return true;
-}
-
-bool KalecgosUpdateRaidAssignmentsAction::Execute(Event /*event*/)
-{
-    return UpdateKalecgosEncounterState(bot);
-}
-
-bool KalecgosStopAttackingForHoldAction::Execute(Event /*event*/)
-{
-    return StopAttackingAndChanneling(bot);
-}
-
-bool KalecgosSelectTargetForHoldAction::isUseful()
-{
-    return botAI->GetState() == BOT_STATE_NON_COMBAT;
-}
-
-bool KalecgosSelectTargetForHoldAction::Execute(Event /*event*/)
-{
-    return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
-}
-
-bool KalecgosSetPetStanceAction::Execute(Event /*event*/)
-{
-    return SetMinionStancesForHold(bot, IsKalecgosPetHoldActive(bot), _previousReactStates);
-}
-
-bool KalecgosSetPetStanceAction::ResetPetStance()
-{
-    bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
-    _previousReactStates.clear();
-    return restored;
 }
 
 bool KalecgosSurfaceTankPositionDragonAction::Execute(Event event)
@@ -168,10 +134,6 @@ bool KalecgosSurfaceTankPositionDragonAction::Execute(Event event)
 // FYI, there is a (Blizzlike) delay of 1s after a player clicks a rift before the next can click.
 bool KalecgosEnterSpectralRiftAction::Execute(Event /*event*/)
 {
-    // Special conditions for tanks only
-    if (PlayerbotAI::IsTank(bot) && !ShouldTankEnter())
-        return false;
-
     GameObject* rift = botAI->GetGameObject(AI_VALUE(ObjectGuid, "kalecgos spectral rift"));
     if (!rift)
         return false;
@@ -196,20 +158,24 @@ bool KalecgosEnterSpectralRiftAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
+bool KalecgosEnterSpectralRiftAction::isUseful()
+{
+    return !PlayerbotAI::IsTank(bot) || ShouldTankEnter();
+}
+
 bool KalecgosEnterSpectralRiftAction::ShouldTankEnter()
 {
     Unit* kalecgos = GetSwpBoss(bot, SwpBosses::DATA_KALECGOS);
     if (!kalecgos)
         return false;
 
-    // The current tank cannot enter a portal until the next tank takes over. If the designated
+    // The current tank cannot enter a rift until the next tank takes over. If the designated
     // tank is still this bot, nobody has taken over yet.
     Player* surfaceTank = GetKalecgosDesignatedTank(bot);
     if (!surfaceTank || surfaceTank == bot)
         return false;
 
-    Position const& position = KALECGOS_TANK_POSITION;
-    return surfaceTank->GetExactDist2d(position) <= SWP_ARRIVAL_DISTANCE &&
+    return surfaceTank->GetExactDist2d(KALECGOS_TANK_POSITION) <= SWP_ARRIVAL_DISTANCE &&
         kalecgos->GetVictim() == surfaceTank;
 }
 
@@ -226,7 +192,7 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
             return false;
         }
 
-        // The point on the circle MoveInside() would head for, so the ranged still fan out
+        // Aim at the circle's edge on the bot's follow angle, so the ranged fan out.
         float const angle = GetFollowAngle();
         Position const rimPosition(
             initialPos.GetPositionX() + std::cos(angle) * initialRangedRadius,
@@ -260,15 +226,24 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
     return FleePosition(nearestPlayer->GetPosition(), KALECGOS_RANGED_SPREAD_CLEARANCE);
 }
 
+bool KalecgosSpreadRangedAction::ResetInitialRangedPositionReached()
+{
+    if (!_initialRangedPositionReached)
+        return false;
+
+    _initialRangedPositionReached = false;
+    return true;
+}
+
 bool KalecgosSathrovarrTankStandWithKalecAction::Execute(Event /*event*/)
 {
-    Unit* sathrovarr = FindThreatTarget(bot, "sathrovarr the corruptor");
+    Unit* sathrovarr = FindSathrovarr(bot);
     if (!sathrovarr)
         return false;
 
-    constexpr float searchRadius = 20.0f;
+    constexpr float maxDistFromKalec = 20.0f;
     Creature* kalec = GetKalecgosUnit(bot, SwpNpcs::NPC_KALECGOS_HUMANOID);
-    if (!kalec || bot->GetDistance(kalec) > searchRadius || sathrovarr->GetVictim() != kalec)
+    if (!kalec || bot->GetDistance(kalec) > maxDistFromKalec || sathrovarr->GetVictim() != kalec)
         return false;
 
     constexpr float arrivalDist = 3.0f;
@@ -286,42 +261,34 @@ bool KalecgosSathrovarrTankStandWithKalecAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-bool KalecgosReturnToSpectralRealmGroundAction::Execute(Event /*event*/)
+bool KalecgosUpdateRaidAssignmentsAction::Execute(Event /*event*/)
 {
-    // Temporary, to find what lifts bots off the realm floor (which is flat and meshed).
-    Unit* currentTarget = AI_VALUE(Unit*, "current target");
-    LastMovement const& lastMovement = AI_VALUE(LastMovement&, "last movement");
-    LOG_INFO(
-        "playerbots",
-        "Kalecgos realm gravity: {} at ({:.1f}, {:.1f}, {:.1f}), engine {}, target {}, motion {}, "
-        "last move to ({:.1f}, {:.1f}, {:.1f})",
-        bot->GetName(), bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(),
-        static_cast<uint32>(botAI->GetState()), currentTarget ? currentTarget->GetName() : "none",
-        static_cast<uint32>(bot->GetMotionMaster()->GetCurrentMovementGeneratorType()),
-        lastMovement.lastMoveToX, lastMovement.lastMoveToY, lastMovement.lastMoveToZ);
+    return UpdateKalecgosEncounterState(bot);
+}
 
-    // Temporary: whether a spline is running and where to, the motion slots, and time in the realm.
-    MotionMaster* motionMaster = bot->GetMotionMaster();
-    float splineX = 0.0f;
-    float splineY = 0.0f;
-    float splineZ = 0.0f;
-    bool const isSplineRunning = motionMaster->GetDestination(splineX, splineY, splineZ);
-    Aura const* realm = bot->GetAura(Id(SwpSpells::SPELL_SPECTRAL_REALM));
-    int32 const msInRealm = realm ? realm->GetMaxDuration() - realm->GetDuration() : -1;
-    KalecgosEncounterState const* state = FindKalecgosState(bot->GetInstanceId());
-    bool const isBlasted = state && state->blastedPlayerGuid == bot->GetGUID();
-    LOG_INFO(
-        "playerbots",
-        "Kalecgos realm gravity: {} spline running {} to ({:.1f}, {:.1f}, {:.1f}), slots {} "
-        "(active {}, controlled {}), {} ms in realm, blasted by current rift {}",
-        bot->GetName(), isSplineRunning, splineX, splineY, splineZ, motionMaster->size(),
-        static_cast<uint32>(motionMaster->GetMotionSlotType(MOTION_SLOT_ACTIVE)),
-        static_cast<uint32>(motionMaster->GetMotionSlotType(MOTION_SLOT_CONTROLLED)), msInRealm,
-        isBlasted);
+bool KalecgosStopAttackingForHoldAction::Execute(Event /*event*/)
+{
+    return StopAttackingAndChanneling(bot);
+}
 
-    bot->NearTeleportTo(
-        bot->GetPositionX(), bot->GetPositionY(), SPECTRAL_REALM_Z, bot->GetOrientation());
+bool KalecgosSelectTargetForHoldAction::Execute(Event /*event*/)
+{
+    return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
+}
 
-    constexpr float zTolerance = 1.0f;
-    return std::fabs(bot->GetPositionZ() - SPECTRAL_REALM_Z) <= zTolerance;
+bool KalecgosSelectTargetForHoldAction::isUseful()
+{
+    return botAI->GetState() == BOT_STATE_NON_COMBAT;
+}
+
+bool KalecgosSetPetStanceAction::Execute(Event /*event*/)
+{
+    return SetMinionStancesForHold(bot, IsKalecgosPetHoldActive(bot), _previousReactStates);
+}
+
+bool KalecgosSetPetStanceAction::ResetPetStance()
+{
+    bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
+    _previousReactStates.clear();
+    return restored;
 }

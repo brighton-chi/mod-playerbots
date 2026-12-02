@@ -106,6 +106,46 @@ public:
     bool Execute(Event event) override;
 };
 
+class KalecgosSurfaceTankPositionDragonAction : public AttackAction
+{
+public:
+    KalecgosSurfaceTankPositionDragonAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "kalecgos surface tank position dragon") {}
+    bool Execute(Event event) override;
+};
+
+class KalecgosEnterSpectralRiftAction : public MovementAction
+{
+public:
+    KalecgosEnterSpectralRiftAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kalecgos enter spectral rift") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+
+private:
+    bool ShouldTankEnter();
+};
+
+class KalecgosSpreadRangedAction : public MovementAction
+{
+public:
+    KalecgosSpreadRangedAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kalecgos spread ranged") {}
+    bool Execute(Event event) override;
+    bool ResetInitialRangedPositionReached();
+
+private:
+    bool _initialRangedPositionReached = false;
+};
+
+class KalecgosSathrovarrTankStandWithKalecAction : public MovementAction
+{
+public:
+    KalecgosSathrovarrTankStandWithKalecAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kalecgos sathrovarr tank stand with kalec") {}
+    bool Execute(Event event) override;
+};
+
 class KalecgosUpdateRaidAssignmentsAction : public Action
 {
 public:
@@ -127,8 +167,8 @@ class KalecgosSelectTargetForHoldAction : public Action
 public:
     KalecgosSelectTargetForHoldAction(PlayerbotAI* botAI)
         : Action(botAI, "kalecgos select target for hold") {}
-    bool isUseful() override;
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KalecgosSetPetStanceAction : public Action
@@ -141,59 +181,6 @@ public:
 
 private:
     std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
-};
-
-class KalecgosSurfaceTankPositionDragonAction : public AttackAction
-{
-public:
-    KalecgosSurfaceTankPositionDragonAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "kalecgos surface tank position dragon") {}
-    bool Execute(Event event) override;
-};
-
-class KalecgosEnterSpectralRiftAction : public MovementAction
-{
-public:
-    KalecgosEnterSpectralRiftAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "kalecgos enter spectral rift") {}
-    bool Execute(Event event) override;
-
-private:
-    bool ShouldTankEnter();
-};
-
-class KalecgosSpreadRangedAction : public MovementAction
-{
-public:
-    KalecgosSpreadRangedAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "kalecgos spread ranged") {}
-    bool Execute(Event event) override;
-    bool ResetInitialRangedPositionReached()
-    {
-        if (!_initialRangedPositionReached)
-            return false;
-        _initialRangedPositionReached = false;
-        return true;
-    }
-
-private:
-    bool _initialRangedPositionReached = false;
-};
-
-class KalecgosSathrovarrTankStandWithKalecAction : public MovementAction
-{
-public:
-    KalecgosSathrovarrTankStandWithKalecAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "kalecgos sathrovarr tank stand with kalec") {}
-    bool Execute(Event event) override;
-};
-
-class KalecgosReturnToSpectralRealmGroundAction : public MovementAction
-{
-public:
-    KalecgosReturnToSpectralRealmGroundAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "kalecgos return to spectral realm ground") {}
-    bool Execute(Event event) override;
 };
 
 // Brutallus

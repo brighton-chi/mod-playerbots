@@ -212,10 +212,9 @@ float KalecgosWaitToDecurseMultiplier::GetValueInEncounter(Action* action)
     if (!target)
         return 1.0f;
 
-    // Like with Illidan's Shadowfiends, the spread from player-to-player is a separate spell.
-    Aura* curse = target->GetAura(Id(SwpSpells::SPELL_CURSE_OF_BOUNDLESS_AGONY));
+    Aura const* curse = target->GetAura(Id(SwpSpells::SPELL_CURSE_OF_BOUNDLESS_AGONY));
     if (!curse)
-        curse = target->GetAura(Id(SwpSpells::SPELL_CURSE_OF_BOUNDLESS_AGONY_SEC));
+        curse = target->GetAura(Id(SwpSpells::SPELL_CURSE_OF_BOUNDLESS_AGONY_JUMP));
 
     return curse && curse->GetDuration() >= KALECGOS_DISPEL_REMAINING_MS ? 0.0f : 1.0f;
 }
@@ -247,7 +246,7 @@ float KalecgosRestrictTauntMultiplier::GetValueInEncounter(Action* action)
     if (!IsInSpectralRealm(bot))
         return FindKalecgosDesignatedTank(bot) == bot ? 1.0f : 0.0f;
 
-    Unit* sathrovarr = FindThreatTarget(bot, "sathrovarr the corruptor");
+    Unit* sathrovarr = FindSathrovarr(bot);
     if (!sathrovarr)
         return 1.0f;
 
@@ -264,7 +263,6 @@ float KalecgosSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action
     if (!PlayerbotAI::IsAssistTank(bot))
         return 1.0f;
 
-    // Until the tracker stamps the start time, the pull has only just happened.
     KalecgosEncounterState const* state = FindKalecgosState(bot->GetInstanceId());
     if (!state || !state->encounterStartMs)
         return 0.0f;
@@ -290,7 +288,7 @@ float KalecgosEnterSpectralRiftMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    if (!ShouldEnterKalecgosPortal(bot))
+    if (!ShouldEnterKalecgosRift(bot))
         return 1.0f;
 
     return botAI->GetGameObject(AI_VALUE(ObjectGuid, "kalecgos spectral rift")) ? 0.0f : 1.0f;

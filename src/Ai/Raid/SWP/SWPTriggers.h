@@ -149,24 +149,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KalecgosHumanoidKalecTanksSathrovarrTrigger : public SunwellEncounterTrigger
+class KalecgosTankInSpectralRealmTrigger : public SunwellEncounterTrigger
 {
 public:
-    KalecgosHumanoidKalecTanksSathrovarrTrigger(PlayerbotAI* botAI)
+    KalecgosTankInSpectralRealmTrigger(PlayerbotAI* botAI)
         : SunwellEncounterTrigger(
-            botAI, "kalecgos humanoid kalec tanks sathrovarr",
-            SwpHelpers::SwpBosses::DATA_KALECGOS) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
-class KalecgosBotsDontObserveGravityTrigger : public SunwellEncounterTrigger
-{
-public:
-    KalecgosBotsDontObserveGravityTrigger(PlayerbotAI* botAI)
-        : SunwellEncounterTrigger(
-            botAI, "kalecgos bots don't observe gravity", SwpHelpers::SwpBosses::DATA_KALECGOS) {}
+            botAI, "kalecgos tank in spectral realm", SwpHelpers::SwpBosses::DATA_KALECGOS) {}
 
 protected:
     bool IsActiveInEncounter() override;

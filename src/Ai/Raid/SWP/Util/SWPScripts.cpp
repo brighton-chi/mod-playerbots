@@ -254,10 +254,10 @@ void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
 
 } // end anonymous namespace
 
-class KalecgosPortalSpellListenerScript : public AllSpellScript
+class KalecgosRiftSpellListenerScript : public AllSpellScript
 {
 public:
-    KalecgosPortalSpellListenerScript() : AllSpellScript("KalecgosPortalSpellListenerScript") {}
+    KalecgosRiftSpellListenerScript() : AllSpellScript("KalecgosRiftSpellListenerScript") {}
 
     void OnSpellCast(
         Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
@@ -453,7 +453,7 @@ public:
 
 void AddSC_SunwellBotScripts()
 {
-    new KalecgosPortalSpellListenerScript();
+    new KalecgosRiftSpellListenerScript();
     new FelmystSpellListenerScript();
     new EredarTwinsConflagrationSpellListenerScript();
     new MuruSpellFurySpellListenerScript();

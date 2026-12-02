@@ -59,11 +59,8 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kalecgos too many arcane buffet stacks",
         { NextAction("kalecgos remove arcane buffet", ACTION_RAID + 2) }));
 
-    triggers.push_back(new TriggerNode("kalecgos humanoid kalec tanks sathrovarr",
+    triggers.push_back(new TriggerNode("kalecgos tank in spectral realm",
         { NextAction("kalecgos sathrovarr tank stand with kalec", ACTION_RAID) }));
-
-    triggers.push_back(new TriggerNode("kalecgos bots don't observe gravity",
-        { NextAction("kalecgos return to spectral realm ground", ACTION_EMERGENCY + 10) }));
 
     triggers.push_back(new TriggerNode("kalecgos should manage raid assignments",
         { NextAction("kalecgos update raid assignments", ACTION_EMERGENCY + 8) }));

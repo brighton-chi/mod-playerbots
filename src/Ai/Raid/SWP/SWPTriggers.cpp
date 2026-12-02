@@ -77,23 +77,20 @@ bool KalecgosShouldCommunicateBossHealthTrigger::IsActiveInEncounter()
 
 bool KalecgosRequiresTankRotationTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
+    if (!PlayerbotAI::IsTank(bot) || IsInSpectralRealm(bot))
         return false;
 
     Unit* kalecgos = GetEncounterBoss();
-    if (!kalecgos || kalecgos->IsFriendlyTo(bot))
-        return false;
-
-    return !IsInSpectralRealm(bot);
+    return kalecgos && !kalecgos->IsFriendlyTo(bot);
 }
 
 bool KalecgosSpectralRiftIsOpenTrigger::IsActiveInEncounter()
 {
-    Unit* kalecgos = GetEncounterBoss();
-    if (!kalecgos || kalecgos->IsFriendlyTo(bot))
+    if (!ShouldEnterKalecgosRift(bot))
         return false;
 
-    if (!ShouldEnterKalecgosPortal(bot))
+    Unit* kalecgos = GetEncounterBoss();
+    if (!kalecgos || kalecgos->IsFriendlyTo(bot))
         return false;
 
     return botAI->GetGameObject(AI_VALUE(ObjectGuid, "kalecgos spectral rift"));
@@ -108,7 +105,7 @@ bool KalecgosRangedShouldSpreadOnSurfaceTrigger::IsActiveInEncounter()
     if (!kalecgos || kalecgos->IsFriendlyTo(bot) || kalecgos->GetVictim() == bot)
         return false;
 
-    return !ShouldEnterKalecgosPortal(bot);
+    return !ShouldEnterKalecgosRift(bot);
 }
 
 bool KalecgosTooManyArcaneBuffetStacksTrigger::IsActiveInEncounter()
@@ -117,33 +114,20 @@ bool KalecgosTooManyArcaneBuffetStacksTrigger::IsActiveInEncounter()
     if (botClass != CLASS_ROGUE && botClass != CLASS_MAGE && botClass != CLASS_PALADIN)
         return false;
 
-    if (PlayerbotAI::IsTank(bot))
-        return false;
-
-    Unit* kalecgos = GetEncounterBoss();
-    if (!kalecgos || kalecgos->IsFriendlyTo(bot))
-        return false;
-
-    if (IsInSpectralRealm(bot))
+    if (PlayerbotAI::IsTank(bot) || IsInSpectralRealm(bot))
         return false;
 
     Aura const* arcaneBuffet = bot->GetAura(Id(SwpSpells::SPELL_ARCANE_BUFFET));
-    return arcaneBuffet && arcaneBuffet->GetStackAmount() >= 10;
-}
-
-bool KalecgosHumanoidKalecTanksSathrovarrTrigger::IsActiveInEncounter()
-{
-    return PlayerbotAI::IsTank(bot) && IsInSpectralRealm(bot);
-}
-
-bool KalecgosBotsDontObserveGravityTrigger::IsActiveInEncounter()
-{
-    if (!IsInSpectralRealm(bot))
+    if (!arcaneBuffet || arcaneBuffet->GetStackAmount() < KALECGOS_ARCANE_BUFFET_CLEAR_STACKS)
         return false;
 
-    constexpr float verticalOffset = 5.0f;
-    return bot->GetPositionZ() > SPECTRAL_REALM_Z + verticalOffset ||
-        bot->GetPositionZ() < SPECTRAL_REALM_Z - verticalOffset;
+    Unit* kalecgos = GetEncounterBoss();
+    return kalecgos && !kalecgos->IsFriendlyTo(bot);
+}
+
+bool KalecgosTankInSpectralRealmTrigger::IsActiveInEncounter()
+{
+    return PlayerbotAI::IsTank(bot) && IsInSpectralRealm(bot);
 }
 
 bool KalecgosShouldManageRaidAssignmentsTrigger::IsActiveInEncounter()
@@ -156,8 +140,6 @@ bool KalecgosDpsHoldIsActiveTrigger::IsActiveInEncounter()
     return GetKalecgosDpsHold(bot) != KalecgosDpsHold::None;
 }
 
-// Only once the health calls have started, so a pet passive by config doesn't run the action all
-// fight.
 bool KalecgosShouldManagePetAggressionTrigger::IsActiveInEncounter()
 {
     if (!HasControllableMinion(bot))

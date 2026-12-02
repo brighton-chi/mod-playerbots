@@ -32,16 +32,16 @@ bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
     bool reset = false;
 
     // Kalecgos
-    Action* kalecAction = context->GetAction("kalecgos spread ranged");
-    if (kalecAction && static_cast<KalecgosSpreadRangedAction*>(kalecAction)
+    Action* kalecgosSpreadAction = context->GetAction("kalecgos spread ranged");
+    if (kalecgosSpreadAction && static_cast<KalecgosSpreadRangedAction*>(kalecgosSpreadAction)
             ->ResetInitialRangedPositionReached())
     {
         reset = true;
     }
 
-    Action* kalecPetAction = context->GetAction("kalecgos set pet stance");
-    if (kalecPetAction &&
-        static_cast<KalecgosSetPetStanceAction*>(kalecPetAction)->ResetPetStance())
+    Action* kalecgosPetAction = context->GetAction("kalecgos set pet stance");
+    if (kalecgosPetAction &&
+        static_cast<KalecgosSetPetStanceAction*>(kalecgosPetAction)->ResetPetStance())
     {
         reset = true;
     }
