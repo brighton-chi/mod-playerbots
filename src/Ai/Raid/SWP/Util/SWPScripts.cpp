@@ -98,17 +98,15 @@ bool IsFelmystMoveDueForBot(Player* player, PlayerbotAI* botAI, Creature* felmys
     if (GetFelmystFogLaneToClear(player, felmyst) != FogLane::None)
         return true;
 
-    if (!IsFelmystAirGroupMoveActive(player, felmyst) && !HasFelmystEarlyMoveStarted(botAI) &&
-        !IsFelmystEarlyMoveDue(player, felmyst))
+    if (IsFelmystAirGroupMoveActive(player, felmyst) || HasFelmystEarlyMoveStarted(botAI) ||
+        IsFelmystEarlyMoveDue(player, felmyst))
     {
-        return false;
-    }
-
-    Position groupPosition;
-    if (TryGetFelmystAirGroupPosition(felmyst, groupPosition) &&
-        player->GetExactDist2d(groupPosition) > FELMYST_GROUP_ARRIVAL_DISTANCE)
-    {
-        return true;
+        Position groupPosition;
+        if (TryGetFelmystAirGroupPosition(felmyst, groupPosition) &&
+            player->GetExactDist2d(groupPosition) > FELMYST_GROUP_ARRIVAL_DISTANCE)
+        {
+            return true;
+        }
     }
 
     return felmyst->IsFlying() && !GetFelmystOwnDemonicVapor(player) &&

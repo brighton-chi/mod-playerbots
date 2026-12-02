@@ -35,6 +35,18 @@ Creature* GetLivingCreature(Player* player, ObjectGuid const& guid)
     return creature && creature->IsAlive() ? creature : nullptr;
 }
 
+bool IsNearDemonicVaporHazard(
+    float positionX, float positionY, std::vector<Creature*> const& hazards, float clearance)
+{
+    for (Creature* hazard : hazards)
+    {
+        if (hazard->GetExactDist2d(positionX, positionY) < clearance)
+            return true;
+    }
+
+    return false;
+}
+
 Position GetGroundStackCenter(Player* bot, Unit& felmyst, FelmystGroundStack stack)
 {
     float angle = GetFelmystFrontAngle(bot, felmyst);
@@ -52,6 +64,33 @@ Position GetGroundStackCenter(Player* bot, Unit& felmyst, FelmystGroundStack sta
         felmyst.GetPositionY() + distance * std::sin(angle), felmyst.GetPositionZ());
 }
 
+bool TryGetFlightDestination(Unit* felmyst, Position& destination)
+{
+    if (!felmyst)
+        return false;
+
+    float destinationX = 0.0f;
+    float destinationY = 0.0f;
+    float destinationZ = 0.0f;
+
+    if (!felmyst->GetMotionMaster()->GetDestination(destinationX, destinationY, destinationZ))
+        return false;
+
+    destination = Position{ destinationX, destinationY, destinationZ };
+    return true;
+}
+
+void ClearFelmystAirPhaseState(FelmystEncounterState& state)
+{
+    state.takeoffMs = 0;
+    state.airPhaseEnd = FelmystAirEnd::None;
+    state.demonicVaporCount = 0;
+    state.firstDemonicVaporTargetGuid = ObjectGuid::Empty;
+    state.laneReadThisPhase = false;
+    state.fogOfCorruption = FogOfCorruptionState{};
+    state.fogBreath = FogBreathState{};
+}
+
 FogLocation GetFogLocationFromLanePointIndex(uint8 laneIndex, bool useLeftPoint)
 {
     switch (laneIndex)
@@ -65,58 +104,6 @@ FogLocation GetFogLocationFromLanePointIndex(uint8 laneIndex, bool useLeftPoint)
         default:
             return FogLocation::None;
     }
-}
-
-FogLane GetFogLaneFromLocation(FogLocation location)
-{
-    switch (location)
-    {
-        case FogLocation::LeftTop:
-        case FogLocation::RightTop:
-            return FogLane::Top;
-        case FogLocation::LeftMiddle:
-        case FogLocation::RightMiddle:
-            return FogLane::Middle;
-        case FogLocation::LeftBottom:
-        case FogLocation::RightBottom:
-            return FogLane::Bottom;
-        default:
-            return FogLane::None;
-    }
-}
-
-bool IsFogSideLocation(FogLocation location)
-{
-    return location == FogLocation::LeftSide || location == FogLocation::RightSide;
-}
-
-// The direction straight across a lane's threshold line toward its safe side, as a 1 yd step.
-bool TryGetFogSafeDirection(FogLane lane, float& directionX, float& directionY)
-{
-    if (lane == FogLane::None)
-        return false;
-
-    FogSafeThreshold const& threshold = FOG_SAFE_THRESHOLDS[static_cast<uint8>(lane)];
-    float const alongX = threshold.b.GetPositionX() - threshold.a.GetPositionX();
-    float const alongY = threshold.b.GetPositionY() - threshold.a.GetPositionY();
-    float const length = std::hypot(alongX, alongY);
-    directionX = (threshold.safeSideIsNorth ? -alongY : alongY) / length;
-    directionY = (threshold.safeSideIsNorth ? alongX : -alongX) / length;
-    return true;
-}
-
-// Negative on the danger side. The line runs on past both its ends, so a position beyond an end
-// is still measured.
-float GetDistancePastFogThreshold(float positionX, float positionY, FogLane lane)
-{
-    float directionX = 0.0f;
-    float directionY = 0.0f;
-    if (!TryGetFogSafeDirection(lane, directionX, directionY))
-        return std::numeric_limits<float>::lowest();
-
-    Position const& a = FOG_SAFE_THRESHOLDS[static_cast<uint8>(lane)].a;
-    return (positionX - a.GetPositionX()) * directionX +
-        (positionY - a.GetPositionY()) * directionY;
 }
 
 FogLocation GetFogLocationFromPosition(Position const& position)
@@ -145,25 +132,22 @@ FogLocation GetFogLocationFromPosition(Position const& position)
     return bestLocation;
 }
 
-bool TryGetFlightDestination(Unit* felmyst, Position& destination)
+FogLane GetFogLaneFromLocation(FogLocation location)
 {
-    if (!felmyst)
-        return false;
-
-    float destinationX = 0.0f;
-    float destinationY = 0.0f;
-    float destinationZ = 0.0f;
-
-    if (!felmyst->GetMotionMaster()->GetDestination(destinationX, destinationY, destinationZ))
-        return false;
-
-    destination = Position{ destinationX, destinationY, destinationZ };
-    return true;
-}
-
-bool IsBreathingFog(Unit* felmyst)
-{
-    return felmyst->HasAura(Id(SwpSpells::SPELL_FELMYST_SPEED_BURST));
+    switch (location)
+    {
+        case FogLocation::LeftTop:
+        case FogLocation::RightTop:
+            return FogLane::Top;
+        case FogLocation::LeftMiddle:
+        case FogLocation::RightMiddle:
+            return FogLane::Middle;
+        case FogLocation::LeftBottom:
+        case FogLocation::RightBottom:
+            return FogLane::Bottom;
+        default:
+            return FogLane::None;
+    }
 }
 
 FogLocation GetDestinationFogLocation(Unit* felmyst)
@@ -175,38 +159,14 @@ FogLocation GetDestinationFogLocation(Unit* felmyst)
     return GetFogLocationFromPosition(destination);
 }
 
-bool IsNearFelmystCrate(float positionX, float positionY)
+bool IsBreathingFog(Unit* felmyst)
 {
-    return DEAD_SCAR_CRATE_POSITION.GetExactDist2d(positionX, positionY) < FELMYST_CRATE_CLEARANCE;
+    return felmyst->HasAura(Id(SwpSpells::SPELL_FELMYST_SPEED_BURST));
 }
 
-bool IsNearDemonicVaporHazard(
-    float positionX, float positionY, std::vector<Creature*> const& hazards, float clearance)
+bool IsFogSideLocation(FogLocation location)
 {
-    for (Creature* hazard : hazards)
-    {
-        if (hazard->GetExactDist2d(positionX, positionY) < clearance)
-            return true;
-    }
-
-    return false;
-}
-
-Position ClosestPointOnSegment(Position const& position, Position const& start, Position const& end)
-{
-    float const deltaX = end.GetPositionX() - start.GetPositionX();
-    float const deltaY = end.GetPositionY() - start.GetPositionY();
-    float const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-    if (lengthSquared <= 0.0f)
-        return start;
-
-    float const ratio = std::clamp(
-        ((position.GetPositionX() - start.GetPositionX()) * deltaX +
-         (position.GetPositionY() - start.GetPositionY()) * deltaY) / lengthSquared, 0.0f, 1.0f);
-
-    return Position(
-        start.GetPositionX() + ratio * deltaX, start.GetPositionY() + ratio * deltaY,
-        start.GetPositionZ());
+    return location == FogLocation::LeftSide || location == FogLocation::RightSide;
 }
 
 // A breath is counted once Felmyst, at the far end of its lane, turns for that end's side point.
@@ -310,15 +270,46 @@ void AdvanceFelmystFogTracker(Unit* felmyst, FelmystEncounterState& state)
     tracker = FogOfCorruptionState{};
 }
 
-void ClearFelmystAirPhaseState(FelmystEncounterState& state)
+bool IsNearFelmystCrate(float positionX, float positionY)
 {
-    state.takeoffMs = 0;
-    state.airPhaseEnd = FelmystAirEnd::None;
-    state.demonicVaporCount = 0;
-    state.firstDemonicVaporTargetGuid = ObjectGuid::Empty;
-    state.laneReadThisPhase = false;
-    state.fogOfCorruption = FogOfCorruptionState{};
-    state.fogBreath = FogBreathState{};
+    return DEAD_SCAR_CRATE_POSITION.GetExactDist2d(positionX, positionY) < FELMYST_CRATE_CLEARANCE;
+}
+
+// The direction straight across a lane's threshold line toward its safe side, as a 1 yd step.
+bool TryGetFogSafeDirection(FogLane lane, float& directionX, float& directionY)
+{
+    if (lane == FogLane::None)
+        return false;
+
+    FogSafeThreshold const& threshold = FOG_SAFE_THRESHOLDS[static_cast<uint8>(lane)];
+    float const alongX = threshold.b.GetPositionX() - threshold.a.GetPositionX();
+    float const alongY = threshold.b.GetPositionY() - threshold.a.GetPositionY();
+    float const length = std::hypot(alongX, alongY);
+    directionX = (threshold.safeSideIsNorth ? -alongY : alongY) / length;
+    directionY = (threshold.safeSideIsNorth ? alongX : -alongX) / length;
+    return true;
+}
+
+// Negative on the danger side. The line runs on past both its ends, so a position beyond an end
+// is still measured.
+float GetDistancePastFogThreshold(float positionX, float positionY, FogLane lane)
+{
+    float directionX = 0.0f;
+    float directionY = 0.0f;
+    if (!TryGetFogSafeDirection(lane, directionX, directionY))
+        return std::numeric_limits<float>::lowest();
+
+    Position const& a = FOG_SAFE_THRESHOLDS[static_cast<uint8>(lane)].a;
+    return (positionX - a.GetPositionX()) * directionX +
+        (positionY - a.GetPositionY()) * directionY;
+}
+
+FelmystEncounterState const* GetFelmystAirborneState(Unit* felmyst)
+{
+    if (!felmyst || !felmyst->IsFlying())
+        return nullptr;
+
+    return FindFelmystState(felmyst->GetInstanceId());
 }
 
 bool IsPostThirdBreathWindowOpen(FogBreathState const& tracker)
@@ -328,12 +319,21 @@ bool IsPostThirdBreathWindowOpen(FogBreathState const& tracker)
         tracker.thirdBreathWindowExpireMs > getMSTime();
 }
 
-FelmystEncounterState const* GetFelmystAirborneState(Unit* felmyst)
+Position ClosestPointOnSegment(Position const& position, Position const& start, Position const& end)
 {
-    if (!felmyst || !felmyst->IsFlying())
-        return nullptr;
+    float const deltaX = end.GetPositionX() - start.GetPositionX();
+    float const deltaY = end.GetPositionY() - start.GetPositionY();
+    float const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+    if (lengthSquared <= 0.0f)
+        return start;
 
-    return FindFelmystState(felmyst->GetInstanceId());
+    float const ratio = std::clamp(
+        ((position.GetPositionX() - start.GetPositionX()) * deltaX +
+         (position.GetPositionY() - start.GetPositionY()) * deltaY) / lengthSquared, 0.0f, 1.0f);
+
+    return Position(
+        start.GetPositionX() + ratio * deltaX, start.GetPositionY() + ratio * deltaY,
+        start.GetPositionZ());
 }
 
 } // end anonymous namespace
@@ -501,7 +501,7 @@ bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position)
     }
 
     // Healers spread across all three stacks for healing coverage (the back stack can reach all
-    // three with heals. Ranged DPS alternates between the sides only, leaving the back for melee.
+    // three with heals). Ranged DPS alternates between the sides only, leaving the back for melee.
     FelmystGroundStack const stack = botIsHealer ?
         static_cast<FelmystGroundStack>(stackIndex % 3) :
         (stackIndex % 2 == 0 ? FelmystGroundStack::Left : FelmystGroundStack::Right);
@@ -825,13 +825,8 @@ bool IsFelmystFogMovementSuppressed(Unit* felmyst)
 
 bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst)
 {
-    if (!felmyst || !felmyst->IsFlying())
-        return false;
-
-    if (felmyst->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
-        return false;
-
-    return !IsFelmystLanding(felmyst);
+    return felmyst && felmyst->IsFlying() &&
+        felmyst->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT && !IsFelmystLanding(felmyst);
 }
 
 // From takeoff until she leaves for the side point.
@@ -961,7 +956,8 @@ bool IsFelmystPetHoldActive(Player* bot)
     if (!felmyst->IsFlying())
         return false;
 
-    // Imps and water elementals can reach Felmyst without moving, so they are not held.
+    // Imps and water elementals reach Felmyst without moving, so they keep attacking her over the
+    // takeoff point.
     Pet* pet = bot->GetPet();
     bool const isRangedPet = pet &&
         (pet->GetEntry() == Id(SwpNpcs::NPC_IMP) ||

@@ -112,7 +112,7 @@ struct FogSafeThreshold
 };
 
 inline constexpr uint32 FELMYST_GROUND_PHASE_DURATION_MS = 60 * IN_MILLISECONDS;
-// Start of air phase: 1s takeoff, then 27s hovering over the takeoff before flying to a side point.
+// Start of air phase: 1s takeoff, then 27s over the takeoff point before flying to a side point.
 inline constexpr uint32 FELMYST_TAKEOFF_HOVER_END_MS = 28 * IN_MILLISECONDS;
 inline constexpr uint8 FOG_BREATHS_PER_AIR_PHASE = 3;
 // How close Felmyst or her flight destination must be to a script point to count as at it.
@@ -156,7 +156,7 @@ inline constexpr uint32 DEMONIC_VAPOR_CACHE_INTERVAL_MS = 200;
 // Measured from FELMYST_ROOM_CENTER, 2D. Vapors appear within 5 yd of their target, and the targets
 // stand at the group positions or run the routes, which reach 57 yd from it.
 inline constexpr float DEMONIC_VAPOR_SEARCH_RADIUS = 65.0f;
-// Beams and trails hit bots (and pets) within this distance, center to center.
+// Beams and trails hit players and pets within this distance, center to center.
 inline constexpr float DEMONIC_VAPOR_HAZARD_RADIUS = 3.0f;
 // How far bots keep from a trail or another player's beam, except during the fog move.
 inline constexpr float DEMONIC_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 2.0f;

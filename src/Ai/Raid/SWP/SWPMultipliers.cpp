@@ -488,14 +488,15 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
         0.0f : 1.0f;
 }
 
-// Due to their low health, putting DoTs on skeletons and charmed players wastes time and mana.
+// DoTs go only on Felmyst, because skeletons and charmed players die too quickly under the raid's
+// damage for a DoT to pay off.
 float FelmystDisableDotsOnAddsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CastDebuffSpellOnAttackerAction*>(action))
         return 1.0f;
 
     Unit* felmyst = GetEncounterBoss();
-    if (!felmyst || !felmyst->IsFlying())
+    if (!felmyst)
         return 1.0f;
 
     return action->GetTarget() == felmyst ? 1.0f : 0.0f;
