@@ -146,7 +146,7 @@ bool MagtheridonMisdirectChannelersToMainTankAction::Execute(Event /*event*/)
         botAI->CanCastSpell(steadyShot, channeler) && botAI->CastSpell(steadyShot, channeler);
 }
 
-bool MagtheridonAssignDpsPriorityAction::Execute(Event /*event*/)
+bool MagtheridonAttackAndMarkChannelersAction::Execute(Event /*event*/)
 {
     Creature* channeler = nullptr;
     if (Creature* channelerS = GetChanneler(bot, SOUTH_CHANNELER_DB_GUID))
@@ -163,10 +163,13 @@ bool MagtheridonAssignDpsPriorityAction::Execute(Event /*event*/)
     if (!channeler)
         return false;
 
-    if (AI_VALUE(Unit*, "current target") != channeler)
-        return Attack(channeler);
+    if (IsMechanicTrackerBot(bot, MAG_MAP_ID) && MarkTargetWithSkull(bot, channeler))
+        return true;
 
-    return MarkTargetWithSkull(bot, channeler);
+    if (PlayerbotAI::IsTank(bot))
+        return false;
+
+    return AI_VALUE(Unit*, "current target") != channeler && Attack(channeler);
 }
 
 bool MagtheridonSelectTargetForHoldAction::Execute(Event /*event*/)

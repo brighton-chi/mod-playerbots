@@ -50,9 +50,14 @@ bool MagtheridonHunterShouldMisdirectChannelersTrigger::IsActiveInEncounter()
     return GetChanneler(bot, WEST_CHANNELER_DB_GUID) || GetChanneler(bot, EAST_CHANNELER_DB_GUID);
 }
 
-bool MagtheridonShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
+bool MagtheridonShouldFocusAttacksOnChannelersTrigger::IsActiveInEncounter()
 {
-    return !PlayerbotAI::IsTank(bot);
+    if (!IsAnyChannelerAlive(bot))
+        return false;
+
+    // Tanks run this action only to mark the Channelers if one is the mechanic tracker. Which
+    // channeler they attack is controlled by their own actions.
+    return !PlayerbotAI::IsTank(bot) || IsMechanicTrackerBot(bot, MAG_MAP_ID);
 }
 
 bool MagtheridonDpsHoldIsActiveTrigger::IsActiveInEncounter()

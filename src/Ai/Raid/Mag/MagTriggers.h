@@ -67,11 +67,11 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class MagtheridonShouldAssignDpsPriorityTrigger : public MagtheridonEncounterTrigger
+class MagtheridonShouldFocusAttacksOnChannelersTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonShouldAssignDpsPriorityTrigger(PlayerbotAI* botAI)
-        : MagtheridonEncounterTrigger(botAI, "magtheridon should assign dps priority") {}
+    MagtheridonShouldFocusAttacksOnChannelersTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon should focus attacks on channelers") {}
 
 protected:
     bool IsActiveInEncounter() override;
