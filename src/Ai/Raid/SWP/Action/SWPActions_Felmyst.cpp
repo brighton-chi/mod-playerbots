@@ -320,8 +320,24 @@ void FelmystKiteDemonicVaporAction::StartRoute(Unit* felmyst, ObjectGuid const& 
         &GetFelmystGroupPosition(end, 1) : nullptr;
 }
 
+// Try ccing skeletons in place before first pass move
+bool FelmystCcUnyieldingDeadAction::Execute(Event /*event*/)
+{
+    std::string const spell = bot->getClass() == CLASS_MAGE ? "frost nova" : "frost trap";
+    return botAI->CanCastSpell(spell, bot) && botAI->CastSpell(spell, bot);
+}
+
+bool FelmystCcUnyieldingDeadAction::isUseful()
+{
+    return bot->getClass() == CLASS_MAGE || bot->getClass() == CLASS_HUNTER;
+}
+
 bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
     if (!felmyst)
         return false;
@@ -343,23 +359,6 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
     {
         destination = GetFelmystFogStopPosition(bot, fogLane);
     }
-
-    // Try ccing skeletons in place before first pass move
-    if (bot->getClass() == CLASS_MAGE &&
-        botAI->CanCastSpell("frost nova", bot) && botAI->CastSpell("frost nova", bot))
-    {
-        return true;
-    }
-
-    if (bot->getClass() == CLASS_HUNTER &&
-        botAI->CanCastSpell("frost trap", bot) && botAI->CastSpell("frost trap", bot))
-    {
-        return true;
-    }
-
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
 
     // Cross a patch when nothing else is allowed: a charmed bot costs the raid more.
     float stepX;

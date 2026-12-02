@@ -125,7 +125,8 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("felmyst kite demonic vapor", ACTION_EMERGENCY + 10) }));
 
     triggers.push_back(new TriggerNode("felmyst fog of corruption is active",
-        { NextAction("felmyst move to safe fog lane", ACTION_EMERGENCY + 10) }));
+        { NextAction("felmyst cc unyielding dead", ACTION_EMERGENCY + 11),
+          NextAction("felmyst move to safe fog lane", ACTION_EMERGENCY + 10) }));
 
     triggers.push_back(new TriggerNode("felmyst melee cannot reach flying boss",
         { NextAction("felmyst melee clear target", ACTION_RAID + 1) }));

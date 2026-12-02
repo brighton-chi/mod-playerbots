@@ -112,6 +112,8 @@ public:
 
         creators["felmyst kite demonic vapor"] = &RaidSwpActionContext::felmyst_kite_demonic_vapor;
 
+        creators["felmyst cc unyielding dead"] = &RaidSwpActionContext::felmyst_cc_unyielding_dead;
+
         creators["felmyst move to safe fog lane"] =
             &RaidSwpActionContext::felmyst_move_to_safe_fog_lane;
 
@@ -425,6 +427,10 @@ private:
     static Action* felmyst_kite_demonic_vapor(PlayerbotAI* botAI)
     {
         return new FelmystKiteDemonicVaporAction(botAI);
+    }
+    static Action* felmyst_cc_unyielding_dead(PlayerbotAI* botAI)
+    {
+        return new FelmystCcUnyieldingDeadAction(botAI);
     }
     static Action* felmyst_move_to_safe_fog_lane(PlayerbotAI* botAI)
     {

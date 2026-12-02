@@ -337,6 +337,15 @@ private:
     Position const* _throughPosition = nullptr;
 };
 
+class FelmystCcUnyieldingDeadAction : public Action
+{
+public:
+    FelmystCcUnyieldingDeadAction(PlayerbotAI* botAI)
+        : Action(botAI, "felmyst cc unyielding dead") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class FelmystMoveToSafeFogLaneAction : public MovementAction
 {
 public:

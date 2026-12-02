@@ -956,7 +956,7 @@ bool IsFelmystLandingDpsHoldActive(Player* bot)
 }
 
 // While Felmyst is flying and through the landing hold window, whatever the bot's role.
-// TEST: pets are held in the air, so they stop starting chases after Felmyst that fail partway.
+// Pets are held in the air, so they stop starting chases after Felmyst that fail partway.
 // Held pets don't fight the Unyielding Dead either.
 bool IsFelmystPetHoldActive(Player* bot)
 {
