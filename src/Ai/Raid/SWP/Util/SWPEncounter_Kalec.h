@@ -22,6 +22,12 @@ class Unit;
 namespace SwpHelpers
 {
 
+// The Spectral Realm is on the same map as the surface, 128 yd below it, kept apart only by
+// invisibility, which a grid search ignores. One 2D search around Kalecgos's spawn point finds both
+// the dragon and humanoid. This radius easily covers the whole encounter area.
+inline constexpr float KALECGOS_UNIT_SEARCH_RADIUS = 50.0f;
+inline constexpr uint32 KALECGOS_UNIT_CACHE_INTERVAL_MS = 1000;
+
 inline constexpr uint8 KALECGOS_INVALID_GROUP = std::numeric_limits<uint8>::max();
 // The most tanks included in the rift rotation: the main tank, then assistant tanks. Three are
 // recommended; any more and tanks will spend too long on the surface. TBC content never needs more
@@ -31,13 +37,11 @@ inline constexpr uint8 KALECGOS_MAX_ROTATION_TANKS = 4;
 // Non-tank bots are sorted into this many groups, with decursers and healers spread evenly.
 inline constexpr uint8 KALECGOS_GROUP_COUNT = 4;
 
-// How long assist tanks hold off on attacking after the pull.
-inline constexpr uint32 KALECGOS_PULL_THREAT_SUPPRESSION_MS = 5 * IN_MILLISECONDS;
-// Curse of Boundless Agony doubles its tick damage every 5s and, when removed or expired, bounces
-// to another player. Decursers wait until this much time is left on the curse to remove it.
-inline constexpr int32 KALECGOS_DISPEL_REMAINING_MS = 15 * IN_MILLISECONDS;
-// Rogues, mages, and paladins clear Arcane Buffet with an immunity at this many stacks.
-inline constexpr uint8 KALECGOS_ARCANE_BUFFET_CLEAR_STACKS = 10;
+// Spectral Blast hits everyone else within 10 yd of the blasted player's center, pets included.
+inline constexpr float KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS = 10.0f;
+// ...But there isn't really enough room to spread out that far, so the spread is limited to 6 yd.
+inline constexpr float KALECGOS_RANGED_SPREAD_CLEARANCE =
+    KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS - 4.0f;
 
 // A rift lasts 15s after the Spectral Blast that opens it.
 inline constexpr uint32 SPECTRAL_RIFT_ACTIVE_WINDOW_MS = 15 * IN_MILLISECONDS;
@@ -50,12 +54,14 @@ inline constexpr uint32 SPECTRAL_RIFT_CACHE_INTERVAL_MS = 200;
 // Spectral Blast's target filter.
 inline constexpr float SPECTRAL_REALM_MAX_Z = 50.0f;
 
-// Spectral Blast hits everyone else within 10 yd of the blasted player's center, pets included.
-inline constexpr float KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS = 10.0f;
-// ...But there isn't really enough room to spread out that far, so the spread is limited to 6 yd.
-inline constexpr float KALECGOS_RANGED_SPREAD_CLEARANCE =
-    KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS - 4.0f;
+// Rogues, mages, and paladins clear Arcane Buffet with an immunity at this many stacks.
+inline constexpr uint8 KALECGOS_ARCANE_BUFFET_CLEAR_STACKS = 10;
+// Curse of Boundless Agony doubles its tick damage every 5s and, when removed or expired, bounces
+// to another player. Decursers wait until this much time is left on the curse to remove it.
+inline constexpr int32 KALECGOS_DISPEL_REMAINING_MS = 15 * IN_MILLISECONDS;
 
+// How long assist tanks hold off on attacking after the pull.
+inline constexpr uint32 KALECGOS_PULL_THREAT_SUPPRESSION_MS = 5 * IN_MILLISECONDS;
 // Both bosses gain Crazed Rage (+attack speed and +physical damage) as soon as one hits 10% health.
 inline constexpr float KALECGOS_ENRAGE_HEALTH_PCT = 10.0f;
 // The first boss under this health triggers the health comparison raid message.
@@ -66,12 +72,6 @@ inline constexpr float KALECGOS_GAP_HOLD_HEALTH_PCT = 20.0f;
 // Kalecgos's banish at 1% ends his Spectral Blasts, so no more players can enter the Spectral
 // Realm. Thus, bots hold DPS on Kalecgos under this health until Sathrovarr is banished.
 inline constexpr float KALECGOS_END_HOLD_HEALTH_PCT = 5.0f;
-
-// The Spectral Realm is on the same map as the surface, 128 yd below it, kept apart only by
-// invisibility, which a grid search ignores. One 2D search around Kalecgos's spawn point finds both
-// the dragon and humanoid. This radius easily covers the whole encounter area.
-inline constexpr float KALECGOS_UNIT_SEARCH_RADIUS = 50.0f;
-inline constexpr uint32 KALECGOS_UNIT_CACHE_INTERVAL_MS = 1000;
 
 inline Position const KALECGOS_SPAWN_POSITION =          { 1704.220f, 924.758f, 53.161f };
 inline Position const KALECGOS_TANK_POSITION =           { 1703.584f, 895.626f, 53.076f };
