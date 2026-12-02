@@ -8,7 +8,6 @@
 #include "Arrow.h"
 #include "Event.h"
 #include "Map.h"
-#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
@@ -621,8 +620,6 @@ bool SetFormationAction::Execute(Event event)
             "Please set to any of:|cffffffff chaos (default), near, queue, circle, line, shield, arrow, melee, far");
         return false;
     }
-
-    PlayerbotRepository::instance().Save(botAI);
 
     std::ostringstream str;
     str << "Formation set to: " << formation;

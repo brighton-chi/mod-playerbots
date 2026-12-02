@@ -382,9 +382,6 @@ public:
         : ManualSetValue<float>(botAI, defaultValue, name)
     {
     }
-
-    std::string const Save() override;
-    bool Load(std::string const text) override;
 };
 
 class RecentlyFleeInfo : public ManualSetValue<std::list<FleeInfo>&>

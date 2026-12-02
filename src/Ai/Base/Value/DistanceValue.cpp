@@ -10,6 +10,7 @@
 #include "Playerbots.h"
 #include "PositionValue.h"
 #include "ServerFacade.h"
+#include "Stances.h"
 
 float DistanceValue::Calculate()
 {

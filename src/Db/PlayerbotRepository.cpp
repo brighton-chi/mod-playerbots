@@ -7,7 +7,6 @@
 #include "PlayerbotRepository.h"
 #include "PlayerbotsDatabase.h"
 #include "AiObjectContext.h"
-#include "PositionValue.h"
 
 void PlayerbotRepository::Load(PlayerbotAI* botAI)
 {
@@ -59,7 +58,11 @@ void PlayerbotRepository::Save(PlayerbotAI* botAI)
     deleteStatement->SetData(0, guid);
     trans->Append(deleteStatement);
 
-    SaveValues(trans, guid, botAI);
+    std::vector<std::string> data = botAI->GetAiObjectContext()->Save();
+    for (std::vector<std::string>::iterator i = data.begin(); i != data.end(); ++i)
+    {
+        SaveValue(trans, guid, "value", *i);
+    }
 
     SaveValue(trans, guid, "co", FormatStrategies("co", botAI->GetStrategies(BOT_STATE_COMBAT)));
     SaveValue(trans, guid, "nc", FormatStrategies("nc", botAI->GetStrategies(BOT_STATE_NON_COMBAT)));
@@ -80,34 +83,11 @@ std::string const PlayerbotRepository::FormatStrategies(std::string const /*type
 
 void PlayerbotRepository::Reset(PlayerbotAI* botAI)
 {
-    // Raid marks and positions belong to the current group or encounter, so they are cleared.
-    // The other saved values are the owner's settings and are kept.
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    context->GetValue<std::string>("rti")->Reset();
-    context->GetValue<std::string>("rti cc")->Reset();
-    // Not Reset(): the default is this same map, so Reset() would change nothing.
-    context->GetValue<PositionMap&>("position")->Get().clear();
-
     ObjectGuid::LowType guid = botAI->GetBot()->GetGUID().GetCounter();
 
-    PlayerbotsDatabaseTransaction trans = PlayerbotsDatabase.BeginTransaction();
-
-    PlayerbotsDatabasePreparedStatement* deleteStatement =
-        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_DB_STORE);
-    deleteStatement->SetData(0, guid);
-    trans->Append(deleteStatement);
-
-    // Strategies are not saved, so the next login builds defaults for the group the bot is in then.
-    SaveValues(trans, guid, botAI);
-
-    PlayerbotsDatabase.DirectCommitTransaction(trans);
-}
-
-void PlayerbotRepository::SaveValues(
-    PlayerbotsDatabaseTransaction trans, uint32 guid, PlayerbotAI* botAI)
-{
-    for (std::string const& data : botAI->GetAiObjectContext()->Save())
-        SaveValue(trans, guid, "value", data);
+    PlayerbotsDatabasePreparedStatement* stmt = PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_DB_STORE);
+    stmt->SetData(0, guid);
+    PlayerbotsDatabase.DirectExecute(stmt);
 }
 
 void PlayerbotRepository::SaveValue(PlayerbotsDatabaseTransaction trans, uint32 guid, std::string const key,

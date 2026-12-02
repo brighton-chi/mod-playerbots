@@ -6,12 +6,9 @@
 
 #include "SkipSpellsListAction.h"
 #include "Event.h"
-#include "Helpers.h"
 #include "LootAction.h"
-#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 #include "SkipSpellsListValue.h"
-#include <cstdlib>
 
 bool SkipSpellsListAction::Execute(Event event)
 {
@@ -27,14 +24,12 @@ bool SkipSpellsListAction::Execute(Event event)
             skipSpells.insert(spellId);
         }
 
-        PlayerbotRepository::instance().Save(botAI);
         cmd = "?";
     }
 
     if (cmd == "reset")
     {
         skipSpells.clear();
-        PlayerbotRepository::instance().Save(botAI);
         botAI->TellMaster("Ignored spell list is empty");
         return true;
     }
@@ -90,7 +85,6 @@ bool SkipSpellsListAction::Execute(Event event)
             if (j != skipSpells.end())
             {
                 skipSpells.erase(j);
-                PlayerbotRepository::instance().Save(botAI);
 
                 std::ostringstream out;
                 out << chat->FormatSpell(spellInfo) << " removed from ignored spells";
@@ -104,7 +98,6 @@ bool SkipSpellsListAction::Execute(Event event)
             if (j == skipSpells.end())
             {
                 skipSpells.insert(spellId);
-                PlayerbotRepository::instance().Save(botAI);
 
                 std::ostringstream out;
                 out << chat->FormatSpell(spellInfo) << " added to ignored spells";
@@ -120,16 +113,18 @@ bool SkipSpellsListAction::Execute(Event event)
 SpellIds SkipSpellsListAction::parseIds(std::string const text)
 {
     SpellIds spellIds;
-    for (std::string idText : split(text, ','))
+
+    uint8 pos = 0;
+    while (pos < text.size())
     {
-        trim(idText);
-        if (idText.empty())
-            continue;
+        int32 endPos = text.find(',', pos);
+        if (endPos == -1)
+            endPos = text.size();
 
-        if (idText.find_first_not_of("0123456789") != std::string::npos)
-            return {};
-
-        if (uint32 const id = std::strtoul(idText.c_str(), nullptr, 10))
+        std::string const idC = text.substr(pos, endPos - pos);
+        uint32 id = atol(idC.c_str());
+        pos = endPos + 1;
+        if (id)
             spellIds.insert(id);
     }
 

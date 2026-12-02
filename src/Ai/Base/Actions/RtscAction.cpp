@@ -5,7 +5,6 @@
  */
 
 #include "RtscAction.h"
-#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 #include "RTSCValues.h"
 
@@ -79,7 +78,6 @@ bool RTSCAction::Execute(Event event)
 
         WorldPosition spellPosition(bot);
         SET_AI_VALUE2(WorldPosition, "RTSC saved location", locationName, spellPosition);
-        PlayerbotRepository::instance().Save(botAI);
 
         Creature* wpCreature =
             bot->SummonCreature(15631, spellPosition.GetPositionX(), spellPosition.GetPositionY(),
@@ -94,7 +92,6 @@ bool RTSCAction::Execute(Event event)
         std::string const locationName = command.substr(7);
 
         RESET_AI_VALUE2(WorldPosition, "RTSC saved location", locationName);
-        PlayerbotRepository::instance().Save(botAI);
 
         return true;
     }

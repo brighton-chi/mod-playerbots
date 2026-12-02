@@ -10,7 +10,6 @@
 #include "LootAction.h"
 #include "LootObjectStack.h"
 #include "LootStrategyValue.h"
-#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 
 bool LootStrategyAction::Execute(Event event)
@@ -52,7 +51,6 @@ bool LootStrategyAction::Execute(Event event)
         if (items.size() == 0)
         {
             lootStrategy->Set(LootStrategyValue::instance(strategy));
-            PlayerbotRepository::instance().Save(botAI);
 
             std::ostringstream out;
             out << "Loot strategy set to " << lootStrategy->Get()->GetName();
@@ -89,9 +87,6 @@ bool LootStrategyAction::Execute(Event event)
                 botAI->TellMaster("Item(s) added to always loot list");
             }
         }
-
-        if (!query)
-            PlayerbotRepository::instance().Save(botAI);
     }
 
     return true;

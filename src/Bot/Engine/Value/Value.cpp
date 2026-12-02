@@ -155,11 +155,3 @@ Unit* UnitManualSetValue::Get()
         return value;
     return nullptr;
 }
-
-std::string const DisperseDistanceValue::Save() { return std::to_string(value); }
-
-bool DisperseDistanceValue::Load(std::string const text)
-{
-    value = atof(text.c_str());
-    return true;
-}
