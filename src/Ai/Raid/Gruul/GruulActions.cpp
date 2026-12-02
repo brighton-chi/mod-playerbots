@@ -110,9 +110,10 @@ bool HighKingMaulgarMageTankAttackKroshAction::Execute(Event /*event*/)
 
 bool HighKingMaulgarMageTankAttackKroshAction::AttackAndCast(Unit* krosh)
 {
+    constexpr uint32 spellsteal = Id(GruulSpells::SPELL_SPELLSTEAL);
     if (krosh->HasAura(Id(GruulSpells::SPELL_SPELL_SHIELD)) &&
-        botAI->CanCastSpell(Id(GruulSpells::SPELL_SPELLSTEAL), krosh) &&
-        botAI->CastSpell(Id(GruulSpells::SPELL_SPELLSTEAL), krosh))
+        IsInSpellReach(bot, krosh, spellsteal) && botAI->CanCastSpell(spellsteal, krosh) &&
+        botAI->CastSpell(spellsteal, krosh))
     {
         return true;
     }
@@ -273,8 +274,10 @@ bool HighKingMaulgarBanishFelStalkerAction::Execute(Event /*event*/)
     if (botAI->HasAura("banish", assignedFelStalker))
         return false;
 
-    return botAI->CanCastSpell("banish", assignedFelStalker) &&
-        botAI->CastSpell("banish", assignedFelStalker);
+    uint32 const banish = AI_VALUE2(uint32, "spell id", "banish");
+    return IsInSpellReach(bot, assignedFelStalker, banish) &&
+        botAI->CanCastSpell(banish, assignedFelStalker) &&
+        botAI->CastSpell(banish, assignedFelStalker);
 }
 
 // Misdirect order: Blindeye, Olm, Kiggler, Krosh
@@ -336,13 +339,16 @@ bool HighKingMaulgarMisdirectOgresToTanksAction::Execute(Event /*event*/)
     if (!ogre || !tank || !tank->IsAlive())
         return false;
 
-    if (botAI->CanCastSpell(Id(GruulSpells::SPELL_MISDIRECTION), tank))
-        return botAI->CastSpell(Id(GruulSpells::SPELL_MISDIRECTION), tank);
+    constexpr uint32 misdirection = Id(GruulSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
+        return botAI->CastSpell(misdirection, tank);
 
     if (!bot->HasAura(Id(GruulSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", ogre) && botAI->CastSpell("steady shot", ogre);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, ogre, steadyShot) && botAI->CanCastSpell(steadyShot, ogre) &&
+        botAI->CastSpell(steadyShot, ogre);
 }
 
 bool HighKingMaulgarCommandPetTargetAction::Execute(Event /*event*/)
