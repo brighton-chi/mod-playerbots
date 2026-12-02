@@ -688,25 +688,32 @@ KalecgosCall GetDueKalecgosCall(Player* bot)
         return KalecgosCall::None;
 
     KalecgosEncounterState const* state = FindKalecgosState(bot->GetInstanceId());
-    bool const isRealmSide = IsInSpectralRealm(bot);
-    KalecgosBoss const sideBoss = isRealmSide ? KalecgosBoss::Sathrovarr : KalecgosBoss::Kalecgos;
+    bool const inSpectralRealm = IsInSpectralRealm(bot);
+    KalecgosBoss const sideBoss =
+        inSpectralRealm ? KalecgosBoss::Sathrovarr : KalecgosBoss::Kalecgos;
     bool const isOtherSide = state && state->firstLowBoss && *state->firstLowBoss != sideBoss;
     float const healthPct = boss->GetHealthPct();
 
     switch (state ? state->healthCall : KalecgosHealthCall::None)
     {
         case KalecgosHealthCall::None:
+        {
             if (healthPct < KALECGOS_CALL_HEALTH_PCT)
                 return KalecgosCall::FirstUnder;
             break;
+        }
         case KalecgosHealthCall::FirstUnder:
+        {
             if (isOtherSide)
                 return KalecgosCall::OtherHealth;
             break;
+        }
         case KalecgosHealthCall::GapHold:
+        {
             if (isOtherSide && healthPct < KALECGOS_CALL_HEALTH_PCT)
                 return KalecgosCall::GapHoldRelease;
             break;
+        }
         default:
             break;
     }
@@ -714,7 +721,7 @@ KalecgosCall GetDueKalecgosCall(Player* bot)
     if (state && state->sathrovarrBanishCalled)
         return KalecgosCall::None;
 
-    if (isRealmSide)
+    if (inSpectralRealm)
     {
         return boss->HasAura(Id(SwpSpells::SPELL_KALECGOS_BANISH)) ?
             KalecgosCall::SathrovarrBanished : KalecgosCall::None;
@@ -725,19 +732,19 @@ KalecgosCall GetDueKalecgosCall(Player* bot)
         KalecgosCall::EndHold : KalecgosCall::None;
 }
 
-KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool isRealmSide)
+KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool inSpectralRealm)
 {
     KalecgosEncounterState const* state = FindKalecgosState(instanceId);
     if (!state)
         return KalecgosDpsHold::None;
 
     if (state->healthCall == KalecgosHealthCall::GapHold && state->firstLowBoss &&
-        (*state->firstLowBoss == KalecgosBoss::Sathrovarr) == isRealmSide)
+        (*state->firstLowBoss == KalecgosBoss::Sathrovarr) == inSpectralRealm)
     {
         return KalecgosDpsHold::HealthGap;
     }
 
-    if (!isRealmSide && state->endHoldCalled && !state->sathrovarrBanishCalled)
+    if (!inSpectralRealm && state->endHoldCalled && !state->sathrovarrBanishCalled)
         return KalecgosDpsHold::End;
 
     return KalecgosDpsHold::None;

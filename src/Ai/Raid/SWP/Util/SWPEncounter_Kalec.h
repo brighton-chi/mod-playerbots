@@ -127,7 +127,7 @@ void RecordSpectralRealmEnter(Player* player);
 Unit* FindSathrovarr(Player* bot);
 Unit* GetKalecgosSideBoss(Player* bot);
 KalecgosCall GetDueKalecgosCall(Player* bot);
-KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool isRealmSide);
+KalecgosDpsHold GetKalecgosSideHoldWindow(uint32 instanceId, bool inSpectralRealm);
 KalecgosDpsHold GetKalecgosDpsHoldWindow(Player* bot);
 KalecgosDpsHold GetKalecgosDpsHold(Player* bot);
 bool IsKalecgosPetHoldActive(Player* bot);

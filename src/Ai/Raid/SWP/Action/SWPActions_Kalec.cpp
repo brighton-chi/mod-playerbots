@@ -27,9 +27,9 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
         return false;
 
     KalecgosEncounterState& state = KalecgosState(bot->GetInstanceId());
-    bool const isRealmSide = IsInSpectralRealm(bot);
-    std::string const bossName = isRealmSide ? "Sathrovarr" : "Kalecgos";
-    std::string const otherName = isRealmSide ? "Kalecgos" : "Sathrovarr";
+    bool const inSpectralRealm = IsInSpectralRealm(bot);
+    std::string const bossName = inSpectralRealm ? "Sathrovarr" : "Kalecgos";
+    std::string const otherName = inSpectralRealm ? "Kalecgos" : "Sathrovarr";
     PlayerbotTextMgr& textMgr = PlayerbotTextMgr::instance();
     std::string text;
 
@@ -38,7 +38,8 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
         case KalecgosCall::FirstUnder:
         {
             state.healthCall = KalecgosHealthCall::FirstUnder;
-            state.firstLowBoss = isRealmSide ? KalecgosBoss::Sathrovarr : KalecgosBoss::Kalecgos;
+            state.firstLowBoss =
+                inSpectralRealm ? KalecgosBoss::Sathrovarr : KalecgosBoss::Kalecgos;
             text = textMgr.GetBotTextOrDefault(
                 "kalecgos_health_call_first_under", "%boss is at 15% health!",
                 { { "%boss", bossName } });
