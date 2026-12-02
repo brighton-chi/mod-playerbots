@@ -150,10 +150,7 @@ bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 // dedicated non-combat strategy for it. It's not enjoyable to wait the Burn out, so just clear it.
 bool SunwellRemoveAuraAction::ClearBurnAfterBrutallus()
 {
-    if (IsEncounterInProgress(bot, SWP_MAP_ID))
-        return false;
-
-    if (!HasBrutallusBurn(bot))
+    if (!HasBrutallusBurn(bot) || IsEncounterInProgress(bot, SWP_MAP_ID))
         return false;
 
     bot->RemoveAura(Id(SwpSpells::SPELL_BURN));

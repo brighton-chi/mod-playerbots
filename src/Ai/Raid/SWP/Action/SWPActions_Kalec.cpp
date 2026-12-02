@@ -226,15 +226,6 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
     return FleePosition(nearestPlayer->GetPosition(), KALECGOS_RANGED_SPREAD_CLEARANCE);
 }
 
-bool KalecgosSpreadRangedAction::ResetInitialRangedPositionReached()
-{
-    if (!_initialRangedPositionReached)
-        return false;
-
-    _initialRangedPositionReached = false;
-    return true;
-}
-
 bool KalecgosSathrovarrTankStandWithKalecAction::Execute(Event /*event*/)
 {
     Unit* sathrovarr = FindSathrovarr(bot);

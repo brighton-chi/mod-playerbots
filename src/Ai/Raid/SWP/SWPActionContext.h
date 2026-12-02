@@ -76,6 +76,8 @@ public:
         creators["brutallus position ranged in two groups"] =
             &RaidSwpActionContext::brutallus_position_ranged_in_two_groups;
 
+        creators["brutallus remove burn"] = &RaidSwpActionContext::brutallus_remove_burn;
+
         creators["brutallus isolate burn"] = &RaidSwpActionContext::brutallus_isolate_burn;
 
         // Felmyst
@@ -368,6 +370,10 @@ private:
     static Action* brutallus_position_ranged_in_two_groups(PlayerbotAI* botAI)
     {
         return new BrutallusPositionRangedInTwoGroupsAction(botAI);
+    }
+    static Action* brutallus_remove_burn(PlayerbotAI* botAI)
+    {
+        return new SunwellRemoveDebuffWithImmunityAction(botAI, "brutallus remove burn");
     }
     static Action* brutallus_isolate_burn(PlayerbotAI* botAI)
     {

@@ -38,20 +38,22 @@ struct BrutallusMeleePosition
     float angleOffset;
 };
 
+inline constexpr float DEGREE_TO_RADIAN = M_PI / 180.0f;
+
 inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
 
 inline constexpr float BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET = -(2.0f * M_PI / 3.0f);
 inline constexpr float BRUTALLUS_TANK_POSITION_RADIUS = 15.0f;
 inline constexpr float BRUTALLUS_ARRIVAL_DISTANCE = 1.0f;
-inline constexpr uint8 METEOR_SLASH_SWAP_STACKS = 3;
+inline constexpr uint8 BRUTALLUS_METEOR_SLASH_SWAP_STACKS = 3;
 
 // Main tank placement. Whatever the pull was, the main tank draws Brutallus onto the anchor
 // position, and then stands in at BRUTALLUS_TANK_POSITION_RADIUS on the bearing below.
 inline constexpr float BRUTALLUS_ANCHOR_TOLERANCE = 4.0f;
 // World angle from Brutallus to the main tank (-52°). Within the tolerance of it, the whole layout
 // is on floor and no position is at the crate, wherever on the anchor he stands.
-inline constexpr float BRUTALLUS_MAIN_TANK_BEARING = -52.0f * M_PI / 180.0f;
-inline constexpr float BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE = 10.0f * M_PI / 180.0f;
+inline constexpr float BRUTALLUS_MAIN_TANK_BEARING = -52.0f * DEGREE_TO_RADIAN;
+inline constexpr float BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE = 10.0f * DEGREE_TO_RADIAN;
 // A victim that backs out past 20 yd sends Brutallus toward it until his range check (every
 // 400 ms) finds it standing within 20 yd: up to 8 yd. Backing out to just past 20 yd on his line
 // to the anchor moves him at most that far toward it, so never more than 4 yd past it.
@@ -59,10 +61,10 @@ inline constexpr float BRUTALLUS_DRAG_DISTANCE = 20.1f;
 // Before drawing Brutallus, the main tank lines up on the far side of him from the anchor,
 // close enough that he does not follow.
 inline constexpr float BRUTALLUS_TANK_LINE_UP_RADIUS = 17.0f;
-inline constexpr float BRUTALLUS_TANK_LINE_UP_ANGLE = 12.0f * M_PI / 180.0f;
+inline constexpr float BRUTALLUS_TANK_LINE_UP_ANGLE = 12.0f * DEGREE_TO_RADIAN;
 // Brutallus backs away from a victim within 9.75 yd of his center (9.98 yd with Bloodlust).
 inline constexpr float BRUTALLUS_TANK_MIN_RADIUS = 12.0f;
-// The main tank steps forwards only within this angle of Brutallus, and backwards only within
+// The main tank steps forward only within this angle of Brutallus, and backward only within
 // this angle of straight away from him, so he is never behind the tank (more than 90°).
 inline constexpr float BRUTALLUS_TANK_STEER_ANGLE = M_PI / 3.0f;
 // CanTakeStepTowards refuses moves under 0.5 yd, so a nearer destination is overrun to this.
@@ -84,16 +86,16 @@ inline constexpr std::array BRUTALLUS_MELEE_POSITIONS = {
     BrutallusMeleePosition{ 4.0f, 0.0f },
     BrutallusMeleePosition{ 8.0f, 0.0f },
     BrutallusMeleePosition{ 16.0f, 0.0f },
-    BrutallusMeleePosition{ 12.0f, 8.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 12.0f, -8.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 16.0f, 12.5f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 16.0f, -12.5f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 8.0f, 23.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 8.0f, -23.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 12.0f, 24.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 12.0f, -24.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 16.0f, 25.0f * M_PI / 180.0f },
-    BrutallusMeleePosition{ 16.0f, -25.0f * M_PI / 180.0f },
+    BrutallusMeleePosition{ 12.0f, 8.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 12.0f, -8.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 16.0f, 12.5f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 16.0f, -12.5f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 8.0f, 23.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 8.0f, -23.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 12.0f, 24.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 12.0f, -24.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 16.0f, 25.0f * DEGREE_TO_RADIAN },
+    BrutallusMeleePosition{ 16.0f, -25.0f * DEGREE_TO_RADIAN },
 };
 // Melee double up if every slot is taken (unlikely since there are 13 and TBC hates melee).
 inline constexpr uint8 BRUTALLUS_TOTAL_MELEE_POSITIONS = BRUTALLUS_MELEE_POSITIONS.size();
@@ -122,26 +124,28 @@ inline constexpr float BRUTALLUS_BURN_STEP_STOP_DISTANCE = 0.5f;
 inline Position const BRUTALLUS_ANCHOR_POSITION = { 1472.0f, 594.0f, 22.4f };
 inline Position const BRUTALLUS_CRATE_POSITION =  { 1482.8f, 591.4f, 23.4f };
 
-float GetBrutallusMainTankAngle(Unit* brutallus, Player* mainTank);
-float GetBrutallusAssistTankAngle(Unit* brutallus, Player* assistTank, float mainTankAngle);
+float GetBrutallusMainTankAngle(Unit& brutallus, Player* mainTank);
+float GetBrutallusAssistTankAngle(Unit& brutallus, Player* assistTank, float mainTankAngle);
 Position GetBrutallusPositionAtAngle(Player* bot, Unit& brutallus, float angle, float radius);
 Position GetBrutallusMainTankDestination(Player* bot, Unit& brutallus);
 bool GetBrutallusMainTankStep(
-    Player* bot, Unit* brutallus, Position const& destination, float& stepX, float& stepY,
+    Player* bot, Unit& brutallus, Position const& destination, float& stepX, float& stepY,
     float& stepZ, bool& backwards);
-bool IsBrutallusMainTankInPlace(Player* bot, Unit* brutallus);
+bool IsBrutallusMainTankInPlace(Player* bot, Unit& brutallus);
 bool TryGetBrutallusAssignedPositionIndex(Player* bot, uint8& positionIndex);
-bool TryGetBrutallusRangedPosition(
-    Player* bot, Unit* brutallus, Player* mainTank, Player* assistTank, uint8 rangedIndex,
-    float radius, Position& position);
-bool TryGetBrutallusBurnPadPosition(
-    Player* bot, Unit* brutallus, Player* mainTank, uint8 rangedIndex, float radius,
+bool TryGetBrutallusMeleePosition(
+    Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 meleeIndex,
     Position& position);
-bool TryGetBrutallusLaneTraversalPosition(
-    Player* bot, Unit* brutallus, float targetX, float targetY, float radius, float currentX,
-    float currentY, Position& position);
+Position GetBrutallusRangedPosition(
+    Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 rangedIndex,
+    float radius);
+bool TryGetBrutallusBurnPadPosition(
+    Player* bot, Unit& brutallus, Player* mainTank, uint8 rangedIndex, float radius,
+    Position& position);
+Position GetBrutallusLaneStep(Player* bot, Unit& brutallus, Position const& target, float radius);
 bool ReleaseBrutallusBurnPad(Player* bot);
-bool HasBrutallusBurn(Player* bot);
+bool IsBrutallusTank(Player* player);
+bool HasBrutallusBurn(Player* player);
 
 // Shared encounter state
 
@@ -157,6 +161,8 @@ struct BrutallusEncounterState
 
 BrutallusEncounterState& BrutallusState(uint32 instanceId);
 BrutallusEncounterState* FindBrutallusState(uint32 instanceId);
+BrutallusRangedBurnState GetBrutallusBurnState(
+    BrutallusEncounterState const& state, ObjectGuid guid);
 
 }
 

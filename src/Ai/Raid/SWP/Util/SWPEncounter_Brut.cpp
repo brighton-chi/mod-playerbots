@@ -23,27 +23,16 @@ namespace SwpHelpers
 namespace
 {
 
-bool IsBurnPadActive(BrutallusEncounterState const& state, ObjectGuid ownerGuid)
-{
-    auto const burnStateItr = state.rangedBurnStates.find(ownerGuid);
-    return burnStateItr != state.rangedBurnStates.end() &&
-        burnStateItr->second != BrutallusRangedBurnState::None;
-}
-
 bool TryGetBurnPadIndex(
     BrutallusEncounterState& state, Player* bot, uint8 rangedIndex, uint8& padIndex)
 {
     auto& assignments = state.rangedBurnPadAssignments;
-    for (auto itr = assignments.begin(); itr != assignments.end();)
-    {
-        if (itr->first != bot->GetGUID() && !IsBurnPadActive(state, itr->first))
+    std::erase_if(assignments,
+        [&state, bot](auto const& assignment)
         {
-            itr = assignments.erase(itr);
-            continue;
-        }
-
-        ++itr;
-    }
+            return assignment.first != bot->GetGUID() &&
+                GetBrutallusBurnState(state, assignment.first) == BrutallusRangedBurnState::None;
+        });
 
     auto const existingItr = assignments.find(bot->GetGUID());
     if (existingItr != assignments.end() &&
@@ -60,36 +49,22 @@ bool TryGetBurnPadIndex(
             usedPads[assignment.second] = true;
     }
 
-    static_assert(BRUTALLUS_TOTAL_BURN_PADS == 8,
-        "Burn pad order tables and angle offsets assume exactly 8 pads");
-
-    static constexpr std::array<uint8, BRUTALLUS_BURN_PADS_PER_GROUP>
-        mainGroupPriority = { 0, 1, 2, 3 };
-    static constexpr std::array<uint8, BRUTALLUS_BURN_PADS_PER_GROUP>
-        mainGroupOverflow = { 4, 5, 6, 7 };
-    static constexpr std::array<uint8, BRUTALLUS_BURN_PADS_PER_GROUP>
-        assistGroupPriority = { 7, 6, 5, 4 };
-    static constexpr std::array<uint8, BRUTALLUS_BURN_PADS_PER_GROUP>
-        assistGroupOverflow = { 3, 2, 1, 0 };
-
-    auto const assignFromOrder = [&](std::array<uint8, BRUTALLUS_BURN_PADS_PER_GROUP> const& order)
+    // The main tank's group fills the pads from the main tank's side, the assist tank's group
+    // from the other end.
+    bool const isMainTankGroup = rangedIndex % 2 == 0;
+    for (uint8 i = 0; i < BRUTALLUS_TOTAL_BURN_PADS; ++i)
     {
-        for (uint8 candidate : order)
-        {
-            if (usedPads[candidate])
-                continue;
+        uint8 const pad =
+            isMainTankGroup ? i : static_cast<uint8>(BRUTALLUS_TOTAL_BURN_PADS - 1 - i);
+        if (usedPads[pad])
+            continue;
 
-            assignments[bot->GetGUID()] = candidate;
-            padIndex = candidate;
-            return true;
-        }
-        return false;
-    };
+        assignments[bot->GetGUID()] = pad;
+        padIndex = pad;
+        return true;
+    }
 
-    if (rangedIndex % 2 == 0)
-        return assignFromOrder(mainGroupPriority) || assignFromOrder(mainGroupOverflow);
-
-    return assignFromOrder(assistGroupPriority) || assignFromOrder(assistGroupOverflow);
+    return false;
 }
 
 bool ShouldRebuildAssignments(uint32& lastRebuildMs)
@@ -105,20 +80,37 @@ bool ShouldRebuildAssignments(uint32& lastRebuildMs)
     return true;
 }
 
-void PruneAssignments(
+void AssignOpenSlots(
     std::unordered_map<ObjectGuid, uint8>& assignments,
-    std::vector<ObjectGuid> const& eligibleGuids)
+    std::vector<ObjectGuid> const& eligibleGuids, std::vector<Player*> const& unassigned,
+    uint8 slotCount)
 {
-    for (auto itr = assignments.begin(); itr != assignments.end();)
-    {
-        if (std::find(eligibleGuids.begin(), eligibleGuids.end(), itr->first) ==
-            eligibleGuids.end())
+    std::erase_if(assignments,
+        [&eligibleGuids](auto const& assignment)
         {
-            itr = assignments.erase(itr);
-            continue;
-        }
+            return std::find(eligibleGuids.begin(), eligibleGuids.end(), assignment.first) ==
+                eligibleGuids.end();
+        });
 
-        ++itr;
+    std::vector<bool> usedSlots(slotCount);
+    for (auto const& assignment : assignments)
+    {
+        if (assignment.second < slotCount)
+            usedSlots[assignment.second] = true;
+    }
+
+    for (Player* member : unassigned)
+    {
+        uint8 slotIndex = 0;
+        while (slotIndex < slotCount && usedSlots[slotIndex])
+            ++slotIndex;
+
+        if (slotIndex < slotCount)
+            usedSlots[slotIndex] = true;
+        else
+            slotIndex = static_cast<uint8>(assignments.size() % slotCount);
+
+        assignments[member->GetGUID()] = slotIndex;
     }
 }
 
@@ -130,7 +122,7 @@ void EnsureRangedAssignments(Player* bot, Group* group, BrutallusEncounterState&
     auto& assignments = state.rangedAssignments;
 
     std::vector<ObjectGuid> eligibleGuids;
-    std::vector<Player*> healers;
+    std::vector<Player*> unassigned;
     std::vector<Player*> rangedDamage;
 
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
@@ -148,41 +140,14 @@ void EnsureRangedAssignments(Player* bot, Group* group, BrutallusEncounterState&
             continue;
 
         if (PlayerbotAI::IsHeal(member))
-            healers.push_back(member);
+            unassigned.push_back(member);
         else
             rangedDamage.push_back(member);
     }
 
-    PruneAssignments(assignments, eligibleGuids);
-
-    std::array<bool, BRUTALLUS_TOTAL_RANGED_POSITIONS> usedPositions = {};
-    for (auto const& assignment : assignments)
-    {
-        if (assignment.second < BRUTALLUS_TOTAL_RANGED_POSITIONS)
-            usedPositions[assignment.second] = true;
-    }
-
-    auto const assignNextOpenSlot = [&](Player* member)
-    {
-        for (uint8 slotIndex = 0; slotIndex < BRUTALLUS_TOTAL_RANGED_POSITIONS; ++slotIndex)
-        {
-            if (usedPositions[slotIndex])
-                continue;
-
-            assignments[member->GetGUID()] = slotIndex;
-            usedPositions[slotIndex] = true;
-            return;
-        }
-
-        assignments[member->GetGUID()] =
-            static_cast<uint8>(assignments.size() % BRUTALLUS_TOTAL_RANGED_POSITIONS);
-    };
-
-    for (Player* member : healers)
-        assignNextOpenSlot(member);
-
-    for (Player* member : rangedDamage)
-        assignNextOpenSlot(member);
+    // Healers take slots first.
+    unassigned.insert(unassigned.end(), rangedDamage.begin(), rangedDamage.end());
+    AssignOpenSlots(assignments, eligibleGuids, unassigned, BRUTALLUS_TOTAL_RANGED_POSITIONS);
 }
 
 void EnsureMeleeAssignments(Player* bot, Group* group, BrutallusEncounterState& state)
@@ -201,11 +166,8 @@ void EnsureMeleeAssignments(Player* bot, Group* group, BrutallusEncounterState& 
         if (!member || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member))
             continue;
 
-        if (!PlayerbotAI::IsMelee(member) || PlayerbotAI::IsMainTank(member) ||
-            PlayerbotAI::IsAssistTankOfIndex(member, 0, true))
-        {
+        if (!PlayerbotAI::IsMelee(member) || IsBrutallusTank(member))
             continue;
-        }
 
         eligibleGuids.push_back(member->GetGUID());
 
@@ -213,43 +175,15 @@ void EnsureMeleeAssignments(Player* bot, Group* group, BrutallusEncounterState& 
             unassigned.push_back(member);
     }
 
-    PruneAssignments(assignments, eligibleGuids);
-
-    std::array<bool, BRUTALLUS_TOTAL_MELEE_POSITIONS> usedPositions = {};
-    for (auto const& assignment : assignments)
-    {
-        if (assignment.second < BRUTALLUS_TOTAL_MELEE_POSITIONS)
-            usedPositions[assignment.second] = true;
-    }
-
-    auto const assignNextOpenSlot = [&](Player* member)
-    {
-        for (uint8 slotIndex = 0; slotIndex < BRUTALLUS_TOTAL_MELEE_POSITIONS; ++slotIndex)
-        {
-            if (usedPositions[slotIndex])
-                continue;
-
-            assignments[member->GetGUID()] = slotIndex;
-            usedPositions[slotIndex] = true;
-            return;
-        }
-
-        assignments[member->GetGUID()] =
-            static_cast<uint8>(assignments.size() % BRUTALLUS_TOTAL_MELEE_POSITIONS);
-    };
-
-    for (Player* member : unassigned)
-        assignNextOpenSlot(member);
+    AssignOpenSlots(assignments, eligibleGuids, unassigned, BRUTALLUS_TOTAL_MELEE_POSITIONS);
 }
 
-float GetTankAngle(Unit* brutallus, Player* tank, float fallbackAngle)
+float GetTankAngle(Unit& brutallus, Player* tank, float fallbackAngle)
 {
-    if (!brutallus || !tank)
+    if (!tank)
         return Position::NormalizeOrientation(fallbackAngle);
 
-    return Position::NormalizeOrientation(std::atan2(
-        tank->GetPositionY() - brutallus->GetPositionY(),
-        tank->GetPositionX() - brutallus->GetPositionX()));
+    return brutallus.GetAbsoluteAngle(tank);
 }
 
 // The signed difference between two world angles, from -pi to pi.
@@ -316,44 +250,24 @@ void RouteAroundCrate(Player* bot, Position& destination)
         destination.GetPositionZ());
 }
 
-// Offset from the center of an arc for assigning positioning slots, filling outward and
-// alternating sides. Slot 0 is the center when the count is odd and straddles it when even.
-float GetCenteredArcSlotAngleOffset(uint8 slotIndex, uint8 slotCount, float arcWidth)
+// Ranged slots fill outward from the tank's bearing, alternating sides.
+float GetRangedSlotAngleOffset(uint8 arcIndex)
 {
-    if (slotCount <= 1)
-        return 0.0f;
-
-    float const angleStep = arcWidth / static_cast<float>(slotCount - 1);
-    if (slotCount % 2 == 1)
-    {
-        if (slotIndex == 0)
-            return 0.0f;
-
-        uint8 const stepIndex = (slotIndex + 1) / 2;
-        float angleOffset = angleStep * stepIndex;
-        if (slotIndex % 2 == 0)
-            angleOffset = -angleOffset;
-
-        return angleOffset;
-    }
-
-    float const halfStep = angleStep / 2.0f;
-    uint8 const pairIndex = slotIndex / 2;
-    float angleOffset = halfStep + angleStep * pairIndex;
-    if (slotIndex % 2 == 1)
-        angleOffset = -angleOffset;
-
-    return angleOffset;
+    static_assert(BRUTALLUS_RANGED_POSITIONS_PER_GROUP % 2 == 0);
+    constexpr float angleStep =
+        BRUTALLUS_RANGED_GROUP_ARC_WIDTH / (BRUTALLUS_RANGED_POSITIONS_PER_GROUP - 1);
+    float const angleOffset = angleStep * (arcIndex / 2 + 0.5f);
+    return arcIndex % 2 ? -angleOffset : angleOffset;
 }
 
 } // end anonymous namespace
 
-float GetBrutallusMainTankAngle(Unit* brutallus, Player* mainTank)
+float GetBrutallusMainTankAngle(Unit& brutallus, Player* mainTank)
 {
     return GetTankAngle(brutallus, mainTank, BRUTALLUS_MAIN_TANK_BEARING);
 }
 
-float GetBrutallusAssistTankAngle(Unit* brutallus, Player* assistTank, float mainTankAngle)
+float GetBrutallusAssistTankAngle(Unit& brutallus, Player* assistTank, float mainTankAngle)
 {
     return GetTankAngle(brutallus, assistTank, Position::NormalizeOrientation(
         mainTankAngle + BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET));
@@ -394,12 +308,9 @@ Position GetBrutallusMainTankDestination(Player* bot, Unit& brutallus)
 // A step that is blocked or ends at the crate is refused, never shortened, and the headings to
 // either side are tried in its place.
 bool GetBrutallusMainTankStep(
-    Player* bot, Unit* brutallus, Position const& destination, float& stepX, float& stepY,
+    Player* bot, Unit& brutallus, Position const& destination, float& stepX, float& stepY,
     float& stepZ, bool& backwards)
 {
-    if (!brutallus)
-        return false;
-
     float const distance = bot->GetExactDist2d(destination);
     float const brutallusDist = bot->GetExactDist2d(brutallus);
     float const brutallusAngle = bot->GetAbsoluteAngle(brutallus);
@@ -423,17 +334,16 @@ bool GetBrutallusMainTankStep(
     if (heading < 0.0f)
         steer = -steer;
 
-    constexpr float degreeToRadian = M_PI / 180.0f;
     static constexpr std::array turns = {
         0.0f,
-        20.0f * degreeToRadian,
-        -20.0f * degreeToRadian,
-        40.0f * degreeToRadian,
-        -40.0f * degreeToRadian,
-        60.0f * degreeToRadian,
-        -60.0f * degreeToRadian,
-        80.0f * degreeToRadian,
-        -80.0f * degreeToRadian,
+        20.0f * DEGREE_TO_RADIAN,
+        -20.0f * DEGREE_TO_RADIAN,
+        40.0f * DEGREE_TO_RADIAN,
+        -40.0f * DEGREE_TO_RADIAN,
+        60.0f * DEGREE_TO_RADIAN,
+        -60.0f * DEGREE_TO_RADIAN,
+        80.0f * DEGREE_TO_RADIAN,
+        -80.0f * DEGREE_TO_RADIAN,
     };
 
     // Slack for float error, so a heading right on a limit is not lost.
@@ -444,19 +354,19 @@ bool GetBrutallusMainTankStep(
         float const candidate = GetAngleOffset(steer + turn, 0.0f);
         float const candidateSize = std::fabs(candidate);
 
-        bool forwards;
+        bool forward;
         if (candidateSize <= BRUTALLUS_TANK_STEER_ANGLE + angleSlack)
-            forwards = true;
+            forward = true;
         else if (candidateSize >= awayLimit - angleSlack)
-            forwards = false;
+            forward = false;
         else
             continue;
 
-        if (forwards && brutallusDist <= BRUTALLUS_TANK_MIN_RADIUS)
+        if (forward && brutallusDist <= BRUTALLUS_TANK_MIN_RADIUS)
             continue;
 
         float const stepDistance = std::clamp(distance, BRUTALLUS_TANK_MIN_STEP,
-            forwards ? PATH_STEP_DISTANCE : PATH_BACKWARD_STEP_DISTANCE);
+            forward ? PATH_STEP_DISTANCE : PATH_BACKWARD_STEP_DISTANCE);
 
         float const angle = brutallusAngle + candidate;
         float const x = bot->GetPositionX() + std::cos(angle) * stepDistance;
@@ -468,22 +378,19 @@ bool GetBrutallusMainTankStep(
             continue;
         }
 
-        backwards = !forwards;
+        backwards = !forward;
         return true;
     }
 
     return false;
 }
 
-bool IsBrutallusMainTankInPlace(Player* bot, Unit* brutallus)
+bool IsBrutallusMainTankInPlace(Player* bot, Unit& brutallus)
 {
-    if (!brutallus ||
-        brutallus->GetExactDist2d(BRUTALLUS_ANCHOR_POSITION) > BRUTALLUS_ANCHOR_TOLERANCE)
-    {
+    if (brutallus.GetExactDist2d(BRUTALLUS_ANCHOR_POSITION) > BRUTALLUS_ANCHOR_TOLERANCE)
         return false;
-    }
 
-    return bot->GetExactDist2d(GetMainTankStandInPosition(bot, *brutallus)) <=
+    return bot->GetExactDist2d(GetMainTankStandInPosition(bot, brutallus)) <=
         BRUTALLUS_ARRIVAL_DISTANCE;
 }
 
@@ -510,89 +417,84 @@ bool TryGetBrutallusAssignedPositionIndex(Player* bot, uint8& positionIndex)
     return true;
 }
 
-bool TryGetBrutallusRangedPosition(
-    Player* bot, Unit* brutallus, Player* mainTank, Player* assistTank, uint8 rangedIndex,
-    float radius, Position& position)
+bool TryGetBrutallusMeleePosition(
+    Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 meleeIndex,
+    Position& position)
 {
-    if (!brutallus || rangedIndex >= BRUTALLUS_TOTAL_RANGED_POSITIONS)
+    if (meleeIndex >= BRUTALLUS_TOTAL_MELEE_POSITIONS)
         return false;
 
-    bool const isMainTankGroup = rangedIndex % 2 == 0;
-    uint8 const arcPositionIndex =
-        static_cast<uint8>((rangedIndex / 2) % BRUTALLUS_RANGED_POSITIONS_PER_GROUP);
+    BrutallusMeleePosition const& meleePosition = BRUTALLUS_MELEE_POSITIONS[meleeIndex];
 
     float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
     float const assistTankAngle =
         GetBrutallusAssistTankAngle(brutallus, assistTank, mainTankAngle);
 
-    float const tankAngle = isMainTankGroup ? mainTankAngle : assistTankAngle;
-    float const angleOffset = GetCenteredArcSlotAngleOffset(
-        arcPositionIndex, BRUTALLUS_RANGED_POSITIONS_PER_GROUP,
-        BRUTALLUS_RANGED_GROUP_ARC_WIDTH);
+    // Opposite the bisector of the tanks' bearings. The midpoint of their positions would turn
+    // toward the farther tank and bring the arc's edge into the nearer one's front.
+    float const baseAngle =
+        mainTankAngle + GetAngleOffset(assistTankAngle, mainTankAngle) / 2.0f + M_PI;
 
-    float const angle = Position::NormalizeOrientation(tankAngle + angleOffset);
-
-    position = GetBrutallusPositionAtAngle(bot, *brutallus, angle, radius);
+    float const angle = Position::NormalizeOrientation(baseAngle + meleePosition.angleOffset);
+    position = GetBrutallusPositionAtAngle(bot, brutallus, angle, meleePosition.radius);
     return true;
 }
 
+Position GetBrutallusRangedPosition(
+    Player* bot, Unit& brutallus, Player* mainTank, Player* assistTank, uint8 rangedIndex,
+    float radius)
+{
+    bool const isMainTankGroup = rangedIndex % 2 == 0;
+    float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
+    float const tankAngle = isMainTankGroup ?
+        mainTankAngle : GetBrutallusAssistTankAngle(brutallus, assistTank, mainTankAngle);
+
+    float const angle = Position::NormalizeOrientation(
+        tankAngle + GetRangedSlotAngleOffset(static_cast<uint8>(rangedIndex / 2)));
+
+    return GetBrutallusPositionAtAngle(bot, brutallus, angle, radius);
+}
+
 bool TryGetBrutallusBurnPadPosition(
-    Player* bot, Unit* brutallus, Player* mainTank, uint8 rangedIndex, float radius,
+    Player* bot, Unit& brutallus, Player* mainTank, uint8 rangedIndex, float radius,
     Position& position)
 {
-    if (!brutallus || rangedIndex >= BRUTALLUS_TOTAL_RANGED_POSITIONS)
+    if (rangedIndex >= BRUTALLUS_TOTAL_RANGED_POSITIONS)
         return false;
 
     uint8 padIndex = 0;
     if (!TryGetBurnPadIndex(BrutallusState(bot->GetInstanceId()), bot, rangedIndex, padIndex))
         return false;
 
-    constexpr float degreeToRadian = M_PI / 180.0f;
     static constexpr std::array burnPadAngleOffsets = {
-        70.0f * degreeToRadian,
-        83.3f * degreeToRadian,
-        96.7f * degreeToRadian,
-        110.0f * degreeToRadian,
-        130.0f * degreeToRadian,
-        143.3f * degreeToRadian,
-        156.7f * degreeToRadian,
-        170.0f * degreeToRadian
+        70.0f * DEGREE_TO_RADIAN,
+        83.3f * DEGREE_TO_RADIAN,
+        96.7f * DEGREE_TO_RADIAN,
+        110.0f * DEGREE_TO_RADIAN,
+        130.0f * DEGREE_TO_RADIAN,
+        143.3f * DEGREE_TO_RADIAN,
+        156.7f * DEGREE_TO_RADIAN,
+        170.0f * DEGREE_TO_RADIAN
     };
+    static_assert(burnPadAngleOffsets.size() == BRUTALLUS_TOTAL_BURN_PADS);
 
     float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
     float const angle = Position::NormalizeOrientation(
         mainTankAngle + burnPadAngleOffsets[padIndex]);
 
-    position = GetBrutallusPositionAtAngle(bot, *brutallus, angle, radius);
+    position = GetBrutallusPositionAtAngle(bot, brutallus, angle, radius);
     return true;
 }
 
-bool TryGetBrutallusLaneTraversalPosition(
-    Player* bot, Unit* brutallus, float targetX, float targetY, float radius, float currentX,
-    float currentY, Position& position)
+Position GetBrutallusLaneStep(Player* bot, Unit& brutallus, Position const& target, float radius)
 {
-    if (!brutallus)
-        return false;
-
-    float const targetAngle = Position::NormalizeOrientation(std::atan2(
-        targetY - brutallus->GetPositionY(), targetX - brutallus->GetPositionX()));
-
-    float const currentAngle = Position::NormalizeOrientation(
-        std::atan2(currentY - brutallus->GetPositionY(), currentX - brutallus->GetPositionX()));
-
-    float remainingAngle = Position::NormalizeOrientation(targetAngle - currentAngle);
-    if (remainingAngle > static_cast<float>(M_PI))
-        remainingAngle -= 2.0f * static_cast<float>(M_PI);
-
     constexpr float stepDistance = 3.0f;
-    float const stepRatio = stepDistance / (2.0f * radius);
-    float const clampedStepRatio = std::clamp(stepRatio, 0.0f, 1.0f);
-    float const stepAngle = 2.0f * std::asin(clampedStepRatio);
-    float const nextAngle = Position::NormalizeOrientation(
-        currentAngle + std::clamp(remainingAngle, -stepAngle, stepAngle));
+    float const stepAngle = 2.0f * std::asin(stepDistance / (2.0f * radius));
+    float const currentAngle = brutallus.GetAbsoluteAngle(bot);
+    float const remainingAngle = GetAngleOffset(brutallus.GetAbsoluteAngle(target), currentAngle);
 
-    position = GetBrutallusPositionAtAngle(bot, *brutallus, nextAngle, radius);
-    return true;
+    return GetBrutallusPositionAtAngle(
+        bot, brutallus, currentAngle + std::clamp(remainingAngle, -stepAngle, stepAngle), radius);
 }
 
 bool ReleaseBrutallusBurnPad(Player* bot)
@@ -604,9 +506,16 @@ bool ReleaseBrutallusBurnPad(Player* bot)
     return state->rangedBurnPadAssignments.erase(bot->GetGUID()) > 0;
 }
 
-bool HasBrutallusBurn(Player* bot)
+// The main tank and the first living assist tank, so a third tank replaces a dead assist tank.
+bool IsBrutallusTank(Player* player)
 {
-    return bot->HasAura(Id(SwpSpells::SPELL_BURN));
+    return PlayerbotAI::IsTank(player) &&
+        (PlayerbotAI::IsMainTank(player) || PlayerbotAI::IsAssistTankOfIndex(player, 0, true));
+}
+
+bool HasBrutallusBurn(Player* player)
+{
+    return player->HasAura(Id(SwpSpells::SPELL_BURN));
 }
 
 // Shared encounter state
@@ -624,6 +533,13 @@ BrutallusEncounterState* FindBrutallusState(uint32 instanceId)
 {
     SwpInstanceState* state = FindSwpState(instanceId);
     return state && state->brutallus ? &*state->brutallus : nullptr;
+}
+
+BrutallusRangedBurnState GetBrutallusBurnState(
+    BrutallusEncounterState const& state, ObjectGuid guid)
+{
+    auto const itr = state.rangedBurnStates.find(guid);
+    return itr != state.rangedBurnStates.end() ? itr->second : BrutallusRangedBurnState::None;
 }
 
 }

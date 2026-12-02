@@ -159,12 +159,13 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
         }
         case SwpBosses::DATA_FELMYST:
             return IsFelmystDpsCooldownWindowOpen(bot, boss) ? 1.0f : 0.0f;
+        case SwpBosses::DATA_BRUTALLUS:
+            return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
         default:
             break;
     }
 
-    // Brutallus: standard hold on pull until 95%.
-    return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
+    return 1.0f;
 }
 
 // Trash
@@ -339,11 +340,8 @@ float BrutallusNoKillingSpreeWhenNearbyBurnMultiplier::GetValueInEncounter(Actio
         if (!member || !HasBrutallusBurn(member))
             continue;
 
-        if (PlayerbotAI::IsMelee(member) && !PlayerbotAI::IsMainTank(member) &&
-            !PlayerbotAI::IsAssistTankOfIndex(member, 0, true))
-        {
+        if (PlayerbotAI::IsMelee(member) && !IsBrutallusTank(member))
             return 0.0f;
-        }
     }
 
     return 1.0f;
@@ -355,15 +353,8 @@ float BrutallusRestrictTauntMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     Unit* brutallus = GetEncounterBoss();
-    if (!brutallus)
-        return 1.0f;
-
-    Unit* victim = brutallus->GetVictim();
-    if (!victim)
-        return 1.0f;
-
-    Player* playerVictim = victim->ToPlayer();
-    return playerVictim && PlayerbotAI::IsTank(playerVictim) ? 0.0f : 1.0f;
+    Unit* victim = brutallus ? brutallus->GetVictim() : nullptr;
+    return victim && victim->IsPlayer() && PlayerbotAI::IsTank(victim->ToPlayer()) ? 0.0f : 1.0f;
 }
 
 // Casting Rebirth while burned puts Burn on the newly resurrected player.

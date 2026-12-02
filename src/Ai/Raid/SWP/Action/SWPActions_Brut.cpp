@@ -9,7 +9,6 @@
 #include "Playerbots.h"
 #include "SWPEncounter_Brut.h"
 #include "SWPShared.h"
-#include <cmath>
 
 using namespace SwpHelpers;
 using namespace EncounterHelpers;
@@ -31,14 +30,13 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
     if (!mainTank || !assistTank)
         return false;
 
-    Aura const* mainTankAura = mainTank->GetAura(Id(SwpSpells::SPELL_METEOR_SLASH));
-    Aura const* assistTankAura = assistTank->GetAura(Id(SwpSpells::SPELL_METEOR_SLASH));
+    uint32 const mainTankStacks = mainTank->GetAuraCount(Id(SwpSpells::SPELL_METEOR_SLASH));
+    uint32 const assistTankStacks = assistTank->GetAuraCount(Id(SwpSpells::SPELL_METEOR_SLASH));
 
     if (mainTank == bot)
     {
-        if (brutallus->GetVictim() != bot && !mainTankAura &&
-            ((assistTankAura && assistTankAura->GetStackAmount() >= METEOR_SLASH_SWAP_STACKS) ||
-             !assistTankAura))
+        if (brutallus->GetVictim() != bot && !mainTankStacks &&
+            (!assistTankStacks || assistTankStacks >= BRUTALLUS_METEOR_SLASH_SWAP_STACKS))
         {
             return botAI->DoSpecificAction("taunt spell", event, true);
         }
@@ -50,7 +48,7 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
         if (!_placementStartMs)
             _placementStartMs = now;
 
-        if (IsBrutallusMainTankInPlace(bot, brutallus) ||
+        if (IsBrutallusMainTankInPlace(bot, *brutallus) ||
             getMSTimeDiff(_placementStartMs, now) >= BRUTALLUS_PLACEMENT_TIMEOUT_MS)
         {
             _mainTankInPlace = true;
@@ -72,7 +70,7 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
         float moveZ;
         bool backwards;
         if (!GetBrutallusMainTankStep(
-                bot, brutallus, destination, moveX, moveY, moveZ, backwards))
+                bot, *brutallus, destination, moveX, moveY, moveZ, backwards))
         {
             return false;
         }
@@ -86,24 +84,24 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
             SWP_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true,
             backwards);
     }
-    else if (assistTank == bot)
+    if (assistTank == bot)
     {
-        if (brutallus->GetVictim() != bot && !assistTankAura &&
-            mainTankAura && mainTankAura->GetStackAmount() >= METEOR_SLASH_SWAP_STACKS)
+        if (brutallus->GetVictim() != bot && !assistTankStacks &&
+            mainTankStacks >= BRUTALLUS_METEOR_SLASH_SWAP_STACKS)
         {
             return botAI->DoSpecificAction("taunt spell", event, true);
         }
 
-        float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
+        constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+        if (IsWaitingForLastMove(priority))
+            return false;
+
+        float const mainTankAngle = GetBrutallusMainTankAngle(*brutallus, mainTank);
         float const assistTankAngle = Position::NormalizeOrientation(
             mainTankAngle + BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET);
 
         Position const position = GetBrutallusPositionAtAngle(
             bot, *brutallus, assistTankAngle, BRUTALLUS_TANK_POSITION_RADIUS);
-
-        constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-        if (IsWaitingForLastMove(priority))
-            return false;
 
         float moveX;
         float moveY;
@@ -124,6 +122,10 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
 
 bool BrutallusPositionMeleeAtRearCenterAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Unit* brutallus = GetSwpBoss(bot, SwpBosses::DATA_BRUTALLUS);
     if (!brutallus)
         return false;
@@ -136,12 +138,11 @@ bool BrutallusPositionMeleeAtRearCenterAction::Execute(Event /*event*/)
         return false;
 
     Position position;
-    if (!TryGetBrutallusMeleePosition(brutallus, mainTank, assistTank, meleeIndex, position))
+    if (!TryGetBrutallusMeleePosition(
+            bot, *brutallus, mainTank, assistTank, meleeIndex, position))
+    {
         return false;
-
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
+    }
 
     float moveX;
     float moveY;
@@ -154,32 +155,6 @@ bool BrutallusPositionMeleeAtRearCenterAction::Execute(Event /*event*/)
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
-}
-
-bool BrutallusPositionMeleeAtRearCenterAction::TryGetBrutallusMeleePosition(
-    Unit* brutallus, Player* mainTank, Player* assistTank, uint8 meleeIndex, Position& position)
-{
-    if (meleeIndex >= BRUTALLUS_TOTAL_MELEE_POSITIONS)
-        return false;
-
-    BrutallusMeleePosition const& meleePosition = BRUTALLUS_MELEE_POSITIONS[meleeIndex];
-
-    float const mainTankAngle = GetBrutallusMainTankAngle(brutallus, mainTank);
-    float const assistTankAngle =
-        GetBrutallusAssistTankAngle(brutallus, assistTank, mainTankAngle);
-
-    float assistAngleDelta = Position::NormalizeOrientation(assistTankAngle - mainTankAngle);
-    if (assistAngleDelta > static_cast<float>(M_PI))
-        assistAngleDelta -= 2.0f * static_cast<float>(M_PI);
-
-    // Opposite the bisector of the tanks' bearings. The midpoint of their positions would turn
-    // toward the farther tank and bring the arc's edge into the nearer one's front.
-    float const baseAngle =
-        Position::NormalizeOrientation(mainTankAngle + assistAngleDelta / 2.0f + M_PI);
-
-    float const angle = Position::NormalizeOrientation(baseAngle + meleePosition.angleOffset);
-    position = GetBrutallusPositionAtAngle(bot, *brutallus, angle, meleePosition.radius);
-    return true;
 }
 
 bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
@@ -196,12 +171,9 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
     if (!TryGetBrutallusAssignedPositionIndex(bot, rangedIndex))
         return false;
 
-    auto& burnStates = BrutallusState(bot->GetInstanceId()).rangedBurnStates;
-
-    auto const burnStateItr = burnStates.find(guid);
-    BrutallusRangedBurnState burnState = BrutallusRangedBurnState::None;
-    if (burnStateItr != burnStates.end())
-        burnState = burnStateItr->second;
+    BrutallusEncounterState& state = BrutallusState(bot->GetInstanceId());
+    auto& burnStates = state.rangedBurnStates;
+    BrutallusRangedBurnState burnState = GetBrutallusBurnState(state, guid);
 
     if (burnState == BrutallusRangedBurnState::MovingToInnerLane)
     {
@@ -219,12 +191,8 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
 
     if (burnState == BrutallusRangedBurnState::MovingToOuterLane)
     {
-        float const currentAngle = Position::NormalizeOrientation(std::atan2(
-            bot->GetPositionY() - brutallus->GetPositionY(),
-            bot->GetPositionX() - brutallus->GetPositionX()));
-
         Position const position = GetBrutallusPositionAtAngle(
-            bot, *brutallus, currentAngle, BRUTALLUS_OUTER_LANE_RADIUS);
+            bot, *brutallus, brutallus->GetAbsoluteAngle(bot), BRUTALLUS_OUTER_LANE_RADIUS);
 
         if (bot->GetExactDist2d(position) <= BRUTALLUS_ARRIVAL_DISTANCE)
         {
@@ -237,22 +205,10 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
 
     if (burnState == BrutallusRangedBurnState::TraversingOuterLane)
     {
-        Position returnTargetPosition;
-        if (!TryGetBrutallusRangedPosition(
-                bot, brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_OUTER_LANE_RADIUS,
-                returnTargetPosition))
-        {
-            return false;
-        }
-
-        Position position;
-        if (!TryGetBrutallusLaneTraversalPosition(
-                bot, brutallus, returnTargetPosition.GetPositionX(),
-                returnTargetPosition.GetPositionY(), BRUTALLUS_OUTER_LANE_RADIUS,
-                bot->GetPositionX(), bot->GetPositionY(), position))
-        {
-            return false;
-        }
+        Position const returnTargetPosition = GetBrutallusRangedPosition(
+            bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_OUTER_LANE_RADIUS);
+        Position const position = GetBrutallusLaneStep(
+            bot, *brutallus, returnTargetPosition, BRUTALLUS_OUTER_LANE_RADIUS);
 
         if (bot->GetExactDist2d(returnTargetPosition) <= BRUTALLUS_ARRIVAL_DISTANCE)
             burnStates[guid] = BrutallusRangedBurnState::ReturningToNormalPosition;
@@ -267,13 +223,8 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
 
     if (burnState == BrutallusRangedBurnState::ReturningToNormalPosition)
     {
-        Position position;
-        if (!TryGetBrutallusRangedPosition(
-                bot, brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS,
-                position))
-        {
-            return false;
-        }
+        Position const position = GetBrutallusRangedPosition(
+            bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS);
 
         if (bot->GetExactDist2d(position) <= BRUTALLUS_ARRIVAL_DISTANCE)
         {
@@ -285,13 +236,8 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
         return StepToPosition(position, BRUTALLUS_BURN_STEP_STOP_DISTANCE);
     }
 
-    Position position;
-    if (!TryGetBrutallusRangedPosition(
-            bot, brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS,
-            position))
-    {
-        return false;
-    }
+    Position const position = GetBrutallusRangedPosition(
+        bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS);
 
     return StepToPosition(position, BRUTALLUS_ARRIVAL_DISTANCE);
 }
@@ -319,12 +265,6 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
     if (!brutallus)
         return false;
 
-    if (RemoveBurnWithCooldown())
-        return true;
-
-    if (PlayerbotAI::IsMelee(bot))
-        return false;
-
     ObjectGuid const guid = bot->GetGUID();
     Player* mainTank = GetGroupMainTank(bot);
     Player* assistTank = GetGroupAssistTank(bot, 0);
@@ -333,14 +273,12 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
     if (!TryGetBrutallusAssignedPositionIndex(bot, rangedIndex))
         return false;
 
-    auto& burnStates = BrutallusState(bot->GetInstanceId()).rangedBurnStates;
+    BrutallusEncounterState& state = BrutallusState(bot->GetInstanceId());
+    auto& burnStates = state.rangedBurnStates;
+    BrutallusRangedBurnState burnState = GetBrutallusBurnState(state, guid);
 
-    auto const burnStateItr = burnStates.find(guid);
-    BrutallusRangedBurnState burnState = BrutallusRangedBurnState::None;
-    if (burnStateItr != burnStates.end())
-        burnState = burnStateItr->second;
-
-    if (burnState == BrutallusRangedBurnState::MovingToOuterLane ||
+    if (burnState == BrutallusRangedBurnState::None ||
+        burnState == BrutallusRangedBurnState::MovingToOuterLane ||
         burnState == BrutallusRangedBurnState::TraversingOuterLane ||
         burnState == BrutallusRangedBurnState::ReturningToNormalPosition)
     {
@@ -348,21 +286,10 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
         burnStates[guid] = burnState;
     }
 
-    if (burnState == BrutallusRangedBurnState::None)
-    {
-        burnState = BrutallusRangedBurnState::MovingToInnerLane;
-        burnStates[guid] = burnState;
-    }
-
     if (burnState == BrutallusRangedBurnState::MovingToInnerLane)
     {
-        Position position;
-        if (!TryGetBrutallusRangedPosition(
-                bot, brutallus, mainTank, assistTank, rangedIndex,
-                BRUTALLUS_INNER_LANE_RADIUS, position))
-        {
-            return false;
-        }
+        Position const position = GetBrutallusRangedPosition(
+            bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_INNER_LANE_RADIUS);
 
         if (bot->GetExactDist2d(position) <= BRUTALLUS_ARRIVAL_DISTANCE)
         {
@@ -377,20 +304,14 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
     {
         Position padIngressPosition;
         if (!TryGetBrutallusBurnPadPosition(
-                bot, brutallus, mainTank, rangedIndex,
+                bot, *brutallus, mainTank, rangedIndex,
                 BRUTALLUS_INNER_LANE_RADIUS, padIngressPosition))
         {
             return false;
         }
 
-        Position position;
-        if (!TryGetBrutallusLaneTraversalPosition(
-                bot, brutallus, padIngressPosition.GetPositionX(),
-                padIngressPosition.GetPositionY(), BRUTALLUS_INNER_LANE_RADIUS,
-                bot->GetPositionX(), bot->GetPositionY(), position))
-        {
-            return false;
-        }
+        Position const position = GetBrutallusLaneStep(
+            bot, *brutallus, padIngressPosition, BRUTALLUS_INNER_LANE_RADIUS);
 
         if (bot->GetExactDist2d(padIngressPosition) <= BRUTALLUS_ARRIVAL_DISTANCE)
             burnStates[guid] = BrutallusRangedBurnState::MovingToBurnPosition;
@@ -405,7 +326,7 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
 
     Position position;
     if (!TryGetBrutallusBurnPadPosition(
-            bot, brutallus, mainTank, rangedIndex, BRUTALLUS_BURN_PAD_RADIUS, position))
+            bot, *brutallus, mainTank, rangedIndex, BRUTALLUS_BURN_PAD_RADIUS, position))
     {
         return false;
     }
@@ -419,10 +340,9 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
     return StepToPosition(position, BRUTALLUS_BURN_STEP_STOP_DISTANCE);
 }
 
-bool BrutallusIsolateBurnAction::RemoveBurnWithCooldown()
+bool BrutallusIsolateBurnAction::isUseful()
 {
-    uint32 const spellId = GetSelfImmunitySpell(bot);
-    return spellId && botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
+    return !PlayerbotAI::IsMelee(bot);
 }
 
 bool BrutallusIsolateBurnAction::StepToPosition(Position const& position, float arrivalDist)

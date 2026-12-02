@@ -34,13 +34,8 @@ bool SunwellClassRolesShouldBeAssignedTrigger::IsActive()
 
 bool SunwellAuraToRemoveTrigger::IsActive()
 {
-    if (GetCancelableSelfImmunity(bot))
-        return true;
-
-    if (IsEncounterInProgress(bot, SWP_MAP_ID))
-        return false;
-
-    return HasBrutallusBurn(bot);
+    return GetCancelableSelfImmunity(bot) ||
+        (HasBrutallusBurn(bot) && !IsEncounterInProgress(bot, SWP_MAP_ID));
 }
 
 bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()
@@ -156,10 +151,7 @@ bool KalecgosShouldManagePetAggressionTrigger::IsActiveInEncounter()
 
 bool BrutallusRequiresTwoTanksTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
-    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
+    return IsBrutallusTank(bot);
 }
 
 bool BrutallusMeleeShouldStandInPlaceTrigger::IsActiveInEncounter()
@@ -171,7 +163,7 @@ bool BrutallusMeleeShouldStandInPlaceTrigger::IsActiveInEncounter()
     if (!brutallus || brutallus->GetVictim() == bot)
         return false;
 
-    return !PlayerbotAI::IsMainTank(bot) && !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
+    return !IsBrutallusTank(bot);
 }
 
 bool BrutallusRangedShouldSoakMeteorSlashTrigger::IsActiveInEncounter()
@@ -191,7 +183,7 @@ bool BrutallusBurnOnNonTankTrigger::IsActiveInEncounter()
     if (!HasBrutallusBurn(bot))
         return false;
 
-    return !PlayerbotAI::IsMainTank(bot) && !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
+    return !IsBrutallusTank(bot);
 }
 
 // Felmyst

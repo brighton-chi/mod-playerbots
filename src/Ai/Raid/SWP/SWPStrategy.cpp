@@ -86,7 +86,8 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("brutallus position ranged in two groups", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("brutallus burn on non-tank",
-        { NextAction("brutallus isolate burn", ACTION_EMERGENCY + 1) }));
+        { NextAction("brutallus remove burn", ACTION_EMERGENCY + 2),
+          NextAction("brutallus isolate burn", ACTION_EMERGENCY + 1) }));
 
     // Felmyst
     triggers.push_back(new TriggerNode("felmyst hunter should misdirect",

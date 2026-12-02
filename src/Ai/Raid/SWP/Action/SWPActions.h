@@ -132,7 +132,13 @@ public:
     KalecgosSpreadRangedAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kalecgos spread ranged") {}
     bool Execute(Event event) override;
-    bool ResetInitialRangedPositionReached();
+    bool ResetInitialRangedPositionReached()
+    {
+        if (!_initialRangedPositionReached)
+            return false;
+        _initialRangedPositionReached = false;
+        return true;
+    }
 
 private:
     bool _initialRangedPositionReached = false;
@@ -211,11 +217,6 @@ public:
     BrutallusPositionMeleeAtRearCenterAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "brutallus position melee at rear center") {}
     bool Execute(Event event) override;
-
-private:
-    bool TryGetBrutallusMeleePosition(
-        Unit* brutallus, Player* mainTank, Player* assistTank,
-        uint8 meleeIndex, Position& position);
 };
 
 class BrutallusPositionRangedInTwoGroupsAction : public MovementAction
@@ -235,9 +236,9 @@ public:
     BrutallusIsolateBurnAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "brutallus isolate burn") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 
 private:
-    bool RemoveBurnWithCooldown();
     bool StepToPosition(Position const& position, float arrivalDist);
 };
 
