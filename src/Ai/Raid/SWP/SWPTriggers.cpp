@@ -202,16 +202,8 @@ bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
         return false;
 
     Unit* felmyst = GetEncounterBoss();
-    if (!felmyst)
+    if (!felmyst || felmyst->IsFlying())
         return false;
-
-    if (felmyst->IsFlying())
-    {
-        if (FelmystEncounterState* state = FindFelmystState(bot->GetInstanceId()))
-            state->encapsulateOccurredThisGroundPhase = false;
-
-        return false;
-    }
 
     // Another tank that has Felmyst holds the position until the main tank takes her back.
     if (!PlayerbotAI::IsMainTank(bot) && felmyst->GetVictim() != bot)
@@ -222,42 +214,20 @@ bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
 
 bool FelmystRangedShouldPositionToDispelAndFleeTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsRanged(bot))
+    if (!PlayerbotAI::IsRanged(bot) || HasFelmystEarlyMoveStarted(botAI))
         return false;
 
     Unit* felmyst = GetEncounterBoss();
-    if (!felmyst)
-        return false;
-
-    if (felmyst->IsFlying())
-    {
-        if (FelmystEncounterState* state = FindFelmystState(bot->GetInstanceId()))
-            state->encapsulateOccurredThisGroundPhase = false;
-
-        return false;
-    }
-
-    return !HasFelmystEarlyMoveStarted(botAI) && ShouldPositionInFelmystGroundStack(bot, felmyst);
+    return felmyst && ShouldPositionInFelmystGroundStack(bot, felmyst);
 }
 
 bool FelmystMeleeShouldStayTogetherTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot))
+    if (!PlayerbotAI::IsMelee(bot) || HasFelmystEarlyMoveStarted(botAI))
         return false;
 
     Unit* felmyst = GetEncounterBoss();
-    if (!felmyst)
-        return false;
-
-    if (felmyst->IsFlying())
-    {
-        if (FelmystEncounterState* state = FindFelmystState(bot->GetInstanceId()))
-            state->encapsulateOccurredThisGroundPhase = false;
-
-        return false;
-    }
-
-    return !HasFelmystEarlyMoveStarted(botAI) && ShouldPositionInFelmystGroundStack(bot, felmyst);
+    return felmyst && ShouldPositionInFelmystGroundStack(bot, felmyst);
 }
 
 bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
@@ -269,11 +239,8 @@ bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
     if (!bot->HasAura(Id(SwpSpells::SPELL_ENCAPSULATE)))
         return false;
 
-    if (isMage)
-        return true;
-
     // A Paladin should not bubble if it is actively tanking, or assigned to tank, Felmyst.
-    if (!PlayerbotAI::IsTank(bot))
+    if (isMage || !PlayerbotAI::IsTank(bot))
         return true;
 
     Unit* felmyst = GetEncounterBoss();
@@ -369,8 +336,7 @@ bool FelmystShouldAvoidDemonicVaporTrailsTrigger::IsActiveInEncounter()
     if (!felmyst->IsFlying() || GetFelmystOwnDemonicVapor(bot))
         return false;
 
-    FogOfCorruptionState fogState;
-    return !TryGetActiveFogOfCorruptionState(bot, felmyst, fogState);
+    return GetFelmystFogLaneForBot(bot, felmyst) == FogLane::None;
 }
 
 bool FelmystTargetedByDemonicVaporTrigger::IsActiveInEncounter()
@@ -389,12 +355,8 @@ bool FelmystFogOfCorruptionIsActiveTrigger::IsActiveInEncounter()
     if (!felmyst->IsFlying())
         return false;
 
-    FogOfCorruptionState fogState;
-    if (TryGetActiveFogOfCorruptionState(bot, felmyst, fogState))
-        return true;
-
-    FogLane thirdPassLane = FogLane::None;
-    return TryGetFelmystPostThirdPassWindow(felmyst, thirdPassLane);
+    return GetFelmystFogLaneForBot(bot, felmyst) != FogLane::None ||
+        GetFelmystPostThirdPassLane(felmyst) != FogLane::None;
 }
 
 bool FelmystMeleeCannotReachFlyingBossTrigger::IsActiveInEncounter()

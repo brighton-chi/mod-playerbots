@@ -95,8 +95,7 @@ Player* GetFirstPlayerSpellTarget(Spell* spell, Unit* caster)
 // and vapor trail avoidance.
 bool IsFelmystMoveDueForBot(Player* player, PlayerbotAI* botAI, Creature* felmyst)
 {
-    FogOfCorruptionState fogState;
-    if (TryGetActiveFogOfCorruptionState(player, felmyst, fogState))
+    if (GetFelmystFogLaneForBot(player, felmyst) != FogLane::None)
         return true;
 
     Position groupPosition;

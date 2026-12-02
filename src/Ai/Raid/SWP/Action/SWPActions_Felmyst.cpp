@@ -50,16 +50,16 @@ bool FelmystTanksPositionBossOnGroundAction::Execute(Event /*event*/)
 
 bool FelmystRangedStackInThreeGroupsAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
     if (!felmyst)
         return false;
 
     Position position;
     if (!TryGetFelmystRangedPosition(bot, felmyst, position))
-        return false;
-
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
         return false;
 
     float moveX;
@@ -77,17 +77,16 @@ bool FelmystRangedStackInThreeGroupsAction::Execute(Event /*event*/)
 
 bool FelmystMeleeStackBehindBossAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
     if (!felmyst)
         return false;
 
-    Position position;
-    if (!TryGetFelmystGroundStackPosition(bot, felmyst, FelmystGroundStack::Melee, position))
-        return false;
-
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
+    Position const position =
+        GetFelmystGroundStackPosition(bot, *felmyst, FelmystGroundStack::Melee);
 
     float moveX;
     float moveY;
@@ -127,17 +126,14 @@ bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
         return false;
     }
 
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     auto const tryMoveToStack = [&](FelmystGroundStack stack)
     {
-        Position position;
-        if (!TryGetFelmystGroundStackPosition(bot, felmyst, stack, position) ||
-            encapsulateTarget->GetExactDist2d(position) < ENCAPSULATE_CLEARANCE)
-        {
-            return false;
-        }
-
-        constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-        if (IsWaitingForLastMove(priority))
+        Position const position = GetFelmystGroundStackPosition(bot, *felmyst, stack);
+        if (encapsulateTarget->GetExactDist2d(position) < ENCAPSULATE_CLEARANCE)
             return false;
 
         float moveX;
@@ -154,51 +150,39 @@ bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
             true, false);
     };
 
-    if (targetStack == FelmystGroundStack::Left || targetStack == FelmystGroundStack::Right)
+    FelmystGroundStack first = FelmystGroundStack::Melee;
+    FelmystGroundStack second = targetStack == FelmystGroundStack::Left ?
+        FelmystGroundStack::Right : FelmystGroundStack::Left;
+    if (targetStack == FelmystGroundStack::Melee)
     {
-        if (tryMoveToStack(FelmystGroundStack::Melee))
-            return true;
-
-        return tryMoveToStack(targetStack == FelmystGroundStack::Left ?
-            FelmystGroundStack::Right : FelmystGroundStack::Left);
+        Position const left =
+            GetFelmystGroundStackPosition(bot, *felmyst, FelmystGroundStack::Left);
+        Position const right =
+            GetFelmystGroundStackPosition(bot, *felmyst, FelmystGroundStack::Right);
+        bool const leftIsNearer = bot->GetExactDist2d(left) <= bot->GetExactDist2d(right);
+        first = leftIsNearer ? FelmystGroundStack::Left : FelmystGroundStack::Right;
+        second = leftIsNearer ? FelmystGroundStack::Right : FelmystGroundStack::Left;
     }
 
-    Position leftPosition;
-    Position rightPosition;
-    if (!TryGetFelmystGroundStackPosition(
-            bot, felmyst, FelmystGroundStack::Left, leftPosition) ||
-        !TryGetFelmystGroundStackPosition(
-            bot, felmyst, FelmystGroundStack::Right, rightPosition))
-    {
-        return false;
-    }
-
-    if (bot->GetExactDist2d(leftPosition) <= bot->GetExactDist2d(rightPosition))
-    {
-        if (tryMoveToStack(FelmystGroundStack::Left))
-            return true;
-
-        return tryMoveToStack(FelmystGroundStack::Right);
-    }
-
-    if (tryMoveToStack(FelmystGroundStack::Right))
-        return true;
-
-    return tryMoveToStack(FelmystGroundStack::Left);
+    return tryMoveToStack(first) || tryMoveToStack(second);
 }
 
 bool FelmystMassDispelGasNovaAction::Execute(Event /*event*/)
 {
+    uint32 const spellId = Id(SwpSpells::SPELL_MASS_DISPEL);
     Player* gasNovaTarget = GetFelmystGasNovaDispelTarget(bot);
-    if (!gasNovaTarget || !IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)))
+    if (!gasNovaTarget || !IsInSpellReach(bot, gasNovaTarget, spellId))
         return false;
 
-    return botAI->CanCastSpell(Id(SwpSpells::SPELL_MASS_DISPEL), gasNovaTarget) &&
-        botAI->CastSpell(Id(SwpSpells::SPELL_MASS_DISPEL), gasNovaTarget);
+    return botAI->CanCastSpell(spellId, gasNovaTarget) && botAI->CastSpell(spellId, gasNovaTarget);
 }
 
 bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Player* gasNovaTarget = GetFelmystGasNovaDispelTarget(bot);
     if (!gasNovaTarget || IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)) ||
         !IsFelmystMassDispelReady(bot))
@@ -207,9 +191,6 @@ bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
     }
 
     constexpr float stopDistance = MASS_DISPEL_REACH - 2.0f;
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
 
     float moveX;
     float moveY;
@@ -223,6 +204,10 @@ bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
 
 bool FelmystMoveToAirGroupPositionAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
     Position position;
     if (!TryGetFelmystAirGroupPosition(felmyst, position) ||
@@ -230,10 +215,6 @@ bool FelmystMoveToAirGroupPositionAction::Execute(Event /*event*/)
     {
         return false;
     }
-
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
 
     // Hold rather than cross a patch: it is gone within 20s, and the sidestep keeps the bot safe.
     float stepX;
@@ -253,11 +234,11 @@ bool FelmystMoveToAirGroupPositionAction::Execute(Event /*event*/)
 
 bool FelmystAvoidDemonicVaporAction::Execute(Event /*event*/)
 {
-    if (!IsNearFelmystDemonicVaporHazard(bot))
-        return false;
-
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
     if (IsWaitingForLastMove(priority))
+        return false;
+
+    if (!IsNearFelmystDemonicVaporHazard(bot))
         return false;
 
     Position destination;
@@ -360,26 +341,22 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
     if (!felmyst)
         return false;
 
-    FogOfCorruptionState fogState;
-    bool const hasActiveFog = TryGetActiveFogOfCorruptionState(bot, felmyst, fogState);
-
-    FogLane thirdPassLane = FogLane::None;
-    bool const shouldRepositionAfterThirdPass = !hasActiveFog &&
-        TryGetFelmystPostThirdPassWindow(felmyst, thirdPassLane);
-
-    if (!hasActiveFog && !shouldRepositionAfterThirdPass)
+    FogLane const fogLane = GetFelmystFogLaneForBot(bot, felmyst);
+    FogLane const thirdPassLane =
+        fogLane == FogLane::None ? GetFelmystPostThirdPassLane(felmyst) : FogLane::None;
+    if (fogLane == FogLane::None && thirdPassLane == FogLane::None)
         return false;
 
     // After the third pass, steps are kept out of that lane's fog, which is still down
     Position destination;
-    if (shouldRepositionAfterThirdPass)
+    if (thirdPassLane != FogLane::None)
     {
         if (!TryGetFelmystLandingApproachDestination(bot, thirdPassLane, felmyst, destination))
             return false;
     }
     else
     {
-        destination = GetFelmystFogStopPosition(bot, fogState.lane);
+        destination = GetFelmystFogStopPosition(bot, fogLane);
     }
 
     // Try ccing skeletons in place before first pass move
@@ -403,9 +380,8 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
     float stepX;
     float stepY;
     if (TryGetFelmystAirStep(
-            bot, destination, GetDemonicVaporHazards(bot), FOG_MOVE_VAPOR_CLEARANCE,
-            shouldRepositionAfterThirdPass ? thirdPassLane : FogLane::None, stepX,
-            stepY) == FelmystAirStep::Blocked)
+            bot, destination, GetDemonicVaporHazards(bot), FOG_MOVE_VAPOR_CLEARANCE, thirdPassLane,
+            stepX, stepY) == FelmystAirStep::Blocked)
     {
         return false;
     }
@@ -442,8 +418,7 @@ bool FelmystManageLandingDpsTimerAction::Execute(Event /*event*/)
     if (!felmyst)
         return false;
 
-    uint32 const instanceId = felmyst->GetInstanceId();
-    auto& state = FelmystState(instanceId);
+    FelmystEncounterState& state = FelmystState(felmyst->GetInstanceId());
 
     auto const clearTimers = [&state]
     {

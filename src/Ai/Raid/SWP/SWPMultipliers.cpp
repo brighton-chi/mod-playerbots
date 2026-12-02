@@ -457,7 +457,7 @@ float FelmystPrioritizeDemonicVaporAvoidanceMultiplier::GetValueInEncounter(Acti
     if (!felmyst || !felmyst->IsFlying())
         return 1.0f;
 
-    if (IsFelmystFogActiveForBot(bot, felmyst))
+    if (GetFelmystFogLaneForBot(bot, felmyst) != FogLane::None)
         return 1.0f;
 
     return IsFelmystLanding(felmyst) ? 1.0f : 0.0f;

@@ -160,7 +160,6 @@ inline constexpr float FELMYST_LOCATION_MATCH_DISTANCE = 2.0f;
 // needed since this distance is for a non-moving bot, but the visual looks much wider than 3 yd
 // so a bit of leeway allows for some more realism as players would not stand so close.
 inline constexpr float FOG_DESTINATION_VAPOR_CLEARANCE = 8.0f;
-inline constexpr uint8 TOTAL_FOG_LANES = 3;
 // Felmyst lands after this many passes.
 inline constexpr uint8 FOG_PASSES_PER_AIR_PHASE = 3;
 
@@ -277,8 +276,7 @@ Creature* GetFelmystOwnDemonicVapor(Player* bot);
 bool IsNearFelmystDemonicVaporHazard(Player* bot);
 void RecordFelmystDemonicVaporSummon(Player* target);
 Position const& GetFelmystActiveTankGroundPosition(Unit* felmyst);
-bool TryGetFelmystGroundStackPosition(
-    Player* bot, Unit* felmyst, FelmystGroundStack stack, Position& position);
+Position GetFelmystGroundStackPosition(Player* bot, Unit& felmyst, FelmystGroundStack stack);
 FelmystGroundStack GetClosestFelmystGroundStack(Player* bot, Unit* felmyst, Player* reference);
 float GetFelmystFrontAngle(Player* bot, Unit* felmyst);
 bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position);
@@ -299,8 +297,8 @@ bool TryGetFelmystSidestepPosition(
     Player* bot, std::vector<Creature*> const& hazards, Position& destination);
 bool IsFelmystClearOfFogLane(float positionX, float positionY, FogLane lane);
 Position GetFelmystFogStopPosition(Player* bot, FogLane lane);
-bool TryGetFelmystPostThirdPassWindow(Unit* felmyst, FogLane& lane);
-bool IsFelmystFogActiveForBot(Player* bot, Unit* felmyst);
+FogLane GetFelmystPostThirdPassLane(Unit* felmyst);
+FogLane GetFelmystFogLaneForBot(Player* player, Unit* felmyst);
 bool IsFelmystFogMovementSuppressed(Unit* felmyst);
 bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst);
 bool IsFelmystOverTakeoffPoint(Unit* felmyst);
@@ -311,7 +309,6 @@ bool TryGetFelmystLandingApproachDestination(
 bool IsFelmystLandingHoldWindowActive(Player* bot);
 bool IsFelmystLandingDpsHoldActive(PlayerbotAI* botAI);
 bool IsFelmystPetHoldActive(Player* bot);
-bool TryGetActiveFogOfCorruptionState(Player* bot, Unit* felmyst, FogOfCorruptionState& state);
 void RecordFelmystIncomingEncapsulateTarget(
     Player* target, uint32 durationMs = 3 * IN_MILLISECONDS);
 Player* GetFelmystEncapsulateTarget(Player* bot);
