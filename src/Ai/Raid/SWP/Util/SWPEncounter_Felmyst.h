@@ -110,6 +110,46 @@ struct FogSafeThreshold
     bool safeSideIsNorth;  // true = safe side has higher X (north), false = lower X (south)
 };
 
+inline constexpr uint32 FELMYST_TAKEOFF_AFTER_TOUCHDOWN_MS = 60 * IN_MILLISECONDS;
+// A 1 s rise, then 27 s over the takeoff point before she leaves for a side point.
+inline constexpr uint32 FELMYST_TAKEOFF_HOVER_END_MS = 28 * IN_MILLISECONDS;
+// Felmyst lands after this many passes.
+inline constexpr uint8 FOG_PASSES_PER_AIR_PHASE = 3;
+// How close Felmyst must be to a specified position to be considered there.
+inline constexpr float FELMYST_LOCATION_MATCH_DISTANCE = 2.0f;
+
+// How long after landing following a flight phase does the raid keeps holding DPS.
+inline constexpr uint32 FELMYST_GROUNDED_DPS_WAIT_MS = 3 * IN_MILLISECONDS;
+// DPS cooldowns wait this long after touchdown for her to be positioned.
+inline constexpr uint32 FELMYST_DPS_COOLDOWN_START_MS = 15 * IN_MILLISECONDS;
+// Ranged keep hitting her over the takeoff point, so only melee stop starting cooldowns here.
+inline constexpr uint32 FELMYST_MELEE_DPS_COOLDOWN_END_MS = 50 * IN_MILLISECONDS;
+
+inline constexpr float FELMYST_MELEE_STACK_DISTANCE = 12.5f;
+inline constexpr float FELMYST_SIDE_STACK_DISTANCE = 24.0f;
+// The back stack, where all melee is, is 12.5 yd behind her, only 0.33 yd inside her melee range.
+inline constexpr float FELMYST_MELEE_STACK_ARRIVAL_DISTANCE = 0.25f;
+
+// Bots wait this long to react to Encapsulate (to make the action look less artificial).
+inline constexpr uint32 ENCAPSULATE_DELAY_MS = 300;
+// Encapsulate (45662) hits friendly units within this distance of its target, center to center.
+inline constexpr float ENCAPSULATE_RADIUS = 20.0f;
+inline constexpr float ENCAPSULATE_CLEARANCE = ENCAPSULATE_RADIUS + 2.0f;
+
+// Mass Dispel's base range from SpellRange.dbc, for determining where a movement to dispel an
+// out-of-reach stack stops.
+inline constexpr float MASS_DISPEL_REACH = 30.0f;
+
+// Before takeoff, a bot farther than this from G0 leaves early by what the excess needs at
+// FELMYST_EARLY_MOVE_SPEED.
+inline constexpr float FELMYST_EARLY_MOVE_FREE_DISTANCE = 35.0f;
+inline constexpr float FELMYST_EARLY_MOVE_SPEED = 7.0f;
+
+// The group stands within this distance of its position in the air.
+inline constexpr float FELMYST_GROUP_ARRIVAL_DISTANCE = 5.0f;
+// The navmesh treats most of the crate as floor, so stepped moves keep this far from its center.
+inline constexpr float FELMYST_CRATE_CLEARANCE = 4.0f;
+
 inline constexpr uint32 DEMONIC_VAPOR_CACHE_INTERVAL_MS = 200;
 // Measured from the center of Felmyst's room.
 inline constexpr float DEMONIC_VAPOR_SEARCH_RADIUS = 110.0f;
@@ -119,96 +159,29 @@ inline constexpr float DEMONIC_VAPOR_HAZARD_RADIUS = 3.0f;
 inline constexpr float DEMONIC_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 2.0f;
 inline constexpr float FOG_MOVE_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 1.0f;
 inline constexpr float FELMYST_SIDESTEP_SEARCH_RADIUS = 15.0f;
-// The group stands within this distance of its position in the air.
-inline constexpr float FELMYST_GROUP_ARRIVAL_DISTANCE = 5.0f;
 // A vapor target turns to the next point of its route within this distance of the current one.
 inline constexpr float FELMYST_ROUTE_POINT_ARRIVAL_DISTANCE = 2.0f;
-// Before takeoff, a bot farther than this from G0 leaves early by what the excess needs at
-// FELMYST_EARLY_MOVE_SPEED.
-inline constexpr float FELMYST_EARLY_MOVE_FREE_DISTANCE = 35.0f;
-inline constexpr float FELMYST_EARLY_MOVE_SPEED = 7.0f;
-inline constexpr uint32 FELMYST_TAKEOFF_AFTER_TOUCHDOWN_MS = 60 * IN_MILLISECONDS;
-// A 1 s rise, then 27 s over the takeoff point before she leaves for a side point.
-inline constexpr uint32 FELMYST_TAKEOFF_HOVER_END_MS = 28 * IN_MILLISECONDS;
-// DPS cooldowns wait this long after touchdown for her to be positioned.
-inline constexpr uint32 FELMYST_DPS_COOLDOWN_START_MS = 15 * IN_MILLISECONDS;
-// Ranged keep hitting her over the takeoff point, so only melee stop starting cooldowns here.
-inline constexpr uint32 FELMYST_MELEE_DPS_COOLDOWN_END_MS = 50 * IN_MILLISECONDS;
+
 // The lane is read once Felmyst is this far from the side point she is leaving.
 inline constexpr float FELMYST_LANE_READ_DISTANCE = 5.0f;
 // The fog move stops this far past a lane's threshold line; a bot is clear of the lane from
 // FOG_CLEAR_PAST_THRESHOLD past it.
 inline constexpr float FOG_STOP_PAST_THRESHOLD = 3.0f;
 inline constexpr float FOG_CLEAR_PAST_THRESHOLD = 2.5f;
-
-inline constexpr float FELMYST_RANGED_STACK_ARRIVAL_DISTANCE = 2.0f;
-// The back stack, where all melee is, is 12.5 yd behind her, only 0.33 yd inside her melee range.
-inline constexpr float FELMYST_MELEE_STACK_ARRIVAL_DISTANCE = 0.25f;
-// Bots wait this long to react to Encapsulate (to make the action look less artificial).
-inline constexpr uint32 ENCAPSULATE_DELAY_MS = 300;
-// Encapsulate (45662) hits friendly units within this distance of its target, center to center.
-inline constexpr float ENCAPSULATE_RADIUS = 20.0f;
-inline constexpr float ENCAPSULATE_CLEARANCE = ENCAPSULATE_RADIUS + 2.0f;
-// Mass Dispel's base range from SpellRange.dbc, for determining where a movement to dispel an
-// out-of-reach stack stops.
-inline constexpr float MASS_DISPEL_REACH = 30.0f;
-// How long after landing following a flight phase does the raid keeps holding DPS.
-inline constexpr uint32 FELMYST_GROUNDED_DPS_WAIT_MS = 3 * IN_MILLISECONDS;
-// How close Felmyst must be to a specified position to be considered there.
-inline constexpr float FELMYST_LOCATION_MATCH_DISTANCE = 2.0f;
 // How far a fog destination must be from any vapor. Vapor has a 3 yd radius and no real buffer is
 // needed since this distance is for a non-moving bot, but the visual looks much wider than 3 yd
 // so a bit of leeway allows for some more realism as players would not stand so close.
-inline constexpr float FOG_DESTINATION_VAPOR_CLEARANCE = 8.0f;
-// Felmyst lands after this many passes.
-inline constexpr uint8 FOG_PASSES_PER_AIR_PHASE = 3;
-
-inline Position const FOG_LEFT_SIDE =  { 1469.064f, 729.585f, 59.824f, 4.677f };
-inline Position const FOG_RIGHT_SIDE = { 1458.556f, 502.200f, 59.900f, 1.606f };
+inline constexpr float FOG_DESTINATION_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 5.0f;
 
 inline Position const FELMYST_LEFT_LANDING_POSITION =  { 1476.770f, 665.094f, 20.642f };
 inline Position const FELMYST_RIGHT_LANDING_POSITION = { 1469.930f, 557.009f, 22.632f };
 // Midway between the landing positions. Every bot position in this file is within 97 yd of it.
 inline Position const FELMYST_ROOM_CENTER = { 1473.350f, 611.052f, 21.637f };
 
-// The navmesh treats most of the crate as floor, so stepped moves keep this far from its center.
-inline Position const FELMYST_CRATE_POSITION = { 1483.0f, 591.0f, 23.4f };
-inline constexpr float FELMYST_CRATE_CLEARANCE = 4.0f;
-
 inline std::array const FELMYST_TANK_POSITIONS = {
     Position{ 1460.145f, 598.290f, 21.869f },
     Position{ 1480.587f, 636.805f, 21.713f },
     Position{ 1479.524f, 584.069f, 23.231f },
-};
-
-inline std::array const FOG_LEFT_LANES = {
-    Position{ 1494.745f, 704.000f, 50.085f, 4.747f },
-    Position{ 1469.923f, 703.239f, 50.086f, 4.747f },
-    Position{ 1446.515f, 701.518f, 50.085f, 4.747f },
-};
-inline std::array const FOG_RIGHT_LANES = {
-    Position{ 1492.820f, 515.668f, 50.083f, 1.449f },
-    Position{ 1466.732f, 515.595f, 50.572f, 1.449f },
-    Position{ 1441.640f, 520.520f, 50.083f, 1.449f },
-};
-
-// Note that WoW coordinates are rotated 90° from real-life coordinates.
-inline std::array const FOG_SAFE_THRESHOLDS = {
-    FogSafeThreshold{ // Top lane safe threshold (west→east: safe = south)
-        Position{ 1470.122f, 660.345f, 20.462f },
-        Position{ 1470.358f, 560.042f, 22.635f },
-        false,
-    },
-    FogSafeThreshold{ // Middle lane safe threshold (west→east: safe = north)
-        Position{ 1498.880f, 675.159f, 22.511f },
-        Position{ 1497.864f, 546.197f, 26.351f },
-        true,
-    },
-    FogSafeThreshold{ // Bottom lane safe threshold (west→east: safe = north)
-        Position{ 1477.381f, 659.824f, 21.051f },
-        Position{ 1477.397f, 555.516f, 23.968f },
-        true,
-    }
 };
 
 // Air phase: G0 at takeoff, G1 after the first vapor, G2 after the second.
@@ -222,6 +195,8 @@ inline std::array const FELMYST_EAST_GROUP_POSITIONS = {
     Position{ 1473.0f, 597.0f, 23.1f },
     Position{ 1473.0f, 612.0f, 23.3f },
 };
+
+inline Position const FELMYST_CRATE_POSITION = { 1483.0f, 591.0f, 23.4f };
 
 // The routes vapor targets follow: the first vapor's loops north, the second's south, both toward
 // the near end. The last point is far enough away that the beam always ends first.
@@ -270,15 +245,48 @@ inline std::vector<Position> const FELMYST_EAST_SECOND_VAPOR_ROUTE = {
     Position{ 1469.6f, 624.5f, 22.0f },
 };
 
-GuidVector FindFelmystDemonicVaporGuids(Player* bot);
-std::vector<Creature*> GetDemonicVaporHazards(Player* bot);
-Creature* GetFelmystOwnDemonicVapor(Player* bot);
-bool IsNearFelmystDemonicVaporHazard(Player* bot);
+inline Position const FOG_LEFT_SIDE =  { 1469.064f, 729.585f, 59.824f, 4.677f };
+inline Position const FOG_RIGHT_SIDE = { 1458.556f, 502.200f, 59.900f, 1.606f };
+
+inline std::array const FOG_LEFT_LANES = {
+    Position{ 1494.745f, 704.000f, 50.085f, 4.747f },
+    Position{ 1469.923f, 703.239f, 50.086f, 4.747f },
+    Position{ 1446.515f, 701.518f, 50.085f, 4.747f },
+};
+inline std::array const FOG_RIGHT_LANES = {
+    Position{ 1492.820f, 515.668f, 50.083f, 1.449f },
+    Position{ 1466.732f, 515.595f, 50.572f, 1.449f },
+    Position{ 1441.640f, 520.520f, 50.083f, 1.449f },
+};
+
+// Note that WoW coordinates are rotated 90° from real-life coordinates.
+inline std::array const FOG_SAFE_THRESHOLDS = {
+    FogSafeThreshold{ // Top lane safe threshold (west→east: safe = south)
+        Position{ 1470.122f, 660.345f, 20.462f },
+        Position{ 1470.358f, 560.042f, 22.635f },
+        false,
+    },
+    FogSafeThreshold{ // Middle lane safe threshold (west→east: safe = north)
+        Position{ 1498.880f, 675.159f, 22.511f },
+        Position{ 1497.864f, 546.197f, 26.351f },
+        true,
+    },
+    FogSafeThreshold{ // Bottom lane safe threshold (west→east: safe = north)
+        Position{ 1477.381f, 659.824f, 21.051f },
+        Position{ 1477.397f, 555.516f, 23.968f },
+        true,
+    }
+};
+
+GuidVector FindFelmystDemonicVaporGuids(Player* player);
+std::vector<Creature*> GetDemonicVaporHazards(Player* player);
+Creature* GetFelmystOwnDemonicVapor(Player* player);
+bool IsNearFelmystDemonicVaporHazard(Player* player);
 void RecordFelmystDemonicVaporSummon(Player* target);
-Position const& GetFelmystActiveTankGroundPosition(Unit* felmyst);
+Position const& GetFelmystActiveTankGroundPosition(Unit& felmyst);
 Position GetFelmystGroundStackPosition(Player* bot, Unit& felmyst, FelmystGroundStack stack);
 FelmystGroundStack GetClosestFelmystGroundStack(Player* bot, Unit* felmyst, Player* reference);
-float GetFelmystFrontAngle(Player* bot, Unit* felmyst);
+float GetFelmystFrontAngle(Player* bot, Unit& felmyst);
 bool TryGetFelmystRangedPosition(Player* bot, Unit* felmyst, Position& position);
 bool ShouldPositionInFelmystGroundStack(Player* bot, Unit* felmyst);
 bool IsFelmystLanding(Unit* felmyst);
@@ -288,8 +296,8 @@ Position const& GetFelmystGroupPosition(FelmystAirEnd end, uint8 demonicVaporCou
 std::vector<Position> const& GetFelmystDemonicVaporRoute(
     FelmystAirEnd end, uint8 demonicVaporCount);
 bool TryGetFelmystAirGroupPosition(Unit* felmyst, Position& position);
-bool IsFelmystAirGroupMoveActive(Player* bot, Unit* felmyst);
-bool IsFelmystEarlyMoveDue(Player* bot, Unit* felmyst);
+bool IsFelmystAirGroupMoveActive(Player* player, Unit* felmyst);
+bool IsFelmystEarlyMoveDue(Player* player, Unit* felmyst);
 FelmystAirStep TryGetFelmystAirStep(
     Player* bot, Position const& destination, std::vector<Creature*> const& hazards,
     float hazardClearance, FogLane refusedLane, float& stepX, float& stepY);
@@ -307,13 +315,13 @@ bool IsFelmystDpsCooldownWindowOpen(Player* bot, Unit* felmyst);
 bool TryGetFelmystLandingApproachDestination(
     Player* bot, FogLane lastCompletedLane, Unit* felmyst, Position& destination);
 bool IsFelmystLandingHoldWindowActive(Player* bot);
-bool IsFelmystLandingDpsHoldActive(PlayerbotAI* botAI);
+bool IsFelmystLandingDpsHoldActive(Player* bot);
 bool IsFelmystPetHoldActive(Player* bot);
 void RecordFelmystIncomingEncapsulateTarget(
     Player* target, uint32 durationMs = 3 * IN_MILLISECONDS);
-Player* GetFelmystEncapsulateTarget(Player* bot);
+Player* GetFelmystEncapsulateTarget(Player* player);
 bool ShouldMoveAwayFromFelmystEncapsulateTarget(
-    Player* bot, Unit* felmyst, Player* encapsulateTarget);
+    Player* player, Unit* felmyst, Player* encapsulateTarget);
 bool DidEncapsulateOccurThisGroundPhase(Player* bot);
 Player* GetFelmystGasNovaDispelTarget(Player* bot);
 bool IsFelmystMassDispelReady(Player* bot);

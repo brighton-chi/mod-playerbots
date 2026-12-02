@@ -235,17 +235,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class FelmystPrioritizeFogAvoidanceMultiplier : public SunwellEncounterMultiplier
-{
-public:
-    FelmystPrioritizeFogAvoidanceMultiplier(PlayerbotAI* botAI)
-        : SunwellEncounterMultiplier(
-            botAI, "felmyst prioritize fog avoidance", SwpHelpers::SwpBosses::DATA_FELMYST) {}
-
-protected:
-    float GetValueInEncounter(Action* action) override;
-};
-
 class FelmystPrioritizeDemonicVaporAvoidanceMultiplier : public SunwellEncounterMultiplier
 {
 public:
@@ -253,6 +242,17 @@ public:
         : SunwellEncounterMultiplier(
             botAI, "felmyst prioritize demonic vapor avoidance",
             SwpHelpers::SwpBosses::DATA_FELMYST) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class FelmystPrioritizeFogAvoidanceMultiplier : public SunwellEncounterMultiplier
+{
+public:
+    FelmystPrioritizeFogAvoidanceMultiplier(PlayerbotAI* botAI)
+        : SunwellEncounterMultiplier(
+            botAI, "felmyst prioritize fog avoidance", SwpHelpers::SwpBosses::DATA_FELMYST) {}
 
 protected:
     float GetValueInEncounter(Action* action) override;

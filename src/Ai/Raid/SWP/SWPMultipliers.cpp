@@ -384,7 +384,7 @@ float FelmystWaitForLandingDpsMultiplier::GetValueInEncounter(Action* action)
     if (!IsDpsHoldCandidate(bot, action))
         return 1.0f;
 
-    return IsFelmystLandingDpsHoldActive(botAI) ? GetDpsHoldValue(bot, action) : 1.0f;
+    return IsFelmystLandingDpsHoldActive(bot) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
 float FelmystHoldGroundPositionsMultiplier::GetValueInEncounter(Action* action)
@@ -424,6 +424,24 @@ float FelmystHoldGroundPositionsMultiplier::GetValueInEncounter(Action* action)
         action->GetTarget() == encapsulateTarget ? 1.0f : 0.0f;
 }
 
+float FelmystPrioritizeDemonicVaporAvoidanceMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<ReachTargetAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    Unit* felmyst = GetEncounterBoss();
+    if (!felmyst || !felmyst->IsFlying())
+        return 1.0f;
+
+    if (GetFelmystFogLaneForBot(bot, felmyst) != FogLane::None)
+        return 1.0f;
+
+    return IsFelmystLanding(felmyst) ? 1.0f : 0.0f;
+}
+
 float FelmystPrioritizeFogAvoidanceMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
@@ -443,24 +461,6 @@ float FelmystPrioritizeFogAvoidanceMultiplier::GetValueInEncounter(Action* actio
         return 1.0f;
 
     return IsFelmystFogMovementSuppressed(felmyst) ? 0.0f : 1.0f;
-}
-
-float FelmystPrioritizeDemonicVaporAvoidanceMultiplier::GetValueInEncounter(Action* action)
-{
-    if (!dynamic_cast<ReachTargetAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    Unit* felmyst = GetEncounterBoss();
-    if (!felmyst || !felmyst->IsFlying())
-        return 1.0f;
-
-    if (GetFelmystFogLaneForBot(bot, felmyst) != FogLane::None)
-        return 1.0f;
-
-    return IsFelmystLanding(felmyst) ? 1.0f : 0.0f;
 }
 
 float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* action)

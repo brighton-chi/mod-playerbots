@@ -330,7 +330,13 @@ public:
         : SunwellEncounterTrigger(
             botAI, "felmyst takeoff is near", SwpHelpers::SwpBosses::DATA_FELMYST) {}
     bool HasEarlyMoveStarted() const;
-    bool ResetEarlyMove();
+    bool ResetEarlyMove()
+    {
+        if (!_earlyMoveTouchdownMs)
+            return false;
+        _earlyMoveTouchdownMs = 0;
+        return true;
+    }
 
 protected:
     bool IsActiveInEncounter() override;

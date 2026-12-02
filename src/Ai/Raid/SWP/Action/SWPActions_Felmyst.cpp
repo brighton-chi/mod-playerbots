@@ -37,7 +37,7 @@ bool FelmystTanksPositionBossOnGroundAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetTankPathStep(
-            bot, GetFelmystActiveTankGroundPosition(felmyst), SWP_ARRIVAL_DISTANCE, felmyst,
+            bot, GetFelmystActiveTankGroundPosition(*felmyst), SWP_ARRIVAL_DISTANCE, felmyst,
             moveX, moveY, backwards))
     {
         return false;
@@ -65,7 +65,7 @@ bool FelmystRangedStackInThreeGroupsAction::Execute(Event /*event*/)
     float moveX;
     float moveY;
     if (!GetPathStepTowardPoint(
-            bot, position, FELMYST_RANGED_STACK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
+            bot, position, SWP_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
     {
         return false;
     }
@@ -133,8 +133,7 @@ bool FelmystRunAwayFromEncapsulatedPlayerAction::Execute(Event /*event*/)
         float moveX;
         float moveY;
         if (!GetPathStepTowardPoint(
-                bot, position, FELMYST_RANGED_STACK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX,
-                moveY))
+                bot, position, SWP_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
         {
             return false;
         }
@@ -321,18 +320,6 @@ void FelmystKiteDemonicVaporAction::StartRoute(Unit* felmyst, ObjectGuid const& 
         &GetFelmystGroupPosition(end, 1) : nullptr;
 }
 
-bool FelmystKiteDemonicVaporAction::ResetRouteProgress()
-{
-    if (_demonicVaporGuid.IsEmpty() && !_route && !_routePointIndex && !_throughPosition)
-        return false;
-
-    _demonicVaporGuid = ObjectGuid::Empty;
-    _route = nullptr;
-    _routePointIndex = 0;
-    _throughPosition = nullptr;
-    return true;
-}
-
 bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
 {
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
@@ -463,17 +450,17 @@ bool FelmystStopAttackingForLandingAction::Execute(Event /*event*/)
     return StopAttackingAndChanneling(bot);
 }
 
-bool FelmystSelectTargetForHoldAction::isUseful()
-{
-    return botAI->GetState() == BOT_STATE_NON_COMBAT;
-}
-
 bool FelmystSelectTargetForHoldAction::Execute(Event /*event*/)
 {
     if (!PlayerbotAI::IsTank(bot))
         return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
 
     return SelectTarget(botAI, AI_VALUE(Unit*, "tank target"));
+}
+
+bool FelmystSelectTargetForHoldAction::isUseful()
+{
+    return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
 // Owners stop attacking for the landing hold, but an imp or water elemental still casting at

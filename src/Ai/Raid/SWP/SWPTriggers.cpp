@@ -272,6 +272,13 @@ bool FelmystPlayerHasGasNovaTrigger::IsActiveInEncounter()
     return GetFelmystGasNovaDispelTarget(bot);
 }
 
+// Takeoff clears the touchdown time, which ends the mark.
+bool FelmystTakeoffIsNearTrigger::HasEarlyMoveStarted() const
+{
+    FelmystEncounterState const* state = FindFelmystState(bot->GetInstanceId());
+    return _earlyMoveTouchdownMs && state && state->touchdownMs == _earlyMoveTouchdownMs;
+}
+
 bool FelmystTakeoffIsNearTrigger::IsActiveInEncounter()
 {
     Unit* felmyst = GetEncounterBoss();
@@ -290,22 +297,6 @@ bool FelmystTakeoffIsNearTrigger::IsActiveInEncounter()
         return false;
 
     _earlyMoveTouchdownMs = state->touchdownMs;
-    return true;
-}
-
-// Takeoff clears the touchdown time, which ends the mark.
-bool FelmystTakeoffIsNearTrigger::HasEarlyMoveStarted() const
-{
-    FelmystEncounterState const* state = FindFelmystState(bot->GetInstanceId());
-    return _earlyMoveTouchdownMs && state && state->touchdownMs == _earlyMoveTouchdownMs;
-}
-
-bool FelmystTakeoffIsNearTrigger::ResetEarlyMove()
-{
-    if (!_earlyMoveTouchdownMs)
-        return false;
-
-    _earlyMoveTouchdownMs = 0;
     return true;
 }
 
@@ -387,7 +378,7 @@ bool FelmystShouldHoldDpsWhileLandingTrigger::IsActiveInEncounter()
 
 bool FelmystLandingDpsHoldIsActiveTrigger::IsActiveInEncounter()
 {
-    return IsFelmystLandingDpsHoldActive(botAI);
+    return IsFelmystLandingDpsHoldActive(bot);
 }
 
 bool FelmystShouldManagePetAggressionTrigger::IsActiveInEncounter()

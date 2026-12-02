@@ -316,15 +316,25 @@ public:
     FelmystKiteDemonicVaporAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "felmyst kite demonic vapor") {}
     bool Execute(Event event) override;
-    bool ResetRouteProgress();
+    bool ResetRouteProgress()
+    {
+        if (_demonicVaporGuid.IsEmpty() && !_route && !_routePointIndex && !_throughPosition)
+            return false;
+        _demonicVaporGuid = ObjectGuid::Empty;
+        _route = nullptr;
+        _routePointIndex = 0;
+        _throughPosition = nullptr;
+        return true;
+    }
 
 private:
+    void StartRoute(Unit* felmyst, ObjectGuid const& demonicVaporGuid);
+
     ObjectGuid _demonicVaporGuid;
     std::vector<Position> const* _route = nullptr;
     size_t _routePointIndex = 0;
     // G1, which the first vapor's target passes through if the second vapor picks it again
     Position const* _throughPosition = nullptr;
-    void StartRoute(Unit* felmyst, ObjectGuid const& demonicVaporGuid);
 };
 
 class FelmystMoveToSafeFogLaneAction : public MovementAction
@@ -372,8 +382,8 @@ class FelmystSelectTargetForHoldAction : public Action
 public:
     FelmystSelectTargetForHoldAction(PlayerbotAI* botAI)
         : Action(botAI, "felmyst select target for hold") {}
-    bool isUseful() override;
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class FelmystSetPetStanceAction : public Action

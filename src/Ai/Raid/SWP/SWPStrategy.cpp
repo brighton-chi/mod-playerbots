@@ -384,7 +384,7 @@ void AppendApocalypseGuardInfernalDefenseExclusions(
     }
 }
 
-void AppendFelmystVaporPhaseMeleeExclusions(Player* bot, GuidSet& exclusions)
+void AppendFelmystAirPhaseMeleeExclusions(Player* bot, GuidSet& exclusions)
 {
     if (!PlayerbotAI::IsMelee(bot))
         return;
@@ -580,7 +580,7 @@ void RaidSwpStrategy::AppendTargetExclusions(
     {
         case SwpBosses::DATA_FELMYST:
         {
-            AppendFelmystVaporPhaseMeleeExclusions(bot, exclusions);
+            AppendFelmystAirPhaseMeleeExclusions(bot, exclusions);
             AppendFelmystTakeoffRangedExclusions(botAI, context, exclusions);
             break;
         }
