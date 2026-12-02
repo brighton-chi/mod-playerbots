@@ -44,22 +44,24 @@ inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
 
 inline constexpr float BRUTALLUS_ASSIST_TANK_ANGLE_OFFSET = -(2.0f * M_PI / 3.0f);
 inline constexpr float BRUTALLUS_TANK_POSITION_RADIUS = 15.0f;
+// Ranged slots are 4.4 yd apart, so neighbors stopped this far off still stand outside Burn's
+// 2 yd spread.
 inline constexpr float BRUTALLUS_ARRIVAL_DISTANCE = 1.0f;
 inline constexpr uint8 BRUTALLUS_METEOR_SLASH_SWAP_STACKS = 3;
 
-// Main tank placement. Whatever the pull was, the main tank draws Brutallus onto the anchor
-// position, and then stands in at BRUTALLUS_TANK_POSITION_RADIUS on the bearing below.
+// Main tank placement: whatever the pull, the main tank draws Brutallus to within this distance of
+// the anchor, then stands in at BRUTALLUS_TANK_POSITION_RADIUS on the bearing below.
 inline constexpr float BRUTALLUS_ANCHOR_TOLERANCE = 4.0f;
-// World angle from Brutallus to the main tank (-52°). Within the tolerance of it, the whole layout
-// is on floor and no position is at the crate, wherever on the anchor he stands.
+// Bearing from Brutallus to the main tank. Within the tolerance of it, the whole layout is on floor
+// and no position is at the crate, wherever on the anchor he stands.
 inline constexpr float BRUTALLUS_MAIN_TANK_BEARING = -52.0f * DEGREE_TO_RADIAN;
 inline constexpr float BRUTALLUS_MAIN_TANK_BEARING_TOLERANCE = 10.0f * DEGREE_TO_RADIAN;
 // A victim that backs out past 20 yd sends Brutallus toward it until his range check (every
 // 400 ms) finds it standing within 20 yd: up to 8 yd. Backing out to just past 20 yd on his line
 // to the anchor moves him at most that far toward it, so never more than 4 yd past it.
 inline constexpr float BRUTALLUS_DRAG_DISTANCE = 20.1f;
-// Before drawing Brutallus, the main tank lines up on the far side of him from the anchor,
-// close enough that he does not follow.
+// Before drawing Brutallus, the main tank lines up between him and the anchor, close enough that
+// he does not follow.
 inline constexpr float BRUTALLUS_TANK_LINE_UP_RADIUS = 17.0f;
 inline constexpr float BRUTALLUS_TANK_LINE_UP_ANGLE = 12.0f * DEGREE_TO_RADIAN;
 // Brutallus backs away from a victim within 9.75 yd of his center (9.98 yd with Bloodlust).
@@ -78,10 +80,10 @@ inline constexpr uint32 BRUTALLUS_PLACEMENT_TIMEOUT_MS = 25000;
 // Melee within 90° of his facing can be parried; the arcs below keep clear of that only for bots
 // this close to their position.
 inline constexpr float BRUTALLUS_MELEE_ARRIVAL_DISTANCE = 0.5f;
-// Rings at 4 to 16 yd, angles from the middle of the 60° that is behind both tanks. Each ring keeps
-// inside it by the angle of BRUTALLUS_MELEE_ARRIVAL_DISTANCE at its radius plus 3° for the tanks.
-// Neighbors are at least 3 yd apart, which keeps Burn from spreading, so melee hold these
-// positions rather than moving when burning. Filled in order: the least margin is taken last.
+// Rings at 4 to 16 yd, angles from the middle of the 60° behind both tanks. Each ring keeps
+// inside it by the angle of BRUTALLUS_MELEE_ARRIVAL_DISTANCE at its radius, plus 3° for the tanks.
+// Neighbors are at least 3 yd apart, so Burn doesn't spread and burning melee hold their
+// positions. Filled in order, the least margin last.
 inline constexpr std::array BRUTALLUS_MELEE_POSITIONS = {
     BrutallusMeleePosition{ 4.0f, 0.0f },
     BrutallusMeleePosition{ 8.0f, 0.0f },
@@ -115,10 +117,6 @@ inline constexpr float BRUTALLUS_INNER_LANE_RADIUS =
 inline constexpr float BRUTALLUS_OUTER_LANE_RADIUS =
     BRUTALLUS_NORMAL_RANGED_RADIUS + BRUTALLUS_LANE_OFFSET;
 inline constexpr float BRUTALLUS_BURN_PAD_RADIUS = BRUTALLUS_NORMAL_RANGED_RADIUS;
-// Burn moves count a position as reached within BRUTALLUS_ARRIVAL_DISTANCE but step to within this
-// distance of it. A step that stopped at the arrival distance would end right on the line on level
-// ground and could leave the bot stuck.
-inline constexpr float BRUTALLUS_BURN_STEP_STOP_DISTANCE = 0.5f;
 
 // Where Brutallus is held: open floor 19 yd from his spawn, with room for the layout on all sides.
 inline Position const BRUTALLUS_ANCHOR_POSITION = { 1472.0f, 594.0f, 22.4f };

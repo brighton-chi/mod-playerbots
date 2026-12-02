@@ -227,7 +227,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool StepToPosition(Position const& position, float arrivalDist);
+    bool StepToPosition(Position const& position);
 };
 
 class BrutallusIsolateBurnAction : public MovementAction
@@ -239,7 +239,7 @@ public:
     bool isUseful() override;
 
 private:
-    bool StepToPosition(Position const& position, float arrivalDist);
+    bool StepToPosition(Position const& position);
 };
 
 // Felmyst

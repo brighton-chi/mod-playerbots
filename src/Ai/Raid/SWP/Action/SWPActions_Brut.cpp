@@ -25,8 +25,8 @@ bool BrutallusTanksPositionAndSwapAction::Execute(Event event)
     Player* mainTank = GetGroupMainTank(bot);
     Player* assistTank = GetGroupAssistTank(bot, 0);
 
-    // If either tank is dead, just bail and fall back to standard tank logic. You're screwed
-    // anyway unless Brutallus is almost dead.
+    // Without a living main tank and a second living tank, just bail and fall back to standard
+    // tank logic. You're screwed anyway unless Brutallus is almost dead.
     if (!mainTank || !assistTank)
         return false;
 
@@ -200,7 +200,7 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
             return false;
         }
 
-        return StepToPosition(position, BRUTALLUS_BURN_STEP_STOP_DISTANCE);
+        return StepToPosition(position);
     }
 
     if (burnState == BrutallusRangedBurnState::TraversingOuterLane)
@@ -233,17 +233,16 @@ bool BrutallusPositionRangedInTwoGroupsAction::Execute(Event /*event*/)
             return false;
         }
 
-        return StepToPosition(position, BRUTALLUS_BURN_STEP_STOP_DISTANCE);
+        return StepToPosition(position);
     }
 
     Position const position = GetBrutallusRangedPosition(
         bot, *brutallus, mainTank, assistTank, rangedIndex, BRUTALLUS_NORMAL_RANGED_RADIUS);
 
-    return StepToPosition(position, BRUTALLUS_ARRIVAL_DISTANCE);
+    return StepToPosition(position);
 }
 
-bool BrutallusPositionRangedInTwoGroupsAction::StepToPosition(
-    Position const& position, float arrivalDist)
+bool BrutallusPositionRangedInTwoGroupsAction::StepToPosition(Position const& position)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
     if (IsWaitingForLastMove(priority))
@@ -251,8 +250,11 @@ bool BrutallusPositionRangedInTwoGroupsAction::StepToPosition(
 
     float moveX;
     float moveY;
-    if (!GetPathStepTowardPoint(bot, position, arrivalDist, PATH_STEP_DISTANCE, moveX, moveY))
+    if (!GetPathStepTowardPoint(
+            bot, position, BRUTALLUS_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,
@@ -297,7 +299,7 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
             return false;
         }
 
-        return StepToPosition(position, BRUTALLUS_BURN_STEP_STOP_DISTANCE);
+        return StepToPosition(position);
     }
 
     if (burnState == BrutallusRangedBurnState::TraversingInnerLane)
@@ -337,7 +339,7 @@ bool BrutallusIsolateBurnAction::Execute(Event /*event*/)
         return false;
     }
 
-    return StepToPosition(position, BRUTALLUS_BURN_STEP_STOP_DISTANCE);
+    return StepToPosition(position);
 }
 
 bool BrutallusIsolateBurnAction::isUseful()
@@ -345,7 +347,7 @@ bool BrutallusIsolateBurnAction::isUseful()
     return !PlayerbotAI::IsMelee(bot);
 }
 
-bool BrutallusIsolateBurnAction::StepToPosition(Position const& position, float arrivalDist)
+bool BrutallusIsolateBurnAction::StepToPosition(Position const& position)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
     if (IsWaitingForLastMove(priority))
@@ -353,8 +355,11 @@ bool BrutallusIsolateBurnAction::StepToPosition(Position const& position, float 
 
     float moveX;
     float moveY;
-    if (!GetPathStepTowardPoint(bot, position, arrivalDist, PATH_STEP_DISTANCE, moveX, moveY))
+    if (!GetPathStepTowardPoint(
+            bot, position, BRUTALLUS_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, moveX, moveY))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,

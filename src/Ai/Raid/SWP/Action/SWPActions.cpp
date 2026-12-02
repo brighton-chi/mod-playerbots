@@ -47,11 +47,6 @@ bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
     }
 
     // Brutallus
-    if (BrutallusEncounterState* brutallusState = FindBrutallusState(instanceId))
-        reset |= brutallusState->rangedBurnStates.erase(guid) > 0;
-
-    reset |= ReleaseBrutallusBurnPad(bot);
-
     Action* brutallusAction = context->GetAction("brutallus tanks position and swap");
     if (brutallusAction && static_cast<BrutallusTanksPositionAndSwapAction*>(brutallusAction)
             ->ResetMainTankPlacement())

@@ -18,8 +18,6 @@ using namespace EncounterHelpers;
 namespace SwpHelpers
 {
 
-// Brutallus's combat reach is 18 yd.
-
 namespace
 {
 
@@ -196,8 +194,6 @@ float GetAngleOffset(float angle, float reference)
     return offset;
 }
 
-// Where the main tank stands once Brutallus is on the anchor: on its own bearing from him if
-// that is within tolerance of BRUTALLUS_MAIN_TANK_BEARING, otherwise on the nearer limit.
 Position GetMainTankStandInPosition(Player* bot, Unit& brutallus)
 {
     float const offset = std::clamp(
@@ -280,9 +276,9 @@ Position GetBrutallusPositionAtAngle(Player* bot, Unit& brutallus, float angle, 
     return Position(x, y, bot->GetPositionZ());
 }
 
-// Where the main tank is heading while it places Brutallus. With him off the anchor, it first
-// lines up on the far side of him from the anchor, then backs out until he follows, which draws
-// him toward the anchor a few yards at a time. With him on the anchor, it stands in.
+// Where the main tank is heading while it places Brutallus. With him off the anchor, it lines up
+// between him and the anchor, then backs out until he follows, which draws him toward the anchor
+// a few yards at a time. With him on the anchor, it stands in.
 Position GetBrutallusMainTankDestination(Player* bot, Unit& brutallus)
 {
     Position const& anchor = BRUTALLUS_ANCHOR_POSITION;

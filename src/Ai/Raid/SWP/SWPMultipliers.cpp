@@ -307,9 +307,8 @@ float KalecgosHoldDpsMultiplier::GetValueInEncounter(Action* action)
 
 float BrutallusControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    // Melee positions are all within reach of Brutallus, so melee can be allowed to use reach
-    // target. The exception is the active tank because it needs to temporarily back out of melee
-    // range to pull Brutallus into the designated position.
+    // Melee positions are all within Brutallus's melee range, so melee may reach. His victim may
+    // not: the tank action moves it, and a reach would pull it straight at him.
     if (dynamic_cast<ReachTargetAction*>(action) ||
         dynamic_cast<CastReachTargetSpellAction*>(action))
     {
@@ -324,7 +323,8 @@ float BrutallusControlMovementMultiplier::GetValueInEncounter(Action* action)
         IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
-// Don't use Killing Spree if any melee member (other than the Brutallus tanks) has Burn.
+// Killing Spree teleports the rogue 8 yd behind Brutallus, out of its slot, and its way back can
+// pass within 2 yd of a burning melee.
 float BrutallusNoKillingSpreeWhenNearbyBurnMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsKillingSpree(bot, action))
@@ -347,6 +347,7 @@ float BrutallusNoKillingSpreeWhenNearbyBurnMultiplier::GetValueInEncounter(Actio
     return 1.0f;
 }
 
+// The tanks' swap taunts go through DoSpecificAction, which skips multipliers.
 float BrutallusRestrictTauntMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsTauntAction(bot, action))
