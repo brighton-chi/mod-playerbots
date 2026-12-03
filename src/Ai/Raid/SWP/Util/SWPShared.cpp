@@ -128,6 +128,23 @@ bool GetTankPathStep(
     return true;
 }
 
+Position ClosestPointOnSegment(Position const& position, Position const& start, Position const& end)
+{
+    float const deltaX = end.GetPositionX() - start.GetPositionX();
+    float const deltaY = end.GetPositionY() - start.GetPositionY();
+    float const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+    if (lengthSquared <= 0.0f)
+        return start;
+
+    float const ratio = std::clamp(
+        ((position.GetPositionX() - start.GetPositionX()) * deltaX +
+         (position.GetPositionY() - start.GetPositionY()) * deltaY) / lengthSquared, 0.0f, 1.0f);
+
+    return Position(
+        start.GetPositionX() + ratio * deltaX, start.GetPositionY() + ratio * deltaY,
+        start.GetPositionZ());
+}
+
 SwpInstanceState& SwpState(uint32 instanceId)
 {
     std::lock_guard lock(swpStateMutex);

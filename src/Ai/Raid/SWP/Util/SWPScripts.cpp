@@ -330,7 +330,7 @@ public:
             return;
 
         Player* target = GetFirstPlayerSpellTarget(spell, caster);
-        if (target && FindFirstSunwellCombatBotInGroup(target))
+        if (FindFirstSunwellCombatBotInGroup(target))
             RecordEredarTwinsConflagrationImpact(target);
     }
 };

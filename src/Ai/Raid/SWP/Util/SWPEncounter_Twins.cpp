@@ -6,18 +6,14 @@
 
 #include "SWPEncounter_Twins.h"
 #include "AiObjectContext.h"
-#include "CellImpl.h"
 #include "EncounterHelpers.h"
-#include "GridNotifiers.h"
-#include "GridNotifiersImpl.h"
-#include "NearestGameObjects.h"
+#include "GameObject.h"
 #include "Playerbots.h"
 #include "SWPInstanceState.h"
 #include "Spell.h"
 #include "SpellInfo.h"
 #include "ThreatHelpers.h"
 #include "ThreatManager.h"
-#include <algorithm>
 #include <initializer_list>
 #include <list>
 
@@ -46,41 +42,27 @@ Position GetAdjustedPosition(Unit* alythess, Position const& basePosition)
     if (!alythess)
         return basePosition;
 
-    Position const& alythessPosition = alythess->GetPosition();
-    Position const& startPosition = ALYTHESS_START_POSITION;
+    float const offsetX = alythess->GetPositionX() - ALYTHESS_START_POSITION.GetPositionX();
+    float const offsetY = alythess->GetPositionY() - ALYTHESS_START_POSITION.GetPositionY();
+    float const offsetZ = alythess->GetPositionZ() - ALYTHESS_START_POSITION.GetPositionZ();
 
-    float const offsetX = alythessPosition.GetPositionX() - startPosition.GetPositionX();
-    float const offsetY = alythessPosition.GetPositionY() - startPosition.GetPositionY();
-    float const offsetZ = alythessPosition.GetPositionZ() - startPosition.GetPositionZ();
-
-    float const baseX = basePosition.GetPositionX();
-    float const baseY = basePosition.GetPositionY();
-    float const baseZ = basePosition.GetPositionZ();
-
-    return { baseX + offsetX, baseY + offsetY, baseZ + offsetZ };
+    return Position(
+        basePosition.GetPositionX() + offsetX, basePosition.GetPositionY() + offsetY,
+        basePosition.GetPositionZ() + offsetZ);
 }
 
 // True if a straight move from the bot to the destination keeps clear of a patch at every
 // Alythess tank position.
 bool IsClearOfAlythessTankPositions(Player* bot, Unit* alythess, Position const& destination)
 {
-    float const startX = bot->GetPositionX();
-    float const startY = bot->GetPositionY();
-    float const deltaX = destination.GetPositionX() - startX;
-    float const deltaY = destination.GetPositionY() - startY;
-    float const lengthSq = deltaX * deltaX + deltaY * deltaY;
-
     for (uint8 index = 0; index < ALYTHESS_TANK_POSITIONS.size(); ++index)
     {
         Position const position = GetAlythessTankPosition(alythess, index);
-        float const toX = position.GetPositionX() - startX;
-        float const toY = position.GetPositionY() - startY;
-        float const t = lengthSq > 0.0f ?
-            std::clamp((toX * deltaX + toY * deltaY) / lengthSq, 0.0f, 1.0f) : 0.0f;
-        float const nearX = startX + t * deltaX;
-        float const nearY = startY + t * deltaY;
-        if (position.GetExactDist2d(nearX, nearY) < BLAZE_ROUTE_CLEARANCE)
+        if (position.GetExactDist2d(ClosestPointOnSegment(position, *bot, destination)) <
+            BLAZE_ROUTE_CLEARANCE)
+        {
             return false;
+        }
     }
 
     return true;
@@ -120,9 +102,6 @@ Unit* FindSacrolash(Player* bot)
 
 Position GetAlythessTankPosition(Unit* alythess, uint8 index)
 {
-    if (index >= ALYTHESS_TANK_POSITIONS.size())
-        index = 0;
-
     if (index == ALYTHESS_TANK_POSITIONS.size() - 1 && alythess &&
         alythess->HasAura(Id(SwpSpells::SPELL_EMPOWER)))
     {
@@ -254,34 +233,18 @@ bool IsHoldingAlythessAggro(Player* player, Unit* alythess)
     return player && alythess && alythess->GetVictim() == player && !IsAlythessTank(player);
 }
 
-// This ordering is needed only to determine Misdirection assignments.
-Player* GetSacrolashTank(Player* bot, uint8 index)
+// The main tank, else the first living assist tank, never the Alythess tank.
+Player* GetSacrolashFirstTank(Player* bot)
 {
     Player* alythessTank = GetAlythessTank(bot);
-
     Player* mainTank = GetGroupMainTank(bot);
-    if (mainTank && (!PlayerbotAI::IsTank(mainTank) || mainTank == alythessTank))
-        mainTank = nullptr;
+    if (mainTank && PlayerbotAI::IsTank(mainTank) && mainTank != alythessTank)
+        return mainTank;
 
-    uint8 found = 0;
-    if (mainTank)
+    for (uint8 index = 0; Player* assistTank = GetGroupAssistTank(bot, index); ++index)
     {
-        if (index == 0)
-            return mainTank;
-
-        found = 1;
-    }
-
-    for (uint8 assistIndex = 0; Player* assistTank = GetGroupAssistTank(bot, assistIndex);
-         ++assistIndex)
-    {
-        if (assistTank == alythessTank)
-            continue;
-
-        if (found == index)
+        if (assistTank != alythessTank)
             return assistTank;
-
-        ++found;
     }
 
     return nullptr;
@@ -296,9 +259,6 @@ bool IsAnySacrolashTank(Player* bot)
 // One tank holds Alythess, so her ceiling is read directly rather than scanned for.
 bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
 {
-    if (PlayerbotAI::IsHeal(bot))
-        return false;
-
     Player* alythessTank = GetAlythessTank(bot);
     if (!alythessTank || alythessTank == bot || !alythessTank->IsAlive())
         return false;
@@ -309,16 +269,6 @@ bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
 
     return HasClosedOnTankThreat(
         alythess, bot, threatMgr.GetThreat(alythessTank), ALYTHESS_THREAT_HOLD_RATIO);
-}
-
-bool ShouldHoldSacrolashThreat(Player* bot, Unit* sacrolash)
-{
-    if (PlayerbotAI::IsHeal(bot) || IsAnySacrolashTank(bot))
-        return false;
-
-    Player* tank = GetSacrolashSecondTank(bot, sacrolash);
-    return tank && HasClosedOnTankThreat(
-        sacrolash, bot, sacrolash->GetThreatMgr().GetThreat(tank), SACROLASH_THREAT_HOLD_RATIO);
 }
 
 // The Sacrolash tank second on her threat, whom Confounding Blow sends her to, or the only one.
@@ -388,14 +338,14 @@ bool IsAlythessPullMisdirectHunter(Player* bot)
 // whatever the bot's role. For pets.
 bool IsEredarTwinsStartHoldWindowActive(Player* bot)
 {
-    if (!FindSacrolash(bot))
-        return false;
-
     EredarTwinsEncounterState const* state = FindEredarTwinsState(bot->GetInstanceId());
-    if (!state || !state->dpsHoldStartMs)
-        return true;
+    if (state && state->dpsHoldStartMs &&
+        getMSTimeDiff(*state->dpsHoldStartMs, getMSTime()) >= EREDAR_TWINS_DPS_HOLD_MS)
+    {
+        return false;
+    }
 
-    return getMSTimeDiff(*state->dpsHoldStartMs, getMSTime()) < EREDAR_TWINS_DPS_HOLD_MS;
+    return FindSacrolash(bot);
 }
 
 // The start hold window, for everyone but the tanks.
@@ -413,8 +363,14 @@ EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot)
 
     // Fine to exclude all tanks for Sacrolash because the Alythess tank never attacks her.
     Unit* sacrolash = FindSacrolash(bot);
-    if (sacrolash && !PlayerbotAI::IsTank(bot) && ShouldHoldSacrolashThreat(bot, sacrolash))
+    Player* sacrolashTank =
+        sacrolash && !PlayerbotAI::IsTank(bot) ? GetSacrolashSecondTank(bot, sacrolash) : nullptr;
+    if (sacrolashTank && HasClosedOnTankThreat(
+            sacrolash, bot, sacrolash->GetThreatMgr().GetThreat(sacrolashTank),
+            SACROLASH_THREAT_HOLD_RATIO))
+    {
         holds.sacrolash = sacrolash->GetGUID();
+    }
 
     Unit* alythess = FindAlythess(bot);
     if (alythess && ShouldHoldAlythessThreat(bot, alythess))
@@ -425,17 +381,14 @@ EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot)
 
 std::vector<Position> FindEredarTwinsBlazePositions(Player* bot)
 {
-    std::list<GameObject*> nearbyObjects;
-    AnyGameObjectInObjectRangeCheck check(bot, BLAZE_SEARCH_RADIUS);
-    Acore::GameObjectListSearcher<AnyGameObjectInObjectRangeCheck> searcher(
-        bot, nearbyObjects, check);
-    Cell::VisitObjects(bot, searcher, BLAZE_SEARCH_RADIUS);
+    std::list<GameObject*> blazes;
+    bot->GetGameObjectListWithEntryInGrid(blazes, Id(SwpObjects::GO_BLAZE), BLAZE_SEARCH_RADIUS);
 
     std::vector<Position> positions;
-    for (GameObject* nearbyObject : nearbyObjects)
+    for (GameObject* blaze : blazes)
     {
-        if (nearbyObject && nearbyObject->GetEntry() == Id(SwpObjects::GO_BLAZE))
-            positions.push_back(nearbyObject->GetPosition());
+        if (blaze->isSpawned())
+            positions.push_back(blaze->GetPosition());
     }
 
     return positions;
@@ -477,8 +430,7 @@ ObjectGuid GetEredarTwinsConflagrationTargetGuid(Unit* alythess, Unit* sacrolash
 
 bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrolash)
 {
-    ObjectGuid const targetGuid = GetEredarTwinsConflagrationTargetGuid(alythess, sacrolash);
-    return !targetGuid.IsEmpty() && targetGuid == bot->GetGUID();
+    return GetEredarTwinsConflagrationTargetGuid(alythess, sacrolash) == bot->GetGUID();
 }
 
 // Another player, targeted by Conflagration and held in place by a Shadow Image's Shadowfury.

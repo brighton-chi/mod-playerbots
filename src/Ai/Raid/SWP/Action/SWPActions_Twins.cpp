@@ -21,10 +21,6 @@ using namespace EncounterHelpers;
 bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
 {
     Position const& jumpPosition = EREDAR_TWINS_P1_RANGED_POSITION;
-    Position const& landingPosition =
-        FindSacrolash(bot) && !IsAlythessTank(bot) ?
-        EREDAR_TWINS_SACROLASH_LANDING_POSITION : EREDAR_TWINS_ALYTHESS_LANDING_POSITION;
-
     if (bot->GetExactDist2d(jumpPosition) > SWP_ARRIVAL_DISTANCE)
     {
         float moveX;
@@ -40,6 +36,10 @@ bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
             SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
             MovementPriority::MOVEMENT_FORCED, true, false);
     }
+
+    Position const& landingPosition =
+        FindSacrolash(bot) && !IsAlythessTank(bot) ?
+        EREDAR_TWINS_SACROLASH_LANDING_POSITION : EREDAR_TWINS_ALYTHESS_LANDING_POSITION;
 
     return JumpTo(
         SWP_MAP_ID, landingPosition.GetPositionX(), landingPosition.GetPositionY(),
@@ -73,7 +73,7 @@ bool EredarTwinsMisdirectToTanksAction::Execute(Event /*event*/)
     }
     else
     {
-        tank = GetSacrolashTank(bot, 0);
+        tank = GetSacrolashFirstTank(bot);
     }
 
     if (!boss || !tank || !tank->IsAlive())
@@ -126,35 +126,20 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != alythess)
         return Attack(alythess);
 
-    auto const findSafeAlythessTankIndex =
-        [&](uint8 startIndex, bool includeStart, uint8& safeIndex)
-    {
-        size_t const offsetStart = includeStart ? 0 : 1;
-        for (size_t offset = offsetStart; offset < ALYTHESS_TANK_POSITIONS.size(); ++offset)
-        {
-            uint8 const candidateIndex =
-                static_cast<uint8>((startIndex + offset) % ALYTHESS_TANK_POSITIONS.size());
-
-            if (IsAlythessTankPositionSafe(
-                    botAI, GetAlythessTankPosition(alythess, candidateIndex)))
-            {
-                safeIndex = candidateIndex;
-                return true;
-            }
-        }
-
-        return false;
-    };
-
     uint8 index = _alythessTankStep.value_or(ALYTHESS_TANK_FIRST_INDEX);
-
     if (!IsAlythessTankPositionSafe(botAI, GetAlythessTankPosition(alythess, index)))
     {
-        uint8 safeIndex = index;
-        if (!findSafeAlythessTankIndex(index, false, safeIndex))
+        uint8 next = index;
+        do
+        {
+            next = static_cast<uint8>((next + 1) % ALYTHESS_TANK_POSITIONS.size());
+        } while (next != index &&
+                 !IsAlythessTankPositionSafe(botAI, GetAlythessTankPosition(alythess, next)));
+
+        if (next == index)
             return false;
 
-        index = safeIndex;
+        index = next;
         _alythessTankStep = index;
     }
 
@@ -163,22 +148,15 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
     if (alythess->GetVictim() != bot && _alythessTankStep)
         return false;
 
-    Position const position = GetAlythessTankPosition(alythess, index);
-    constexpr float arrivalDist = ALYTHESS_TANK_ARRIVAL_DISTANCE;
-    if (bot->GetExactDist2d(position) <= arrivalDist)
-        return false;
-
-    return StepToPosition(alythess, position, arrivalDist);
-}
-
-bool EredarTwinsAlythessTankMoveOutOfBlazeAction::StepToPosition(
-    Unit* alythess, Position const& position, float arrivalDist)
-{
     float moveX;
     float moveY;
     bool backwards;
-    if (!GetStepToPosition(bot, position, arrivalDist, alythess, moveX, moveY, backwards))
+    if (!GetStepToPosition(
+            bot, GetAlythessTankPosition(alythess, index), ALYTHESS_TANK_ARRIVAL_DISTANCE,
+            alythess, moveX, moveY, backwards))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
@@ -215,15 +193,15 @@ bool EredarTwinsStackBehindAlythessAction::Execute(Event /*event*/)
 
     // The route moves on to the next waypoint before the bot is this close to the last one.
     Position const position = GetEredarTwinsPhase2RouteTarget(botAI, alythess);
-    constexpr float arrivalDist = EREDAR_TWINS_P2_STACK_ARRIVAL_DISTANCE;
-    if (bot->GetExactDist2d(position) <= arrivalDist)
-        return false;
-
     float moveX;
     float moveY;
     bool backwards;
-    if (!GetStepToPosition(bot, position, arrivalDist, nullptr, moveX, moveY, backwards))
+    if (!GetStepToPosition(
+            bot, position, EREDAR_TWINS_P2_STACK_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
+            backwards))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
@@ -238,15 +216,15 @@ bool EredarTwinsStepAsideFromStackAction::Execute(Event /*event*/)
 
     Position const position = GetEredarTwinsStepAsidePosition(
         alythess, bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z);
-    constexpr float arrivalDist = EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE;
-    if (bot->GetExactDist2d(position) <= arrivalDist)
-        return false;
-
     float moveX;
     float moveY;
     bool backwards;
-    if (!GetStepToPosition(bot, position, arrivalDist, nullptr, moveX, moveY, backwards))
+    if (!GetStepToPosition(
+            bot, position, EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
+            backwards))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
@@ -257,9 +235,6 @@ bool EredarTwinsDpsPrioritizeSacrolashAction::Execute(Event /*event*/)
 {
     // Start the 8s clock for tanks to get aggro first.
     EmplaceIfUnset(EredarTwinsState(bot->GetInstanceId()).dpsHoldStartMs, getMSTime());
-    // Select a target without attacking while the DPS hold is active.
-    bool const isDpsHeld = IsEredarTwinsStartHoldActive(botAI);
-
     Unit* sacrolash = FindSacrolash(bot);
     Unit* twinTarget = sacrolash ? sacrolash : FindAlythess(bot);
 
@@ -280,7 +255,9 @@ bool EredarTwinsDpsPrioritizeSacrolashAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") == twinTarget)
         return false;
 
-    return isDpsHeld ? SelectTarget(botAI, twinTarget) : Attack(twinTarget);
+    // Select a target without attacking while the DPS hold is active.
+    return IsEredarTwinsStartHoldActive(botAI) ? SelectTarget(botAI, twinTarget) :
+        Attack(twinTarget);
 }
 
 bool EredarTwinsSetPetStanceAction::Execute(Event /*event*/)

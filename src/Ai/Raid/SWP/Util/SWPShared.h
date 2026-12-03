@@ -223,6 +223,8 @@ bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank);
 bool GetTankPathStep(
     Player* bot, Position const& position, float arrivalDist, Unit* tankedUnit, float& stepX,
     float& stepY, bool& backwards);
+Position ClosestPointOnSegment(
+    Position const& position, Position const& start, Position const& end);
 
 // Trash
 

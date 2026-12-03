@@ -419,31 +419,16 @@ bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
 
 bool EredarTwinsSacrolashShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
+    if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z || !IsAnySacrolashTank(bot))
         return false;
 
     Unit* sacrolash = FindSacrolash(bot);
-    if (!sacrolash)
-        return false;
-
-    if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z)
-        return false;
-
-    if (!IsAnySacrolashTank(bot))
-        return false;
-
-    return !IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash);
+    return sacrolash && !IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash);
 }
 
 bool EredarTwinsAlythessShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
-    if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z)
-        return false;
-
-    return IsAlythessTank(bot);
+    return bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z && IsAlythessTank(bot);
 }
 
 bool EredarTwinsRangedShouldStackOnBalconyTrigger::IsActiveInEncounter()
@@ -463,13 +448,13 @@ bool EredarTwinsOnlyAlythessRemainsTrigger::IsActiveInEncounter()
     if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z)
         return false;
 
+    if (IsAlythessTank(bot))
+        return false;
+
     if (FindSacrolash(bot))
         return false;
 
-    if (IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), nullptr))
-        return false;
-
-    return !IsAlythessTank(bot);
+    return !IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), nullptr);
 }
 
 bool EredarTwinsAlythessTargetsNonTankTrigger::IsActiveInEncounter()
@@ -512,10 +497,7 @@ bool EredarTwinsShouldManagePetAggressionTrigger::IsActiveInEncounter()
 bool EredarTwinsActiveConflagrationTargetTrigger::IsActiveInEncounter()
 {
     Unit* sacrolash = FindSacrolash(bot);
-    if (!sacrolash)
-        return false;
-
-    return IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash);
+    return sacrolash && IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash);
 }
 
 bool EredarTwinsSacrolashVictimHasConflagrationTrigger::IsActiveInEncounter()

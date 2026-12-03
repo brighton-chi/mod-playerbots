@@ -532,10 +532,7 @@ float EredarTwinsHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
 
 float EredarTwinsControlThreatMultiplier::GetValueInEncounter(Action* action)
 {
-    if (PlayerbotAI::IsHeal(bot))
-        return 1.0f;
-
-    if (!IsDpsHoldCandidate(bot, action))
+    if (PlayerbotAI::IsHeal(bot) || !IsDpsHoldCandidate(bot, action))
         return 1.0f;
 
     if (dynamic_cast<EredarTwinsDpsPrioritizeSacrolashAction*>(action))
@@ -589,19 +586,15 @@ float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
 float EredarTwinsIsolateConflagrationMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<ReachTargetAction*>(action) &&
-        !dynamic_cast<CombatFormationMoveAction*>(action) &&
         !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
         return 1.0f;
     }
 
-    if (dynamic_cast<EredarTwinsConflagrationTargetMoveFromGroupAction*>(action) ||
-        dynamic_cast<EredarTwinsMoveAwayFromSacrolashVictimAction*>(action))
-    {
-        return 1.0f;
-    }
-
     Unit* sacrolash = FindSacrolash(bot);
+    if (!sacrolash)
+        return 1.0f;
+
     ObjectGuid const conflagTargetGuid =
         GetEredarTwinsConflagrationTargetGuid(FindAlythess(bot), sacrolash);
     if (conflagTargetGuid.IsEmpty())
@@ -610,13 +603,7 @@ float EredarTwinsIsolateConflagrationMultiplier::GetValueInEncounter(Action* act
     if (conflagTargetGuid == bot->GetGUID())
         return 0.0f;
 
-    if (IsAlythessTank(bot))
-        return 1.0f;
-
     // If Sacrolash's victim is targeted by Conflagration, keep others from moving toward Sacrolash.
-    if (!sacrolash)
-        return 1.0f;
-
     Unit* victim = sacrolash->GetVictim();
     return victim && victim->GetGUID() == conflagTargetGuid ? 0.0f : 1.0f;
 }
