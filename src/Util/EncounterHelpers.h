@@ -236,9 +236,10 @@ bool IsWithinStandardSpellRange(PlayerbotAI* botAI, Unit* target);
 // How far the spell reaches from this caster (a bot or its pet), with the owner's modifiers to it
 // from talents, glyphs, and gear.
 SpellReach GetSpellReach(Unit* caster, uint32 spellId);
-// For a spell centered on the caster, whether its area reaches the target (a cone also needs the
-// caster to face it). Tests max range only: CanCastSpell refuses a target within min range or out
-// of line of sight.
+// Whether the spell reaches the target from where the caster stands. For a spell centered on the
+// caster, whether its area reaches the target (a cone also needs the caster to face it). Tests max
+// range only: CanCastSpell refuses a bot's target within min range or out of line of sight, but
+// passes any spell the bot's pet has without checking.
 bool IsInSpellReach(Unit* caster, Unit* target, SpellReach const& reach);
 bool IsInSpellReach(Unit* caster, Unit* target, uint32 spellId);
 

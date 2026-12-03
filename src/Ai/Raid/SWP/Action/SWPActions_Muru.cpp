@@ -389,8 +389,8 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
     std::ranges::sort(darkFiends, {}, [this](Creature* darkFiend)
         { return bot->GetExactDist(darkFiend); });
 
-    // A failed cast out of range would still turn the bot, so only fiends in reach are tried,
-    // nearest first.
+    // CanCastSpell passes fiends out of range, where the cast would fail, so only fiends in reach
+    // are tried, nearest first.
     auto const castOnFiend = [&](uint32 spellId)
     {
         SpellReach const reach = GetSpellReach(bot, spellId);

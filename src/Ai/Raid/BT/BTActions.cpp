@@ -1580,7 +1580,8 @@ bool IllidariCouncilInterruptCircleOfHealingAction::Execute(Event /*event*/)
         return false;
 
     // CanCastSpell does not reject targets that are out of range. The cast fails at CastSpell, and
-    // a failed cast still turns the bot toward its target. Hence, we do an upfront range check.
+    // for every interrupt here but Counterspell, a failed cast still turns the bot toward its
+    // target. Hence, we do an upfront range check.
     auto const castInterrupt = [&](uint32 spellId, bool inRange)
     {
         return inRange && botAI->CanCastSpell(spellId, malande) &&
