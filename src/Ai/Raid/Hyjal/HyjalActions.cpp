@@ -58,13 +58,16 @@ bool HyjalMisdirectBossToMainTankAction::Execute(Event /*event*/)
     if (!mainTank || !mainTank->IsAlive())
         return false;
 
-    if (botAI->CanCastSpell(Id(HyjalSpells::SPELL_MISDIRECTION), mainTank))
-        return botAI->CastSpell(Id(HyjalSpells::SPELL_MISDIRECTION), mainTank);
+    constexpr uint32 misdirection = Id(HyjalSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, mainTank, misdirection) && botAI->CanCastSpell(misdirection, mainTank))
+        return botAI->CastSpell(misdirection, mainTank);
 
     if (!bot->HasAura(Id(HyjalSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", boss) && botAI->CastSpell("steady shot", boss);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, boss, steadyShot) && botAI->CanCastSpell(steadyShot, boss) &&
+        botAI->CastSpell(steadyShot, boss);
 }
 
 bool HyjalMainTankPositionBossAction::Execute(Event /*event*/)
@@ -193,13 +196,16 @@ bool AnetheronMisdirectBossAndInfernalsToTanksAction::Execute(Event /*event*/)
     if (!enemy || !tank || !tank->IsAlive())
         return false;
 
-    if (botAI->CanCastSpell(Id(HyjalSpells::SPELL_MISDIRECTION), tank))
-        return botAI->CastSpell(Id(HyjalSpells::SPELL_MISDIRECTION), tank);
+    constexpr uint32 misdirection = Id(HyjalSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
+        return botAI->CastSpell(misdirection, tank);
 
     if (!bot->HasAura(Id(HyjalSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", enemy) && botAI->CastSpell("steady shot", enemy);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, enemy, steadyShot) && botAI->CanCastSpell(steadyShot, enemy) &&
+        botAI->CastSpell(steadyShot, enemy);
 }
 
 // As with Winterchill, this is just an initial spread, though in the case of Anetheron, bots still
@@ -748,7 +754,7 @@ bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
     }
 
     bool const inPosition = PlayerbotAI::IsRanged(bot) ?
-        bot->IsWithinCombatRange(archimonde, botAI->GetRange("spell")) :
+        IsWithinStandardSpellRange(botAI, archimonde) :
         bot->GetExactDist2d(archimonde) <= bot->GetMeleeRange(archimonde) - MELEE_RANGE_INSET;
 
     if (inPosition)
