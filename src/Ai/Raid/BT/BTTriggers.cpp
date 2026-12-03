@@ -967,7 +967,7 @@ bool IllidanStormrageRangedShouldReachShadowDemonTrigger::IsActiveInEncounter()
         return false;
 
     Unit* demon = GetShadowDemonMovingToWarlockTank(botAI);
-    return demon && !bot->IsWithinCombatRange(demon, botAI->GetRange("spell"));
+    return demon && !IsWithinStandardSpellRange(botAI, demon);
 }
 
 bool IllidanStormrageMeleeShouldStayAwayFromDemonFormTrigger::IsActiveInEncounter()

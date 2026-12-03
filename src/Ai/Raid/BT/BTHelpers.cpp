@@ -122,13 +122,18 @@ bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank)
     if (!target || !tank)
         return false;
 
-    if (botAI->CanCastSpell(Id(BtSpells::SPELL_MISDIRECTION), tank))
-        return botAI->CastSpell(Id(BtSpells::SPELL_MISDIRECTION), tank);
+    Player* bot = botAI->GetBot();
+    constexpr uint32 misdirection = Id(BtSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
+        return botAI->CastSpell(misdirection, tank);
 
-    if (!botAI->GetBot()->HasAura(Id(BtSpells::SPELL_MISDIRECTION_AURA)))
+    if (!bot->HasAura(Id(BtSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", target) && botAI->CastSpell("steady shot", target);
+    uint32 const steadyShot =
+        botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "steady shot")->Get();
+    return IsInSpellReach(bot, target, steadyShot) && botAI->CanCastSpell(steadyShot, target) &&
+        botAI->CastSpell(steadyShot, target);
 }
 
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry)
@@ -861,7 +866,7 @@ Unit* GetSupremusFireBlockedReachTarget(PlayerbotAI* botAI)
     if (isHealer)
         range = botAI->GetRange("heal");
     else if (PlayerbotAI::IsRanged(bot))
-        range = botAI->GetRange("spell");
+        range = GetStandardSpellRange(botAI);
     else
         range = sPlayerbotAIConfig.MeleeDistance;
 
@@ -1730,9 +1735,6 @@ uint32 GetReadySpellLock(Creature* pet, Unit* target)
     if (!pet || !target || !pet->IsAlive() || pet->GetEntry() != NPC_FELHUNTER)
         return 0;
 
-    if (!pet->IsWithinCombatRange(target, SPELL_LOCK_RANGE) || !pet->IsWithinLOSInMap(target))
-        return 0;
-
     static constexpr std::array spellLockRanks = {
         Id(BtSpells::SPELL_SPELL_LOCK_2),
         Id(BtSpells::SPELL_SPELL_LOCK_1),
@@ -1740,8 +1742,16 @@ uint32 GetReadySpellLock(Creature* pet, Unit* target)
 
     for (uint32 spellLock : spellLockRanks)
     {
-        if (pet->HasSpell(spellLock))
-            return pet->GetSpellHistory()->HasCooldown(spellLock) ? 0 : spellLock;
+        if (!pet->HasSpell(spellLock))
+            continue;
+
+        if (pet->GetSpellHistory()->HasCooldown(spellLock) ||
+            !IsInSpellReach(pet, target, spellLock) || !pet->IsWithinLOSInMap(target))
+        {
+            return 0;
+        }
+
+        return spellLock;
     }
 
     return 0;

@@ -290,7 +290,7 @@ float SupremusDoNotReachThroughFireMultiplier::GetValueInEncounter(Action* actio
     if (isHealReach)
         range = botAI->GetRange("heal");
     else if (isSpellReach)
-        range = botAI->GetRange("spell");
+        range = GetStandardSpellRange(botAI);
     else
         range = sPlayerbotAIConfig.MeleeDistance;
 
@@ -781,11 +781,16 @@ float IllidariCouncilManageInterruptsMultiplier::GetValueInEncounter(Action* act
         case CLASS_ROGUE:
         case CLASS_WARRIOR:
         {
-            if (!dynamic_cast<CastSpellOnEnemyHealerAction*>(action))
+            auto* healerInterrupt = dynamic_cast<CastSpellOnEnemyHealerAction*>(action);
+            if (!healerInterrupt)
                 return 1.0f;
 
             Unit* malande = GetIllidariCouncilMembers(bot).malande;
-            return malande && !bot->IsWithinMeleeRange(malande) ? 0.0f : 1.0f;
+            if (!malande)
+                return 1.0f;
+
+            uint32 const spellId = AI_VALUE2(uint32, "spell id", healerInterrupt->getSpell());
+            return IsInSpellReach(bot, malande, spellId) ? 1.0f : 0.0f;
         }
         default:
             return 1.0f;

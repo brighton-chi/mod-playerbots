@@ -75,7 +75,7 @@ public:
         {
             Player* player = it->GetSource();
             if (!player || !player->IsAlive() || player->getClass() != CLASS_MAGE ||
-                !player->IsWithinCombatRange(caster, SPELLSTEAL_RANGE))
+                !IsInSpellReach(player, caster, spellsteal))
             {
                 continue;
             }
@@ -163,21 +163,14 @@ private:
             return false;
 
         uint32 interrupt = 0;
-        float range = 0.0f;
         switch (player->getClass())
         {
             case CLASS_MAGE:
-            {
                 interrupt = Id(BtSpells::SPELL_COUNTERSPELL);
-                range = COUNTERSPELL_RANGE;
                 break;
-            }
             case CLASS_SHAMAN:
-            {
                 interrupt = Id(BtSpells::SPELL_WIND_SHEAR);
-                range = WIND_SHEAR_RANGE;
                 break;
-            }
             case CLASS_WARLOCK:
                 return GetReadySpellLock(player->GetPet(), malande) != 0;
             default:
@@ -185,7 +178,7 @@ private:
         }
 
         return player->HasSpell(interrupt) && !player->GetSpellHistory()->HasCooldown(interrupt) &&
-            player->IsWithinCombatRange(malande, range) && player->IsWithinLOSInMap(malande);
+            IsInSpellReach(player, malande, interrupt) && player->IsWithinLOSInMap(malande);
     }
 };
 

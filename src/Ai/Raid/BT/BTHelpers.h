@@ -63,6 +63,7 @@ enum class BtSpells : uint32
     // High Warlord Naj'entus
     SPELL_IMPALING_SPINE                  = 39837,
     SPELL_TIDAL_SHIELD                    = 39872,
+    SPELL_HURL_SPINE                      = 39948,
 
     // Supremus
     SPELL_SNARE_SELF                      = 41922,
@@ -527,7 +528,6 @@ inline constexpr int32 CIRCLE_OF_HEALING_REACTION_MS = 200;
 inline constexpr int32 CIRCLE_OF_HEALING_CASTER_MARGIN_MS = 500;
 inline constexpr float COUNTERSPELL_RANGE = 30.0f;
 inline constexpr float WIND_SHEAR_RANGE = 25.0f;
-inline constexpr float SPELL_LOCK_RANGE = 30.0f;
 // Mages and elemental shamans aim this far inside their interrupt's range of Malande.
 inline constexpr float CIRCLE_INTERRUPTER_RANGE_MARGIN = 2.0f;
 // The strategy needs extra spacing and thus assumes all Elemental Shamans have taken Elemental

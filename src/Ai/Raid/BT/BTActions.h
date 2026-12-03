@@ -396,6 +396,10 @@ public:
     ReliquaryOfSoulsHealersDpsSufferingAction(PlayerbotAI* botAI)
         : Action(botAI, "reliquary of souls healers dps suffering") {}
     bool Execute(Event event) override;
+
+private:
+    bool CastOnSuffering(Unit* suffering, uint32 spellId);
+    bool CastOnSuffering(Unit* suffering, char const* spell);
 };
 
 class ReliquaryOfSoulsSpellstealRuneShieldAction : public Action
@@ -809,7 +813,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    Unit* FindSeedTarget();
+    Unit* FindSeedTarget(uint32 seed);
 };
 
 class IllidanStormrageAssignTargetPriorityAction : public AttackAction

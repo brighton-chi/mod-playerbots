@@ -430,7 +430,7 @@ bool HighWarlordNajentusThrowImpalingSpineAction::Execute(Event /*event*/)
     if (!najentus)
         return false;
 
-    if (!bot->IsWithinCombatRange(najentus, NAJENTUS_HURL_SPINE_RANGE))
+    if (!IsInSpellReach(bot, najentus, Id(BtSpells::SPELL_HURL_SPINE)))
     {
         float const approachDist = NAJENTUS_HURL_SPINE_RANGE - NAJENTUS_HURL_SPINE_APPROACH_MARGIN +
             bot->GetCombatReach() + najentus->GetCombatReach();
@@ -1282,7 +1282,7 @@ bool ReliquaryOfSoulsHealersDpsSufferingAction::Execute(Event /*event*/)
             if (botAI->CanCastSpell("barkskin", bot) && botAI->CastSpell("barkskin", bot))
                 return true;
 
-            return botAI->CanCastSpell("wrath", suffering) && botAI->CastSpell("wrath", suffering);
+            return CastOnSuffering(suffering, "wrath");
         }
         case CLASS_PALADIN:
         {
@@ -1292,30 +1292,33 @@ bool ReliquaryOfSoulsHealersDpsSufferingAction::Execute(Event /*event*/)
                 return true;
             }
 
-            for (char const* spell :
-                 { "exorcism", "hammer of wrath", "holy shock", "judgement of light" })
-            {
-                if (botAI->CanCastSpell(spell, suffering) && botAI->CastSpell(spell, suffering))
-                    return true;
-            }
-
-            return false;
+            return CastOnSuffering(suffering, "exorcism") ||
+                CastOnSuffering(suffering, "hammer of wrath") ||
+                CastOnSuffering(suffering, "holy shock") ||
+                CastOnSuffering(suffering, "judgement of light");
         }
         case CLASS_PRIEST:
-            return botAI->CanCastSpell("smite", suffering) && botAI->CastSpell("smite", suffering);
+            return CastOnSuffering(suffering, "smite");
         case CLASS_SHAMAN:
         {
-            for (char const* spell : { "earth shock", "chain lightning", "lightning bolt" })
-            {
-                if (botAI->CanCastSpell(spell, suffering) && botAI->CastSpell(spell, suffering))
-                    return true;
-            }
-
-            return false;
+            return CastOnSuffering(suffering, "earth shock") ||
+                CastOnSuffering(suffering, "chain lightning") ||
+                CastOnSuffering(suffering, "lightning bolt");
         }
         default:
             return false;
     }
+}
+
+bool ReliquaryOfSoulsHealersDpsSufferingAction::CastOnSuffering(Unit* suffering, uint32 spellId)
+{
+    return IsInSpellReach(bot, suffering, spellId) && botAI->CanCastSpell(spellId, suffering) &&
+        botAI->CastSpell(spellId, suffering);
+}
+
+bool ReliquaryOfSoulsHealersDpsSufferingAction::CastOnSuffering(Unit* suffering, char const* spell)
+{
+    return CastOnSuffering(suffering, AI_VALUE2(uint32, "spell id", spell));
 }
 
 bool ReliquaryOfSoulsSpellstealRuneShieldAction::Execute(Event /*event*/)
@@ -1324,8 +1327,9 @@ bool ReliquaryOfSoulsSpellstealRuneShieldAction::Execute(Event /*event*/)
     if (!desire)
         return false;
 
-    uint32 const spellSteal = Id(BtSpells::SPELL_SPELLSTEAL);
-    return botAI->CanCastSpell(spellSteal, desire) && botAI->CastSpell(spellSteal, desire);
+    constexpr uint32 spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
+    return IsInSpellReach(bot, desire, spellsteal) && botAI->CanCastSpell(spellsteal, desire) &&
+        botAI->CastSpell(spellsteal, desire);
 }
 
 // Mother Shahraz
@@ -1582,38 +1586,34 @@ bool IllidariCouncilInterruptCircleOfHealingAction::Execute(Event /*event*/)
     // CanCastSpell does not reject targets that are out of range. The cast fails at CastSpell, and
     // for every interrupt here but Counterspell, a failed cast still turns the bot toward its
     // target. Hence, we do an upfront range check.
-    auto const castInterrupt = [&](uint32 spellId, bool inRange)
+    auto const castInterrupt = [&](uint32 spellId)
     {
-        return inRange && botAI->CanCastSpell(spellId, malande) &&
+        return IsInSpellReach(bot, malande, spellId) && botAI->CanCastSpell(spellId, malande) &&
             botAI->CastSpell(spellId, malande);
     };
 
-    bool const inMeleeRange = bot->IsWithinMeleeRange(malande);
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-            return castInterrupt(Id(BtSpells::SPELL_MIND_FREEZE), inMeleeRange);
+            return castInterrupt(Id(BtSpells::SPELL_MIND_FREEZE));
         case CLASS_MAGE:
         {
-            uint32 const counterspell = Id(BtSpells::SPELL_COUNTERSPELL);
-            bool const inRange = bot->IsWithinCombatRange(malande, COUNTERSPELL_RANGE);
-            if (inRange && bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) &&
+            constexpr uint32 counterspell = Id(BtSpells::SPELL_COUNTERSPELL);
+            bool const inReach = IsInSpellReach(bot, malande, counterspell);
+            if (inReach && bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) &&
                 !bot->GetSpellHistory()->HasCooldown(counterspell))
             {
                 bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
                 return true;
             }
 
-            return castInterrupt(counterspell, inRange);
+            return inReach && botAI->CanCastSpell(counterspell, malande) &&
+                botAI->CastSpell(counterspell, malande);
         }
         case CLASS_ROGUE:
-            return castInterrupt(Id(BtSpells::SPELL_KICK), inMeleeRange);
+            return castInterrupt(Id(BtSpells::SPELL_KICK));
         case CLASS_SHAMAN:
-        {
-            return castInterrupt(
-                Id(BtSpells::SPELL_WIND_SHEAR),
-                bot->IsWithinCombatRange(malande, WIND_SHEAR_RANGE));
-        }
+            return castInterrupt(Id(BtSpells::SPELL_WIND_SHEAR));
         case CLASS_WARLOCK:
         {
             Pet* pet = bot->GetPet();
@@ -1621,7 +1621,7 @@ bool IllidariCouncilInterruptCircleOfHealingAction::Execute(Event /*event*/)
             return spellLock && pet->CastSpell(malande, spellLock, false) == SPELL_CAST_OK;
         }
         case CLASS_WARRIOR:
-            return inMeleeRange && CastWarriorInterrupt(malande);
+            return CastWarriorInterrupt(malande);
         default:
             return false;
     }
@@ -1631,20 +1631,26 @@ bool IllidariCouncilInterruptCircleOfHealingAction::Execute(Event /*event*/)
 // from Stance Mastery (Pummel's cost), allowing Pummel to be cast on the next tick.
 bool IllidariCouncilInterruptCircleOfHealingAction::CastWarriorInterrupt(Unit* malande)
 {
-    uint32 const pummel = Id(BtSpells::SPELL_PUMMEL);
+    constexpr uint32 pummel = Id(BtSpells::SPELL_PUMMEL);
     if (bot->GetShapeshiftForm() == FORM_BERSERKERSTANCE)
-        return botAI->CanCastSpell(pummel, malande) && botAI->CastSpell(pummel, malande);
+    {
+        return IsInSpellReach(bot, malande, pummel) && botAI->CanCastSpell(pummel, malande) &&
+            botAI->CastSpell(pummel, malande);
+    }
 
-    uint32 const shieldBash = Id(BtSpells::SPELL_SHIELD_BASH);
-    if (botAI->CanCastSpell(shieldBash, malande) && botAI->CastSpell(shieldBash, malande))
+    constexpr uint32 shieldBash = Id(BtSpells::SPELL_SHIELD_BASH);
+    if (IsInSpellReach(bot, malande, shieldBash) && botAI->CanCastSpell(shieldBash, malande) &&
+        botAI->CastSpell(shieldBash, malande))
+    {
         return true;
+    }
 
     if (PlayerbotAI::IsTank(bot))
         return false;
 
     constexpr uint32 pummelRageCost = 100; // 10 rage
     if (!bot->HasSpell(pummel) || bot->GetSpellHistory()->HasCooldown(pummel) ||
-        bot->GetPower(POWER_RAGE) < pummelRageCost)
+        bot->GetPower(POWER_RAGE) < pummelRageCost || !IsInSpellReach(bot, malande, pummel))
     {
         return false;
     }
@@ -1733,11 +1739,12 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != zerevor && Attack(zerevor))
         return true;
 
+    constexpr uint32 spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
     // The mage tank needs Dampen Magic to survive Zerevor, so stealing it is top priority. A
     // custom move is needed since CanCastSpell does not reject a target out of range.
     if (zerevor->HasAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC)))
     {
-        if (!bot->IsWithinCombatRange(zerevor, SPELLSTEAL_RANGE))
+        if (!IsInSpellReach(bot, zerevor, spellsteal))
         {
             constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
             if (IsWaitingForLastMove(priority))
@@ -1753,9 +1760,9 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
                     priority, true, false);
             }
         }
-        else if (botAI->CanCastSpell(Id(BtSpells::SPELL_SPELLSTEAL), zerevor))
+        else if (botAI->CanCastSpell(spellsteal, zerevor))
         {
-            return botAI->CastSpell(Id(BtSpells::SPELL_SPELLSTEAL), zerevor);
+            return botAI->CastSpell(spellsteal, zerevor);
         }
     }
 
@@ -2879,8 +2886,8 @@ bool IllidanStormrageReachShadowDemonAction::Execute(Event /*event*/)
 
     constexpr float reachMargin = 0.5f;
 
-    float const range = botAI->GetRange("spell");
-    if (bot->IsWithinCombatRange(demon, range))
+    float const range = GetStandardSpellRange(botAI);
+    if (IsWithinStandardSpellRange(bot, demon, range))
         return false;
 
     float const reach = range + bot->GetCombatReach() + demon->GetCombatReach();
@@ -2961,8 +2968,9 @@ bool IllidanStormrageWarlockTankHandleDemonFormAction::Execute(Event /*event*/)
     if (GetIllidanDpsHold(bot, illidan) != IllidanDpsHold::None)
         return false;
 
-    return botAI->CanCastSpell("searing pain", illidan) &&
-        botAI->CastSpell("searing pain", illidan);
+    uint32 const searingPain = AI_VALUE2(uint32, "spell id", "searing pain");
+    return IsInSpellReach(bot, illidan, searingPain) &&
+        botAI->CanCastSpell(searingPain, illidan) && botAI->CastSpell(searingPain, illidan);
 }
 
 bool IllidanStormrageSeedShadowDemonsAction::Execute(Event /*event*/)
@@ -2976,21 +2984,20 @@ bool IllidanStormrageSeedShadowDemonsAction::Execute(Event /*event*/)
     if (CastIllidanLifeTapIfLow(botAI))
         return true;
 
-    Unit* target = FindSeedTarget();
-    return target && botAI->CanCastSpell("seed of corruption", target) &&
-        botAI->CastSpell("seed of corruption", target);
+    uint32 const seed = AI_VALUE2(uint32, "spell id", "seed of corruption");
+    Unit* target = FindSeedTarget(seed);
+    return target && botAI->CanCastSpell(seed, target) && botAI->CastSpell(seed, target);
 }
 
 // Seed of Corruption priority: (1) the Demon the ranged target rule picks for the bot, then (2) any
 // Demon. Each must be in spell range and not already seeded by the bot.
-Unit* IllidanStormrageSeedShadowDemonsAction::FindSeedTarget()
+Unit* IllidanStormrageSeedShadowDemonsAction::FindSeedTarget(uint32 seed)
 {
     auto const& shadowDemons = GetShadowDemons(bot);
-    uint32 const seed = AI_VALUE2(uint32, "spell id", "seed of corruption");
-    float const range = botAI->GetRange("spell");
-    auto const canSeed = [this, seed, range](Unit* demon)
+    SpellReach const reach = GetSpellReach(bot, seed);
+    auto const canSeed = [this, seed, &reach](Unit* demon)
     {
-        return demon && demon->IsAlive() && bot->IsWithinCombatRange(demon, range) &&
+        return demon && demon->IsAlive() && IsInSpellReach(bot, demon, reach) &&
             !demon->HasAura(seed, bot->GetGUID());
     };
 
@@ -3124,9 +3131,8 @@ Unit* IllidanStormrageAssignTargetPriorityAction::FindShadowfiendForRanged(Illid
         return nullptr;
 
     float const minDistance = phase == IllidanPhase::Flying ? 5.0f : 10.0f;
-    float const maxDistance = botAI->GetRange("spell");
-    float const distance = bot->GetDistance(shadowfiend);
-    return distance > minDistance && distance <= maxDistance ? shadowfiend : nullptr;
+    return bot->GetDistance(shadowfiend) > minDistance &&
+        IsWithinStandardSpellRange(botAI, shadowfiend) ? shadowfiend : nullptr;
 }
 
 bool IllidanStormrageManageDpsTimersAction::Execute(Event /*event*/)
