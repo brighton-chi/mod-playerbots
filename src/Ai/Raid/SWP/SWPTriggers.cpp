@@ -393,7 +393,16 @@ bool FelmystShouldManagePetAggressionTrigger::IsActiveInEncounter()
 // Hunters misdirect Sacrolash all through phase 1 and nothing in phase 2.
 bool EredarTwinsHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_HUNTER && FindSacrolash(bot);
+    if (bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
+
+    return FindSacrolash(bot);
 }
 
 bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
@@ -539,6 +548,12 @@ bool MuruHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER)
         return false;
+
+    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
 
     Unit* voidSentinel = FindThreatTarget(bot, "void sentinel");
     if (voidSentinel && voidSentinel->GetHealthPct() > MURU_MISDIRECT_MIN_TARGET_HP_PERCENT)
@@ -747,6 +762,12 @@ bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER)
         return false;
+
+    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
 
     Unit* hand = GetKiljaedenMisdirectHand(botAI);
     if (!hand)

@@ -35,6 +35,12 @@ bool SscHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
+    if (!bot->HasAura(Id(SscSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(SscSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
+
     // Karathress's Misdirections start on Tidalvess, the first council member in the kill order.
     Unit* boss = GetEncounterBossId() == SscBosses::DATA_FATHOM_LORD_KARATHRESS ?
         GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_TIDALVESS) : GetEncounterBoss();

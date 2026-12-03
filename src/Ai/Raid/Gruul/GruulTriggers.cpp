@@ -95,6 +95,12 @@ bool HighKingMaulgarHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
+    if (!bot->HasAura(Id(GruulSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(GruulSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
+
     Unit* blindeye = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
     return blindeye && blindeye->GetHealthPct() > BLINDEYE_ENGAGED_HEALTH_PCT;
 }

@@ -52,6 +52,12 @@ bool AlarHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
+    if (!bot->HasAura(Id(TkSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(TkSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
+
     Unit* alar = GetEncounterBoss();
     return alar && alar->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;
 }
@@ -219,6 +225,12 @@ bool KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger::IsActiveInEncounter
 {
     if (bot->getClass() != CLASS_HUNTER)
         return false;
+
+    if (!bot->HasAura(Id(TkSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(TkSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
 
     Unit* kaelthas = GetEncounterBoss();
     if (!kaelthas)

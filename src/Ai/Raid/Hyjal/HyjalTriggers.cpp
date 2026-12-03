@@ -24,6 +24,12 @@ bool HyjalHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
+    if (!bot->HasAura(Id(HyjalSpells::SPELL_MISDIRECTION_AURA)) &&
+        bot->GetSpellHistory()->HasCooldown(Id(HyjalSpells::SPELL_MISDIRECTION)))
+    {
+        return false;
+    }
+
     Unit* boss = GetEncounterBoss();
     return boss && boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;
 }
@@ -74,7 +80,11 @@ bool RageWinterchillRangedInDeathAndDecayTrigger::IsActiveInEncounter()
 
 bool AnetheronHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_HUNTER;
+    if (bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    return bot->HasAura(Id(HyjalSpells::SPELL_MISDIRECTION_AURA)) ||
+        !bot->GetSpellHistory()->HasCooldown(Id(HyjalSpells::SPELL_MISDIRECTION));
 }
 
 bool AnetheronRangedShouldSpreadTrigger::IsActiveInEncounter()
