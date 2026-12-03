@@ -166,7 +166,6 @@ Creature* GetNearestMuruSingularity(Player* bot);
 std::vector<Creature*> GetMuruDarkFiends(PlayerbotAI* botAI);
 Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, uint32 spellId);
 bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit);
-bool IsMuruDarkFiendVictim(PlayerbotAI* botAI, Unit* unit);
 float GetMuruVoidZoneClearance(Unit* voidZone);
 Creature* FindMuruVoidZoneToAvoid(PlayerbotAI* botAI);
 Creature* FindMuruDarkFiendToAvoid(PlayerbotAI* botAI);
