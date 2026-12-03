@@ -113,6 +113,7 @@ enum class SwpSpells : uint32
 
     // Rogue
     SPELL_KICK                          = 1766,
+    SPELL_DISMANTLE                     = 51722,
 
     // Shaman
     SPELL_PURGE_RANK_1                  = 370,
@@ -128,6 +129,7 @@ enum class SwpSpells : uint32
 
     // Warrior
     SPELL_SHIELD_BASH                   = 72,
+    SPELL_DISARM                        = 676,
     SPELL_BERSERKER_STANCE              = 2458,
     SPELL_PUMMEL                        = 6552,
     SPELL_CONCUSSION_BLOW               = 12809,

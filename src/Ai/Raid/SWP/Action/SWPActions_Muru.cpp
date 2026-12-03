@@ -288,14 +288,16 @@ bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
 
     if (target->GetEntry() == Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER))
     {
-        if (bot->getClass() == CLASS_ROGUE &&
-            botAI->CanCastSpell("dismantle", target) && botAI->CastSpell("dismantle", target))
+        constexpr uint32 dismantle = Id(SwpSpells::SPELL_DISMANTLE);
+        if (bot->getClass() == CLASS_ROGUE && IsInSpellReach(bot, target, dismantle) &&
+            botAI->CanCastSpell(dismantle, target) && botAI->CastSpell(dismantle, target))
         {
             return true;
         }
 
-        if (bot->getClass() == CLASS_WARRIOR &&
-            botAI->CanCastSpell("disarm", target) && botAI->CastSpell("disarm", target))
+        constexpr uint32 disarm = Id(SwpSpells::SPELL_DISARM);
+        if (bot->getClass() == CLASS_WARRIOR && IsInSpellReach(bot, target, disarm) &&
+            botAI->CanCastSpell(disarm, target) && botAI->CastSpell(disarm, target))
         {
             return true;
         }
@@ -382,7 +384,8 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
     constexpr float massDispelRadius = 15.0f;
     bool const isFiendNearMuru = IsMuruPhaseActive(muru) &&
         std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
-            { return darkFiend && darkFiend->GetExactDist2d(muru) < massDispelRadius; });
+            { return darkFiend &&
+                darkFiend->GetExactDist(muru) < massDispelRadius + darkFiend->GetCombatReach(); });
 
     std::erase_if(darkFiends, [](Creature* darkFiend)
         { return !darkFiend || !darkFiend->IsAlive(); });
@@ -664,10 +667,10 @@ bool MuruCastSpellStealOnSpellFuryAction::Execute(Event /*event*/)
 
 bool MuruWarlockEnslaveVoidSpawnAction::Execute(Event /*event*/)
 {
-    Creature* voidSpawn = FindAvailableVoidSpawnForEnslave(botAI);
-    return voidSpawn &&
-        botAI->CanCastSpell("enslave demon", voidSpawn) &&
-        botAI->CastSpell("enslave demon", voidSpawn);
+    uint32 const enslaveDemon = AI_VALUE2(uint32, "spell id", "enslave demon");
+    Creature* voidSpawn = FindAvailableVoidSpawnForEnslave(botAI, enslaveDemon);
+    return voidSpawn && botAI->CanCastSpell(enslaveDemon, voidSpawn) &&
+        botAI->CastSpell(enslaveDemon, voidSpawn);
 }
 
 bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
@@ -682,11 +685,9 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
 
     bool const commandedAttack = CommandPetAttack(voidSpawn->ToCreature(), target);
 
-    if (voidSpawn->GetExactDist2d(target) >
-        MURU_SHADOW_BOLT_VOLLEY_RADIUS + target->GetCombatReach())
-    {
+    float const volleyReach = MURU_SHADOW_BOLT_VOLLEY_RADIUS + target->GetCombatReach();
+    if (voidSpawn->GetExactDist(target) > volleyReach)
         return commandedAttack;
-    }
 
     // Volley damage can make a fiend target the Void Spawn, which may be close enough to set it off
     // at once.

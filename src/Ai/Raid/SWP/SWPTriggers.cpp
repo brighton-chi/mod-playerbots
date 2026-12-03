@@ -682,7 +682,8 @@ bool MuruVoidSpawnAvailableForEnslaveTrigger::IsActiveInEncounter()
     if (bot->GetCharm())
         return false;
 
-    return FindAvailableVoidSpawnForEnslave(botAI);
+    return FindAvailableVoidSpawnForEnslave(
+        botAI, AI_VALUE2(uint32, "spell id", "enslave demon"));
 }
 
 bool MuruWarlockHasEnslavedVoidSpawnTrigger::IsActiveInEncounter()

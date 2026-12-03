@@ -87,13 +87,18 @@ bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank)
     if (!target || !tank)
         return false;
 
-    if (botAI->CanCastSpell(Id(SwpSpells::SPELL_MISDIRECTION), tank))
-        return botAI->CastSpell(Id(SwpSpells::SPELL_MISDIRECTION), tank);
+    Player* bot = botAI->GetBot();
+    constexpr uint32 misdirection = Id(SwpSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
+        return botAI->CastSpell(misdirection, tank);
 
-    if (!botAI->GetBot()->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)))
+    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", target) && botAI->CastSpell("steady shot", target);
+    uint32 const steadyShot =
+        botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "steady shot")->Get();
+    return IsInSpellReach(bot, target, steadyShot) && botAI->CanCastSpell(steadyShot, target) &&
+        botAI->CastSpell(steadyShot, target);
 }
 
 // A path step that keeps the unit a tank is meleeing in front of it, flagged backwards when it

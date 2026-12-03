@@ -170,7 +170,7 @@ Creature* FindMuruVoidZoneToAvoid(PlayerbotAI* botAI);
 Creature* FindMuruDarkFiendToAvoid(PlayerbotAI* botAI);
 bool TryGetMuruClearPosition(PlayerbotAI* botAI, Position& destination);
 float GetSingularityClearance(Player* bot, Unit* entropius);
-Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI);
+Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI, uint32 enslaveDemon);
 
 // Shared encounter state
 

@@ -643,11 +643,10 @@ float GetSingularityClearance(Player* bot, Unit* entropius)
         SINGULARITY_TANK_CLEARANCE : SINGULARITY_CLEARANCE;
 }
 
-Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI)
+Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI, uint32 enslaveDemon)
 {
     Player* bot = botAI->GetBot();
-    SpellReach const reach = GetSpellReach(
-        bot, botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "enslave demon")->Get());
+    SpellReach const reach = GetSpellReach(bot, enslaveDemon);
 
     Creature* bestSpawn = nullptr;
     float closestDistance = std::numeric_limits<float>::max();
