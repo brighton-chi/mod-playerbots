@@ -62,8 +62,6 @@ enum class KaraSpells : uint32
     // The Big Bad Wolf
     SPELL_LITTLE_RED_RIDING_HOOD  = 30756,
     SPELL_GOBLIN_ROCKET_BOOTS     = 8892,  // the Little Red Riding Hood speed cheat (70% vs. 50%)
-    SPELL_FEIGN_DEATH             = 5384,
-    SPELL_INTERVENE               = 3411,
 
     // The Wizard of Oz
     SPELL_BURNING_STRAW           = 31075,
@@ -101,6 +99,9 @@ enum class KaraSpells : uint32
     SPELL_CHARRED_EARTH           = 30129,
     SPELL_RAIN_OF_BONES           = 37098, // the channel; its ticks are 37091
 
+    // Hunter
+    SPELL_FEIGN_DEATH             = 5384,
+
     // Shaman
     SPELL_TREMOR_TOTEM            = 8143,
     SPELL_GROUNDING_TOTEM         = 8177,
@@ -109,8 +110,12 @@ enum class KaraSpells : uint32
     SPELL_BANISH_RANK_1           = 710,
     SPELL_BANISH_RANK_2           = 18647,
 
+    // Warrior
+    SPELL_INTERVENE               = 3411,
     SPELL_CONCUSSION_BLOW         = 12809,
     SPELL_SHOCKWAVE               = 46968,
+
+    // Tauren
     SPELL_WAR_STOMP               = 20549,
 };
 
