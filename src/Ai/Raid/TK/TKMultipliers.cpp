@@ -210,6 +210,11 @@ float AlarDisableTotemsBelowPlatformsMultiplier::GetValueInEncounter(Action* act
 
 float VoidReaverMaintainPositionsMultiplier::GetValueInEncounter(Action* action)
 {
+    // Attempting to heal a player on the other side of Void Reaver could take the bot inside the
+    // back-off distance from the boss (which exists to keep orbs from splashing onto melee).
+    if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
+        return 0.0f;
+
     if (!dynamic_cast<CombatFormationMoveAction*>(action))
         return 1.0f;
 
