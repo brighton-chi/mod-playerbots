@@ -6,11 +6,44 @@
 
 #include "AllSpellScript.h"
 #include "BTHelpers.h"
+#include "EncounterHelpers.h"
 #include "Pet.h"
 #include "Playerbots.h"
 #include "Spell.h"
 
 using namespace BtHelpers;
+using namespace EncounterHelpers;
+
+namespace
+{
+
+bool CanInterrupt(Player* player, Unit* unit)
+{
+    if (!player || !unit)
+        return false;
+
+    uint32 interrupt = 0;
+    switch (player->getClass())
+    {
+        case CLASS_MAGE:
+            interrupt = Id(BtSpells::SPELL_COUNTERSPELL);
+            break;
+        case CLASS_SHAMAN:
+            interrupt = Id(BtSpells::SPELL_WIND_SHEAR);
+            break;
+        case CLASS_WARLOCK:
+            return GetReadySpellLock(player->GetPet(), unit) != 0;
+        default:
+            return false;
+    }
+
+    if (!player->HasSpell(interrupt) || player->GetSpellHistory()->HasCooldown(interrupt))
+        return false;
+
+    return !IsInSpellReach(player, unit, interrupt) && player->IsWithinLOSInMap(unit);
+}
+
+}
 
 // A volcano erupts the moment it appears, on Supremus's target. A bot mid-cast where it will burn
 // stops the cast so it can flee.
@@ -154,31 +187,6 @@ public:
 
             botAI->RequestSpellInterrupt();
         }
-    }
-
-private:
-    static bool CanInterrupt(Player* player, Unit* malande)
-    {
-        if (!player)
-            return false;
-
-        uint32 interrupt = 0;
-        switch (player->getClass())
-        {
-            case CLASS_MAGE:
-                interrupt = Id(BtSpells::SPELL_COUNTERSPELL);
-                break;
-            case CLASS_SHAMAN:
-                interrupt = Id(BtSpells::SPELL_WIND_SHEAR);
-                break;
-            case CLASS_WARLOCK:
-                return GetReadySpellLock(player->GetPet(), malande) != 0;
-            default:
-                return false;
-        }
-
-        return player->HasSpell(interrupt) && !player->GetSpellHistory()->HasCooldown(interrupt) &&
-            IsInSpellReach(player, malande, interrupt) && player->IsWithinLOSInMap(malande);
     }
 };
 

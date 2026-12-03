@@ -21,8 +21,8 @@
 #include <list>
 #include <vector>
 
-using namespace EncounterHelpers;
 using namespace SwpHelpers;
+using namespace EncounterHelpers;
 
 namespace
 {

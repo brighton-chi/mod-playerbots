@@ -110,8 +110,8 @@ bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
     if (KiljaedenEncounterState* kiljaedenState = FindKiljaedenState(instanceId))
         reset |= kiljaedenState->dragonOrbUsers.erase(guid) > 0;
 
-    // A drake lost as Kil'jaeden dies leaves its rider stale-rooted after the encounter, when the
-    // in-combat release (KiljaedenReleaseStaleRootAction) can no longer run.
+    // If Kil'jaeden dies while a bot is controlling a dragon, the bot will remain rooted after the
+    // encounter, so an out-of-encounter release is needed.
     reset |= ReleaseStaleRootFlag(bot);
 
     if (!IsMechanicTrackerBot(bot, SWP_MAP_ID))
