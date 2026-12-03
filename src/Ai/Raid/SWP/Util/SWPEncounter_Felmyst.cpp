@@ -1083,10 +1083,11 @@ bool IsFelmystMassDispelReady(Player* bot)
 {
     uint32 const spellId = Id(SwpSpells::SPELL_MASS_DISPEL);
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
-    return spellInfo && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId) &&
-        !bot->HasUnitFlag(UNIT_FLAG_SILENCED) &&
-        static_cast<int32>(bot->GetPower(POWER_MANA)) >=
-            spellInfo->CalcPowerCost(bot, spellInfo->GetSchoolMask());
+    if (!spellInfo || !bot->HasSpell(spellId) || bot->GetSpellHistory()->HasCooldown(spellId))
+        return false;
+
+    return static_cast<int32>(bot->GetPower(POWER_MANA)) >=
+        spellInfo->CalcPowerCost(bot, spellInfo->GetSchoolMask());
 }
 
 Player* GetFelmystCharmedTarget(PlayerbotAI* botAI, Unit* felmyst)

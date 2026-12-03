@@ -953,7 +953,10 @@ bool CastVengefulSpiritSpell(Unit* spirit, Unit* target, uint32 spellId)
     for (uint32 const spiritSpellId : spiritSpells)
     {
         if (!spirit->GetSpellHistory()->HasCooldown(spiritSpellId))
-            spirit->GetSpellHistory()->AddCooldown(spiritSpellId, 0, Milliseconds(spellInfo->StartRecoveryTime));
+        {
+            spirit->GetSpellHistory()->AddCooldown(
+                spiritSpellId, 0, Milliseconds(spellInfo->StartRecoveryTime));
+        }
     }
 
     return true;
@@ -2466,8 +2469,8 @@ bool IsIllidanTrapHunterReady(Player* hunter)
 
 bool IsIllidanTrapHunterOnDuty(Player* bot)
 {
-    if (bot->getClass() != CLASS_HUNTER || bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)) ||
-        HasParasiticShadowfiend(bot))
+    if (bot->getClass() != CLASS_HUNTER || HasParasiticShadowfiend(bot) ||
+        bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)))
     {
         return false;
     }

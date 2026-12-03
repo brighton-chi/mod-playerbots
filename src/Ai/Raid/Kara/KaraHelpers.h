@@ -182,7 +182,7 @@ bool IsKarazhanFearCasterActive(Player* bot);
 
 struct ManaWarpStun
 {
-    SpellReach reach;
+    EncounterHelpers::SpellReach reach;
     float approachDistance = 0.0f;
 };
 

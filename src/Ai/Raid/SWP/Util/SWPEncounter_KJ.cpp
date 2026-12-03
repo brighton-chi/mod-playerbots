@@ -879,17 +879,17 @@ Position GetKiljaedenFireBloomWaitPosition(Player* bot)
 }
 
 // Whether the bot clears Fire Bloom with its immunity (Cloak of Shadows, Ice Block, or Divine
-// Shield) as soon as the global cooldown allows, so it need not move away with it. Cloak of Shadows
+// Shield) as soon as the global cooldown allows, so it does not move away with it. Cloak of Shadows
 // has a short cooldown; Ice Block and Divine Shield are saved for phase 4. The global cooldown is
 // left out on purpose: all three spells are on it, and a bot that waits out the rest of it should
-// not set off for its Fire Bloom position meanwhile.
+// not set off for its Fire Bloom position.
 bool CanClearKiljaedenFireBloomWithImmunity(Player* bot, Unit* kiljaeden)
 {
     if (PlayerbotAI::IsTank(bot))
         return false;
 
     uint32 const spellId = GetSelfImmunitySpell(bot);
-    if (!spellId || !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId))
+    if (!spellId || !bot->HasSpell(spellId) || bot->GetSpellHistory()->HasCooldown(spellId))
         return false;
 
     if (bot->getClass() != CLASS_ROGUE &&
@@ -1023,11 +1023,12 @@ Unit* GetKiljaedenControlledDragon(Player* bot)
 
 bool CastKiljaedenDragonSpell(Unit* dragon, uint32 spellId)
 {
-    if (!dragon || dragon->HasSpellCooldown(spellId))
+    if (!dragon || dragon->GetSpellHistory()->HasCooldown(spellId))
         return false;
 
     dragon->CastSpell(dragon, spellId, true);
-    dragon->AddSpellCooldown(spellId, 0, GetManualCastCooldown(spellId));
+    dragon->GetSpellHistory()->AddCooldown(
+        spellId, 0, Milliseconds(GetManualCastCooldown(spellId)));
 
     // The engine records no global cooldown for a triggered cast, so hold the dragon's other
     // abilities here. Without it, Haste and Revitalize can cast on consecutive ticks.
@@ -1035,8 +1036,11 @@ bool CastKiljaedenDragonSpell(Unit* dragon, uint32 spellId)
     {
         for (uint32 otherSpellId : KILJAEDEN_DRAGON_SPELLS)
         {
-            if (otherSpellId != spellId && !dragon->HasSpellCooldown(otherSpellId))
-                dragon->AddSpellCooldown(otherSpellId, 0, globalCooldownMs);
+            if (otherSpellId != spellId && !dragon->GetSpellHistory()->HasCooldown(otherSpellId))
+            {
+                dragon->GetSpellHistory()->AddCooldown(
+                    otherSpellId, 0, Milliseconds(globalCooldownMs));
+            }
         }
     }
 

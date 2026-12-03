@@ -358,8 +358,8 @@ public:
                 continue;
             }
 
-            if (!player->HasSpell(spellsteal) || player->HasSpellCooldown(spellsteal) ||
-                player->HasAura(Id(SwpSpells::SPELL_SPELL_FURY)))
+            if (player->HasAura(Id(SwpSpells::SPELL_SPELL_FURY)) ||
+                player->GetSpellHistory()->HasCooldown(spellsteal) || !player->HasSpell(spellsteal))
             {
                 continue;
             }

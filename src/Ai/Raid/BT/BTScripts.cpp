@@ -91,7 +91,8 @@ public:
                 continue;
 
             // A stolen Rune Shield can still be up when the next is cast.
-            if (!player->HasSpell(spellsteal) || player->GetSpellHistory()->HasCooldown(spellsteal) ||
+            if (!player->HasSpell(spellsteal) ||
+                player->GetSpellHistory()->HasCooldown(spellsteal) ||
                 player->HasAura(Id(BtSpells::SPELL_RUNE_SHIELD)))
             {
                 continue;
