@@ -254,7 +254,7 @@ bool SpellNoCooldownTrigger::IsActive()
     if (!spellId)
         return false;
 
-    return !bot->HasSpellCooldown(spellId);
+    return !bot->GetSpellHistory()->HasCooldown(spellId);
 }
 
 bool SpellCooldownTrigger::IsActive()
@@ -263,7 +263,7 @@ bool SpellCooldownTrigger::IsActive()
     if (!spellId)
         return false;
 
-    return bot->HasSpellCooldown(spellId);
+    return bot->GetSpellHistory()->HasCooldown(spellId);
 }
 
 RandomTrigger::RandomTrigger(PlayerbotAI* botAI, std::string const name, int32 probability)

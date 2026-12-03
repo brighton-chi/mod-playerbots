@@ -177,7 +177,7 @@ ManaWarpStun GetManaWarpStun(PlayerbotAI* botAI)
     // never stand by with a stun they cannot cast.
     auto const isReady = [bot](uint32 spellId)
     {
-        return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId);
+        return spellId && bot->HasSpell(spellId) && !bot->GetSpellHistory()->HasCooldown(spellId);
     };
     auto const getReadySpell = [botAI, &isReady](char const* name) -> uint32
     {
