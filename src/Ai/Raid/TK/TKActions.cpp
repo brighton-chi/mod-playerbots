@@ -84,12 +84,12 @@ bool CrimsonHandCenturionCastPolymorphAction::Execute(Event /*event*/)
     if (!target)
         return false;
 
-    bot->CastStop();
-
-    if (!botAI->CanCastSpell("polymorph", target))
+    uint32 const polymorph = AI_VALUE2(uint32, "spell id", "polymorph");
+    if (!IsInSpellReach(bot, target, polymorph))
         return false;
 
-    return botAI->CastSpell("polymorph", target);
+    bot->CastStop();
+    return botAI->CanCastSpell(polymorph, target) && botAI->CastSpell(polymorph, target);
 }
 
 // Al'ar <Phoenix God>
@@ -104,13 +104,16 @@ bool AlarMisdirectBossToMainTankAction::Execute(Event /*event*/)
     if (!mainTank)
         return false;
 
-    if (botAI->CanCastSpell(Id(TkSpells::SPELL_MISDIRECTION), mainTank))
-        return botAI->CastSpell(Id(TkSpells::SPELL_MISDIRECTION), mainTank);
+    constexpr uint32 misdirection = Id(TkSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, mainTank, misdirection) && botAI->CanCastSpell(misdirection, mainTank))
+        return botAI->CastSpell(misdirection, mainTank);
 
     if (!bot->HasAura(Id(TkSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", alar) && botAI->CastSpell("steady shot", alar);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, alar, steadyShot) && botAI->CanCastSpell(steadyShot, alar) &&
+        botAI->CastSpell(steadyShot, alar);
 }
 
 bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
@@ -964,13 +967,16 @@ bool KaelthasSunstriderMisdirectAdvisorsToTanksAction::Execute(Event /*event*/)
     if (!tank || !tank->IsAlive())
         return false;
 
-    if (botAI->CanCastSpell(Id(TkSpells::SPELL_MISDIRECTION), tank))
-        return botAI->CastSpell(Id(TkSpells::SPELL_MISDIRECTION), tank);
+    constexpr uint32 misdirection = Id(TkSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
+        return botAI->CastSpell(misdirection, tank);
 
     if (!bot->HasAura(Id(TkSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", advisor) && botAI->CastSpell("steady shot", advisor);
+    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
+    return IsInSpellReach(bot, advisor, steadyShot) && botAI->CanCastSpell(steadyShot, advisor) &&
+        botAI->CastSpell(steadyShot, advisor);
 }
 
 bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/)
@@ -1017,9 +1023,10 @@ bool KaelthasSunstriderWarlockTankPositionCapernianAction::Execute(Event /*event
     if (!capernian)
         return false;
 
-    char const* const searingPain = "searing pain";
+    uint32 const searingPain = AI_VALUE2(uint32, "spell id", "searing pain");
 
     if (AI_VALUE(Unit*, "current target") != capernian &&
+        IsInSpellReach(bot, capernian, searingPain) &&
         botAI->CanCastSpell(searingPain, capernian) && botAI->CastSpell(searingPain, capernian))
     {
         return true;
@@ -1040,8 +1047,8 @@ bool KaelthasSunstriderWarlockTankPositionCapernianAction::Execute(Event /*event
         return true;
     }
 
-    return botAI->CanCastSpell(searingPain, capernian) &&
-        botAI->CastSpell(searingPain, capernian);
+    return IsInSpellReach(bot, capernian, searingPain) &&
+        botAI->CanCastSpell(searingPain, capernian) && botAI->CastSpell(searingPain, capernian);
 }
 
 bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::Execute(Event /*event*/)
@@ -2042,35 +2049,36 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
             false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
     }
 
-    char const* spell = nullptr;
+    uint32 spellId = 0;
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-            spell = "blood strike";
+            spellId = AI_VALUE2(uint32, "spell id", "blood strike");
             break;
 
         case CLASS_HUNTER:
-            spell = "wing clip";
+            spellId = Id(TkSpells::SPELL_WING_CLIP);
             break;
 
         case CLASS_ROGUE:
-            spell = (AiFactory::GetPlayerSpecTab(bot) == ROGUE_TAB_COMBAT) ?
-                "shiv" : "sinister strike";
+            spellId = (AiFactory::GetPlayerSpecTab(bot) == ROGUE_TAB_COMBAT) ?
+                Id(TkSpells::SPELL_SHIV) : AI_VALUE2(uint32, "spell id", "sinister strike");
             break;
 
         case CLASS_SHAMAN:
-            spell = "stormstrike";
+            spellId = Id(TkSpells::SPELL_STORMSTRIKE);
             break;
 
         case CLASS_WARRIOR:
-            spell = "hamstring";
+            spellId = Id(TkSpells::SPELL_HAMSTRING);
             break;
 
         default:
             return false;
     }
 
-    return botAI->CanCastSpell(spell, mcTarget) && botAI->CastSpell(spell, mcTarget);
+    return IsInSpellReach(bot, mcTarget, spellId) && botAI->CanCastSpell(spellId, mcTarget) &&
+        botAI->CastSpell(spellId, mcTarget);
 }
 
 // The vast majority of this action is not to address avoidance but to implement the Gravity Lapse

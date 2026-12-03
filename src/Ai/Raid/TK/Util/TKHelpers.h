@@ -69,11 +69,19 @@ enum class TkSpells : uint32
     SPELL_GRAVITY_LAPSE_AURA        = 39432, // AC uses this name (SPELL_GRAVITY_LAPSE is 35941)
 
     // Hunter
+    SPELL_WING_CLIP                 = 2974,
     SPELL_MISDIRECTION              = 34477,
     SPELL_MISDIRECTION_AURA         = 35079,
 
+    // Rogue
+    SPELL_SHIV                      = 5938,
+
     // Shaman
     SPELL_TREMOR_TOTEM              = 8143,
+    SPELL_STORMSTRIKE               = 17364,
+
+    // Warrior
+    SPELL_HAMSTRING                 = 1715,
 };
 
 enum class TkNpcs : uint32
