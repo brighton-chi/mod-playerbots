@@ -267,6 +267,8 @@ public:
     bool Execute(Event event) override;
 
 private:
+    bool CastOnInnerDemon(Unit* innerDemon, uint32 spellId);
+    bool CastOnInnerDemon(Unit* innerDemon, char const* spell);
     bool HandleFeralTankStrategy(Unit* innerDemon);
     bool HandleHealerStrategy(Unit* innerDemon);
     bool HandleHunterStrategy(Unit* innerDemon);

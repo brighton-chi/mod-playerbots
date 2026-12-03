@@ -764,7 +764,7 @@ float FathomLordKarathressApproachingCaribdisMultiplier::GetValueInEncounter(Act
     if (!caribdis)
         return 1.0f;
 
-    if (ShouldAttackSpitfireTotem(bot, GetSpitfireTotem(botAI)) ||
+    if (ShouldAttackSpitfireTotem(botAI, GetSpitfireTotem(botAI)) ||
         GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_TIDALVESS))
     {
         return 1.0f;

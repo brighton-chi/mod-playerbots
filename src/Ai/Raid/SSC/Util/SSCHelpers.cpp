@@ -82,13 +82,18 @@ bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank)
     if (!target || !tank)
         return false;
 
-    if (botAI->CanCastSpell(Id(SscSpells::SPELL_MISDIRECTION), tank))
-        return botAI->CastSpell(Id(SscSpells::SPELL_MISDIRECTION), tank);
+    Player* bot = botAI->GetBot();
+    constexpr uint32 misdirection = Id(SscSpells::SPELL_MISDIRECTION);
+    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
+        return botAI->CastSpell(misdirection, tank);
 
-    if (!botAI->GetBot()->HasAura(Id(SscSpells::SPELL_MISDIRECTION_AURA)))
+    if (!bot->HasAura(Id(SscSpells::SPELL_MISDIRECTION_AURA)))
         return false;
 
-    return botAI->CanCastSpell("steady shot", target) && botAI->CastSpell("steady shot", target);
+    uint32 const steadyShot =
+        botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "steady shot")->Get();
+    return IsInSpellReach(bot, target, steadyShot) && botAI->CanCastSpell(steadyShot, target) &&
+        botAI->CastSpell(steadyShot, target);
 }
 
 bool CastTankTaunt(PlayerbotAI* botAI, Unit* target)
@@ -96,26 +101,28 @@ bool CastTankTaunt(PlayerbotAI* botAI, Unit* target)
     if (!target)
         return false;
 
-    char const* taunt = nullptr;
-    switch (botAI->GetBot()->getClass())
+    Player* bot = botAI->GetBot();
+    uint32 taunt = 0;
+    switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-            taunt = "dark command";
+            taunt = Id(SscSpells::SPELL_DARK_COMMAND);
             break;
         case CLASS_DRUID:
-            taunt = "growl";
+            taunt = Id(SscSpells::SPELL_GROWL);
             break;
         case CLASS_PALADIN:
-            taunt = "hand of reckoning";
+            taunt = Id(SscSpells::SPELL_HAND_OF_RECKONING);
             break;
         case CLASS_WARRIOR:
-            taunt = "taunt";
+            taunt = Id(SscSpells::SPELL_TAUNT);
             break;
         default:
             return false;
     }
 
-    return botAI->CanCastSpell(taunt, target) && botAI->CastSpell(taunt, target);
+    return IsInSpellReach(bot, target, taunt) && botAI->CanCastSpell(taunt, target) &&
+        botAI->CastSpell(taunt, target);
 }
 
 bool FindHazardEscapeStep(
@@ -1059,10 +1066,10 @@ Creature* GetSpitfireTotem(PlayerbotAI* botAI)
     return nearest;
 }
 
-bool ShouldAttackSpitfireTotem(Player* bot, Unit* totem)
+bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem)
 {
-    return totem && (PlayerbotAI::IsMelee(bot) ||
-        bot->GetDistance(totem) < SPITFIRE_TOTEM_RANGED_ATTACK_DISTANCE);
+    return totem &&
+        (PlayerbotAI::IsMelee(botAI->GetBot()) || IsWithinStandardSpellRange(botAI, totem));
 }
 
 bool IsHoldingAnotherTanksCouncilMember(PlayerbotAI* botAI, Unit* ownTarget)
@@ -2269,7 +2276,7 @@ bool GetVashjReachBlockedBySpores(PlayerbotAI* botAI, Unit*& target, float& rang
 
     AiObjectContext* context = botAI->GetAiObjectContext();
     target = context->GetValue<Unit*>(isHealer ? "party member to heal" : "current target")->Get();
-    range = botAI->GetRange(isHealer ? "heal" : "spell");
+    range = isHealer ? botAI->GetRange("heal") : GetStandardSpellRange(botAI);
     if (!target || !target->IsAlive() || bot->IsWithinCombatRange(target, range))
         return false;
 

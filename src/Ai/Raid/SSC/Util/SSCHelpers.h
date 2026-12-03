@@ -85,9 +85,14 @@ enum class SscSpells : uint32
     SPELL_STATIC_CHARGE          = 38280,
     SPELL_ENTANGLE               = 38316,
     SPELL_TOXIC_SPORES           = 38575,
+    SPELL_THROW_KEY              = 38134,
+
+    // Death Knight
+    SPELL_DARK_COMMAND           = 56222,
 
     // Druid
     SPELL_FAERIE_FIRE_FERAL      = 16857,
+    SPELL_GROWL                  = 6795,
     SPELL_TREE_OF_LIFE           = 33891,
     SPELL_DRUID_BERSERK          = 50334,
 
@@ -98,6 +103,7 @@ enum class SscSpells : uint32
     // Paladin
     SPELL_DIVINE_SHIELD          = 642,
     SPELL_HAND_OF_FREEDOM        = 1044,
+    SPELL_HAND_OF_RECKONING      = 62124,
     SPELL_AVENGING_WRATH         = 31884,
 
     // Priest
@@ -110,6 +116,7 @@ enum class SscSpells : uint32
     SPELL_GROUNDING_TOTEM_EFFECT = 8178,
 
     // Warrior
+    SPELL_TAUNT                  = 355,
     SPELL_VIGILANCE              = 50720,
 };
 
@@ -384,9 +391,6 @@ inline constexpr float KARATHRESS_AOE_THREAT_CLEARANCE = 15.0f;
 inline constexpr uint32 KARATHRESS_DPS_HOLD_MS = 12 * IN_MILLISECONDS;
 
 inline constexpr float SPITFIRE_TOTEM_SEARCH_DISTANCE = 75.0f;
-// Ranged attack Spitfire Totems only when this close. This will exclude some ranged bots on
-// Caribdis, which is the point, as ranged needs to maintain their spread due to Cyclones.
-inline constexpr float SPITFIRE_TOTEM_RANGED_ATTACK_DISTANCE = 30.0f;
 
 inline constexpr float CARIBDIS_HEALER_DISTANCE = 32.0f;
 inline constexpr float CARIBDIS_HEALER_MAX_DISTANCE = 35.0f;
@@ -422,7 +426,9 @@ inline Position const TIDALVESS_TANK_POSITION =  { 521.833f, -503.329f, -13.158f
 GuidVector FindKarathressUnitGuids(Player* bot);
 Unit* GetKarathressCouncilMember(Player* bot, SscNpcs npc);
 Creature* GetSpitfireTotem(PlayerbotAI* botAI);
-bool ShouldAttackSpitfireTotem(Player* bot, Unit* totem);
+// Ranged attack a Spitfire Totem only from where they stand. This will exclude some ranged bots on
+// Caribdis, which is the point, as ranged needs to maintain their spread due to Cyclones.
+bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem);
 Unit* GetSharkkisTankTarget(PlayerbotAI* botAI);
 Unit* GetSharkkisPet(Player* bot);
 bool IsKarathressBlessingHoldWindowActive(Player* bot);
@@ -515,8 +521,8 @@ Player* FindVashjGroundingShaman(Player* bot);
 inline constexpr float TOXIC_SPORES_HAZARD_RADIUS = 6.5f;
 inline constexpr float TOXIC_SPORES_AVOID_RADIUS = TOXIC_SPORES_HAZARD_RADIUS + 1.0f;
 // Vashj's tank has a greater avoidance radius to keep melee DPS on the far side of Vashj clear
-// as well. She is ~3.5 yd from the tank and melee ~3.75 yd past her (7.25 total + 0.25 slack).
-inline constexpr float TOXIC_SPORES_TANK_AVOID_RADIUS = TOXIC_SPORES_AVOID_RADIUS + 7.5f;
+// as well. She is ~5.5 yd from the tank and melee ~5.33 yd past her (10.83 total + 0.17 slack).
+inline constexpr float TOXIC_SPORES_TANK_AVOID_RADIUS = TOXIC_SPORES_AVOID_RADIUS + 11.0f;
 inline constexpr float TOXIC_SPORES_SEARCH_RADIUS = 50.0f;
 // Melee DPS that are this close to a toxic pool have their standard movement overridden by the
 // melee spore action to keep them from running through pools to reach Vashj.
@@ -650,7 +656,7 @@ struct VashjTargetFacts
     // adds down the stairs.
     float maxPursueRange = 0.0f;
     float maxSearchRange = 0.0f;
-    float spellRange = 0.0f;
+    float standardSpellRange = 0.0f;
     // Phase 2 ranged DPS at stations shoot only what's in range of their slot, except the station
     // sent after a Tainted Elemental.
     bool holdsStationSlot = false;

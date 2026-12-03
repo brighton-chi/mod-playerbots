@@ -666,8 +666,10 @@ bool LeotherasTheBlindWarlockTankAttackDemonFormAction::Execute(Event /*event*/)
         return true;
     }
 
-    return botAI->CanCastSpell("searing pain", leotherasDemon) &&
-        botAI->CastSpell("searing pain", leotherasDemon);
+    uint32 const searingPain = AI_VALUE2(uint32, "spell id", "searing pain");
+    return IsInSpellReach(bot, leotherasDemon, searingPain) &&
+        botAI->CanCastSpell(searingPain, leotherasDemon) &&
+        botAI->CastSpell(searingPain, leotherasDemon);
 }
 
 bool LeotherasTheBlindRangedKeepDistanceAction::Execute(Event /*event*/)
@@ -716,7 +718,7 @@ bool LeotherasTheBlindMeleeRunFromChaosBlastAction::Execute(Event /*event*/)
         return false;
 
     float const currentDistance = bot->GetExactDist2d(demonVictim);
-    return MoveAway(demonVictim,  - currentDistance);
+    return MoveAway(demonVictim, LEOTHERAS_CHAOS_BLAST_CLEARANCE - currentDistance);
 }
 
 bool LeotherasTheBlindDestroyInnerDemonAction::Execute(Event /*event*/)
@@ -743,14 +745,22 @@ bool LeotherasTheBlindDestroyInnerDemonAction::Execute(Event /*event*/)
     return false;
 }
 
+bool LeotherasTheBlindDestroyInnerDemonAction::CastOnInnerDemon(Unit* innerDemon, uint32 spellId)
+{
+    return IsInSpellReach(bot, innerDemon, spellId) && botAI->CanCastSpell(spellId, innerDemon) &&
+        botAI->CastSpell(spellId, innerDemon);
+}
+
+bool LeotherasTheBlindDestroyInnerDemonAction::CastOnInnerDemon(Unit* innerDemon, char const* spell)
+{
+    return CastOnInnerDemon(innerDemon, AI_VALUE2(uint32, "spell id", spell));
+}
+
 bool LeotherasTheBlindDestroyInnerDemonAction::HandleFeralTankStrategy(Unit* innerDemon)
 {
     constexpr uint32 faerieFire = Id(SscSpells::SPELL_FAERIE_FIRE_FERAL);
-    if (!innerDemon->HasAura(faerieFire) && botAI->CanCastSpell(faerieFire, innerDemon) &&
-        botAI->CastSpell(faerieFire, innerDemon))
-    {
+    if (!innerDemon->HasAura(faerieFire) && CastOnInnerDemon(innerDemon, faerieFire))
         return true;
-    }
 
     bool const isBelowEnrageRageThreshold = bot->GetPower(POWER_RAGE) < 700; // 70 rage
     if (isBelowEnrageRageThreshold &&
@@ -765,15 +775,12 @@ bool LeotherasTheBlindDestroyInnerDemonAction::HandleFeralTankStrategy(Unit* inn
         return true;
     }
 
-    if (botAI->CanCastSpell("mangle (bear)", innerDemon) &&
-        botAI->CastSpell("mangle (bear)", innerDemon))
-    {
+    if (CastOnInnerDemon(innerDemon, "mangle (bear)"))
         return true;
-    }
 
     // The first cast of Faerie Fire (Feral) is to apply the armor debuff. After that, cast on CD
     // (but lower priority than Mangle) for rageless damage.
-    if (botAI->CanCastSpell(faerieFire, innerDemon) && botAI->CastSpell(faerieFire, innerDemon))
+    if (CastOnInnerDemon(innerDemon, faerieFire))
         return true;
 
     Aura const* whisper = bot->GetAura(Id(SscSpells::SPELL_INSIDIOUS_WHISPER));
@@ -783,7 +790,7 @@ bool LeotherasTheBlindDestroyInnerDemonAction::HandleFeralTankStrategy(Unit* inn
     bool const isAboveMaulRageThreshold = bot->GetPower(POWER_RAGE) > 400; // 40 rage
     constexpr int32 maulFreeUseMs = 4 * IN_MILLISECONDS;
     return (isAboveMaulRageThreshold || whisper->GetDuration() < maulFreeUseMs) &&
-        botAI->CanCastSpell("maul", innerDemon) && botAI->CastSpell("maul", innerDemon);
+        CastOnInnerDemon(innerDemon, "maul");
 }
 
 // Hunters can have a bit of trouble since they need to take down their Inner Demons in melee.
@@ -827,8 +834,7 @@ bool LeotherasTheBlindDestroyInnerDemonAction::HandleHealerStrategy(Unit* innerD
             if (botAI->CanCastSpell("barkskin", bot) && botAI->CastSpell("barkskin", bot))
                 return true;
 
-            return botAI->CanCastSpell("wrath", innerDemon) &&
-                botAI->CastSpell("wrath", innerDemon);
+            return CastOnInnerDemon(innerDemon, "wrath");
         }
         case CLASS_PALADIN:
         {
@@ -838,51 +844,27 @@ bool LeotherasTheBlindDestroyInnerDemonAction::HandleHealerStrategy(Unit* innerD
                 return true;
             }
 
-            if (botAI->CanCastSpell("consecration", bot) && botAI->CastSpell("consecration", bot))
-                return true;
-
-            if (botAI->CanCastSpell("exorcism", innerDemon) &&
-                botAI->CastSpell("exorcism", innerDemon))
+            uint32 const consecration = AI_VALUE2(uint32, "spell id", "consecration");
+            if (IsInSpellReach(bot, innerDemon, consecration) &&
+                botAI->CanCastSpell(consecration, bot) && botAI->CastSpell(consecration, bot))
             {
                 return true;
             }
 
-            if (botAI->CanCastSpell("hammer of wrath", innerDemon) &&
-                botAI->CastSpell("hammer of wrath", innerDemon))
-            {
-                return true;
-            }
-
-            if (botAI->CanCastSpell("holy shock", innerDemon) &&
-                botAI->CastSpell("holy shock", innerDemon))
-            {
-                return true;
-            }
-
-            return botAI->CanCastSpell("judgement of light", innerDemon) &&
-                botAI->CastSpell("judgement of light", innerDemon);
+            return CastOnInnerDemon(innerDemon, "exorcism") ||
+                CastOnInnerDemon(innerDemon, "hammer of wrath") ||
+                CastOnInnerDemon(innerDemon, "holy shock") ||
+                CastOnInnerDemon(innerDemon, "judgement of light");
         }
         case CLASS_PRIEST:
         {
-            return botAI->CanCastSpell("smite", innerDemon) &&
-                botAI->CastSpell("smite", innerDemon);
+            return CastOnInnerDemon(innerDemon, "smite");
         }
         case CLASS_SHAMAN:
         {
-            if (botAI->CanCastSpell("earth shock", innerDemon) &&
-                botAI->CastSpell("earth shock", innerDemon))
-            {
-                return true;
-            }
-
-            if (botAI->CanCastSpell("chain lightning", innerDemon) &&
-                botAI->CastSpell("chain lightning", innerDemon))
-            {
-                return true;
-            }
-
-            return botAI->CanCastSpell("lightning bolt", innerDemon) &&
-                botAI->CastSpell("lightning bolt", innerDemon);
+            return CastOnInnerDemon(innerDemon, "earth shock") ||
+                CastOnInnerDemon(innerDemon, "chain lightning") ||
+                CastOnInnerDemon(innerDemon, "lightning bolt");
         }
         default:
             return false;
@@ -919,10 +901,7 @@ bool LeotherasTheBlindMisdirectDemonFormToTankAction::Execute(Event /*event*/)
     if (!tank)
         tank = GetGroupMainTank(bot);
 
-    if (!tank)
-        return false;
-
-    return MisdirectTargetToTank(botAI, leotherasDemon, tank);
+    return tank && MisdirectTargetToTank(botAI, leotherasDemon, tank);
 }
 
 bool LeotherasTheBlindSelectTargetForHoldAction::isUseful()
@@ -938,7 +917,6 @@ bool LeotherasTheBlindManageDpsHoldTimersAction::Execute(Event /*event*/)
 
     SscInstanceState& state = SscState(leotheras->GetInstanceId());
     uint32 const now = getMSTime();
-
     bool changed = false;
 
     if (IsLeotherasHumanoidPhase(botAI))
@@ -1174,7 +1152,7 @@ bool FathomLordKarathressAssignDpsPriorityAction::Execute(Event /*event*/)
     Unit* tidalvess = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_TIDALVESS);
     Unit* caribdis = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_CARIBDIS);
 
-    if (ShouldAttackSpitfireTotem(bot, totem))
+    if (ShouldAttackSpitfireTotem(botAI, totem))
     {
         target = totem;
     }
@@ -1843,7 +1821,8 @@ bool IsVashjTargetAllowed(
     if (facts.phase == 2 && unit->GetExactDist2d(center) > facts.maxSearchRange)
         return false;
 
-    if (facts.holdsStationSlot && !bot->IsWithinCombatRange(unit, facts.spellRange) &&
+    if (facts.holdsStationSlot &&
+        !IsWithinStandardSpellRange(bot, unit, facts.standardSpellRange) &&
         !IsTankedStriderInStepInReach(bot, unit))
     {
         return false;
@@ -1986,7 +1965,7 @@ bool LadyVashjAssignTargetPriorityAction::Execute(Event /*event*/)
     bool const isTank = PlayerbotAI::IsTank(bot);
     facts.maxSearchRange = PlayerbotAI::IsRanged(bot) ? 60.0f : 55.0f;
     facts.maxPursueRange = facts.maxSearchRange - 5.0f;
-    facts.spellRange = botAI->GetRange("spell");
+    facts.standardSpellRange = GetStandardSpellRange(botAI);
     facts.holdsStationSlot = facts.phase == 2 && PlayerbotAI::IsRangedDps(bot);
     facts.waitForTank = facts.phase == 2 && !isTank;
     facts.oneTankEach = isTank;
@@ -2196,8 +2175,7 @@ bool LadyVashjAttackTaintedElementalAction::Execute(Event /*event*/)
         return false;
 
     constexpr float stopDistance = 3.0f;
-    if (!bot->IsWithinCombatRange(tainted, botAI->GetRange("spell")) ||
-        !bot->IsWithinLOSInMap(tainted))
+    if (!IsWithinStandardSpellRange(botAI, tainted) || !bot->IsWithinLOSInMap(tainted))
     {
         constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
         if (IsWaitingForLastMove(priority))
@@ -2397,8 +2375,8 @@ bool LadyVashjPassTheTaintedCoreAction::ThrowCore(
     }
 
     // Throw Key (38134) throws the Core when used and has a 40 yd range (3D, edge to edge).
-    constexpr float throwKeyRange = 40.0f;
-    if (bot->GetDistance(player) > throwKeyRange || !bot->IsWithinLOSInMap(player))
+    if (!IsInSpellReach(bot, player, Id(SscSpells::SPELL_THROW_KEY)) ||
+        !bot->IsWithinLOSInMap(player))
     {
         constexpr uint32 blockedMs = 3 * IN_MILLISECONDS;
         if (!chain.blockedStart)
@@ -2686,8 +2664,9 @@ bool LadyVashjPaladinUseHandOfFreedomAction::Execute(Event /*event*/)
         return false;
 
     Player* target = GetVashjHandOfFreedomTarget(botAI, vashj);
-    return target && botAI->CanCastSpell(Id(SscSpells::SPELL_HAND_OF_FREEDOM), target) &&
-        botAI->CastSpell(Id(SscSpells::SPELL_HAND_OF_FREEDOM), target);
+    constexpr uint32 handOfFreedom = Id(SscSpells::SPELL_HAND_OF_FREEDOM);
+    return target && IsInSpellReach(bot, target, handOfFreedom) &&
+        botAI->CanCastSpell(handOfFreedom, target) && botAI->CastSpell(handOfFreedom, target);
 }
 
 bool LadyVashjRogueUseCloakOfShadowsAction::Execute(Event /*event*/)
