@@ -630,6 +630,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class MuruDisarmBerserkerAction : public Action
+{
+public:
+    MuruDisarmBerserkerAction(PlayerbotAI* botAI)
+        : Action(botAI, "m'uru disarm berserker") {}
+    bool Execute(Event event) override;
+};
+
 class MuruInterruptFelFireballAction : public Action
 {
 public:

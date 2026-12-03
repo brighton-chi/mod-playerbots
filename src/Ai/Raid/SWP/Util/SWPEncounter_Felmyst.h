@@ -137,8 +137,9 @@ inline constexpr uint32 ENCAPSULATE_DELAY_MS = 300;
 inline constexpr float ENCAPSULATE_RADIUS = 20.0f;
 inline constexpr float ENCAPSULATE_CLEARANCE = ENCAPSULATE_RADIUS + 2.0f;
 
-// Mass Dispel's base range (SpellRange.dbc). The move into reach stops 2 yd inside it.
-inline constexpr float MASS_DISPEL_REACH = 30.0f;
+// Mass Dispel's base range (SpellRange.dbc) is 30 yd. Cast at a point, it adds the caster's 1.5 yd
+// (1.95 yd with Bloodlust) combat reach.
+inline constexpr float MASS_DISPEL_REACH = 31.5f;
 
 // The beam routes are fixed, so they only work from G0, wherever Felmyst was tanked. A bot farther
 // than this from G0 leaves before takeoff by the time the extra distance takes at

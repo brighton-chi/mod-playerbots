@@ -209,6 +209,7 @@ inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float PATH_BACKWARD_STEP_DISTANCE = 2.25f;
 inline constexpr float SWP_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr uint32 MIN_GLOBAL_COOLDOWN_MS = 1000; // Spell.cpp MIN_GCD
+inline constexpr float SHOCKWAVE_CONE_ARC = M_PI / 2.0f;
 
 // The location of a large, infamous crate, half-buried in the ground, centrally located in the Dead
 // Scar and near Brutallus's starting position. Can interfere with Brutallus positioning and Felmyst

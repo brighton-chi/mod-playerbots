@@ -158,6 +158,8 @@ bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSenti
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI);
 Unit* FindMuruFuryMageToInterrupt(PlayerbotAI* botAI);
 Unit* FindMuruFuryMageToSpellsteal(PlayerbotAI* botAI);
+uint32 GetReadyBerserkerDisarm(Player* bot);
+Unit* FindMuruBerserkerToDisarm(PlayerbotAI* botAI, uint32 disarm);
 Position const& GetAssignedVoidSentinelTankPosition(Unit* voidSentinel);
 bool IsTankingMuruVoidSentinel(PlayerbotAI* botAI);
 Creature* GetNearestMuruSingularity(Player* bot);

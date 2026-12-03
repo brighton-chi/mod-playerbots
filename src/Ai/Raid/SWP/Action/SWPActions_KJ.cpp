@@ -157,7 +157,7 @@ bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
         case CLASS_WARRIOR:
         {
             return castSpell(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
-                castSpell(getSpellId("shockwave"));
+                (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) && castSpell(getSpellId("shockwave")));
         }
         default:
             return bot->getRace() == RACE_TAUREN && castSpell(Id(SwpSpells::SPELL_WAR_STOMP));

@@ -656,6 +656,11 @@ bool MuruBerserkerHasFlurryTrigger::IsActiveInEncounter()
     return FindMuruBerserkerToStun(botAI);
 }
 
+bool MuruBerserkerCanBeDisarmedTrigger::IsActiveInEncounter()
+{
+    return FindMuruBerserkerToDisarm(botAI, GetReadyBerserkerDisarm(bot));
+}
+
 bool MuruFuryMageCastingFelFireballTrigger::IsActiveInEncounter()
 {
     // Only tank Druids have interrupts, which we don't want to waste here. Paladins have no

@@ -180,7 +180,7 @@ bool FelmystMoveIntoMassDispelReachAction::Execute(Event /*event*/)
     if (!gasNovaTarget || IsInSpellReach(bot, gasNovaTarget, Id(SwpSpells::SPELL_MASS_DISPEL)))
         return false;
 
-    constexpr float stopDistance = MASS_DISPEL_REACH - 2.0f;
+    constexpr float stopDistance = MASS_DISPEL_REACH - 1.0f;
 
     float moveX;
     float moveY;

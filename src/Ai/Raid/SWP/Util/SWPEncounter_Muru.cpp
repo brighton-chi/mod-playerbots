@@ -402,6 +402,53 @@ Unit* FindMuruFuryMageToSpellsteal(PlayerbotAI* botAI)
         GetSpellReach(bot, Id(SwpSpells::SPELL_SPELLSTEAL)), &IsSpellFuryBuffedFuryMage);
 }
 
+// Disarm needs Defensive Stance.
+uint32 GetReadyBerserkerDisarm(Player* bot)
+{
+    uint32 spellId = 0;
+    if (bot->getClass() == CLASS_ROGUE)
+        spellId = Id(SwpSpells::SPELL_DISMANTLE);
+    else if (bot->getClass() == CLASS_WARRIOR && bot->GetShapeshiftForm() == FORM_DEFENSIVESTANCE)
+        spellId = Id(SwpSpells::SPELL_DISARM);
+
+    if (!spellId || !bot->HasSpell(spellId) || bot->GetSpellHistory()->HasCooldown(spellId))
+        return 0;
+
+    return spellId;
+}
+
+// Tanks disarm a Berserker that is hitting them, and others the Berserker they attack, so the
+// cast never turns the bot away from its own target.
+Unit* FindMuruBerserkerToDisarm(PlayerbotAI* botAI, uint32 disarm)
+{
+    if (!disarm)
+        return nullptr;
+
+    Player* bot = botAI->GetBot();
+    auto const canDisarm = [&](Unit* unit)
+    {
+        return unit && unit->IsAlive() &&
+            unit->GetEntry() == Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER) &&
+            !unit->HasUnitState(UNIT_STATE_STUNNED) && !unit->HasUnitFlag(UNIT_FLAG_DISARMED) &&
+            IsInSpellReach(bot, unit, disarm);
+    };
+
+    if (!PlayerbotAI::IsTank(bot))
+    {
+        Unit* currentTarget =
+            botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+        return canDisarm(currentTarget) ? currentTarget : nullptr;
+    }
+
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (attacker->GetVictim() == bot && canDisarm(attacker))
+            return attacker;
+    }
+
+    return nullptr;
+}
+
 Position const& GetAssignedVoidSentinelTankPosition(Unit* voidSentinel)
 {
     ObjectGuid const sentinelGuid = voidSentinel->GetGUID();

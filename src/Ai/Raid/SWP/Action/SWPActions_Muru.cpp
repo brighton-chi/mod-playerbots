@@ -286,23 +286,6 @@ bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
     if (!target)
         return false;
 
-    if (target->GetEntry() == Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER))
-    {
-        constexpr uint32 dismantle = Id(SwpSpells::SPELL_DISMANTLE);
-        if (bot->getClass() == CLASS_ROGUE && IsInSpellReach(bot, target, dismantle) &&
-            botAI->CanCastSpell(dismantle, target) && botAI->CastSpell(dismantle, target))
-        {
-            return true;
-        }
-
-        constexpr uint32 disarm = Id(SwpSpells::SPELL_DISARM);
-        if (bot->getClass() == CLASS_WARRIOR && IsInSpellReach(bot, target, disarm) &&
-            botAI->CanCastSpell(disarm, target) && botAI->CastSpell(disarm, target))
-        {
-            return true;
-        }
-    }
-
     bool const isHeld =
         (target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) && IsEntropiusDpsHoldActive(bot)) ||
         (target->GetEntry() == Id(SwpNpcs::NPC_MURU) && IsMuruSentinelHoldActive(botAI, target));
@@ -546,11 +529,20 @@ bool MuruCastStunOnBerserkerAction::Execute(Event /*event*/)
         case CLASS_WARRIOR:
         {
             return castStun(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
-                castStun(getSpellId("shockwave"));
+                (bot->isInFront(berserker, SHOCKWAVE_CONE_ARC) &&
+                 castStun(getSpellId("shockwave")));
         }
         default:
             return bot->getRace() == RACE_TAUREN && castStun(Id(SwpSpells::SPELL_WAR_STOMP));
     }
+}
+
+bool MuruDisarmBerserkerAction::Execute(Event /*event*/)
+{
+    uint32 const disarm = GetReadyBerserkerDisarm(bot);
+    Unit* berserker = FindMuruBerserkerToDisarm(botAI, disarm);
+    return berserker && botAI->CanCastSpell(disarm, berserker) &&
+        botAI->CastSpell(disarm, berserker);
 }
 
 bool MuruInterruptFelFireballAction::Execute(Event /*event*/)

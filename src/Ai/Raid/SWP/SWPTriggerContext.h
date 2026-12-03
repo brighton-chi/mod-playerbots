@@ -199,6 +199,9 @@ public:
 
         creators["m'uru berserker has flurry"] = &RaidSwpTriggerContext::muru_berserker_has_flurry;
 
+        creators["m'uru berserker can be disarmed"] =
+            &RaidSwpTriggerContext::muru_berserker_can_be_disarmed;
+
         creators["m'uru fury mage casting fel fireball"] =
             &RaidSwpTriggerContext::muru_fury_mage_casting_fel_fireball;
 
@@ -524,6 +527,10 @@ private:
     static Trigger* muru_berserker_has_flurry(PlayerbotAI* botAI)
     {
         return new MuruBerserkerHasFlurryTrigger(botAI);
+    }
+    static Trigger* muru_berserker_can_be_disarmed(PlayerbotAI* botAI)
+    {
+        return new MuruBerserkerCanBeDisarmedTrigger(botAI);
     }
     static Trigger* muru_fury_mage_casting_fel_fireball(PlayerbotAI* botAI)
     {

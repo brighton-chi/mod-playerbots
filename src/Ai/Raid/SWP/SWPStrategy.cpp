@@ -219,6 +219,9 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("m'uru berserker has flurry",
         { NextAction("m'uru cast stun on berserker", ACTION_RAID + 3) }));
 
+    triggers.push_back(new TriggerNode("m'uru berserker can be disarmed",
+        { NextAction("m'uru disarm berserker", ACTION_RAID + 2) }));
+
     triggers.push_back(new TriggerNode("m'uru fury mage casting fel fireball",
         { NextAction("m'uru interrupt fel fireball", ACTION_EMERGENCY + 1) }));
 

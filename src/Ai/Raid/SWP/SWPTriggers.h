@@ -728,6 +728,17 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class MuruBerserkerCanBeDisarmedTrigger : public SunwellEncounterTrigger
+{
+public:
+    MuruBerserkerCanBeDisarmedTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "m'uru berserker can be disarmed", SwpHelpers::SwpBosses::DATA_MURU) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class MuruFuryMageCastingFelFireballTrigger : public SunwellEncounterTrigger
 {
 public:

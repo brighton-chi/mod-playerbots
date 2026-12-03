@@ -208,6 +208,8 @@ public:
         creators["m'uru cast stun on berserker"] =
             &RaidSwpActionContext::muru_cast_stun_on_berserker;
 
+        creators["m'uru disarm berserker"] = &RaidSwpActionContext::muru_disarm_berserker;
+
         creators["m'uru interrupt fel fireball"] =
             &RaidSwpActionContext::muru_interrupt_fel_fireball;
 
@@ -564,6 +566,10 @@ private:
     static Action* muru_cast_stun_on_berserker(PlayerbotAI* botAI)
     {
         return new MuruCastStunOnBerserkerAction(botAI);
+    }
+    static Action* muru_disarm_berserker(PlayerbotAI* botAI)
+    {
+        return new MuruDisarmBerserkerAction(botAI);
     }
     static Action* muru_interrupt_fel_fireball(PlayerbotAI* botAI)
     {
