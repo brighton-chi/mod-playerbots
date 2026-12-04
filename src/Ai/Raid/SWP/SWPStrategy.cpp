@@ -522,9 +522,9 @@ void AppendKiljaedenShieldOrbExclusions(
     }
 }
 
-// With one exception, Non-tanks do not attack Reflections they cannot hit from where they stand,
+// With one exception, non-tanks do not attack Reflections they cannot hit from where they stand,
 // since they need to stay in formation. Demo Locks in Metamorphosis are the sole exception to take
-// advantage of their insane AoE damage. However, they (and melee) orphosis) skip Reflections inside
+// advantage of their insane AoE damage. However, they (and melee) skip Reflections inside
 // Kil'jaeden's Knockback radius, or if reaching them would require crossing it.
 void AppendKiljaedenReflectionExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)

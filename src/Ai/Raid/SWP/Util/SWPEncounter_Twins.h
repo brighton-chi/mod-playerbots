@@ -84,7 +84,7 @@ inline constexpr uint8 FLAME_TOUCHED_PROTECT_STACKS = 5;
 // (6s) has at least this long left, with most of its damage still to come.
 inline constexpr int32 FLAME_SEAR_MIN_REMAINING_MS = 4 * IN_MILLISECONDS;
 
-// Conflagration hits players within 8 yd of its target, who then burns players within 8 yd of them.
+// Conflagration hits players within 8 yd of its target, who then burn players within 8 yd of them.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
 // Bots wait to react to Conflagration to make the action look more realistic.
@@ -140,7 +140,7 @@ inline Position const EREDAR_TWINS_FLOOR_ASIDE_POSITION =       { 1817.200f, 616
 inline Position const EREDAR_TWINS_BALCONY_CONFLAG_POSITION =   { 1801.133f, 584.456f, 50.696f };
 inline Position const EREDAR_TWINS_FLOOR_CONFLAG_POSITION =     { 1807.400f, 635.800f, 33.404f };
 
-// The landing positions for bot' jumps from the balcony are about 13 yd from the ranged balcony
+// The landing positions for bots' jumps from the balcony are about 13 yd from the ranged balcony
 // position, which is about as far as a player can jump from the same place.
 inline Position const EREDAR_TWINS_SACROLASH_LANDING_POSITION = { 1808.100f, 616.500f, 33.404f };
 inline Position const EREDAR_TWINS_ALYTHESS_LANDING_POSITION =  { 1818.600f, 611.000f, 33.404f };

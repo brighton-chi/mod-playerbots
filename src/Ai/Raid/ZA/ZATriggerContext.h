@@ -73,7 +73,8 @@ public:
         creators["halazzi spirit lynx has appeared"] =
             &RaidZulAmanTriggerContext::halazzi_spirit_lynx_has_appeared;
 
-        creators["halazzi should focus attacks"] = &RaidZulAmanTriggerContext::halazzi_should_focus_attacks;
+        creators["halazzi should focus attacks"] =
+            &RaidZulAmanTriggerContext::halazzi_should_focus_attacks;
 
         // Hex Lord Malacrass
         creators["hex lord malacrass hunter should misdirect"] =

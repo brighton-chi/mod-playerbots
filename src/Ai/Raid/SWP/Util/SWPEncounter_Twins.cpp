@@ -126,7 +126,7 @@ bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
 } // end anonymous namespace
 
 // Each twin, if it is on the bot's threat list. Alythess stands for the encounter boss, so
-// Sacrolash is found via a threat list seach.
+// Sacrolash is found via a threat list search.
 Unit* FindAlythess(Player* bot)
 {
     return GetSwpBoss(bot, SwpBosses::DATA_EREDAR_TWINS);
