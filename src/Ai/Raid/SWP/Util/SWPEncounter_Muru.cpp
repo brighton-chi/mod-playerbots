@@ -67,33 +67,26 @@ bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSenti
             add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL; });
 }
 
-// The reach of the spell the bot stuns a Berserker with.
-SpellReach GetBerserkerStunReach(PlayerbotAI* botAI)
+uint32 GetBerserkerStunSpell(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    auto const getReach = [&](char const* name)
-    {
-        AiObjectContext* context = botAI->GetAiObjectContext();
-        return GetSpellReach(bot, context->GetValue<uint32>("spell id", name)->Get());
-    };
+    auto const getSpellId = [&](char const* name)
+    { return botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get(); };
 
     switch (bot->getClass())
     {
         case CLASS_DRUID:
-            return getReach("bash");
+            return getSpellId("bash");
         case CLASS_PALADIN:
-            return getReach("hammer of justice");
+            return getSpellId("hammer of justice");
         case CLASS_ROGUE:
-            return getReach("kidney shot");
+            return getSpellId("kidney shot");
         case CLASS_WARLOCK:
-            return getReach("shadowfury");
+            return getSpellId("shadowfury");
         case CLASS_WARRIOR:
-            return GetSpellReach(bot, Id(SwpSpells::SPELL_CONCUSSION_BLOW));
+            return Id(SwpSpells::SPELL_CONCUSSION_BLOW);
         default:
-        {
-            return bot->getRace() == RACE_TAUREN ?
-                GetSpellReach(bot, Id(SwpSpells::SPELL_WAR_STOMP)) : SpellReach{};
-        }
+            return bot->getRace() == RACE_TAUREN ? Id(SwpSpells::SPELL_WAR_STOMP) : 0;
     }
 }
 
@@ -136,7 +129,6 @@ bool IsFlurriedBerserker(Unit* berserker)
         !berserker->HasUnitState(UNIT_STATE_STUNNED);
 }
 
-// The spell the bot, or a Warlock's Felhunter, interrupts a Fury Mage with.
 uint32 GetFuryMageInterruptSpell(Player* bot)
 {
     switch (bot->getClass())
@@ -154,9 +146,11 @@ uint32 GetFuryMageInterruptSpell(Player* bot)
         case CLASS_SHAMAN:
             return Id(SwpSpells::SPELL_WIND_SHEAR);
         case CLASS_WARLOCK:
-            return Id(SwpSpells::SPELL_SPELL_LOCK_RANK_1);
+            return Id(SwpSpells::SPELL_SPELL_LOCK_RANK_1); // Felhunter
         case CLASS_WARRIOR:
             return Id(SwpSpells::SPELL_PUMMEL);
+        // Druids and Paladins don't interrupt. Their stuns, Bash and Hammer of Justice, are saved
+        // for Berserkers, and a tank Druid's Feral Charge is needed for picking up adds.
         default:
             return 0;
     }
@@ -479,12 +473,14 @@ Unit* SelectNearestMuruTargetByEntry(
 
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI)
 {
-    SpellReach const reach = GetBerserkerStunReach(botAI);
-    if (reach.type == SpellReachType::None)
+    uint32 const spellId = GetBerserkerStunSpell(botAI);
+    if (!spellId)
         return nullptr;
 
+    Player* bot = botAI->GetBot();
     return SelectNearestQualifying(
-        botAI, botAI->GetBot(), SwpNpcs::NPC_SHADOWSWORD_BERSERKER, reach, &IsFlurriedBerserker);
+        botAI, bot, SwpNpcs::NPC_SHADOWSWORD_BERSERKER, GetSpellReach(bot, spellId),
+        &IsFlurriedBerserker);
 }
 
 Unit* FindMuruFuryMageToInterrupt(PlayerbotAI* botAI)

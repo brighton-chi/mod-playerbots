@@ -405,11 +405,15 @@ void AppendFelmystAirPhaseMeleeExclusions(Player* bot, GuidSet& exclusions)
         exclusions.insert(felmyst->GetGUID());
 }
 
+// Ranged can still hit Felmyst after takeoff until she flies away to start the fog phase after the
+// second vapor ends. Without this exclusion, ranged will swap to AoEing Unyielding Dead when they
+// spawn after the first vapor ends. It is fine if Unyielding Dead are still up when the fog phase
+// begins, so DPS during the vapor phase is better spent on Felmyst.
 void AppendFelmystTakeoffRangedExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
 {
     Player* bot = botAI->GetBot();
-    if (!PlayerbotAI::IsRangedDps(bot))
+    if (!PlayerbotAI::IsRanged(bot))
         return;
 
     Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
@@ -423,6 +427,7 @@ void AppendFelmystTakeoffRangedExclusions(
     }
 }
 
+// Dark Fiends can be killed only by dispels.
 void AppendMuruDarkFiendExclusions(AiObjectContext* context, GuidSet& exclusions)
 {
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
@@ -453,7 +458,7 @@ void AppendMuruTankExclusions(
         if (!attacker)
             continue;
 
-        // A Sentinel another tank holds is left to that tank.
+        // A Void Sentinel held by a tank is ignored by other tanks.
         if (attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
         {
             if (IsMuruVoidSentinelTankedByOther(bot, attacker))

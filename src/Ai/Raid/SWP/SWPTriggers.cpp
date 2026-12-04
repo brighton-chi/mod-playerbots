@@ -572,8 +572,6 @@ bool MuruTankIsAttackingHeldMuruTrigger::IsActiveInEncounter()
     return muru && IsAttackingTarget(bot, muru) && IsMuruHeldForBot(botAI, muru);
 }
 
-// Without a target a tank drops to its non-combat engine, and tank assist won't pick a held M'uru.
-// Exclusions don't clear a current target, so another tank's Sentinel counts as nothing to tank.
 bool MuruTankHasNothingToTankWhileMuruIsHeldTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsTank(bot))
@@ -592,7 +590,7 @@ bool MuruRangedShouldStackOrSpreadTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsRanged(bot);
 }
 
-// The tracker test comes first because this trigger runs all through phase 1.
+// The tracker is checked before state because this trigger needs to run through all of phase 1.
 bool MuruShouldHoldDpsOnEntropiusTrigger::IsActiveInEncounter()
 {
     if (!IsMechanicTrackerBot(bot, SWP_MAP_ID))
@@ -646,21 +644,18 @@ bool MuruDarknessIsActiveTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsMelee(bot))
         return false;
 
-    // The zone outlasts M'uru's phase, but the main tank goes in to pick up Entropius.
     Unit* muru = GetEncounterBoss();
     if (!IsMuruDarknessActive(muru))
         return false;
 
-    return IsMuruPhaseActive(muru) || !PlayerbotAI::IsMainTank(bot) ||
-        !FindThreatTarget(bot, "entropius");
+    // Darkness lasts 20s, and Entropius is summoned 7s after M'uru's phase ends, so Darkness cast
+    // late in phase 1 can still be up. The main tank must go in anyway to pick up Entropius.
+    return IsMuruPhaseActive(muru) || !PlayerbotAI::IsTank(bot) ||
+        !PlayerbotAI::IsMainTank(bot) || !FindThreatTarget(bot, "entropius");
 }
 
 bool MuruBerserkerHasFlurryTrigger::IsActiveInEncounter()
 {
-    // These classes have no stuns and can't be Tauren.
-    if (bot->getClass() == CLASS_MAGE || bot->getClass() == CLASS_PRIEST)
-        return false;
-
     return FindMuruBerserkerToStun(botAI);
 }
 
@@ -671,11 +666,6 @@ bool MuruBerserkerCanBeDisarmedTrigger::IsActiveInEncounter()
 
 bool MuruFuryMageCastingFelFireballTrigger::IsActiveInEncounter()
 {
-    // Only tank Druids have interrupts, which we don't want to waste here. Paladins have no
-    // interrupt other than Hammer of Justice, which should be saved as a stun for Berserkers.
-    if (bot->getClass() == CLASS_DRUID || bot->getClass() == CLASS_PALADIN)
-        return false;
-
     return FindMuruFuryMageToInterrupt(botAI);
 }
 
@@ -698,12 +688,13 @@ bool MuruWarlockHasEnslavedVoidSpawnTrigger::IsActiveInEncounter()
     return bot->getClass() == CLASS_WARLOCK && GetEnslavedVoidSpawn(bot);
 }
 
-// Phase 2 only: void zones are Entropius's, and phase 1 fiends are left to the dispellers.
 bool MuruVoidZoneIsNearTrigger::IsActiveInEncounter()
 {
     return !IsMuruPhaseActive(GetEncounterBoss()) && IsMuruVoidZoneNear(botAI);
 }
 
+// Phase 1 fiends spawn around M'uru, where Mass Dispel kills them before they reach anyone, so
+// no one needs to move away from them.
 bool MuruDarkFiendIsNearTrigger::IsActiveInEncounter()
 {
     return !IsMuruPhaseActive(GetEncounterBoss()) && IsMuruDarkFiendNear(botAI);
@@ -719,7 +710,7 @@ bool MuruTheSingularityIsNearTrigger::IsActiveInEncounter()
     return singularity && bot->GetExactDist(singularity) < GetSingularityClearance(bot, entropius);
 }
 
-// An enslaved Void Spawn is commanded by its own action, so its warlock's stance is left alone.
+// An enslaved Void Spawn is commanded by its own action, so its stance isn't managed here.
 bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
 {
     if (!HasControllableMinion(bot) || GetEnslavedVoidSpawn(bot))
