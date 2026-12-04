@@ -51,16 +51,6 @@ inline constexpr float EREDAR_TWINS_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 
 // Used to measure if a bot is on the balcony; deliberately a little below the actual balcony Z.
 inline constexpr float EREDAR_TWINS_BALCONY_Z = 50.0f;
-// Ranged count as on their balcony position within this distance.
-inline constexpr float EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE = 1.0f;
-
-inline constexpr uint32 EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS = 200;
-// The Blaze trap GO casts 45246, dealing damage within 3 yd of its center.
-inline constexpr float BLAZE_HAZARD_RADIUS = 3.0f;
-inline constexpr float BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.5f;
-inline constexpr float BLAZE_SEARCH_RADIUS = 30.0f;
-// Moves to the phase 2 stack keep at least this far from every Alythess tank position.
-inline constexpr float BLAZE_ROUTE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.4f;
 
 // Grace period for the tanks to build threat before the rest of the raid opens fire.
 inline constexpr uint32 EREDAR_TWINS_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
@@ -74,6 +64,26 @@ inline constexpr float SACROLASH_THREAT_HOLD_RATIO = 0.8f;
 inline constexpr float ALYTHESS_THREAT_HOLD_RATIO = 0.9f;
 inline constexpr uint32 EREDAR_TWINS_THREAT_HOLDS_CACHE_INTERVAL_MS = 100;
 
+// Ranged count as on their balcony position within this distance.
+inline constexpr float EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE = 1.0f;
+inline constexpr float SACROLASH_TANK_ARRIVAL_DISTANCE = 1.0f;
+
+inline constexpr uint32 EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS = 200;
+inline constexpr float BLAZE_SEARCH_RADIUS = 30.0f;
+// The Blaze trap GO casts 45246, dealing damage within 3 yd of its center.
+inline constexpr float BLAZE_HAZARD_RADIUS = 3.0f;
+inline constexpr float BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.5f;
+// The tank's Blaze patch lands where it stops, and the positions are 4.67 yd apart against a 4.5 yd
+// clearance, so it must stop on the position, not short of it on the way in.
+inline constexpr float ALYTHESS_TANK_ARRIVAL_DISTANCE = 0.2f;
+// The Alythess tank's first position, the one nearest the balcony.
+inline constexpr uint8 ALYTHESS_TANK_FIRST_INDEX = 3;
+
+inline constexpr float EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE = 1.0f;
+
+inline constexpr uint8 FLAME_TOUCHED_PROTECT_STACKS = 5;
+inline constexpr int32 FLAME_SEAR_PROTECT_WINDOW_MS = 2 * IN_MILLISECONDS;
+
 // Conflagration hits players within 8 yd of its target, who then burn players within 8 yd of them.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
@@ -82,9 +92,16 @@ inline constexpr int32 CONFLAGRATION_DELAY_MS = 300;
 // The missile (speed 30) lands up to about 1.5s after the cast ends and hits its target wherever it
 // has gone, so the target holds its position this long after the cast.
 inline constexpr uint32 CONFLAGRATION_IMPACT_WINDOW_MS = 2 * IN_MILLISECONDS;
+inline constexpr float EREDAR_TWINS_CONFLAG_ARRIVAL_DISTANCE = 1.0f;
 
-inline constexpr uint8 FLAME_TOUCHED_PROTECT_STACKS = 5;
-inline constexpr int32 FLAME_SEAR_PROTECT_WINDOW_MS = 2 * IN_MILLISECONDS;
+inline constexpr float EREDAR_TWINS_P2_STACK_ARRIVAL_DISTANCE = 0.3f;
+// A bot within this distance of a waypoint heads for the next point on the route.
+inline constexpr float EREDAR_TWINS_WAYPOINT_REACHED_DISTANCE = 1.0f;
+inline constexpr float EREDAR_TWINS_ROUTE_LEG_TOLERANCE = 0.5f;
+// Moves to the phase 2 stack keep at least this far from every Alythess tank position.
+inline constexpr float BLAZE_ROUTE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.4f;
+// Burn's 3 yd radius plus the 0.3 yd arrival and a margin.
+inline constexpr float EREDAR_TWINS_P2_BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 0.8f;
 
 inline Position const ALYTHESS_START_POSITION = { 1819.180f, 625.539f, 33.4038f };
 // All tank positions are in Alythess's melee range (4.7-5.2 yd from her) and within Sacrolash's
@@ -101,11 +118,6 @@ inline std::array const ALYTHESS_TANK_POSITIONS = {
 };
 // Replaces the last tank position once Alythess is Empowered; out of Shadow Blades (20.4 yd).
 inline Position const ALYTHESS_EMPOWERED_LAST_TANK_POSITION = { 1823.400f, 622.500f, 33.404f };
-// The tank's Blaze patch lands where it stops, and the positions are 4.67 yd apart against a 4.5 yd
-// clearance, so it must stop on the position, not short of it on the way in.
-inline constexpr float ALYTHESS_TANK_ARRIVAL_DISTANCE = 0.2f;
-// The Alythess tank's first position, the one nearest the balcony.
-inline constexpr uint8 ALYTHESS_TANK_FIRST_INDEX = 3;
 
 // Jumps from the balcony land within 13 yd of the ranged position, as far as a player's jump down
 // the 18 yd drop carries.
@@ -114,28 +126,24 @@ inline Position const EREDAR_TWINS_SACROLASH_LANDING_POSITION = { 1808.100f, 616
 // The Alythess tank lands here, and everyone in phase 2.
 inline Position const EREDAR_TWINS_ALYTHESS_LANDING_POSITION =  { 1818.600f, 611.000f, 33.404f };
 
-// Phase 1 positions (ranged up top, melee on Sacrolash).
 // Both Sacrolash tanks stand here. Her tank backs along the line from her spawn, so she ends
 // 4.5 yd short of it, 16.7 yd from Alythess, facing away: melee behind her (up to 4.75 yd) stay
 // 12 yd from Alythess, out of reach of their area attacks (8 yd plus her 2.5 yd reach).
-inline constexpr float SACROLASH_TANK_ARRIVAL_DISTANCE = 1.0f;
 inline Position const SACROLASH_TANK_POSITION =               { 1799.000f, 618.900f, 33.404f };
 inline Position const EREDAR_TWINS_P1_RANGED_POSITION =       { 1808.076f, 603.460f, 51.684f };
 // A ranged bot that pulls aggro on Alythess waits here, out of the stack, so Blaze doesn't hit the
 // ranged stack. The twins are in LoS from only ~10 yd of the balcony edge; this is its east end.
 inline Position const EREDAR_TWINS_P1_RANGED_ASIDE_POSITION = { 1813.000f, 602.000f, 51.610f };
-inline Position const EREDAR_TWINS_FLOOR_CONFLAG_POSITION =   { 1807.400f, 635.800f, 33.404f };
-inline Position const EREDAR_TWINS_BALCONY_CONFLAG_POSITION = { 1801.133f, 584.456f, 50.696f };
-inline constexpr float EREDAR_TWINS_CONFLAG_ARRIVAL_DISTANCE = 1.0f;
 
 // A bot (not the Alythess tank) holding Alythess waits here on the floor, where her Blazes land
 // away from everyone.
 inline Position const EREDAR_TWINS_FLOOR_ASIDE_POSITION = { 1817.200f, 616.000f, 33.404f };
-inline constexpr float EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE = 1.0f;
+
+inline Position const EREDAR_TWINS_FLOOR_CONFLAG_POSITION =   { 1807.400f, 635.800f, 33.404f };
+inline Position const EREDAR_TWINS_BALCONY_CONFLAG_POSITION = { 1801.133f, 584.456f, 50.696f };
 
 // Phase 2: everybody but the Alythess tank in one stack, in her melee range on her far side from
 // Sacrolash, 4.4 yd from the nearest Alythess tank position, so a Shadow Nova reaches the tank.
-inline constexpr float EREDAR_TWINS_P2_STACK_ARRIVAL_DISTANCE = 0.3f;
 inline Position const EREDAR_TWINS_P2_STACK_POSITION =      { 1823.900f, 626.900f, 33.404f };
 // Hunters' shots fail within their melee range of the target, 6.08 yd from Empowered Alythess's
 // center (6.53 yd with Bloodlust), so they stand just outside it, 1.8 yd from the stack and inside
@@ -145,9 +153,6 @@ inline Position const EREDAR_TWINS_P2_HUNTER_POSITION =     { 1825.430f, 627.790
 inline Position const EREDAR_TWINS_P2_POSITION_0_WAYPOINT = { 1816.300f, 639.800f, 33.404f };
 inline Position const EREDAR_TWINS_P2_STACK_WAYPOINT =      { 1828.800f, 628.400f, 33.404f };
 inline Position const EREDAR_TWINS_P2_POSITION_4_WAYPOINT = { 1827.000f, 618.500f, 33.404f };
-// A bot within this distance of a waypoint heads for the next point on the route.
-inline constexpr float EREDAR_TWINS_WAYPOINT_REACHED_DISTANCE = 1.0f;
-inline constexpr float EREDAR_TWINS_ROUTE_LEG_TOLERANCE = 0.5f;
 // A stray Blaze patch (from a human holding Alythess, or a victim that can't step aside) on a bot's
 // phase 2 position sends it to the first of these clear of every patch: 9 yd from Alythess, a
 // quarter turn apart, starting on the stack's side. Bots go straight there.
@@ -157,8 +162,6 @@ inline std::array const EREDAR_TWINS_P2_FALLBACK_POSITIONS = {
     Position{ 1821.700f, 616.900f, 33.404f },
     Position{ 1810.500f, 623.000f, 33.404f },
 };
-// Burn's 3 yd radius plus the 0.3 yd arrival and a margin.
-inline constexpr float EREDAR_TWINS_P2_BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 0.8f;
 
 Unit* FindAlythess(Player* bot);
 Unit* FindSacrolash(Player* bot);
