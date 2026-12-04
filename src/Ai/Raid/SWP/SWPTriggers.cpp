@@ -767,13 +767,14 @@ bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()
     return TryGetKiljaedenMisdirect(botAI, hand, tank) && hand->GetVictim() != tank;
 }
 
-// The tracker starts the hold's clock once Kil'jaeden is attackable (he engages the raid then).
 bool KiljaedenShouldHoldDpsAtStartTrigger::IsActiveInEncounter()
 {
     KiljaedenEncounterState const* state = FindKiljaedenState(bot->GetInstanceId());
     if (state && state->dpsHoldStartMs)
         return false;
 
+    // Kil'jaeden becoming attackable puts the raid on his threat list. Not until then does the
+    // tracker starts the hold's clock, ensuring no bot attacks Kil'jaeden before it starts.
     return GetEncounterBoss() && IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
@@ -798,7 +799,8 @@ bool KiljaedenRangedShouldKeepFormationTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsRanged(bot) || !AreKiljaedenPositionsActive(bot))
         return false;
 
-    // Allow Demo Locks to AoE the Reflections they can reach without entering the Knockback
+    // Allow Demo Locks with Metamorphosis to AoE the Reflections they can reach without entering
+    // the Knockback because of their extremely strong AoE damage.
     if (bot->getClass() != CLASS_WARLOCK || !bot->HasAura(Id(SwpSpells::SPELL_METAMORPHOSIS)))
         return true;
 
@@ -817,8 +819,11 @@ bool KiljaedenRangedShouldKeepFormationTrigger::IsActiveInEncounter()
 
 bool KiljaedenFireBloomOnImmunityClassTrigger::IsActiveInEncounter()
 {
-    return bot->HasAura(Id(SwpSpells::SPELL_FIRE_BLOOM)) &&
-        CanClearKiljaedenFireBloomWithImmunity(bot, GetEncounterBoss());
+    if (!bot->HasAura(Id(SwpSpells::SPELL_FIRE_BLOOM)))
+        return false;
+
+    Unit* kiljaeden = GetEncounterBoss();
+    return kiljaeden && CanClearKiljaedenFireBloomWithImmunity(bot, kiljaeden);
 }
 
 bool KiljaedenCastsDarknessOfAThousandSoulsTrigger::IsActiveInEncounter()
@@ -842,8 +847,9 @@ bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
     for (auto const& orbGuid : context->GetValue<GuidVector>("kiljaeden dragon orbs")->RefGet())
     {
         GameObject* orb = botAI->GetGameObject(orbGuid);
-        if (orb && (orb->HasGameObjectFlag(GO_FLAG_IN_USE) ||
-                    !orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE)))
+        if (orb &&
+            (orb->HasGameObjectFlag(GO_FLAG_IN_USE) ||
+             !orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE)))
         {
             return true;
         }
@@ -854,7 +860,7 @@ bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
 
 bool KiljaedenBotControlsDragonTrigger::IsActiveInEncounter()
 {
-    return HasKiljaedenDragonAura(bot) && GetEncounterBoss() && GetKiljaedenControlledDragon(bot);
+    return HasKiljaedenDragonAura(bot) && GetKiljaedenControlledDragon(bot);
 }
 
 // Shield of the Blue stuns the drake it is cast by. The drake dies on the last tick of its
