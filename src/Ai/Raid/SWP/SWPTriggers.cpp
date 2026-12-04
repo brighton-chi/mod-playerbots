@@ -648,7 +648,7 @@ bool MuruDarknessIsActiveTrigger::IsActiveInEncounter()
     if (!IsMuruDarknessActive(muru))
         return false;
 
-    // Darkness lasts 20s, and Entropius is summoned 7s after M'uru's phase ends, so Darkness cast
+    // Darkness lasts 20s, and Entropius is summoned 9s after M'uru's phase ends, so Darkness cast
     // late in phase 1 can still be up. The main tank must go in anyway to pick up Entropius.
     return IsMuruPhaseActive(muru) || !PlayerbotAI::IsTank(bot) ||
         !PlayerbotAI::IsMainTank(bot) || !FindThreatTarget(bot, "entropius");

@@ -194,8 +194,8 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
     facts.darknessActive = IsMuruDarknessActive(muru);
     facts.isMelee = PlayerbotAI::IsMelee(bot);
     facts.isMuruHeld = IsMuruPhaseChangeHoldActive(botAI, muru);
-    // Shadow Priests stay on M'uru in phase 1, except during any final 5% HP hold, during which
-    // they assume the same target priority as other ranged.
+    // Shadow Priests stay on M'uru in phase 1, except during the phase change hold, when they take
+    // the same target priority as other ranged.
     facts.isShadowPriest = !facts.isMuruHeld && bot->getClass() == CLASS_PRIEST &&
         botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
     facts.isOtherRanged = !facts.isMelee && !facts.isShadowPriest;

@@ -169,7 +169,7 @@ float GetMuruVoidZoneClearance(Unit* voidZone)
 bool IsMuruPhaseActive(Unit* muru)
 {
     // DamageTaken caps M'uru at exactly 1 health when phase 2 activates, and from then on M'uru
-    // is invisible but remains on players' threat lists.
+    // is unselectable (invisible 8s later) but remains on players' threat lists.
     return muru && muru->GetHealth() > 1;
 }
 
@@ -769,7 +769,7 @@ Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI)
             continue;
 
         Unit* unit = ResolveMuruEncounterTarget(botAI, guid);
-        if (!unit || unit->IsCharmed() || unit->GetCharmer() || !IsInSpellReach(bot, unit, reach))
+        if (!unit || !IsInSpellReach(bot, unit, reach))
             continue;
 
         Creature* creature = unit->ToCreature();

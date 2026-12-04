@@ -103,7 +103,7 @@ inline constexpr float MURU_MASS_DISPEL_RADIUS = 15.0f;
 
 // The phase change hold: below this health, no one attacks M'uru while a Void Sentinel is up or
 // while more than MURU_PHASE_CHANGE_DARKNESS_LEFT_MS of a Darkness zone is left. So phase 2 never
-// starts with the most dangerous add up, or with more than 3s of Darkness left. A pre-effect isn't
+// starts with the most dangerous add up, or with more than 1s of Darkness left. A pre-effect isn't
 // held for, because the aura wipe at the end of M'uru's phase removes it before it casts the zone.
 inline constexpr float MURU_PHASE_CHANGE_HOLD_HEALTH_PCT = 5.0f;
 inline constexpr uint32 MURU_PHASE_CHANGE_DARKNESS_LEFT_MS = 10 * IN_MILLISECONDS;

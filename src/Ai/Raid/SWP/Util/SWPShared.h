@@ -213,7 +213,7 @@ inline constexpr float SHOCKWAVE_CONE_ARC = M_PI / 2.0f;
 
 // The location of a large, infamous crate, half-buried in the ground, centrally located in the Dead
 // Scar and near Brutallus's starting position. It can interfere with Brutallus positioning and
-// Felmyst vapod and fog avoidance, and it the bane of this strategy and retail players alike.
+// Felmyst vapor and fog avoidance, and it is the bane of this strategy and retail players alike.
 inline Position const DEAD_SCAR_CRATE_POSITION = { 1482.8f, 591.4f, 23.4f };
 
 Unit* GetSwpBoss(Player* bot, SwpBosses boss);
