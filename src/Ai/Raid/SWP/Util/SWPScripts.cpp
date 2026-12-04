@@ -315,8 +315,8 @@ public:
     }
 };
 
-// Records a completed Conflagration cast, so its target continues to hold position until the
-// missile hits.
+// Records a completed Conflagration cast, so its target stays clear of the group until the missile
+// lands.
 class EredarTwinsConflagrationSpellListenerScript : public AllSpellScript
 {
 public:

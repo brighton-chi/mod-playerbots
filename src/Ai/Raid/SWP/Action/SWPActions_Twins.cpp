@@ -63,6 +63,9 @@ bool EredarTwinsMisdirectToTanksAction::Execute(Event /*event*/)
     Player* tank = nullptr;
     if (sacrolash->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT)
     {
+        // After the pull, hunters misdirect Sacrolash to her second tank on threat, who must stay
+        // ahead of DPS because Confounding Blow confuses her victim for 6s, resulting in her
+        // turning to the next-highest threat target.
         tank = GetSacrolashSecondTank(bot, sacrolash);
     }
     else if (IsAlythessPullMisdirectHunter(bot))
@@ -72,9 +75,6 @@ bool EredarTwinsMisdirectToTanksAction::Execute(Event /*event*/)
     }
     else
     {
-        // After the pull, hunters misdirect Sacrolash to her second tank on threat, who must stay
-        // ahead of DPS because Confounding Blow confuses her victim for 6s, resulting in her
-        // turning to the next-highest threat target.
         tank = GetSacrolashPullTank(bot);
     }
 
@@ -145,7 +145,7 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
     }
 
     // After landing, the tank goes to its first position, whether or not it has aggro. This is fine
-    // because Alythess doesn't move. After that, the tank does not change positions without aggro.
+    // because Alythess doesn't chase. After that, the tank does not change positions without aggro.
     if (alythess->GetVictim() != bot && _alythessTankStep)
         return false;
 

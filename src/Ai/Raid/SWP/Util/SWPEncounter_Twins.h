@@ -54,8 +54,9 @@ inline constexpr float EREDAR_TWINS_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 inline constexpr float EREDAR_TWINS_BALCONY_Z = 50.0f;
 // Tighter than SWP_ARRIVAL_DISTANCE because the balcony stack must stay at the edge to remain in
 // sight, the step-aside action has little room to maneuver in, the Conflagration target must safely
-// clear the group, and Sacrolash's positioning leaves the melee behind her with little room to
-// spare without being in range of Blazes dropped on the Alythess tank.
+// clear the group, and Sacrolash ends as far off her hold as her tank is off its position, leaving
+// the melee behind her little room before Alythess is in their AoE range, which must be avoided so
+// that melee don't pull threat on her.
 inline constexpr float EREDAR_TWINS_ARRIVAL_DISTANCE = 1.0f;
 
 // Grace period for the tanks to build threat before the rest of the raid opens fire.
@@ -123,8 +124,9 @@ inline std::array const ALYTHESS_TANK_POSITIONS = {
 // their combat reaches (2.6 yd). From here, it passes no closer than 2.78 yd from her.
 inline Position const ALYTHESS_EMPOWERED_LAST_TANK_POSITION =   { 1823.400f, 622.500f, 33.404f };
 // Every Sacrolash tank stands here. Her tank backs along the line from her spawn point, so she ends
-// 4.5 yd short of this position, 16.7 yd from Alythess and facing away. Melee behind Sacrolash stay
-// out of reach of Blazes on the Alythess tank positions.
+// 4.5 yd short of this position, 16.7 yd from Alythess and facing away. Melee behind her (up to
+// 4.75 yd) stay 12 yd from Alythess, so standard 8 yd AoEs (such as Whirlwind) don't hit her (after
+// accounting for her 2.5 yd combat reach), and clear of Blazes on the Alythess tank positions.
 inline Position const SACROLASH_TANK_POSITION =                 { 1799.000f, 618.900f, 33.404f };
 
 // On the edge of the balcony, where the ranged stack stands.

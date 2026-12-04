@@ -504,8 +504,8 @@ float FelmystDisableDotsOnAddsMultiplier::GetValueInEncounter(Action* action)
 
 // Eredar Twins
 
-// Twins actions select every bot's target. Because the ranged Conflagration spot is out of LoS of
-// the bosses, stopping drop target keeps Conflagration-targeted bots in combat.
+// Twins actions select every bot's target. Because the balcony Conflagration position is out of
+// sight of the twins, stopping drop target keeps Conflagration-targeted bots in combat.
 float EredarTwinsDisableDefaultTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)

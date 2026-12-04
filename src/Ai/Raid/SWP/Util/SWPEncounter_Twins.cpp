@@ -125,8 +125,8 @@ bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
 
 } // end anonymous namespace
 
-// Each twin, if it is on the bot's threat list. Alythess stands for the encounter boss, so
-// Sacrolash is found via a threat list search.
+// Each twin, if it is on the bot's threat list. Alythess stands for the encounter boss, so she is
+// also found only while the encounter is in progress.
 Unit* FindAlythess(Player* bot)
 {
     return GetSwpBoss(bot, SwpBosses::DATA_EREDAR_TWINS);
@@ -213,8 +213,8 @@ bool UpdateEredarTwinsClassRoleAnnouncement(PlayerbotAI* botAI)
         });
 }
 
-// Alythess is tanked by a protection paladin chosen by the class role rules. If there is none, then
-// the main tank, whatever its class, is assigned.
+// Alythess is tanked by a protection paladin chosen by the class role rules. If none was ever
+// chosen, the main tank tanks her, whatever its class.
 Player* GetAlythessTank(Player* player)
 {
     SwpInstanceState const* state = FindSwpState(player->GetInstanceId());
@@ -266,7 +266,7 @@ bool IsSacrolashTank(Player* player)
     return PlayerbotAI::IsTank(player) && GetAlythessTank(player) != player;
 }
 
-// The second-highest tank on Sacrolash's threat list, or the highest if there is only one.
+// The second-highest Sacrolash tank on her threat list, or the highest if there is only one.
 Player* GetSacrolashSecondTank(Player* bot, Unit* sacrolash)
 {
     Player* alythessTank = GetAlythessTank(bot);
