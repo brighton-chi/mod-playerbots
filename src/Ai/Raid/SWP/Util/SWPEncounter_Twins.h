@@ -105,18 +105,18 @@ inline constexpr float BLAZE_ROUTE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.4f;
 inline constexpr float EREDAR_TWINS_P2_BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 0.8f;
 
 inline Position const ALYTHESS_START_POSITION = { 1819.180f, 625.539f, 33.4038f };
-// All tank positions are in Alythess's melee range (4.7-5.2 yd from her) and within Sacrolash's
+// All tank positions are in Alythess's melee range (4.7-5.0 yd from her) and within Sacrolash's
 // Shadow Blades radius (20 yd), which clears the tank's Flame Touched stacks. Visited in order.
 inline std::array const ALYTHESS_TANK_POSITIONS = {
     Position{ 1820.310f, 630.150f, 33.404f },
     Position{ 1815.800f, 628.800f, 33.404f },
     Position{ 1814.700f, 624.200f, 33.404f },
     Position{ 1818.100f, 621.000f, 33.404f },
-    Position{ 1823.040f, 622.130f, 33.404f },
+    Position{ 1822.840f, 622.117f, 33.404f },
 };
 // Alythess does not typically move, but she does have the standard creature back-off move that
 // backs away from a victim that is within a distance equal to 1/2 of the combined creature and
-// victim combat reaches. The move from the 5th position back to the 1st passes 2.56 yd from
+// victim combat reaches. The move from the 5th position back to the 1st passes 2.46 yd from
 // Alythess; this is fine in phase 1, but in phase 2, with Empower, her combat reach increases, and
 // a tank with Bloodlust increases her back-off threshold to 2.6 yd. Alythess moving can result in
 // the tank and/or melee being unable to reach her, so it must be avoided. I could not get a better
