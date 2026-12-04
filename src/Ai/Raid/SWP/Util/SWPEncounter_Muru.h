@@ -142,6 +142,7 @@ bool IsMuruPhaseActive(Unit* muru);
 bool IsMuruDarknessActive(Unit* muru);
 bool IsMuruDarknessEarly(Unit* muru);
 bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target);
+Position const& GetMuruHoldingPosition(Player* bot);
 bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru);
 bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru);
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru);
@@ -164,14 +165,15 @@ Position const& GetAssignedVoidSentinelTankPosition(Unit* voidSentinel);
 bool IsTankingMuruVoidSentinel(PlayerbotAI* botAI);
 Creature* GetNearestMuruSingularity(Player* bot);
 std::vector<Creature*> GetMuruDarkFiends(PlayerbotAI* botAI);
-Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, uint32 spellId);
+bool IsMuruDarkFiendInSpellReach(PlayerbotAI* botAI, uint32 spellId);
 bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit);
 float GetMuruVoidZoneClearance(Unit* voidZone);
-Creature* FindMuruVoidZoneToAvoid(PlayerbotAI* botAI);
-Creature* FindMuruDarkFiendToAvoid(PlayerbotAI* botAI);
+bool IsMuruVoidZoneNear(PlayerbotAI* botAI);
+bool IsMuruDarkFiendNear(PlayerbotAI* botAI);
 bool TryGetMuruClearPosition(PlayerbotAI* botAI, Position& destination);
 float GetSingularityClearance(Player* bot, Unit* entropius);
 Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI, uint32 enslaveDemon);
+Creature* GetEnslavedVoidSpawn(Player* bot);
 
 // Shared encounter state
 

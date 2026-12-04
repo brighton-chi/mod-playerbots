@@ -610,14 +610,12 @@ float MuruDisableDefaultTargetingMultiplier::GetValueInEncounter(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    bool const isDpsAssist = dynamic_cast<DpsAssistAction*>(action);
-    bool const isTankAssist = dynamic_cast<TankAssistAction*>(action);
-
-    if (!isDpsAssist && !isTankAssist && !dynamic_cast<CastDebuffSpellOnAttackerAction*>(action))
-        return 1.0f;
-
-    if (isDpsAssist)
+    if (dynamic_cast<DpsAssistAction*>(action))
         return 0.0f;
+
+    bool const isTankAssist = dynamic_cast<TankAssistAction*>(action);
+    if (!isTankAssist && !dynamic_cast<CastDebuffSpellOnAttackerAction*>(action))
+        return 1.0f;
 
     if (isTankAssist && PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) &&
         FindThreatTarget(bot, "void sentinel"))
@@ -671,30 +669,19 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!IsMuruDarknessActive(muru))
         return 1.0f;
 
-    auto const isReachTargetSafeFromDarkness = [&](Action* action) -> bool
-    {
-        Unit* actionTarget = action->GetTarget();
-        if (!actionTarget)
-            return false;
-
-        Position const& refPosition = PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ?
-            MURU_ENTRANCE_POSITION : MURU_STACK_POSITION;
-        float const targetDistFromRef = actionTarget->GetExactDist2d(refPosition);
-
-        return !IsMeleeTargetInMuruDarkness(muru, actionTarget) &&
-            targetDistFromRef < MURU_HOLDING_POSITION_RADIUS;
-    };
-
-    if (isReachTargetSafeFromDarkness(action))
-        return 1.0f;
-
     // Moving into Darkness to pick up a target is permitted only for the main tank to pick up
     // Entropius if a transition happens during Darkness.
     Unit* target = action->GetTarget();
-    bool const isEntropiusPickup = target && target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) &&
-        PlayerbotAI::IsMainTank(bot);
-    if (!isEntropiusPickup && IsMeleeTargetInMuruDarkness(muru, target))
-        return 0.0f;
+    if (IsMeleeTargetInMuruDarkness(muru, target))
+    {
+        if (target->GetEntry() != Id(SwpNpcs::NPC_ENTROPIUS) || !PlayerbotAI::IsMainTank(bot))
+            return 0.0f;
+    }
+    else if (target &&
+        target->GetExactDist2d(GetMuruHoldingPosition(bot)) < MURU_HOLDING_POSITION_RADIUS)
+    {
+        return 1.0f;
+    }
 
     return PlayerbotAI::IsTank(bot) && !IsMuruDarknessEarly(muru) ? 1.0f : 0.0f;
 }

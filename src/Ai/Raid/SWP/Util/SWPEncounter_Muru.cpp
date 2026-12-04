@@ -186,6 +186,13 @@ bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target)
         muru->GetExactDist2d(target) <= MURU_DARKNESS_MELEE_TARGET_DISTANCE;
 }
 
+// The entrance for the second assist tank, else the stack.
+Position const& GetMuruHoldingPosition(Player* bot)
+{
+    return PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ? MURU_ENTRANCE_POSITION :
+        MURU_STACK_POSITION;
+}
+
 bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
 {
     if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_SENTINEL_HOLD_HP_PERCENT)
@@ -346,26 +353,8 @@ Unit* SelectNearestMuruTargetByEntry(
 
 bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSentinels)
 {
-    if (!add)
-        return false;
-
-    if (add->GetEntry() != Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE) &&
-        add->GetEntry() != Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER) &&
-        add->GetEntry() != Id(SwpNpcs::NPC_VOID_SPAWN))
-    {
-        return false;
-    }
-
-    for (Unit* voidSentinel : voidSentinels)
-    {
-        if (voidSentinel &&
-            add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DIST_FROM_SENTINEL)
-        {
-            return true;
-        }
-    }
-
-    return false;
+    return std::ranges::any_of(voidSentinels, [add](Unit* voidSentinel)
+        { return add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DIST_FROM_SENTINEL; });
 }
 
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI)
@@ -498,7 +487,7 @@ Creature* GetNearestMuruSingularity(Player* bot)
         if (!singularity || !singularity->IsAlive())
             continue;
 
-        float const distance = bot->GetDistance(singularity);
+        float const distance = bot->GetExactDist(singularity);
         if (distance <= nearestDistance)
         {
             nearestDistance = distance;
@@ -525,27 +514,12 @@ std::vector<Creature*> GetMuruDarkFiends(PlayerbotAI* botAI)
     return darkFiends;
 }
 
-Creature* GetNearestMuruDarkFiend(PlayerbotAI* botAI, uint32 spellId)
+bool IsMuruDarkFiendInSpellReach(PlayerbotAI* botAI, uint32 spellId)
 {
     Player* bot = botAI->GetBot();
     SpellReach const reach = GetSpellReach(bot, spellId);
-    Creature* nearest = nullptr;
-    float nearestDistance = std::numeric_limits<float>::max();
-
-    for (Creature* darkFiend : GetMuruDarkFiends(botAI))
-    {
-        if (!IsInSpellReach(bot, darkFiend, reach))
-            continue;
-
-        float const distance = bot->GetDistance(darkFiend);
-        if (distance > nearestDistance)
-            continue;
-
-        nearest = darkFiend;
-        nearestDistance = distance;
-    }
-
-    return nearest;
+    return std::ranges::any_of(GetMuruDarkFiends(botAI), [bot, &reach](Creature* darkFiend)
+        { return IsInSpellReach(bot, darkFiend, reach); });
 }
 
 bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit)
@@ -568,50 +542,27 @@ float GetMuruVoidZoneClearance(Unit* voidZone)
         DARK_FIEND_CLEARANCE : MURU_VOID_ZONE_CLEARANCE;
 }
 
-Creature* FindMuruVoidZoneToAvoid(PlayerbotAI* botAI)
+bool IsMuruVoidZoneNear(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    Creature* nearest = nullptr;
-    float nearestDistance = std::numeric_limits<float>::max();
-
     for (ObjectGuid const& guid : GetMuruUnits(bot))
     {
         if (guid.GetEntry() != Id(SwpNpcs::NPC_DARKNESS))
             continue;
 
-        Unit* unit = ResolveLivingUnit(botAI, guid);
-        Creature* voidZone = unit ? unit->ToCreature() : nullptr;
-        if (!voidZone)
-            continue;
-
-        float const distance = bot->GetExactDist(voidZone);
-        if (distance >= GetMuruVoidZoneClearance(voidZone) || distance >= nearestDistance)
-            continue;
-
-        nearest = voidZone;
-        nearestDistance = distance;
+        Unit* voidZone = ResolveLivingUnit(botAI, guid);
+        if (voidZone && bot->GetExactDist(voidZone) < GetMuruVoidZoneClearance(voidZone))
+            return true;
     }
 
-    return nearest;
+    return false;
 }
 
-Creature* FindMuruDarkFiendToAvoid(PlayerbotAI* botAI)
+bool IsMuruDarkFiendNear(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    Creature* nearest = nullptr;
-    float nearestDistance = DARK_FIEND_CLEARANCE;
-
-    for (Creature* darkFiend : GetMuruDarkFiends(botAI))
-    {
-        float const distance = bot->GetExactDist(darkFiend);
-        if (distance >= nearestDistance)
-            continue;
-
-        nearest = darkFiend;
-        nearestDistance = distance;
-    }
-
-    return nearest;
+    return std::ranges::any_of(GetMuruDarkFiends(botAI), [bot](Creature* darkFiend)
+        { return bot->GetExactDist(darkFiend) < DARK_FIEND_CLEARANCE; });
 }
 
 // The nearest position clear of every void zone and Dark Fiend that the bot can reach in a straight
@@ -711,6 +662,15 @@ Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI, uint32 enslaveDem
     }
 
     return bestSpawn;
+}
+
+Creature* GetEnslavedVoidSpawn(Player* bot)
+{
+    Unit* charm = bot->GetCharm();
+    if (!charm || !charm->IsAlive() || charm->GetEntry() != Id(SwpNpcs::NPC_VOID_SPAWN))
+        return nullptr;
+
+    return charm->ToCreature();
 }
 
 // Shared encounter state

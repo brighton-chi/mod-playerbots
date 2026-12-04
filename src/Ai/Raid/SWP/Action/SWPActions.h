@@ -592,6 +592,7 @@ public:
 private:
     bool _entropiusRangedPositionReached = false;
     bool TryGetEntropiusInitialRangedPosition(Position& position) const;
+    bool StepToPosition(Position const& position);
 };
 
 class MuruAssignDpsPriorityAction : public AttackAction
@@ -692,7 +693,6 @@ public:
     bool Execute(Event event) override;
 
 private:
-    Unit* GetControlledVoidSpawn();
     Unit* GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn);
 };
 

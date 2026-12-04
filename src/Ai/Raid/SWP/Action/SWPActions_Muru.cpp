@@ -72,19 +72,7 @@ bool MuruPositionRangedByPhaseAction::Execute(Event /*event*/)
     if (IsMuruPhaseActive(muru))
     {
         _entropiusRangedPositionReached = false;
-
-        float moveX;
-        float moveY;
-        bool backwards;
-        if (!GetStepToPosition(
-                bot, MURU_STACK_POSITION, SWP_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
-        {
-            return false;
-        }
-
-        return MoveTo(
-            SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-            MovementPriority::MOVEMENT_COMBAT, true, false);
+        return StepToPosition(MURU_STACK_POSITION);
     }
 
     if (IsMuruDarknessActive(muru))
@@ -108,18 +96,7 @@ bool MuruPositionRangedByPhaseAction::Execute(Event /*event*/)
             return false;
         }
 
-        float moveX;
-        float moveY;
-        bool backwards;
-        if (!GetStepToPosition(
-                bot, position, SWP_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
-        {
-            return false;
-        }
-
-        return MoveTo(
-            SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-            MovementPriority::MOVEMENT_COMBAT, true, false);
+        return StepToPosition(position);
     }
 
     constexpr float safeDistFromPlayer = 4.0f;
@@ -145,10 +122,7 @@ bool MuruPositionRangedByPhaseAction::TryGetEntropiusInitialRangedPosition(
             rangedMembers.push_back(member);
     }
 
-    if (rangedMembers.empty())
-        return false;
-
-    auto const it = std::find(rangedMembers.begin(), rangedMembers.end(), bot);
+    auto const it = std::ranges::find(rangedMembers, bot);
     if (it == rangedMembers.end())
         return false;
 
@@ -162,11 +136,24 @@ bool MuruPositionRangedByPhaseAction::TryGetEntropiusInitialRangedPosition(
         2.0f * static_cast<float>(M_PI) / static_cast<float>(rangedMembers.size());
     float const angle = Position::NormalizeOrientation(anchorAngle + angleStep * slotIndex);
 
-    float const destinationX = MURU_CENTER_POSITION.GetPositionX() + std::cos(angle) * spreadRadius;
-    float const destinationY = MURU_CENTER_POSITION.GetPositionY() + std::sin(angle) * spreadRadius;
-
-    position = Position{ destinationX, destinationY, MURU_CENTER_POSITION.GetPositionZ() };
+    position = Position(
+        MURU_CENTER_POSITION.GetPositionX() + std::cos(angle) * spreadRadius,
+        MURU_CENTER_POSITION.GetPositionY() + std::sin(angle) * spreadRadius,
+        MURU_CENTER_POSITION.GetPositionZ());
     return true;
+}
+
+bool MuruPositionRangedByPhaseAction::StepToPosition(Position const& position)
+{
+    float moveX;
+    float moveY;
+    bool backwards;
+    if (!GetStepToPosition(bot, position, SWP_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
+        return false;
+
+    return MoveTo(
+        SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
 namespace
@@ -362,16 +349,6 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
         return false;
 
     std::vector<Creature*> darkFiends = GetMuruDarkFiends(botAI);
-
-    // Mass Dispel on M'uru reaches 15 yd around it, whatever the bot's distance to the fiends.
-    constexpr float massDispelRadius = 15.0f;
-    bool const isFiendNearMuru = IsMuruPhaseActive(muru) &&
-        std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
-            { return darkFiend &&
-                darkFiend->GetExactDist(muru) < massDispelRadius + darkFiend->GetCombatReach(); });
-
-    std::erase_if(darkFiends, [](Creature* darkFiend)
-        { return !darkFiend || !darkFiend->IsAlive(); });
     std::ranges::sort(darkFiends, {}, [this](Creature* darkFiend)
         { return bot->GetExactDist(darkFiend); });
 
@@ -390,6 +367,12 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
 
     if (IsMuruPhaseActive(muru))
     {
+        // Mass Dispel on M'uru reaches 15 yd around it, whatever the bot's distance to the fiends.
+        constexpr float massDispelRadius = 15.0f;
+        bool const isFiendNearMuru = std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
+            { return darkFiend->GetExactDist(muru) <
+                massDispelRadius + darkFiend->GetCombatReach(); });
+
         uint32 const massDispel = Id(SwpSpells::SPELL_MASS_DISPEL);
         if (isFiendNearMuru && IsInSpellReach(bot, muru, massDispel) &&
             botAI->CanCastSpell(massDispel, muru) && botAI->CastSpell(massDispel, muru))
@@ -456,16 +439,12 @@ bool MuruMeleeFleeTheDarknessAction::Execute(Event /*event*/)
     if (!muru)
         return false;
 
-    Position const& entrancePosition = MURU_ENTRANCE_POSITION;
-    Position const& stackPosition = MURU_STACK_POSITION;
-
+    Position const& holdingPosition = GetMuruHoldingPosition(bot);
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
-    if (currentTarget && !IsMeleeTargetInMuruDarkness(muru, currentTarget))
+    if (currentTarget && !IsMeleeTargetInMuruDarkness(muru, currentTarget) &&
+        currentTarget->GetExactDist2d(holdingPosition) <= MURU_HOLDING_POSITION_RADIUS)
     {
-        Position const& refPosition = PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ?
-            entrancePosition : stackPosition;
-        if (currentTarget->GetExactDist2d(refPosition) <= MURU_HOLDING_POSITION_RADIUS)
-            return false;
+        return false;
     }
 
     if (PlayerbotAI::IsTank(bot))
@@ -474,20 +453,16 @@ bool MuruMeleeFleeTheDarknessAction::Execute(Event /*event*/)
             return false;
 
         if (!PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) && IsMuruDarknessEarly(muru))
-        {
-            Position const& holdingPosition =
-                PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ? entrancePosition : stackPosition;
             return StepToPosition(holdingPosition);
-        }
 
-        constexpr uint32 minInterval = 0;
         if (bot->GetExactDist2d(muru) > MURU_DARKNESS_CLEARANCE)
             return false;
 
+        constexpr uint32 minInterval = 0;
         return FleePosition(muru->GetPosition(), MURU_DARKNESS_CLEARANCE, minInterval);
     }
 
-    return StepToPosition(stackPosition);
+    return StepToPosition(MURU_STACK_POSITION);
 }
 
 bool MuruMeleeFleeTheDarknessAction::StepToPosition(Position const& position)
@@ -667,7 +642,7 @@ bool MuruWarlockEnslaveVoidSpawnAction::Execute(Event /*event*/)
 
 bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
 {
-    Unit* voidSpawn = GetControlledVoidSpawn();
+    Creature* voidSpawn = GetEnslavedVoidSpawn(bot);
     if (!voidSpawn)
         return false;
 
@@ -675,7 +650,7 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
     if (!target)
         return false;
 
-    bool const commandedAttack = CommandPetAttack(voidSpawn->ToCreature(), target);
+    bool const commandedAttack = CommandPetAttack(voidSpawn, target);
 
     float const volleyReach = MURU_SHADOW_BOLT_VOLLEY_RADIUS + target->GetCombatReach();
     if (voidSpawn->GetExactDist(target) > volleyReach)
@@ -700,15 +675,6 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
     return true;
 }
 
-Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetControlledVoidSpawn()
-{
-    Unit* voidSpawn = bot->GetCharm();
-    if (!voidSpawn || !voidSpawn->IsAlive() || voidSpawn->GetEntry() != Id(SwpNpcs::NPC_VOID_SPAWN))
-        return nullptr;
-
-    return voidSpawn;
-}
-
 Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn)
 {
     MuruEncounterTargets targets;
@@ -716,31 +682,32 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
 
     Position const& origin = voidSpawn->GetPosition();
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
-
-    Unit* furyMage = SelectNearestMuruTargetByEntry(
-        currentTarget, Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), targets.furyMages, origin);
-    Unit* berserker = SelectNearestMuruTargetByEntry(
-        currentTarget, Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), targets.berserkers, origin);
-    Unit* voidSentinel = SelectNearestMuruTargetByEntry(
-        currentTarget, Id(SwpNpcs::NPC_VOID_SENTINEL), targets.voidSentinels, origin);
-
-    Unit* validMuru = targets.muru;
-    if (!IsMuruPhaseActive(validMuru) || IsMuruDarknessActive(validMuru) ||
-        IsMuruSentinelHoldActive(botAI, validMuru))
+    if (Unit* furyMage = SelectNearestMuruTargetByEntry(
+            currentTarget, Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), targets.furyMages, origin))
     {
-        validMuru = nullptr;
+        return furyMage;
     }
 
-    std::array priorities = {
-        furyMage, berserker, voidSentinel, validMuru, targets.entropius };
-
-    for (Unit* target : priorities)
+    if (Unit* berserker = SelectNearestMuruTargetByEntry(
+            currentTarget, Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), targets.berserkers, origin))
     {
-        if (target)
-            return target;
+        return berserker;
     }
 
-    return nullptr;
+    if (Unit* voidSentinel = SelectNearestMuruTargetByEntry(
+            currentTarget, Id(SwpNpcs::NPC_VOID_SENTINEL), targets.voidSentinels, origin))
+    {
+        return voidSentinel;
+    }
+
+    Unit* muru = targets.muru;
+    if (IsMuruPhaseActive(muru) && !IsMuruDarknessActive(muru) &&
+        !IsMuruSentinelHoldActive(botAI, muru))
+    {
+        return muru;
+    }
+
+    return targets.entropius;
 }
 
 bool MuruMoveClearOfVoidZonesAndFiendsAction::Execute(Event /*event*/)

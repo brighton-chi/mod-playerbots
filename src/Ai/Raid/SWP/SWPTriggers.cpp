@@ -624,10 +624,10 @@ bool MuruEntranceShouldBeGuardedTrigger::IsActiveInEncounter()
 bool MuruDarkFiendsSpawnedTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() == CLASS_PRIEST)
-        return GetNearestMuruDarkFiend(botAI, Id(SwpSpells::SPELL_DISPEL_MAGIC_RANK_1));
+        return IsMuruDarkFiendInSpellReach(botAI, Id(SwpSpells::SPELL_DISPEL_MAGIC_RANK_1));
 
     return bot->getClass() == CLASS_SHAMAN &&
-        GetNearestMuruDarkFiend(botAI, Id(SwpSpells::SPELL_PURGE_RANK_1));
+        IsMuruDarkFiendInSpellReach(botAI, Id(SwpSpells::SPELL_PURGE_RANK_1));
 }
 
 bool MuruDarknessIsActiveTrigger::IsActiveInEncounter()
@@ -670,9 +670,6 @@ bool MuruFuryMageCastingFelFireballTrigger::IsActiveInEncounter()
 
 bool MuruFuryMageHasSpellFuryTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_MAGE)
-        return false;
-
     return FindMuruFuryMageToSpellsteal(botAI);
 }
 
@@ -693,19 +690,18 @@ bool MuruWarlockHasEnslavedVoidSpawnTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_WARLOCK)
         return false;
 
-    Unit* charm = bot->GetCharm();
-    return charm && charm->IsAlive() && charm->GetEntry() == Id(SwpNpcs::NPC_VOID_SPAWN);
+    return GetEnslavedVoidSpawn(bot);
 }
 
 // Phase 2 only: void zones are Entropius's, and phase 1 fiends are left to the dispellers.
 bool MuruVoidZoneIsNearTrigger::IsActiveInEncounter()
 {
-    return !IsMuruPhaseActive(GetEncounterBoss()) && FindMuruVoidZoneToAvoid(botAI);
+    return !IsMuruPhaseActive(GetEncounterBoss()) && IsMuruVoidZoneNear(botAI);
 }
 
 bool MuruDarkFiendIsNearTrigger::IsActiveInEncounter()
 {
-    return !IsMuruPhaseActive(GetEncounterBoss()) && FindMuruDarkFiendToAvoid(botAI);
+    return !IsMuruPhaseActive(GetEncounterBoss()) && IsMuruDarkFiendNear(botAI);
 }
 
 bool MuruTheSingularityIsNearTrigger::IsActiveInEncounter()
@@ -724,8 +720,7 @@ bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
     if (!HasControllableMinion(bot))
         return false;
 
-    Unit* charm = bot->GetCharm();
-    if (charm && charm->GetEntry() == Id(SwpNpcs::NPC_VOID_SPAWN))
+    if (GetEnslavedVoidSpawn(bot))
         return false;
 
     return IsMinionStanceWrongForHold(bot, IsMuruHeldForBot(botAI, GetEncounterBoss()));

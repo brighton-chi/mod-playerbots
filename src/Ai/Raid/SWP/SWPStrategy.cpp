@@ -437,7 +437,7 @@ void AppendMuruTankExclusions(
         return;
 
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
-    if (!muru || !IsMuruPhaseActive(muru))
+    if (!IsMuruPhaseActive(muru))
         return;
 
     bool const darknessActive = IsMuruDarknessActive(muru);
