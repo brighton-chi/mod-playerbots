@@ -59,8 +59,12 @@ bool IsMuruVoidSentinelAttackable(Unit* voidSentinel)
 
 bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSentinels)
 {
+    if (!add)
+        return false;
+
     return std::ranges::any_of(voidSentinels, [add](Unit* voidSentinel)
-        { return add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL; });
+        { return voidSentinel &&
+            add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL; });
 }
 
 // The reach of the spell the bot stuns a Berserker with.

@@ -437,14 +437,10 @@ void AppendMuruTankExclusions(
         return;
 
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
-    if (!IsMuruPhaseActive(muru))
+    if (!muru || !IsMuruPhaseActive(muru))
         return;
 
-    bool const darknessActive = IsMuruDarknessActive(muru);
-    // Even during Darkness, the first assist tank needs full freedom to pick up Sentinels.
-    bool const distanceUnrestricted = darknessActive &&
-        PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
-    bool const isMuruExcluded = darknessActive || IsMuruHeldForBot(botAI, muru);
+    bool const isMuruExcluded = IsMuruDarknessActive(muru) || IsMuruHeldForBot(botAI, muru);
 
     ObjectGuid const muruGuid = muru->GetGUID();
 
@@ -467,9 +463,6 @@ void AppendMuruTankExclusions(
             exclusions.insert(guid);
             continue;
         }
-
-        if (distanceUnrestricted)
-            continue;
 
         if (attacker->GetExactDist2d(MURU_STACK_POSITION) > MURU_MAX_TARGET_DISTANCE_FROM_STACK)
             exclusions.insert(guid);

@@ -279,11 +279,6 @@ bool MuruSecondAssistTankGuardRangedAction::isUseful()
 
 bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
 {
-    Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
-    Unit* entropius = FindThreatTarget(bot, "entropius");
-    if (!muru && !entropius)
-        return false;
-
     std::vector<Creature*> darkFiends = GetMuruDarkFiends(botAI);
     std::ranges::sort(darkFiends, {}, [this](Creature* darkFiend)
         { return bot->GetExactDist(darkFiend); });
@@ -301,7 +296,8 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
     if (bot->getClass() != CLASS_PRIEST)
         return castOnFiend(Id(SwpSpells::SPELL_PURGE_RANK_1));
 
-    if (IsMuruPhaseActive(muru))
+    Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
+    if (muru && IsMuruPhaseActive(muru))
     {
         // Mass Dispel on M'uru reaches fiends around him, whatever the bot's distance to them.
         bool const isFiendNearMuru = std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
