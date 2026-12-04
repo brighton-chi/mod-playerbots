@@ -26,7 +26,6 @@ using namespace EncounterHelpers;
 
 bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
 {
-    ObjectGuid const guid = bot->GetGUID();
     uint32 const instanceId = bot->GetInstanceId();
 
     bool reset = false;
@@ -109,9 +108,6 @@ bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
     }
 
     // Kil'jaeden
-    if (KiljaedenEncounterState* kiljaedenState = FindKiljaedenState(instanceId))
-        reset |= kiljaedenState->dragonOrbUsers.erase(guid) > 0;
-
     // If Kil'jaeden dies while a bot is controlling a dragon, the bot will remain rooted after the
     // encounter, so an out-of-encounter release is needed.
     reset |= ReleaseStaleRootFlag(bot);

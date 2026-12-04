@@ -762,6 +762,7 @@ private:
     bool CastStunOnHand(Unit* hand);
     bool CastSilenceOnHand(Unit* hand);
     bool IsStunDiminished(Unit* hand);
+    bool CastOnHand(Unit* hand, uint32 spellId);
 };
 
 class KiljaedenMarkHandOfTheDeceiverAction : public Action
@@ -823,6 +824,7 @@ public:
 private:
     bool PickUpSinisterReflections(Creature* reflection);
     bool MoveAroundKiljaedenToReflection();
+    bool StepToPosition(Position const& position, float arrivalDist);
 };
 
 class KiljaedenPositionMeleeAndAvoidArmageddonsAction : public MovementAction
@@ -863,6 +865,9 @@ public:
     KiljaedenUseDragonOrbAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kil'jaeden use dragon orb") {}
     bool Execute(Event event) override;
+
+private:
+    bool StepToPosition(Position const& position, float arrivalDist);
 };
 
 class KiljaedenDragonBuffAndProtectRaidAction : public Action

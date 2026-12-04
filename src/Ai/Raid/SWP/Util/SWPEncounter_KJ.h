@@ -34,7 +34,6 @@ struct KiljaedenArmageddon
 {
     Position destination;
     uint32 expireMs = 0;
-    float safeDistance = 0.0f;
 };
 
 // The Hands of the Deceiver, in kill order.
@@ -189,22 +188,21 @@ void ClaimKiljaedenHandControl(Unit* hand);
 std::optional<KiljaedenHand> GetKiljaedenHandIdentity(Unit* hand);
 Unit* GetKiljaedenHand(PlayerbotAI* botAI, KiljaedenHand which);
 Unit* GetKiljaedenSkullHand(PlayerbotAI* botAI);
-Unit* GetKiljaedenMisdirectHand(PlayerbotAI* botAI);
 KiljaedenHandsPlan const& GetKiljaedenHandsPlan(PlayerbotAI* botAI);
 bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI);
 Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which);
+bool TryGetKiljaedenMisdirect(PlayerbotAI* botAI, Unit*& hand, Player*& tank);
 Unit* GetKiljaedenTankedHand(PlayerbotAI* botAI);
 bool TryGetKiljaedenControlledHand(PlayerbotAI* botAI, Unit*& hand);
-void AddKiljaedenArmageddon(
-    uint32 instanceId, Position const& destination, uint32 durationMs, float safeDistance);
+void AddKiljaedenArmageddon(uint32 instanceId, Position const& destination);
 bool IsOutsideKiljaedenArmageddons(uint32 instanceId, Position const& position);
 void PruneExpiredKiljaedenArmageddons(uint32 instanceId);
-bool TryGetKiljaedenRangedSlotPosition(uint8 slotIndex, Position& position);
 void EnsureKiljaedenRangedAssignments(Player* bot);
 void EnsureKiljaedenRangedArmageddonAssignments(Player* bot);
 bool IsKiljaedenCastingDarknessOfAThousandSouls(Unit* kiljaeden);
 int32 GetKiljaedenDarknessTimeLeftMs(Unit* kiljaeden);
 bool IsKiljaedenStartDpsHoldActive(PlayerbotAI* botAI);
+bool AreKiljaedenPositionsActive(Player* bot);
 bool IsLineThroughKiljaedenKnockback(Position const& from, Position const& to);
 bool IsMeleeBlockedByKiljaedenKnockback(Position const& from, Position const& target);
 bool GetKiljaedenStepToPosition(

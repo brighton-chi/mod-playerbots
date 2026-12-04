@@ -498,12 +498,8 @@ void AppendMuruTankExclusions(
 void AppendKiljaedenHandTankExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
 {
-    Player* bot = botAI->GetBot();
-    if (!PlayerbotAI::IsTank(bot) ||
-        !IsBossInProgress(bot, SWP_MAP_ID, Id(SwpBosses::DATA_KILJAEDEN)))
-    {
+    if (!PlayerbotAI::IsTank(botAI->GetBot()))
         return;
-    }
 
     Unit* tankedHand = GetKiljaedenTankedHand(botAI);
     if (!tankedHand)

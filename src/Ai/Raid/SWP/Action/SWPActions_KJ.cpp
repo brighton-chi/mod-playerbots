@@ -76,16 +76,9 @@ bool KiljaedenTankAssignedHandAction::Execute(Event /*event*/)
 
 bool KiljaedenMisdirectHandToTankAction::Execute(Event /*event*/)
 {
-    Unit* hand = GetKiljaedenMisdirectHand(botAI);
-    if (!hand)
-        return false;
-
-    std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);
-    if (!which)
-        return false;
-
-    Player* tank = GetKiljaedenHandTank(botAI, *which);
-    if (!tank || hand->GetVictim() == tank)
+    Unit* hand = nullptr;
+    Player* tank = nullptr;
+    if (!TryGetKiljaedenMisdirect(botAI, hand, tank) || hand->GetVictim() == tank)
         return false;
 
     return MisdirectTargetToTank(botAI, hand, tank);
@@ -131,61 +124,60 @@ bool KiljaedenControlHandsOfTheDeceiverAction::IsStunDiminished(Unit* hand)
 bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
 {
     auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
-    auto const castSpell = [&](uint32 spellId)
-    {
-        return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
-            botAI->CastSpell(spellId, hand);
-    };
 
     switch (bot->getClass())
     {
         case CLASS_DRUID:
         {
             return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
-                    castSpell(getSpellId("bash"))) ||
+                    CastOnHand(hand, getSpellId("bash"))) ||
                 (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
-                 bot->GetComboPoints() >= 4 && castSpell(getSpellId("maim")));
+                 bot->GetComboPoints() >= 4 && CastOnHand(hand, getSpellId("maim")));
         }
         case CLASS_MAGE:
-            return castSpell(Id(SwpSpells::SPELL_DEEP_FREEZE));
+            return CastOnHand(hand, Id(SwpSpells::SPELL_DEEP_FREEZE));
         case CLASS_PALADIN:
-            return castSpell(getSpellId("hammer of justice"));
+            return CastOnHand(hand, getSpellId("hammer of justice"));
         case CLASS_ROGUE:
-            return bot->GetComboPoints() >= 4 && castSpell(getSpellId("kidney shot"));
+            return bot->GetComboPoints() >= 4 && CastOnHand(hand, getSpellId("kidney shot"));
         case CLASS_WARLOCK:
-            return castSpell(getSpellId("shadowfury"));
+            return CastOnHand(hand, getSpellId("shadowfury"));
         case CLASS_WARRIOR:
         {
-            return castSpell(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
-                (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) && castSpell(getSpellId("shockwave")));
+            return CastOnHand(hand, Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
+                (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) &&
+                 CastOnHand(hand, getSpellId("shockwave")));
         }
         default:
-            return bot->getRace() == RACE_TAUREN && castSpell(Id(SwpSpells::SPELL_WAR_STOMP));
+        {
+            return bot->getRace() == RACE_TAUREN &&
+                CastOnHand(hand, Id(SwpSpells::SPELL_WAR_STOMP));
+        }
     }
 }
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastSilenceOnHand(Unit* hand)
 {
-    auto const castSpell = [&](uint32 spellId)
-    {
-        return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
-            botAI->CastSpell(spellId, hand);
-    };
-
     switch (bot->getClass())
     {
         case CLASS_HUNTER:
-            return castSpell(Id(SwpSpells::SPELL_SILENCING_SHOT));
+            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCING_SHOT));
         case CLASS_PRIEST:
-            return castSpell(Id(SwpSpells::SPELL_SILENCE));
+            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCE));
         case CLASS_DEATH_KNIGHT:
-            return castSpell(Id(SwpSpells::SPELL_STRANGULATE));
+            return CastOnHand(hand, Id(SwpSpells::SPELL_STRANGULATE));
         default:
         {
             return bot->getRace() == RACE_BLOODELF &&
-                castSpell(AI_VALUE2(uint32, "spell id", "arcane torrent"));
+                CastOnHand(hand, AI_VALUE2(uint32, "spell id", "arcane torrent"));
         }
     }
+}
+
+bool KiljaedenControlHandsOfTheDeceiverAction::CastOnHand(Unit* hand, uint32 spellId)
+{
+    return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
+        botAI->CastSpell(spellId, hand);
 }
 
 bool KiljaedenStartDpsHoldTimerAction::Execute(Event /*event*/)
@@ -225,17 +217,7 @@ bool KiljaedenPositionAndMoveTanksAction::Execute(Event /*event*/)
         }
     }
 
-    float moveX;
-    float moveY;
-    if (!GetKiljaedenStepToPosition(
-            bot, KILJAEDEN_TANK_POSITION, SWP_ARRIVAL_DISTANCE, moveX, moveY))
-    {
-        return false;
-    }
-
-    return MoveTo(
-        SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-        MovementPriority::MOVEMENT_COMBAT, true, false);
+    return StepToPosition(KILJAEDEN_TANK_POSITION, SWP_ARRIVAL_DISTANCE);
 }
 
 // When Reflections activate after 3s, they begin attack with SMART_ACTION_ATTACK_START, which sets
@@ -282,9 +264,15 @@ bool KiljaedenPositionAndMoveTanksAction::MoveAroundKiljaedenToReflection()
     }
 
     constexpr float arrivalDist = 0.0f;
+    return StepToPosition(*target, arrivalDist);
+}
+
+bool KiljaedenPositionAndMoveTanksAction::StepToPosition(
+    Position const& position, float arrivalDist)
+{
     float moveX;
     float moveY;
-    if (!GetKiljaedenStepToPosition(bot, *target, arrivalDist, moveX, moveY))
+    if (!GetKiljaedenStepToPosition(bot, position, arrivalDist, moveX, moveY))
         return false;
 
     return MoveTo(
@@ -363,18 +351,11 @@ bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::TryAdjustMeleeForArmageddo
     if (!state || state->armageddons.empty())
         return true;
 
-    Unit* kiljaeden = GetSwpBoss(bot, SwpBosses::DATA_KILJAEDEN);
-    if (!kiljaeden || IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden) ||
-        HasKiljaedenDragonAura(bot))
-    {
-        return true;
-    }
-
     uint32 const instanceId = bot->GetInstanceId();
     if (IsOutsideKiljaedenArmageddons(instanceId, position))
         return true;
 
-    bool const isSouthPosition = position.GetExactDist2d(KILJAEDEN_S_MELEE_POSITION) < 1.0f;
+    bool const isSouthPosition = position == KILJAEDEN_S_MELEE_POSITION;
     Position const& swapPosition =
         isSouthPosition ? KILJAEDEN_E_MELEE_POSITION : KILJAEDEN_S_MELEE_POSITION;
     if (IsOutsideKiljaedenArmageddons(instanceId, swapPosition))
@@ -422,7 +403,8 @@ bool KiljaedenPositionRangedAndAvoidArmageddonsAction::TryGetRangedPosition(
     if (assignmentItr == state->rangedAssignments.end())
         return false;
 
-    return TryGetKiljaedenRangedSlotPosition(assignmentItr->second, position);
+    position = KILJAEDEN_RANGED_POSITIONS[assignmentItr->second];
+    return true;
 }
 
 bool KiljaedenPositionRangedAndAvoidArmageddonsAction::TryAdjustRangedForArmageddon(
@@ -437,7 +419,8 @@ bool KiljaedenPositionRangedAndAvoidArmageddonsAction::TryAdjustRangedForArmaged
     if (tempAssignmentItr == state->rangedArmageddonAssignments.end())
         return true;
 
-    return TryGetKiljaedenRangedSlotPosition(tempAssignmentItr->second, position);
+    position = KILJAEDEN_RANGED_POSITIONS[tempAssignmentItr->second];
+    return true;
 }
 
 bool KiljaedenStackForShieldOfTheBlueAction::Execute(Event /*event*/)
@@ -478,7 +461,6 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
     GameObject* closestInUseOrb = nullptr;
     float closestDistance = std::numeric_limits<float>::max();
     float closestInUseOrbDistance = std::numeric_limits<float>::max();
-    bool orbInUse = false;
 
     for (auto const& orbGuid : context->GetValue<GuidVector>("kiljaeden dragon orbs")->RefGet())
     {
@@ -489,7 +471,6 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
         float const distance = bot->GetExactDist2d(orb);
         if (orb->HasGameObjectFlag(GO_FLAG_IN_USE))
         {
-            orbInUse = true;
             if (distance < closestInUseOrbDistance)
             {
                 closestInUseOrb = orb;
@@ -509,28 +490,13 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
         }
     }
 
-    float moveX;
-    float moveY;
-
     // Failsafe to keep the orb user from leaving early
-    if (orbInUse)
+    if (closestInUseOrb)
     {
-        if (!closestInUseOrb)
-            return false;
-
         if (closestInUseOrbDistance <= DRAGON_ORB_IN_USE_HOLD_DISTANCE)
             return true;
 
-        if (!GetKiljaedenStepToPosition(
-                bot, closestInUseOrb->GetPosition(), DRAGON_ORB_IN_USE_HOLD_DISTANCE, moveX,
-                moveY))
-        {
-            return false;
-        }
-
-        return MoveTo(
-            SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-            MovementPriority::MOVEMENT_FORCED, true, false);
+        return StepToPosition(closestInUseOrb->GetPosition(), DRAGON_ORB_IN_USE_HOLD_DISTANCE);
     }
 
     if (!closestOrb)
@@ -543,14 +509,22 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
         return true;
     }
 
-    float const targetDist = closestOrb->GetInteractionDistance() - 0.5f;
+    constexpr float approachMargin = 0.5f;
+    float const targetDist = closestOrb->GetInteractionDistance() - approachMargin;
     float const angle = closestOrb->GetAngle(bot);
     Position const approach(
         closestOrb->GetPositionX() + std::cos(angle) * targetDist,
         closestOrb->GetPositionY() + std::sin(angle) * targetDist, bot->GetPositionZ());
 
     // The interaction test above is the arrival test; the step lands on the approach point.
-    if (!GetKiljaedenStepToPosition(bot, approach, 0.0f, moveX, moveY))
+    return StepToPosition(approach, 0.0f);
+}
+
+bool KiljaedenUseDragonOrbAction::StepToPosition(Position const& position, float arrivalDist)
+{
+    float moveX;
+    float moveY;
+    if (!GetKiljaedenStepToPosition(bot, position, arrivalDist, moveX, moveY))
         return false;
 
     return MoveTo(
@@ -650,50 +624,42 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
     if (dragon->IsNonMeleeSpellCast(false))
         return false;
 
-    uint32 spellId = 0;
-    Player* target = nullptr;
-
     constexpr uint32 hasteSpellId = Id(SwpSpells::SPELL_DRAGON_BREATH_HASTE);
     constexpr uint32 revitalizeSpellId = Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE);
 
-    if (!dragon->GetSpellHistory()->HasCooldown(hasteSpellId))
+    uint32 spellId = 0;
+    Player* target = nullptr;
+    for (uint32 const breathSpellId : { hasteSpellId, revitalizeSpellId })
     {
-        target = FindBestKiljaedenDragonClusterTarget(bot, dragon, hasteSpellId);
+        if (dragon->GetSpellHistory()->HasCooldown(breathSpellId))
+            continue;
+
+        if (!spellId)
+            spellId = breathSpellId;
+
+        target = FindBestKiljaedenDragonClusterTarget(bot, dragon, breathSpellId);
         if (!target)
-            target = FindClosestKiljaedenDragonTarget(bot, dragon, hasteSpellId);
+            target = FindClosestKiljaedenDragonTarget(bot, dragon, breathSpellId);
+
         if (target)
-            spellId = hasteSpellId;
-    }
-
-    if (!target && !dragon->GetSpellHistory()->HasCooldown(revitalizeSpellId))
-    {
-        target = FindBestKiljaedenDragonClusterTarget(bot, dragon, revitalizeSpellId);
-        if (!target)
-            target = FindClosestKiljaedenDragonTarget(bot, dragon, revitalizeSpellId);
-        if (target)
-            spellId = revitalizeSpellId;
-    }
-
-    if (!target)
-    {
-        target = FindClosestKiljaedenDragonTarget(bot, dragon);
-        if (!target)
-            return false;
-
-        if (!dragon->GetSpellHistory()->HasCooldown(hasteSpellId))
-            spellId = hasteSpellId;
-        else if (!dragon->GetSpellHistory()->HasCooldown(revitalizeSpellId))
-            spellId = revitalizeSpellId;
-        else
-            return false;
+        {
+            spellId = breathSpellId;
+            break;
+        }
     }
 
     if (!spellId)
         return false;
 
+    if (!target)
+        target = FindClosestKiljaedenDragonTarget(bot, dragon);
+
+    if (!target)
+        return false;
+
     float const distanceToTarget = dragon->GetExactDist2d(target);
     if (distanceToTarget > KILJAEDEN_DRAGON_BREATH_STANDOFF + KILJAEDEN_DRAGON_STANDOFF_TOLERANCE ||
-        (distanceToTarget > std::numeric_limits<float>::min() &&
+        (distanceToTarget > 0.0f &&
          distanceToTarget < KILJAEDEN_DRAGON_BREATH_STANDOFF - KILJAEDEN_DRAGON_STANDOFF_TOLERANCE))
     {
         float const deltaX = target->GetPositionX() - dragon->GetPositionX();

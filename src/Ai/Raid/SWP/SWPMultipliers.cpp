@@ -826,23 +826,25 @@ float KiljaedenHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
 
 float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
+    bool const isReachSpell = dynamic_cast<CastReachTargetSpellAction*>(action);
+    bool const isTeleport = IsRepositionAction(bot, action) || IsKillingSpree(bot, action);
+    if (!isReachSpell && !isTeleport && !dynamic_cast<MovementAction*>(action))
+        return 1.0f;
+
     // Don't hold during the Hands phase.
     if (!GetEncounterBoss() && !AreKiljaedenHandsDefeated(bot))
         return 1.0f;
 
     // Charges go straight to their target, into KJ's Knockback if he is in the way.
-    if (dynamic_cast<CastReachTargetSpellAction*>(action))
+    if (isReachSpell)
     {
         Unit* target = action->GetTarget();
         return target && IsLineThroughKiljaedenKnockback(*bot, *target) ? 0.0f : 1.0f;
     }
 
     // Killing Spree teleports the rogue into KJ's Knockback.
-    if (IsRepositionAction(bot, action) || IsKillingSpree(bot, action))
+    if (isTeleport)
         return 0.0f;
-
-    if (!dynamic_cast<MovementAction*>(action))
-        return 1.0f;
 
     if (dynamic_cast<ReachTargetAction*>(action))
         return IsReachTargetHeld(action) ? 0.0f : 1.0f;

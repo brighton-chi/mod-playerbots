@@ -758,16 +758,9 @@ bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()
         return false;
     }
 
-    Unit* hand = GetKiljaedenMisdirectHand(botAI);
-    if (!hand)
-        return false;
-
-    std::optional<KiljaedenHand> const which = GetKiljaedenHandIdentity(hand);
-    if (!which)
-        return false;
-
-    Player* tank = GetKiljaedenHandTank(botAI, *which);
-    return tank && hand->GetVictim() != tank;
+    Unit* hand = nullptr;
+    Player* tank = nullptr;
+    return TryGetKiljaedenMisdirect(botAI, hand, tank) && hand->GetVictim() != tank;
 }
 
 // The tracker starts the hold's clock once Kil'jaeden is attackable (he engages the raid then).
@@ -787,38 +780,18 @@ bool KiljaedenDpsHoldIsActiveTrigger::IsActiveInEncounter()
 
 bool KiljaedenShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
-    Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
-        return false;
-
-    return !HasKiljaedenDragonAura(bot) && !IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
+    return PlayerbotAI::IsTank(bot) && AreKiljaedenPositionsActive(bot);
 }
 
 bool KiljaedenMeleeShouldSplitIntoTwoGroupsTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsTank(bot))
-        return false;
-
-    Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
-        return false;
-
-    return !HasKiljaedenDragonAura(bot) && !IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
+    return PlayerbotAI::IsMelee(bot) && !PlayerbotAI::IsTank(bot) &&
+        AreKiljaedenPositionsActive(bot);
 }
 
 bool KiljaedenRangedShouldKeepFormationTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsRanged(bot))
-        return false;
-
-    Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
-        return false;
-
-    if (HasKiljaedenDragonAura(bot) || IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden))
+    if (!PlayerbotAI::IsRanged(bot) || !AreKiljaedenPositionsActive(bot))
         return false;
 
     // Allow Demo Locks to AoE the Reflections they can reach without entering the Knockback
@@ -846,14 +819,11 @@ bool KiljaedenFireBloomOnImmunityClassTrigger::IsActiveInEncounter()
 
 bool KiljaedenCastsDarknessOfAThousandSoulsTrigger::IsActiveInEncounter()
 {
-    Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden)
-        return false;
-
     if (HasKiljaedenDragonAura(bot))
         return false;
 
-    return IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
+    Unit* kiljaeden = GetEncounterBoss();
+    return kiljaeden && IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
 }
 
 bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
@@ -865,36 +835,22 @@ bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
     if (GetKiljaedenDragonOrbUser(bot) != bot || HasKiljaedenDragonAura(bot))
         return false;
 
-    bool orbInUse = false;
-    bool result = false;
-
     for (auto const& orbGuid : context->GetValue<GuidVector>("kiljaeden dragon orbs")->RefGet())
     {
         GameObject* orb = botAI->GetGameObject(orbGuid);
-        if (!orb)
-            continue;
-
-        bool const inUse = orb->HasGameObjectFlag(GO_FLAG_IN_USE);
-
-        if (inUse)
-            orbInUse = true;
-
-        if (!orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE))
-            result = true;
+        if (orb && (orb->HasGameObjectFlag(GO_FLAG_IN_USE) ||
+                    !orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE)))
+        {
+            return true;
+        }
     }
 
-    if (orbInUse)
-        result = true;
-
-    return result;
+    return false;
 }
 
 bool KiljaedenBotControlsDragonTrigger::IsActiveInEncounter()
 {
-    if (!GetEncounterBoss())
-        return false;
-
-    return HasKiljaedenDragonAura(bot) && GetKiljaedenControlledDragon(bot);
+    return HasKiljaedenDragonAura(bot) && GetEncounterBoss() && GetKiljaedenControlledDragon(bot);
 }
 
 bool KiljaedenStaleRootAfterDragonTrigger::IsActiveInEncounter()

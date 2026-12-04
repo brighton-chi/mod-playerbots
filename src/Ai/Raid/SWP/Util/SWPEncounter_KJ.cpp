@@ -36,23 +36,9 @@ bool IsDragonGroupTarget(Player* bot, Player* member)
         bot->IsInMap(member) && !PlayerbotAI::IsTank(member);
 }
 
-uint32 GetDragonAppliedAuraSpell(uint32 spellId)
-{
-    switch (spellId)
-    {
-        case Id(SwpSpells::SPELL_DRAGON_BREATH_HASTE):
-            return Id(SwpSpells::SPELL_DRAGON_BREATH_HASTE);
-        case Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE):
-            return Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE);
-        default:
-            return 0;
-    }
-}
-
 bool HasAuraFromDragon(Player* member, uint32 spellId)
 {
-    uint32 const auraSpellId = GetDragonAppliedAuraSpell(spellId);
-    return auraSpellId && member && member->HasAura(auraSpellId);
+    return spellId && member && member->HasAura(spellId);
 }
 
 bool IsOutsideArmageddons(
@@ -60,7 +46,7 @@ bool IsOutsideArmageddons(
 {
     for (KiljaedenArmageddon const& armageddon : armageddons)
     {
-        if (position.GetExactDist2d(armageddon.destination) < armageddon.safeDistance)
+        if (position.GetExactDist2d(armageddon.destination) < ARMAGEDDON_CLEARANCE)
             return false;
     }
 
@@ -405,18 +391,6 @@ bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI)
     return !GetKiljaedenHandsPlan(botAI).tanks[0].IsEmpty();
 }
 
-// The Hand a hunter misdirects onto its tank. Its turn decides the tank: the first assist tank's
-// Hand in kill order, then the second assist tank's, then the main tank's.
-Unit* GetKiljaedenMisdirectHand(PlayerbotAI* botAI)
-{
-    KiljaedenHandsPlan const& plan = GetKiljaedenHandsPlan(botAI);
-    auto const assignmentItr = plan.misdirectControllers.find(botAI->GetBot()->GetGUID());
-    if (assignmentItr == plan.misdirectControllers.end())
-        return nullptr;
-
-    return GetKiljaedenHand(botAI, assignmentItr->second);
-}
-
 Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which)
 {
     ObjectGuid const guid = GetKiljaedenHandsPlan(botAI).tanks[static_cast<uint8>(which)];
@@ -425,6 +399,21 @@ Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which)
 
     Player* tank = ObjectAccessor::GetPlayer(*botAI->GetBot(), guid);
     return tank && tank->IsAlive() ? tank : nullptr;
+}
+
+// The hunter's Hand and that Hand's tank, both alive. Hunters take the Hands in turn in kill
+// order, so the first misdirects onto the first assist tank, then the second assist tank, then
+// the main tank.
+bool TryGetKiljaedenMisdirect(PlayerbotAI* botAI, Unit*& hand, Player*& tank)
+{
+    KiljaedenHandsPlan const& plan = GetKiljaedenHandsPlan(botAI);
+    auto const assignmentItr = plan.misdirectControllers.find(botAI->GetBot()->GetGUID());
+    if (assignmentItr == plan.misdirectControllers.end())
+        return false;
+
+    hand = GetKiljaedenHand(botAI, assignmentItr->second);
+    tank = GetKiljaedenHandTank(botAI, assignmentItr->second);
+    return hand && tank;
 }
 
 // The bot's own living Hand, for a tank with one.
@@ -472,20 +461,11 @@ bool TryGetKiljaedenControlledHand(PlayerbotAI* botAI, Unit*& hand)
     return true;
 }
 
-void AddKiljaedenArmageddon(
-    uint32 instanceId, Position const& destination, uint32 durationMs, float safeDistance)
+void AddKiljaedenArmageddon(uint32 instanceId, Position const& destination)
 {
-    if (!durationMs || safeDistance <= 0.0f)
-        return;
-
-    uint32 const now = getMSTime();
     PruneExpiredKiljaedenArmageddons(instanceId);
-
-    KiljaedenArmageddon armageddon;
-    armageddon.destination = destination;
-    armageddon.expireMs = now + durationMs;
-    armageddon.safeDistance = safeDistance;
-    KiljaedenState(instanceId).armageddons.push_back(armageddon);
+    KiljaedenState(instanceId).armageddons.push_back(
+        { destination, getMSTime() + ARMAGEDDON_HAZARD_DURATION_MS });
 }
 
 // Callers prune expired Armageddons first (PruneExpiredKiljaedenArmageddons).
@@ -507,15 +487,6 @@ void PruneExpiredKiljaedenArmageddons(uint32 instanceId)
     });
 }
 
-bool TryGetKiljaedenRangedSlotPosition(uint8 slotIndex, Position& position)
-{
-    if (slotIndex >= KILJAEDEN_TOTAL_RANGED_SLOT_COUNT)
-        return false;
-
-    position = KILJAEDEN_RANGED_POSITIONS[slotIndex];
-    return true;
-}
-
 void EnsureKiljaedenRangedAssignments(Player* bot)
 {
     Group* group = bot->GetGroup();
@@ -530,29 +501,12 @@ void EnsureKiljaedenRangedAssignments(Player* bot)
     }
 
     auto& assignments = state.rangedAssignments;
-
-    std::vector<ObjectGuid> invalidAssignments;
-    for (auto const& assignment : assignments)
+    std::erase_if(assignments, [bot](auto const& assignment)
     {
-        bool found = false;
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            Player* member = ref->GetSource();
-            if (!member || member->GetGUID() != assignment.first)
-                continue;
-
-            found = bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
-                PlayerbotAI::IsRanged(member);
-
-            break;
-        }
-
-        if (!found)
-            invalidAssignments.push_back(assignment.first);
-    }
-
-    for (ObjectGuid const& guid : invalidAssignments)
-        assignments.erase(guid);
+        Player* member = ObjectAccessor::GetPlayer(*bot, assignment.first);
+        return !member || !bot->IsInSameRaidWith(member) || !GET_PLAYERBOT_AI(member) ||
+            !PlayerbotAI::IsRanged(member);
+    });
 
     std::array<bool, KILJAEDEN_TOTAL_RANGED_SLOT_COUNT> usedSlots = {};
     for (auto const& assignment : assignments)
@@ -587,7 +541,7 @@ void EnsureKiljaedenRangedAssignments(Player* bot)
             continue;
         }
 
-        if (assignments.find(member->GetGUID()) != assignments.end())
+        if (assignments.contains(member->GetGUID()))
             continue;
 
         if (PlayerbotAI::IsHeal(member))
@@ -625,28 +579,26 @@ void EnsureKiljaedenRangedArmageddonAssignments(Player* bot)
     uint32 const instanceId = bot->GetInstanceId();
     PruneExpiredKiljaedenArmageddons(instanceId);
 
-    KiljaedenEncounterState* foundState = FindKiljaedenState(instanceId);
-    if (!foundState)
+    KiljaedenEncounterState* state = FindKiljaedenState(instanceId);
+    if (!state)
         return;
 
-    KiljaedenEncounterState& state = *foundState;
-
     Group* group = bot->GetGroup();
-    if (state.armageddons.empty() || !group)
+    if (state->armageddons.empty() || !group)
     {
-        state.rangedArmageddonAssignments.clear();
+        state->rangedArmageddonAssignments.clear();
         return;
     }
 
     // For bots to return to their normal positions once Armageddons stop.
     if (!ShouldRebuildKiljaedenAssignments(
-            state.rangedArmageddonRebuildMs, ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS))
+            state->rangedArmageddonRebuildMs, ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS))
     {
         return;
     }
 
-    auto const& armageddons = state.armageddons;
-    auto const& canonicalAssignments = state.rangedAssignments;
+    auto const& armageddons = state->armageddons;
+    auto const& canonicalAssignments = state->rangedAssignments;
 
     std::vector<KiljaedenRangedBotAssignment> rangedBots;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
@@ -659,11 +611,8 @@ void EnsureKiljaedenRangedArmageddonAssignments(Player* bot)
         }
 
         auto const assignmentItr = canonicalAssignments.find(member->GetGUID());
-        if (assignmentItr == canonicalAssignments.end() ||
-            assignmentItr->second >= KILJAEDEN_TOTAL_RANGED_SLOT_COUNT)
-        {
+        if (assignmentItr == canonicalAssignments.end())
             continue;
-        }
 
         rangedBots.push_back({ member->GetGUID(), assignmentItr->second });
     }
@@ -689,7 +638,7 @@ void EnsureKiljaedenRangedArmageddonAssignments(Player* bot)
     }
 
     std::array<uint8, KILJAEDEN_TOTAL_RANGED_SLOT_COUNT> plannedOccupancy = {};
-    auto& tempAssignments = state.rangedArmageddonAssignments;
+    auto& tempAssignments = state->rangedArmageddonAssignments;
     tempAssignments.clear();
 
     auto const getCandidateScore =
@@ -750,7 +699,7 @@ void EnsureKiljaedenRangedArmageddonAssignments(Player* bot)
                 continue;
             }
 
-            const CandidateSlotScore candidate = getCandidateScore(rangedBot, candidateSlotIndex);
+            CandidateSlotScore const candidate = getCandidateScore(rangedBot, candidateSlotIndex);
             if (!shouldTakeCandidate(candidate, bestCandidate, bestFound))
                 continue;
 
@@ -801,6 +750,17 @@ bool IsKiljaedenStartDpsHoldActive(PlayerbotAI* botAI)
 
     // He is found once he engages the raid, which is when he becomes attackable.
     return GetSwpBoss(bot, SwpBosses::DATA_KILJAEDEN) != nullptr;
+}
+
+// From the last Hand's death, except while the bot rides a drake or Kil'jaeden casts Darkness.
+bool AreKiljaedenPositionsActive(Player* bot)
+{
+    Unit* kiljaeden = GetSwpBoss(bot, SwpBosses::DATA_KILJAEDEN);
+    if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
+        return false;
+
+    return !HasKiljaedenDragonAura(bot) &&
+        !(kiljaeden && IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden));
 }
 
 // Whether a straight line from one point to another passes too close to Kil'jaeden's center. A line

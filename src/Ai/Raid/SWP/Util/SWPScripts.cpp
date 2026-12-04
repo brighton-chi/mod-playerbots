@@ -245,9 +245,7 @@ void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
 
     KiljaedenState(instanceId).trackedArmageddonTargets.insert(armageddonTarget->GetGUID());
 
-    AddKiljaedenArmageddon(
-        instanceId, armageddonTarget->GetPosition(), ARMAGEDDON_HAZARD_DURATION_MS,
-        ARMAGEDDON_CLEARANCE);
+    AddKiljaedenArmageddon(instanceId, armageddonTarget->GetPosition());
 
     for (PlayerbotAI* botAI : botsToInterrupt)
         botAI->RequestSpellInterrupt();
