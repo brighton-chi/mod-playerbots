@@ -48,7 +48,12 @@ bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
 
 bool EredarTwinsAnnounceClassRolesAction::Execute(Event /*event*/)
 {
-    return IsMechanicTrackerBot(bot, SWP_MAP_ID) && UpdateEredarTwinsClassRoleAnnouncement(botAI);
+    return UpdateEredarTwinsClassRoleAnnouncement(botAI);
+}
+
+bool EredarTwinsAnnounceClassRolesAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
 // At the pull the first bot hunter gives Alythess to her tank and the rest give Sacrolash to her
@@ -165,17 +170,12 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
 
 bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
 {
-    Position const& position = EREDAR_TWINS_P1_RANGED_POSITION;
-
-    if (bot->GetExactDist2d(position) <= EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE)
-        return false;
-
     float moveX;
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, position, EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
-            backwards))
+            bot, EREDAR_TWINS_P1_RANGED_POSITION, EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE, nullptr,
+            moveX, moveY, backwards))
     {
         return false;
     }
@@ -183,6 +183,12 @@ bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
+}
+
+bool EredarTwinsRangedStackAtBalconyEdgeAction::isUseful()
+{
+    return bot->GetExactDist2d(EREDAR_TWINS_P1_RANGED_POSITION) >
+        EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE;
 }
 
 bool EredarTwinsStackBehindAlythessAction::Execute(Event /*event*/)
@@ -273,22 +279,23 @@ bool EredarTwinsSetPetStanceAction::ResetPetStance()
     return restored;
 }
 
+bool EredarTwinsVanishFromConflagrationAction::Execute(Event /*event*/)
+{
+    return botAI->CanCastSpell("vanish", bot) && botAI->CastSpell("vanish", bot);
+}
+
+bool EredarTwinsVanishFromConflagrationAction::isUseful()
+{
+    return bot->getClass() == CLASS_ROGUE;
+}
+
 bool EredarTwinsConflagrationTargetMoveFromGroupAction::Execute(Event /*event*/)
 {
-    if (bot->getClass() == CLASS_ROGUE && botAI->CanCastSpell("vanish", bot) &&
-        botAI->CastSpell("vanish", bot))
-    {
-        return true;
-    }
-
     // By level, not role: a ranged bot on the floor can't reach the balcony in time.
     Position const& position = bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z ?
         EREDAR_TWINS_BALCONY_CONFLAG_POSITION : EREDAR_TWINS_FLOOR_CONFLAG_POSITION;
 
     constexpr float arrivalDist = 1.0f;
-    if (bot->GetExactDist2d(position) <= arrivalDist)
-        return false;
-
     float moveX;
     float moveY;
     bool backwards;
@@ -302,19 +309,15 @@ bool EredarTwinsConflagrationTargetMoveFromGroupAction::Execute(Event /*event*/)
 
 bool EredarTwinsMoveAwayFromSacrolashVictimAction::Execute(Event /*event*/)
 {
-    Unit* sacrolash = FindSacrolash(bot);
-    if (!sacrolash)
-        return false;
-
-    Unit* victim = sacrolash->GetVictim();
-    if (!victim)
-        return false;
-
-    if (bot->GetExactDist2d(victim) >= CONFLAGRATION_CLEARANCE)
-        return false;
-
     bot->CastStop();
     return MoveFromGroup(CONFLAGRATION_CLEARANCE);
+}
+
+bool EredarTwinsMoveAwayFromSacrolashVictimAction::isUseful()
+{
+    Unit* sacrolash = FindSacrolash(bot);
+    Unit* victim = sacrolash ? sacrolash->GetVictim() : nullptr;
+    return victim && bot->GetExactDist2d(victim) < CONFLAGRATION_CLEARANCE;
 }
 
 bool EredarTwinsDispelConflagrationTargetAction::Execute(Event /*event*/)

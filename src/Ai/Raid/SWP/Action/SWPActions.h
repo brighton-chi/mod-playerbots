@@ -423,6 +423,7 @@ public:
     EredarTwinsAnnounceClassRolesAction(PlayerbotAI* botAI)
         : Action(botAI, "eredar twins announce class roles") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class EredarTwinsMisdirectToTanksAction : public Action
@@ -460,6 +461,7 @@ public:
     EredarTwinsRangedStackAtBalconyEdgeAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "eredar twins ranged stack at balcony edge") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class EredarTwinsStackBehindAlythessAction : public MovementAction
@@ -498,6 +500,15 @@ private:
     std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
 };
 
+class EredarTwinsVanishFromConflagrationAction : public Action
+{
+public:
+    EredarTwinsVanishFromConflagrationAction(PlayerbotAI* botAI)
+        : Action(botAI, "eredar twins vanish from conflagration") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class EredarTwinsConflagrationTargetMoveFromGroupAction : public MovementAction
 {
 public:
@@ -512,6 +523,7 @@ public:
     EredarTwinsMoveAwayFromSacrolashVictimAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "eredar twins move away from sacrolash victim") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class EredarTwinsDispelConflagrationTargetAction : public Action
