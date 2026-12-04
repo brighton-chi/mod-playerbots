@@ -161,6 +161,9 @@ public:
         creators["eredar twins remove flame sear"] =
             &RaidSwpActionContext::eredar_twins_remove_flame_sear;
 
+        creators["eredar twins start dps hold timer"] =
+            &RaidSwpActionContext::eredar_twins_start_dps_hold_timer;
+
         creators["eredar twins dps prioritize sacrolash"] =
             &RaidSwpActionContext::eredar_twins_dps_prioritize_sacrolash;
 
@@ -503,6 +506,10 @@ private:
     {
         return new SunwellRemoveDebuffWithImmunityAction(
             botAI, "eredar twins remove flame sear");
+    }
+    static Action* eredar_twins_start_dps_hold_timer(PlayerbotAI* botAI)
+    {
+        return new EredarTwinsStartDpsHoldTimerAction(botAI);
     }
     static Action* eredar_twins_dps_prioritize_sacrolash(PlayerbotAI* botAI)
     {

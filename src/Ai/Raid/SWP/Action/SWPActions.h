@@ -480,6 +480,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class EredarTwinsStartDpsHoldTimerAction : public Action
+{
+public:
+    EredarTwinsStartDpsHoldTimerAction(PlayerbotAI* botAI)
+        : Action(botAI, "eredar twins start dps hold timer") {}
+    bool Execute(Event event) override;
+};
+
 class EredarTwinsDpsPrioritizeSacrolashAction : public AttackAction
 {
 public:

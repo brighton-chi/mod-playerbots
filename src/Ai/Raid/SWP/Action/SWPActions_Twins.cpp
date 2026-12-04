@@ -25,9 +25,6 @@ bool EredarTwinsAnnounceClassRolesAction::isUseful()
     return IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
-// While Sacrolash lives, everyone lands on her side, a ranged bot she is chasing included so she
-// comes back to her tanks; the Alythess tank lands on Alythess's side, as does everyone in phase 2.
-// Each then moves on to its position.
 bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
 {
     Position const& jumpPosition = EREDAR_TWINS_P1_RANGED_POSITION;
@@ -47,8 +44,8 @@ bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
             MovementPriority::MOVEMENT_FORCED, true, false);
     }
 
-    Position const& landingPosition =
-        FindSacrolash(bot) && !IsAlythessTank(bot) ?
+    // While Sacrolash lives, bots land on her side, clear of the Alythess tank's path and Blazes.
+    Position const& landingPosition = FindSacrolash(bot) && !IsAlythessTank(bot) ?
         EREDAR_TWINS_SACROLASH_LANDING_POSITION : EREDAR_TWINS_ALYTHESS_LANDING_POSITION;
 
     return JumpTo(
@@ -56,9 +53,6 @@ bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
         landingPosition.GetPositionZ(), MovementPriority::MOVEMENT_FORCED);
 }
 
-// At the pull the first bot hunter gives Alythess to her tank and the rest give Sacrolash to her
-// first tank. Then every hunter feeds Sacrolash's second tank, whom Confounding Blow sends her to
-// and whose threat sets the DPS cap.
 bool EredarTwinsMisdirectToTanksAction::Execute(Event /*event*/)
 {
     Unit* sacrolash = FindSacrolash(bot);
@@ -78,7 +72,10 @@ bool EredarTwinsMisdirectToTanksAction::Execute(Event /*event*/)
     }
     else
     {
-        tank = GetSacrolashFirstTank(bot);
+        // After the pull, hunters misdirect Sacrolash to her second tank on threat, who must stay
+        // ahead of DPS because Confounding Blow confuses her victim for 6s, resulting in her
+        // turning to the next-highest threat target.
+        tank = GetSacrolashPullTank(bot);
     }
 
     if (!boss || !tank || !tank->IsAlive())
@@ -96,8 +93,8 @@ bool EredarTwinsPositionSacrolashTanksAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != sacrolash)
         return Attack(sacrolash);
 
-    // At the pull the tanks go and grab her. Once one of them holds her in its melee range, the
-    // tank she is hitting draws her along the line, and the other tank simply joins it.
+    // Once one tank has aggro on Sacrolash, the other Sacrolash tanks go to the tank position and
+    // wait for the tank with aggro to move her, instead of fighting for aggro out of position.
     Unit* victim = sacrolash->GetVictim();
     Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
     if (!victimPlayer || !IsSacrolashTank(victimPlayer) ||
@@ -147,8 +144,8 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
         _alythessTankStep = index;
     }
 
-    // From its landing it goes to its first position whether or not it holds her yet, to melee
-    // her for threat; after that it moves only while she is hitting it.
+    // After landing, the tank goes to its first position, whether or not it has aggro. This is fine
+    // because Alythess doesn't move. After that, the tank does not change positions without aggro.
     if (alythess->GetVictim() != bot && _alythessTankStep)
         return false;
 
@@ -195,7 +192,6 @@ bool EredarTwinsStackBehindAlythessAction::Execute(Event /*event*/)
     if (!alythess)
         return false;
 
-    // The route moves on to the next waypoint before the bot is this close to the last one.
     Position const position = GetEredarTwinsPhase2RouteTarget(botAI, alythess);
     float moveX;
     float moveY;
@@ -234,10 +230,13 @@ bool EredarTwinsStepAsideFromStackAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
+bool EredarTwinsStartDpsHoldTimerAction::Execute(Event /*event*/)
+{
+    return EmplaceIfUnset(EredarTwinsState(bot->GetInstanceId()).dpsHoldStartMs, getMSTime());
+}
+
 bool EredarTwinsDpsPrioritizeSacrolashAction::Execute(Event /*event*/)
 {
-    // The first bot to run this starts the start hold.
-    EmplaceIfUnset(EredarTwinsState(bot->GetInstanceId()).dpsHoldStartMs, getMSTime());
     Unit* sacrolash = FindSacrolash(bot);
     Unit* twinTarget = sacrolash ? sacrolash : FindAlythess(bot);
 
@@ -287,7 +286,6 @@ bool EredarTwinsVanishFromConflagrationAction::isUseful()
 
 bool EredarTwinsConflagrationTargetMoveFromGroupAction::Execute(Event /*event*/)
 {
-    // By level, not role: a ranged bot on the floor can't reach the balcony in time.
     Position const& position = bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z ?
         EREDAR_TWINS_BALCONY_CONFLAG_POSITION : EREDAR_TWINS_FLOOR_CONFLAG_POSITION;
 
@@ -324,7 +322,8 @@ bool EredarTwinsDispelConflagrationTargetAction::Execute(Event /*event*/)
     if (!target)
         return false;
 
-    // Rank 1 Dispel Magic removes one effect, all the stun needs.
+    // Rank 1 Dispel Magic removes one effect, which is all there is to remove. Rank 2 costs the
+    // same, but if a bot has it, it is guaranteed to have rank 1 (but not vice versa).
     uint32 const spellId = Id(bot->getClass() == CLASS_PALADIN ?
         SwpSpells::SPELL_CLEANSE : SwpSpells::SPELL_DISPEL_MAGIC_RANK_1);
 

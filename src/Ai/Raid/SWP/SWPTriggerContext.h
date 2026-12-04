@@ -153,6 +153,9 @@ public:
         creators["eredar twins too many flame touched stacks"] =
             &RaidSwpTriggerContext::eredar_twins_too_many_flame_touched_stacks;
 
+        creators["eredar twins should hold dps at start"] =
+            &RaidSwpTriggerContext::eredar_twins_should_hold_dps_at_start;
+
         creators["eredar twins should focus attacks"] =
             &RaidSwpTriggerContext::eredar_twins_should_focus_attacks;
 
@@ -461,6 +464,10 @@ private:
     static Trigger* eredar_twins_too_many_flame_touched_stacks(PlayerbotAI* botAI)
     {
         return new EredarTwinsTooManyFlameTouchedStacksTrigger(botAI);
+    }
+    static Trigger* eredar_twins_should_hold_dps_at_start(PlayerbotAI* botAI)
+    {
+        return new EredarTwinsShouldHoldDpsAtStartTrigger(botAI);
     }
     static Trigger* eredar_twins_should_focus_attacks(PlayerbotAI* botAI)
     {

@@ -25,10 +25,10 @@ namespace SwpHelpers
 namespace
 {
 
-// Positions around Alythess follow her if she moves. Her script never chases, but the core moves
-// her to a melee attack point around her victim when it is in her melee range, isn't attacking
-// her, and is crowded by another attacker (MoveCircleChecks), and backs her off a victim inside
-// her (MoveBackwardsChecks). I don't know if it is Blizzlike for her not to chase.
+// Positions around Alythess follow her if she moves. Her script stops her from chasing but leaves
+// her combat movement on, so the core still repositions her as it does any creature with a victim:
+// she backs away from a victim within half their combined combat reaches, and circles around a
+// crowded victim that isn't attacking her. This looks like a gap in the script.
 Position GetAdjustedPosition(Unit* alythess, Position const& basePosition)
 {
     if (!alythess)
@@ -244,7 +244,7 @@ bool IsHoldingAlythessAggro(Player* player, Unit* alythess)
 }
 
 // The main tank, else the first living assist tank, and never the Alythess tank.
-Player* GetSacrolashFirstTank(Player* bot)
+Player* GetSacrolashPullTank(Player* bot)
 {
     Player* alythessTank = GetAlythessTank(bot);
     Player* mainTank = GetGroupMainTank(bot);
@@ -373,8 +373,13 @@ EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot)
 
 std::vector<Position> FindEredarTwinsBlazePositions(Player* bot)
 {
+    Unit* alythess = FindAlythess(bot);
+    if (!alythess)
+        return {};
+
     std::list<GameObject*> blazes;
-    bot->GetGameObjectListWithEntryInGrid(blazes, Id(SwpObjects::GO_BLAZE), BLAZE_SEARCH_RADIUS);
+    alythess->GetGameObjectListWithEntryInGrid(
+        blazes, Id(SwpObjects::GO_BLAZE), BLAZE_SEARCH_RADIUS);
 
     std::vector<Position> positions;
     for (GameObject* blaze : blazes)

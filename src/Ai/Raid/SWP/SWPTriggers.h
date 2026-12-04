@@ -544,6 +544,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class EredarTwinsShouldHoldDpsAtStartTrigger : public SunwellEncounterTrigger
+{
+public:
+    EredarTwinsShouldHoldDpsAtStartTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "eredar twins should hold dps at start",
+            SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class EredarTwinsShouldFocusAttacksTrigger : public SunwellEncounterTrigger
 {
 public:

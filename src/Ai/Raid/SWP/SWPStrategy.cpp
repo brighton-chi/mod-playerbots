@@ -169,6 +169,9 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("eredar twins too many flame touched stacks",
         { NextAction("eredar twins remove flame sear", ACTION_RAID + 3) }));
 
+    triggers.push_back(new TriggerNode("eredar twins should hold dps at start",
+        { NextAction("eredar twins start dps hold timer", ACTION_EMERGENCY + 8) }));
+
     triggers.push_back(new TriggerNode("eredar twins should focus attacks",
         { NextAction("eredar twins dps prioritize sacrolash", ACTION_RAID) }));
 

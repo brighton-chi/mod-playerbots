@@ -405,6 +405,7 @@ bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
         return true;
 
     Unit* sacrolash = FindSacrolash(bot);
+    // A ranged bot Sacrolash is chasing jumps down so she doesn't run up the ramp to the balcony.
     return !sacrolash || sacrolash->GetVictim() == bot;
 }
 
@@ -483,6 +484,15 @@ bool EredarTwinsTooManyFlameTouchedStacksTrigger::IsActiveInEncounter()
 
     Aura const* flameTouched = bot->GetAura(Id(SwpSpells::SPELL_FLAME_TOUCHED));
     return flameTouched && flameTouched->GetStackAmount() >= FLAME_TOUCHED_PROTECT_STACKS;
+}
+
+bool EredarTwinsShouldHoldDpsAtStartTrigger::IsActiveInEncounter()
+{
+    EredarTwinsEncounterState const* state = FindEredarTwinsState(bot->GetInstanceId());
+    if (state && state->dpsHoldStartMs)
+        return false;
+
+    return GetEncounterBoss() && IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
 bool EredarTwinsShouldFocusAttacksTrigger::IsActiveInEncounter()
