@@ -593,7 +593,8 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
         return muru;
     }
 
-    return targets.entropius;
+    Unit* entropius = targets.entropius;
+    return entropius && !IsEntropiusDpsHoldActive(bot) ? entropius : nullptr;
 }
 
 bool MuruMoveClearOfVoidZonesAndFiendsAction::Execute(Event /*event*/)
@@ -640,12 +641,12 @@ bool MuruEscapeTheSingularityAction::Execute(Event /*event*/)
     return FleePosition(singularity->GetPosition(), clearance, minInterval);
 }
 
-// Pets are held while M'uru is held for their owner, so that they leave him alone. A held pet
-// attacks only the targets it is commanded onto, and M'uru is never one of them.
+// In passive stance, a pet attacks only the targets it is commanded onto, and M'uru and Entropius
+// are never among them.
 bool MuruSetPetStanceAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
-    return SetMinionStancesForHold(bot, IsMuruHeldForBot(botAI, muru), _previousReactStates);
+    return SetMinionStancesForHold(bot, ShouldMuruPetsBePassive(botAI, muru), _previousReactStates);
 }
 
 bool MuruSetPetStanceAction::ResetPetStance()
@@ -665,8 +666,8 @@ bool MuruCommandPetTargetAction::Execute(Event /*event*/)
     if (Unit* target = GetMuruPetTarget(botAI, pet, muru))
         return CommandPetAttack(pet, target);
 
-    // A held pet can still be on M'uru from before the hold.
-    if (!muru || pet->GetVictim() != muru || !IsMuruHeldForBot(botAI, muru))
+    // A pet can still be on M'uru from before it was set to passive stance.
+    if (!muru || pet->GetVictim() != muru || !ShouldMuruPetsBePassive(botAI, muru))
         return false;
 
     CallBackPets(bot);

@@ -162,6 +162,7 @@ bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target);
 Position const& GetMuruHoldingPosition(Player* bot);
 bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru);
 bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru);
+bool ShouldMuruPetsBePassive(PlayerbotAI* botAI, Unit* muru);
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru);
 bool IsSpellFuryReservedForMages(Unit* furyMage);
 bool IsEntropiusDpsHoldActive(Player* bot);

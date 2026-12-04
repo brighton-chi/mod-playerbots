@@ -244,8 +244,18 @@ bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru)
         PlayerbotAI::IsAssistTankOfIndex(botAI->GetBot(), 1, true));
 }
 
+// Through the Sentinel hold, then from the end of M'uru's phase until the Entropius DPS hold ends.
+bool ShouldMuruPetsBePassive(PlayerbotAI* botAI, Unit* muru)
+{
+    if (!muru)
+        return false;
+
+    return IsMuruPhaseActive(muru) ? IsMuruSentinelHoldActive(botAI, muru) :
+        IsEntropiusDpsHoldActive(botAI->GetBot());
+}
+
 // The owner's current target, but never a Dark Fiend (which would be targeted by a bot only with a
-// dispel), and never M'uru while damage on it is held.
+// dispel), and never M'uru or Entropius while pets should be in passive stance.
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
 {
     if (!pet)
@@ -255,7 +265,8 @@ Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
     if (!target || !target->IsAlive() || target->GetEntry() == Id(SwpNpcs::NPC_DARK_FIEND))
         return nullptr;
 
-    if (target == muru && IsMuruHeldForBot(botAI, muru))
+    bool const isBoss = target == muru || target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS);
+    if (isBoss && ShouldMuruPetsBePassive(botAI, muru))
         return nullptr;
 
     return pet->IsValidAttackTarget(target) ? target : nullptr;

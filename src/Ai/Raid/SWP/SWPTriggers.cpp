@@ -716,10 +716,9 @@ bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
     if (!HasControllableMinion(bot) || GetEnslavedVoidSpawn(bot))
         return false;
 
-    return IsMinionStanceWrongForHold(bot, IsMuruHeldForBot(botAI, GetEncounterBoss()));
+    return IsMinionStanceWrongForHold(bot, ShouldMuruPetsBePassive(botAI, GetEncounterBoss()));
 }
 
-// A passive pet is switched only while M'uru is held for its owner.
 bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
 {
     Pet* pet = bot->GetPet();
@@ -727,14 +726,14 @@ bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
         return false;
 
     Unit* muru = GetEncounterBoss();
-    bool const isHeld = IsMuruHeldForBot(botAI, muru);
-    if (pet->HasReactState(REACT_PASSIVE) && !isHeld)
+    bool const shouldBePassive = ShouldMuruPetsBePassive(botAI, muru);
+    if (pet->HasReactState(REACT_PASSIVE) && !shouldBePassive)
         return false;
 
     if (Unit* target = GetMuruPetTarget(botAI, pet, muru))
         return pet->GetVictim() != target;
 
-    return isHeld && muru && pet->GetVictim() == muru;
+    return shouldBePassive && muru && pet->GetVictim() == muru;
 }
 
 // Kil'jaeden <The Deceiver>
