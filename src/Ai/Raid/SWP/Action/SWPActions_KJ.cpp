@@ -26,6 +26,106 @@ bool KiljaedenAnnounceDragonOrbUserAction::isUseful()
     return IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
+bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
+{
+    std::vector<Unit*> hands;
+    Unit* controlledHand = nullptr;
+    if (!TryGetKiljaedenControlledHand(botAI, controlledHand))
+        hands = GetKiljaedenHands(botAI);
+    else if (controlledHand)
+        hands.push_back(controlledHand);
+
+    for (Unit* target : hands)
+    {
+        if (target->GetHealthPct() <= HAND_CC_IMMUNE_HEALTH_PCT)
+            continue;
+
+        if (target->HasUnitState(UNIT_STATE_STUNNED) || target->HasSilenceAura() ||
+            IsKiljaedenHandControlClaimed(target))
+        {
+            continue;
+        }
+
+        if ((!IsStunDiminished(target) && CastStunOnHand(target)) || CastSilenceOnHand(target))
+        {
+            ClaimKiljaedenHandControl(target);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Stuns share one diminishing returns group on a Hand: the third lasts a quarter as long and the
+// fourth not at all, until 15 s pass without one. Silences don't diminish on creatures.
+bool KiljaedenControlHandsOfTheDeceiverAction::IsStunDiminished(Unit* hand)
+{
+    return hand->GetDiminishing(DIMINISHING_CONTROLLED_STUN) >= DIMINISHING_LEVEL_3;
+}
+
+bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
+{
+    auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
+
+    switch (bot->getClass())
+    {
+        case CLASS_DRUID:
+        {
+            return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
+                    CastOnHand(hand, getSpellId("bash"))) ||
+                (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
+                 bot->GetComboPoints() >= HAND_STUN_MIN_COMBO_POINTS &&
+                 CastOnHand(hand, getSpellId("maim")));
+        }
+        case CLASS_MAGE:
+            return CastOnHand(hand, Id(SwpSpells::SPELL_DEEP_FREEZE));
+        case CLASS_PALADIN:
+            return CastOnHand(hand, getSpellId("hammer of justice"));
+        case CLASS_ROGUE:
+        {
+            return bot->GetComboPoints() >= HAND_STUN_MIN_COMBO_POINTS &&
+                CastOnHand(hand, getSpellId("kidney shot"));
+        }
+        case CLASS_WARLOCK:
+            return CastOnHand(hand, getSpellId("shadowfury"));
+        case CLASS_WARRIOR:
+        {
+            return CastOnHand(hand, Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
+                (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) &&
+                 CastOnHand(hand, getSpellId("shockwave")));
+        }
+        default:
+        {
+            return bot->getRace() == RACE_TAUREN &&
+                CastOnHand(hand, Id(SwpSpells::SPELL_WAR_STOMP));
+        }
+    }
+}
+
+bool KiljaedenControlHandsOfTheDeceiverAction::CastSilenceOnHand(Unit* hand)
+{
+    switch (bot->getClass())
+    {
+        case CLASS_HUNTER:
+            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCING_SHOT));
+        case CLASS_PRIEST:
+            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCE));
+        case CLASS_DEATH_KNIGHT:
+            return CastOnHand(hand, Id(SwpSpells::SPELL_STRANGULATE));
+        default:
+        {
+            return bot->getRace() == RACE_BLOODELF &&
+                CastOnHand(hand, AI_VALUE2(uint32, "spell id", "arcane torrent"));
+        }
+    }
+}
+
+bool KiljaedenControlHandsOfTheDeceiverAction::CastOnHand(Unit* hand, uint32 spellId)
+{
+    return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
+        botAI->CastSpell(spellId, hand);
+}
+
 bool KiljaedenMarkHandOfTheDeceiverAction::Execute(Event /*event*/)
 {
     Group* group = bot->GetGroup();
@@ -90,118 +190,22 @@ bool KiljaedenMisdirectHandToTankAction::Execute(Event /*event*/)
     return MisdirectTargetToTank(botAI, hand, tank);
 }
 
-bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
-{
-    std::vector<Unit*> hands;
-    Unit* controlledHand = nullptr;
-    if (!TryGetKiljaedenControlledHand(botAI, controlledHand))
-        hands = GetKiljaedenHands(botAI);
-    else if (controlledHand)
-        hands.push_back(controlledHand);
-
-    for (Unit* target : hands)
-    {
-        if (target->GetHealthPct() <= HAND_CC_IMMUNE_HP_PERCENT)
-            continue;
-
-        if (target->HasUnitState(UNIT_STATE_STUNNED) || target->HasSilenceAura() ||
-            IsKiljaedenHandControlClaimed(target))
-        {
-            continue;
-        }
-
-        if ((!IsStunDiminished(target) && CastStunOnHand(target)) || CastSilenceOnHand(target))
-        {
-            ClaimKiljaedenHandControl(target);
-            return true;
-        }
-    }
-
-    return false;
-}
-
-// Stuns share one diminishing returns group on a Hand: the third lasts a quarter as long and the
-// fourth not at all, until 15 s pass without one. Silences don't diminish on creatures.
-bool KiljaedenControlHandsOfTheDeceiverAction::IsStunDiminished(Unit* hand)
-{
-    return hand->GetDiminishing(DIMINISHING_CONTROLLED_STUN) >= DIMINISHING_LEVEL_3;
-}
-
-bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
-{
-    auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
-
-    switch (bot->getClass())
-    {
-        case CLASS_DRUID:
-        {
-            return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
-                    CastOnHand(hand, getSpellId("bash"))) ||
-                (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
-                 bot->GetComboPoints() >= 4 && CastOnHand(hand, getSpellId("maim")));
-        }
-        case CLASS_MAGE:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_DEEP_FREEZE));
-        case CLASS_PALADIN:
-            return CastOnHand(hand, getSpellId("hammer of justice"));
-        case CLASS_ROGUE:
-            return bot->GetComboPoints() >= 4 && CastOnHand(hand, getSpellId("kidney shot"));
-        case CLASS_WARLOCK:
-            return CastOnHand(hand, getSpellId("shadowfury"));
-        case CLASS_WARRIOR:
-        {
-            return CastOnHand(hand, Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
-                (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) &&
-                 CastOnHand(hand, getSpellId("shockwave")));
-        }
-        default:
-        {
-            return bot->getRace() == RACE_TAUREN &&
-                CastOnHand(hand, Id(SwpSpells::SPELL_WAR_STOMP));
-        }
-    }
-}
-
-bool KiljaedenControlHandsOfTheDeceiverAction::CastSilenceOnHand(Unit* hand)
-{
-    switch (bot->getClass())
-    {
-        case CLASS_HUNTER:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCING_SHOT));
-        case CLASS_PRIEST:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCE));
-        case CLASS_DEATH_KNIGHT:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_STRANGULATE));
-        default:
-        {
-            return bot->getRace() == RACE_BLOODELF &&
-                CastOnHand(hand, AI_VALUE2(uint32, "spell id", "arcane torrent"));
-        }
-    }
-}
-
-bool KiljaedenControlHandsOfTheDeceiverAction::CastOnHand(Unit* hand, uint32 spellId)
-{
-    return IsInSpellReach(bot, hand, spellId) && botAI->CanCastSpell(spellId, hand) &&
-        botAI->CastSpell(spellId, hand);
-}
-
 bool KiljaedenStartDpsHoldTimerAction::Execute(Event /*event*/)
 {
     return EmplaceIfUnset(KiljaedenState(bot->GetInstanceId()).dpsHoldStartMs, getMSTime());
 }
 
+bool KiljaedenSelectTargetForHoldAction::Execute(Event /*event*/)
+{
+    if (PlayerbotAI::IsTank(bot))
+        return SelectTarget(botAI, AI_VALUE(Unit*, "tank target"));
+
+    return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
+}
+
 bool KiljaedenSelectTargetForHoldAction::isUseful()
 {
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
-}
-
-bool KiljaedenSelectTargetForHoldAction::Execute(Event /*event*/)
-{
-    if (!PlayerbotAI::IsTank(bot))
-        return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
-
-    return SelectTarget(botAI, AI_VALUE(Unit*, "tank target"));
 }
 
 // When Reflections activate after 3s, they begin attack with SMART_ACTION_ATTACK_START, which sets
@@ -420,11 +424,12 @@ bool KiljaedenPositionRangedAndAvoidArmageddonsAction::TryAdjustRangedForArmaged
     if (!state)
         return true;
 
-    auto const tempAssignmentItr = state->rangedArmageddonAssignments.find(bot->GetGUID());
-    if (tempAssignmentItr == state->rangedArmageddonAssignments.end())
+    auto const armageddonAssignmentItr =
+        state->rangedArmageddonAssignments.find(bot->GetGUID());
+    if (armageddonAssignmentItr == state->rangedArmageddonAssignments.end())
         return true;
 
-    position = KILJAEDEN_RANGED_POSITIONS[tempAssignmentItr->second];
+    position = KILJAEDEN_RANGED_POSITIONS[armageddonAssignmentItr->second];
     return true;
 }
 
@@ -574,12 +579,11 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
     if (darknessTimeLeftMs < 0)
         return false;
 
-    constexpr float castReadyDistanceFromStack = 3.0f;
     Position const& stackPosition = KILJAEDEN_TANK_POSITION;
     float const distanceToStack = dragon->GetExactDist2d(
         stackPosition.GetPositionX(), stackPosition.GetPositionY());
 
-    if (distanceToStack > castReadyDistanceFromStack)
+    if (distanceToStack > KILJAEDEN_DRAGON_STACK_READY_DISTANCE)
     {
         if (dragon->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
             dragon->isMoving())
@@ -589,8 +593,8 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
 
         float const deltaX = stackPosition.GetPositionX() - dragon->GetPositionX();
         float const deltaY = stackPosition.GetPositionY() - dragon->GetPositionY();
-        constexpr float desiredDistanceFromStack = 2.0f;
-        float const moveRatio = (distanceToStack - desiredDistanceFromStack) / distanceToStack;
+        float const moveRatio =
+            (distanceToStack - KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE) / distanceToStack;
         float const moveX = dragon->GetPositionX() + deltaX * moveRatio;
         float const moveY = dragon->GetPositionY() + deltaY * moveRatio;
 
@@ -603,10 +607,7 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
 
     if (darknessTimeLeftMs < SHIELD_OF_THE_BLUE_CAST_WINDOW_MS)
     {
-        // The Shield is centered on the drake, so it is cast from the stack position itself.
-        // The breaths are cast from short of it so that their cones cover the stacked raid.
-        constexpr float shieldDistanceFromStack = 1.0f;
-        if (distanceToStack <= shieldDistanceFromStack)
+        if (distanceToStack <= KILJAEDEN_DRAGON_SHIELD_DISTANCE)
             return CastKiljaedenDragonSpell(dragon, Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE));
 
         if (dragon->GetMotionMaster()->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE ||

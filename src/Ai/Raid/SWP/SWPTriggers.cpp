@@ -833,7 +833,7 @@ bool KiljaedenCastsDarknessOfAThousandSoulsTrigger::IsActiveInEncounter()
 bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
 {
     Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden || kiljaeden->GetHealthPct() > KILJAEDEN_PHASE3_HP_THRESHOLD)
+    if (!kiljaeden || kiljaeden->GetHealthPct() > KILJAEDEN_PHASE3_HEALTH_PCT)
         return false;
 
     if (GetKiljaedenDragonOrbUser(bot) != bot || HasKiljaedenDragonAura(bot))
@@ -857,11 +857,11 @@ bool KiljaedenBotControlsDragonTrigger::IsActiveInEncounter()
     return HasKiljaedenDragonAura(bot) && GetEncounterBoss() && GetKiljaedenControlledDragon(bot);
 }
 
+// Shield of the Blue stuns the drake it is cast by. The drake dies on the last tick of its
+// second Shield, before the stun expires. The possession ends before the stun is removed,
+// so the unroot is applied to the drake, while the orb user bot is left with the root flag set.
 bool KiljaedenStaleRootAfterDragonTrigger::IsActiveInEncounter()
 {
-    // Shield of the Blue stuns the drake it is cast by. The drake dies on the last tick of its
-    // second Shield, before the stun expires. The possession ends before the stun is removed,
-    // so the unroot is applied to the drake, while the orb user bot is left with the root flag set.
     if (!HasUsedKiljaedenDragonOrb(bot) || HasKiljaedenDragonAura(bot))
         return false;
 

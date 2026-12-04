@@ -760,9 +760,9 @@ public:
     bool Execute(Event event) override;
 
 private:
+    bool IsStunDiminished(Unit* hand);
     bool CastStunOnHand(Unit* hand);
     bool CastSilenceOnHand(Unit* hand);
-    bool IsStunDiminished(Unit* hand);
     bool CastOnHand(Unit* hand, uint32 spellId);
 };
 
@@ -813,8 +813,8 @@ class KiljaedenSelectTargetForHoldAction : public Action
 public:
     KiljaedenSelectTargetForHoldAction(PlayerbotAI* botAI)
         : Action(botAI, "kil'jaeden select target for hold") {}
-    bool isUseful() override;
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KiljaedenPickUpSinisterReflectionAction : public AttackAction

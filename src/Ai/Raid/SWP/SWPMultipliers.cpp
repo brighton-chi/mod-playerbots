@@ -123,10 +123,10 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
         {
             // Bloodlust is saved for phase 4 (55% HP), which is the tightest DPS race of the fight.
             if (isBloodlust)
-                return boss->GetHealthPct() > KILJAEDEN_PHASE4_HP_THRESHOLD ? 0.0f : 1.0f;
+                return boss->GetHealthPct() > KILJAEDEN_PHASE4_HEALTH_PCT ? 0.0f : 1.0f;
 
             // Other DPS cooldowns can be used beginning in phase 3 (85% HP).
-            return boss->GetHealthPct() > KILJAEDEN_PHASE3_HP_THRESHOLD ? 0.0f : 1.0f;
+            return boss->GetHealthPct() > KILJAEDEN_PHASE3_HEALTH_PCT ? 0.0f : 1.0f;
         }
         case SwpBosses::DATA_MURU:
         {

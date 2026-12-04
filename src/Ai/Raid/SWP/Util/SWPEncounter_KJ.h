@@ -24,12 +24,6 @@ class Unit;
 namespace SwpHelpers
 {
 
-struct KiljaedenRangedBotAssignment
-{
-    ObjectGuid guid;
-    uint8 slotIndex = 0;
-};
-
 struct KiljaedenArmageddon
 {
     Position destination;
@@ -72,8 +66,8 @@ inline std::array const KILJAEDEN_DRAGON_SPELLS = {
     Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE),
 };
 
-inline constexpr float KILJAEDEN_PHASE3_HP_THRESHOLD = 85.0f;
-inline constexpr float KILJAEDEN_PHASE4_HP_THRESHOLD = 55.0f;
+inline constexpr float KILJAEDEN_PHASE3_HEALTH_PCT = 85.0f;
+inline constexpr float KILJAEDEN_PHASE4_HEALTH_PCT = 55.0f;
 
 // After Kil'jaeden becomes attackable, every bot but the main tank holds DPS on him this long.
 inline constexpr uint32 KILJAEDEN_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
@@ -108,9 +102,10 @@ inline constexpr float HAND_HOLY_PALADIN_STANDOFF = 12.0f;
 // Timing between stuns for bots to coordinate them. A gate based purely on UNIT_STATE_STUNNED
 // still results in spam stuns due to the delay between a spell casting and resolving.
 inline constexpr uint32 HAND_CONTROL_CLAIM_MS = 1500;
+inline constexpr uint8 HAND_STUN_MIN_COMBO_POINTS = 4;
 // Hands cast Shadow Infusion (45772) at or below 20% HP, which makes them permanently immune
 // to both stun and silence.
-inline constexpr float HAND_CC_IMMUNE_HP_PERCENT = 20.0f;
+inline constexpr float HAND_CC_IMMUNE_HEALTH_PCT = 20.0f;
 // The controller summons the Hands here, and a summon's home position is its spawn point.
 inline constexpr float HAND_SPAWN_TOLERANCE = 1.0f;
 
@@ -136,6 +131,11 @@ inline constexpr float KILJAEDEN_DRAGON_BREATH_STANDOFF = 6.0f;
 inline constexpr float KILJAEDEN_DRAGON_STANDOFF_TOLERANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_CLUSTER_RADIUS = 6.0f;
 inline constexpr uint8 KILJAEDEN_DRAGON_MIN_CLUSTER_SIZE = 3;
+inline constexpr float KILJAEDEN_DRAGON_STACK_READY_DISTANCE = 3.0f;
+// The Shield is centered on the drake, so it is cast from the stack position itself.
+// The breaths are cast from short of it so that their cones cover the stacked raid.
+inline constexpr float KILJAEDEN_DRAGON_SHIELD_DISTANCE = 1.0f;
+inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 2.0f;
 
 inline Position const SUNWELL_CENTER_POSITION =       { 1698.450f, 628.030f, 28.199f };
 // Also where the raid stacks for Shield of the Blue during Darkness of a Thousand Souls.
@@ -186,9 +186,7 @@ Creature* GetNearestSinisterReflection(Player* bot);
 bool IsKiljaedenHandControlClaimed(Unit* hand);
 void ClaimKiljaedenHandControl(Unit* hand);
 std::optional<KiljaedenHand> GetKiljaedenHandIdentity(Unit* hand);
-Unit* GetKiljaedenHand(PlayerbotAI* botAI, KiljaedenHand which);
 Unit* GetKiljaedenSkullHand(PlayerbotAI* botAI);
-KiljaedenHandsPlan const& GetKiljaedenHandsPlan(PlayerbotAI* botAI);
 bool AreKiljaedenHandTanksAssigned(PlayerbotAI* botAI);
 Player* GetKiljaedenHandTank(PlayerbotAI* botAI, KiljaedenHand which);
 bool TryGetKiljaedenMisdirect(PlayerbotAI* botAI, Unit*& hand, Player*& tank);
