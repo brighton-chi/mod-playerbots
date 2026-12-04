@@ -208,12 +208,12 @@ bool KiljaedenSelectTargetForHoldAction::isUseful()
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
-// When Reflections activate after 3s, they begin attack with SMART_ACTION_ATTACK_START, which sets
-// a random victim. Thus, the first hit after activation immediately grabs aggro.
+// When Reflections activate after 3s, they attack the closest player within 50 yd without adding
+// threat, so the first hit after activation takes aggro.
 bool KiljaedenPickUpSinisterReflectionAction::Execute(Event /*event*/)
 {
-    // This grid search captures the 3s after spawn, during which Reflections are passive and
-    // neither "find target" nor standard target acquisition through "attackers" can locate it.
+    // The add list finds Reflections in the 3s after they appear, while they are passive and out of
+    // combat, so not among "attackers".
     Creature* reflection = GetNearestSinisterReflection(bot);
 
     // Once Reflections are aggressive, tank assist can take over.
@@ -230,7 +230,7 @@ bool KiljaedenPickUpSinisterReflectionAction::Execute(Event /*event*/)
             botAI->CanCastSpell(spellId, reflection) && botAI->CastSpell(spellId, reflection);
     };
 
-    // A charge goes straight to the Reflection, into KJ's Knockback if he is in the way.
+    // A charge goes straight to the Reflection, into Kil'jaeden's Knockback if he is in the way.
     bool const canCharge = !IsLineThroughKiljaedenKnockback(*bot, *reflection);
 
     switch (bot->getClass())

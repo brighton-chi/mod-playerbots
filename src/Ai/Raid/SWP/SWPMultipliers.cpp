@@ -835,14 +835,14 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!GetEncounterBoss() && !AreKiljaedenHandsDefeated(bot))
         return 1.0f;
 
-    // Charges go straight to their target, into KJ's Knockback if he is in the way.
+    // Charges go straight to their target, into Kil'jaeden's Knockback if he is in the way.
     if (isReachSpell)
     {
         Unit* target = action->GetTarget();
         return target && IsLineThroughKiljaedenKnockback(*bot, *target) ? 0.0f : 1.0f;
     }
 
-    // Killing Spree teleports the rogue into KJ's Knockback.
+    // Killing Spree teleports the rogue into Kil'jaeden's Knockback.
     if (isTeleport)
         return 0.0f;
 

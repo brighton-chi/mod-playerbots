@@ -25,8 +25,6 @@ using namespace EncounterHelpers;
 namespace SwpHelpers
 {
 
-// Kil'jaeden's combat reach is 15 yd.
-
 namespace
 {
 
@@ -105,7 +103,8 @@ void BuildKiljaedenHandsPlan(PlayerbotAI* botAI, KiljaedenHandsPlan& plan)
         if (!member || !member->IsAlive() || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member))
             continue;
 
-        // Tanks without a living assigned Hand may attack any Hand.
+        // Tanks are left out: with three tanks each controls its own Hand (above), and
+        // otherwise any Hand in reach.
         if (PlayerbotAI::IsTank(member))
             continue;
 
@@ -431,8 +430,9 @@ Unit* GetKiljaedenTankedHand(PlayerbotAI* botAI)
     return nullptr;
 }
 
-// False for a bot with no assignment, which controls any Hand in reach. Otherwise hand is its own
-// Hand, or once that is dead, the next living Hand in kill order.
+// False for a bot with no assignment, which controls any Hand in reach. Otherwise hand is the skull
+// Hand for a melee controller, and for the rest their own Hand, or once that is dead, the next
+// living Hand in kill order, else the skull Hand.
 bool TryGetKiljaedenControlledHand(PlayerbotAI* botAI, Unit*& hand)
 {
     hand = nullptr;
@@ -996,7 +996,7 @@ bool CastKiljaedenDragonSpell(Unit* dragon, uint32 spellId)
     dragon->GetSpellHistory()->AddCooldown(
         spellId, 0, Milliseconds(GetManualCastCooldown(spellId)));
 
-    // The engine records no global cooldown for a triggered cast, so hold the dragon's other
+    // The core does not record a global cooldown for a triggered cast, so hold the dragon's other
     // abilities here. Without it, Haste and Revitalize can cast on consecutive ticks.
     if (uint32 const globalCooldownMs = GetManualCastGlobalCooldown(spellId))
     {
@@ -1109,8 +1109,8 @@ Player* FindClosestKiljaedenDragonTarget(Player* bot, Unit* dragon, uint32 spell
     return closestTarget;
 }
 
-// This helper ensures no genuine roots are cleared because one of the unit states below is
-// always present during a genuine root via Unit::SetRooted.
+// A genuine root (Unit::SetRooted) always comes with one of these unit states, so the flag without
+// them is stale.
 bool HasStaleRootFlag(Player* bot)
 {
     return bot->IsRooted() &&
