@@ -205,6 +205,9 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("m'uru ranged should stack or spread",
         { NextAction("m'uru position ranged by phase", ACTION_RAID + 1) }));
 
+    triggers.push_back(new TriggerNode("m'uru should hold dps on entropius",
+        { NextAction("m'uru start entropius dps hold timer", ACTION_EMERGENCY + 8) }));
+
     triggers.push_back(new TriggerNode("m'uru should assign dps priority",
         { NextAction("m'uru assign dps priority", ACTION_RAID) }));
 

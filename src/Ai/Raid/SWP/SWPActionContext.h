@@ -197,6 +197,9 @@ public:
         creators["m'uru position ranged by phase"] =
             &RaidSwpActionContext::muru_position_ranged_by_phase;
 
+        creators["m'uru start entropius dps hold timer"] =
+            &RaidSwpActionContext::muru_start_entropius_dps_hold_timer;
+
         creators["m'uru assign dps priority"] = &RaidSwpActionContext::muru_assign_dps_priority;
 
         creators["m'uru tanks move sentinel to safe position"] =
@@ -556,6 +559,10 @@ private:
     static Action* muru_position_ranged_by_phase(PlayerbotAI* botAI)
     {
         return new MuruPositionRangedByPhaseAction(botAI);
+    }
+    static Action* muru_start_entropius_dps_hold_timer(PlayerbotAI* botAI)
+    {
+        return new MuruStartEntropiusDpsHoldTimerAction(botAI);
     }
     static Action* muru_assign_dps_priority(PlayerbotAI* botAI)
     {

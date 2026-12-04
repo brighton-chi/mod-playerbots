@@ -598,6 +598,19 @@ bool MuruRangedShouldStackOrSpreadTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsRanged(bot);
 }
 
+// The tracker test comes first because this trigger runs all through phase 1.
+bool MuruShouldHoldDpsOnEntropiusTrigger::IsActiveInEncounter()
+{
+    if (!IsMechanicTrackerBot(bot, SWP_MAP_ID))
+        return false;
+
+    MuruEncounterState const* state = FindMuruState(bot->GetInstanceId());
+    if (state && state->entropiusDpsHoldStartMs)
+        return false;
+
+    return FindThreatTarget(bot, "entropius");
+}
+
 bool MuruShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
 {
     return PlayerbotAI::IsDps(bot);

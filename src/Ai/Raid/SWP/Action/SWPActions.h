@@ -595,6 +595,14 @@ private:
     bool StepToPosition(Position const& position);
 };
 
+class MuruStartEntropiusDpsHoldTimerAction : public Action
+{
+public:
+    MuruStartEntropiusDpsHoldTimerAction(PlayerbotAI* botAI)
+        : Action(botAI, "m'uru start entropius dps hold timer") {}
+    bool Execute(Event event) override;
+};
+
 class MuruAssignDpsPriorityAction : public AttackAction
 {
 public:

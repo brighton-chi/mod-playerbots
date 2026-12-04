@@ -151,6 +151,11 @@ bool MuruPositionRangedByPhaseAction::StepToPosition(Position const& position)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+bool MuruStartEntropiusDpsHoldTimerAction::Execute(Event /*event*/)
+{
+    return EmplaceIfUnset(MuruState(bot->GetInstanceId()).entropiusDpsHoldStartMs, getMSTime());
+}
+
 bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
 {
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
@@ -179,10 +184,6 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
 
     if (!muru && !entropius)
         return nullptr;
-
-    // The first bot to see Entropius starts his DPS hold.
-    if (entropius)
-        EmplaceIfUnset(MuruState(bot->GetInstanceId()).entropiusFirstSeenMs, getMSTime());
 
     if (muru && currentTarget == muru)
         context->GetValue<bool>("neglect threat")->Set(true);

@@ -187,6 +187,9 @@ public:
         creators["m'uru ranged should stack or spread"] =
             &RaidSwpTriggerContext::muru_ranged_should_stack_or_spread;
 
+        creators["m'uru should hold dps on entropius"] =
+            &RaidSwpTriggerContext::muru_should_hold_dps_on_entropius;
+
         creators["m'uru should assign dps priority"] =
             &RaidSwpTriggerContext::muru_should_assign_dps_priority;
 
@@ -510,6 +513,10 @@ private:
     static Trigger* muru_ranged_should_stack_or_spread(PlayerbotAI* botAI)
     {
         return new MuruRangedShouldStackOrSpreadTrigger(botAI);
+    }
+    static Trigger* muru_should_hold_dps_on_entropius(PlayerbotAI* botAI)
+    {
+        return new MuruShouldHoldDpsOnEntropiusTrigger(botAI);
     }
     static Trigger* muru_should_assign_dps_priority(PlayerbotAI* botAI)
     {

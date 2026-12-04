@@ -196,7 +196,7 @@ Creature* GetEnslavedVoidSpawn(Player* bot);
 struct MuruEncounterState
 {
     std::unordered_map<ObjectGuid, uint8> voidSentinelTankAssignments;
-    std::optional<uint32> entropiusFirstSeenMs;
+    std::optional<uint32> entropiusDpsHoldStartMs;
 };
 
 MuruEncounterState& MuruState(uint32 instanceId);

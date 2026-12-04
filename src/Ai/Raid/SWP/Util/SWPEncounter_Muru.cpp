@@ -280,14 +280,14 @@ bool IsSpellFuryReservedForMages(Unit* furyMage)
     return elapsedMs < static_cast<int32>(SPELL_FURY_MAGE_PRIORITY_MS);
 }
 
-// As is standard, before any bot has seen the hold target (Entropius), the hold counts as active.
+// As is standard, the hold counts as active until its clock starts.
 bool IsEntropiusDpsHoldActive(Player* bot)
 {
     MuruEncounterState const* state = FindMuruState(bot->GetInstanceId());
-    if (!state || !state->entropiusFirstSeenMs)
+    if (!state || !state->entropiusDpsHoldStartMs)
         return true;
 
-    return getMSTimeDiff(*state->entropiusFirstSeenMs, getMSTime()) < ENTROPIUS_DPS_HOLD_MS;
+    return getMSTimeDiff(*state->entropiusDpsHoldStartMs, getMSTime()) < ENTROPIUS_DPS_HOLD_MS;
 }
 
 // M'uru, Entropius, their adds, the void zones (Darkness), the Dark Fiends, and the Singularities.

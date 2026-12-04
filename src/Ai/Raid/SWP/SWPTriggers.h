@@ -672,6 +672,17 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class MuruShouldHoldDpsOnEntropiusTrigger : public SunwellEncounterTrigger
+{
+public:
+    MuruShouldHoldDpsOnEntropiusTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "m'uru should hold dps on entropius", SwpHelpers::SwpBosses::DATA_MURU) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class MuruShouldAssignDpsPriorityTrigger : public SunwellEncounterTrigger
 {
 public:
