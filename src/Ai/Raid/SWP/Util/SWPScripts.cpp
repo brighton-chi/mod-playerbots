@@ -171,7 +171,7 @@ void RequestInterruptForEredarTwinsAlythessTargets(Creature* alythess)
 
     Position const aside = GetEredarTwinsStepAsidePosition(
         alythess, player->GetPositionZ() > EREDAR_TWINS_BALCONY_Z);
-    if (player->GetExactDist2d(aside) > EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE)
+    if (player->GetExactDist2d(aside) > EREDAR_TWINS_ARRIVAL_DISTANCE)
         botAI->RequestSpellInterrupt();
 }
 

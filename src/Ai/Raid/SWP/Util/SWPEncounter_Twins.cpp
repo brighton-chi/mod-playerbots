@@ -22,8 +22,6 @@ using namespace EncounterHelpers;
 namespace SwpHelpers
 {
 
-// Alythess and Sacrolash each have a combat reach of 2.5 yd.
-
 namespace
 {
 
@@ -45,7 +43,6 @@ Position GetAdjustedPosition(Unit* alythess, Position const& basePosition)
         basePosition.GetPositionZ() + offsetZ);
 }
 
-// The stack, or the hunters' position for a hunter.
 Position GetEredarTwinsPhase2Position(Player* bot, Unit* alythess)
 {
     return GetAdjustedPosition(
@@ -106,14 +103,12 @@ bool IsClearOfAlythessTankPositions(Player* bot, Unit* alythess, Position const&
     return true;
 }
 
-// Hold once the bot has closed to within the ratio of the lowest tank threat on that boss.
 bool HasClosedOnTankThreat(Unit* boss, Player* bot, float tankThreat, float threatHoldRatio)
 {
     return tankThreat > 0.0f &&
         boss->GetThreatMgr().GetThreat(bot) >= tankThreat * threatHoldRatio;
 }
 
-// One tank holds Alythess, so her ceiling is read directly rather than scanned for.
 bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
 {
     Player* alythessTank = GetAlythessTank(bot);
@@ -218,8 +213,8 @@ bool UpdateEredarTwinsClassRoleAnnouncement(PlayerbotAI* botAI)
         });
 }
 
-// A prot paladin, chosen by the class role picker rules. If there is no prot paladin, then the main
-// tank, whatever class, is assigned to Alythess.
+// A protection paladin chosen by the class role rules. If none was ever chosen, the main tank, if
+// it is a tank, whatever its class.
 Player* GetAlythessTank(Player* player)
 {
     SwpInstanceState const* state = FindSwpState(player->GetInstanceId());
@@ -335,7 +330,7 @@ bool IsAlythessPullMisdirectHunter(Player* bot)
 }
 
 // The first EREDAR_TWINS_DPS_HOLD_MS of Sacrolash's fight, which the tanks spend taking aggro,
-// whatever the bot's role. For pets.
+// whatever the bot's role.
 bool IsEredarTwinsStartHoldWindowActive(Player* bot)
 {
     EredarTwinsEncounterState const* state = FindEredarTwinsState(bot->GetInstanceId());
@@ -348,7 +343,6 @@ bool IsEredarTwinsStartHoldWindowActive(Player* bot)
     return FindSacrolash(bot);
 }
 
-// The start hold window, for everyone but the tanks.
 bool IsEredarTwinsStartHoldActive(Player* bot)
 {
     return !PlayerbotAI::IsTank(bot) && IsEredarTwinsStartHoldWindowActive(bot);
@@ -449,7 +443,7 @@ Player* FindEredarTwinsStunnedConflagrationTarget(Player* bot)
     return target && target->HasAura(Id(SwpSpells::SPELL_SHADOWFURY)) ? target : nullptr;
 }
 
-// For the spell listener, when a Conflagration cast completes (a Vanish that stops it never does).
+// Records a completed Conflagration cast (a Vanish that stops it never completes it).
 void RecordEredarTwinsConflagrationImpact(Player* target)
 {
     EredarTwinsState(target->GetInstanceId()).conflagrationImpact = EredarTwinsConflagrationImpact{

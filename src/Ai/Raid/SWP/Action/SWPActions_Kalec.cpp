@@ -112,9 +112,6 @@ bool KalecgosSurfaceTankPositionDragonAction::Execute(Event event)
     if (AI_VALUE(Unit*, "current target") != kalecgos)
         return Attack(kalecgos);
 
-    // This action also runs for a tank that does not have aggro on Kalecgos, so whether to move
-    // backwards is kicked to GetStepToPosition(), which makes backwards movement contingent on
-    // the bot being Kalecgos's victim.
     float moveX;
     float moveY;
     bool backwards;

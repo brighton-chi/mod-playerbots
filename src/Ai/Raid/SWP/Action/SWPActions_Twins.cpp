@@ -106,13 +106,12 @@ bool EredarTwinsPositionSacrolashTanksAction::Execute(Event /*event*/)
         return false;
     }
 
-    // Backwards only for the tank she is hitting, when the step leads away from her.
     float moveX;
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, SACROLASH_TANK_POSITION, SACROLASH_TANK_ARRIVAL_DISTANCE, sacrolash, moveX,
-            moveY, backwards))
+            bot, SACROLASH_TANK_POSITION, EREDAR_TWINS_ARRIVAL_DISTANCE, sacrolash, moveX, moveY,
+            backwards))
     {
         return false;
     }
@@ -174,7 +173,7 @@ bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, EREDAR_TWINS_P1_RANGED_POSITION, EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE, nullptr,
+            bot, EREDAR_TWINS_P1_RANGED_POSITION, EREDAR_TWINS_ARRIVAL_DISTANCE, nullptr,
             moveX, moveY, backwards))
     {
         return false;
@@ -187,8 +186,7 @@ bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
 
 bool EredarTwinsRangedStackAtBalconyEdgeAction::isUseful()
 {
-    return bot->GetExactDist2d(EREDAR_TWINS_P1_RANGED_POSITION) >
-        EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE;
+    return bot->GetExactDist2d(EREDAR_TWINS_P1_RANGED_POSITION) > EREDAR_TWINS_ARRIVAL_DISTANCE;
 }
 
 bool EredarTwinsStackBehindAlythessAction::Execute(Event /*event*/)
@@ -226,8 +224,7 @@ bool EredarTwinsStepAsideFromStackAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, position, EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
-            backwards))
+            bot, position, EREDAR_TWINS_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
     {
         return false;
     }
@@ -239,7 +236,7 @@ bool EredarTwinsStepAsideFromStackAction::Execute(Event /*event*/)
 
 bool EredarTwinsDpsPrioritizeSacrolashAction::Execute(Event /*event*/)
 {
-    // Start the 8s clock for tanks to get aggro first.
+    // The first bot to run this starts the start hold.
     EmplaceIfUnset(EredarTwinsState(bot->GetInstanceId()).dpsHoldStartMs, getMSTime());
     Unit* sacrolash = FindSacrolash(bot);
     Unit* twinTarget = sacrolash ? sacrolash : FindAlythess(bot);
@@ -261,7 +258,6 @@ bool EredarTwinsDpsPrioritizeSacrolashAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") == twinTarget)
         return false;
 
-    // Select a target without attacking while the DPS hold is active.
     return IsEredarTwinsStartHoldActive(bot) ? SelectTarget(botAI, twinTarget) :
         Attack(twinTarget);
 }
@@ -299,8 +295,7 @@ bool EredarTwinsConflagrationTargetMoveFromGroupAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, position, EREDAR_TWINS_CONFLAG_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
-            backwards))
+            bot, position, EREDAR_TWINS_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
     {
         return false;
     }

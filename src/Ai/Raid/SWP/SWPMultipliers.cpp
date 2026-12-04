@@ -556,7 +556,8 @@ float EredarTwinsControlThreatMultiplier::GetValueInEncounter(Action* action)
 
 float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    // Killing Spree is disabled in phase 2 because it makes the rogue teleport into blaze patches.
+    // Killing Spree is off for the Conflagration target, and in phase 2, where it can land the
+    // rogue in a Blaze patch.
     if (IsKillingSpree(bot, action))
     {
         Unit* sacrolash = FindSacrolash(bot);

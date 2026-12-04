@@ -51,35 +51,33 @@ inline constexpr float EREDAR_TWINS_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 
 // Used to measure if a bot is on the balcony; deliberately a little below the actual balcony Z.
 inline constexpr float EREDAR_TWINS_BALCONY_Z = 50.0f;
+// Tighter than SWP_ARRIVAL_DISTANCE because the balcony stack must stay at the edge to see the
+// twins, the step-aside has little room among the Blaze patches, the Conflagration target must
+// clear the group, and Sacrolash ends as far off her hold as her tank is off its position, which
+// leaves the melee behind her little to spare from Alythess.
+inline constexpr float EREDAR_TWINS_ARRIVAL_DISTANCE = 1.0f;
 
 // Grace period for the tanks to build threat before the rest of the raid opens fire.
 inline constexpr uint32 EREDAR_TWINS_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
-// DPS cooldowns are held until Sacrolash is at this percent. Eredar Twins is a threat-sensitive
-// fight due to Sacrolash dropping threat on tanks and Alythess targeting Conflagration based on
-// Sacrolash's threat table.
+// DPS cooldowns are held until Sacrolash is at this health. Threat matters because Confounding Blow
+// turns her to her second tank and Conflagration picks its targets from her threat list.
 inline constexpr float EREDAR_TWINS_MAX_DPS_HEALTH_PCT = 80.0f;
-// Don't exceed this percentage of the tank's threat. For Sacrolash, the limit is based on the
-// second highest tank (unless there is only one Sacrolash tank).
+// Non-tanks stop at this share of the tank's threat. For Sacrolash, that is her second tank's
+// threat, or her only tank's.
 inline constexpr float SACROLASH_THREAT_HOLD_RATIO = 0.8f;
 inline constexpr float ALYTHESS_THREAT_HOLD_RATIO = 0.9f;
 inline constexpr uint32 EREDAR_TWINS_THREAT_HOLDS_CACHE_INTERVAL_MS = 100;
 
-// Ranged count as on their balcony position within this distance.
-inline constexpr float EREDAR_TWINS_BALCONY_ARRIVAL_DISTANCE = 1.0f;
-inline constexpr float SACROLASH_TANK_ARRIVAL_DISTANCE = 1.0f;
-
 inline constexpr uint32 EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS = 200;
 inline constexpr float BLAZE_SEARCH_RADIUS = 30.0f;
-// The Blaze trap GO casts 45246, dealing damage within 3 yd of its center.
+// A Blaze patch burns players and pets within 3 yd of its center.
 inline constexpr float BLAZE_HAZARD_RADIUS = 3.0f;
 inline constexpr float BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.5f;
-// The tank's Blaze patch lands where it stops, and the positions are 4.67 yd apart against a 4.5 yd
-// clearance, so it must stop on the position, not short of it on the way in.
+// Each Blaze leaves a patch under the tank, and the positions are at least 4.67 yd apart against a
+// 4.5 yd clearance, so the tank must stop on a position, not short of it on the way in.
 inline constexpr float ALYTHESS_TANK_ARRIVAL_DISTANCE = 0.2f;
 // The Alythess tank's first position, the one nearest the balcony.
 inline constexpr uint8 ALYTHESS_TANK_FIRST_INDEX = 3;
-
-inline constexpr float EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE = 1.0f;
 
 inline constexpr uint8 FLAME_TOUCHED_PROTECT_STACKS = 5;
 // An immunity clears Flame Sear and every Flame Touched stack, so it is used only while Flame Sear
@@ -94,8 +92,9 @@ inline constexpr int32 CONFLAGRATION_DELAY_MS = 300;
 // The missile (speed 30) lands up to about 1.5s after the cast ends and hits its target wherever it
 // has gone, so the target holds its position this long after the cast.
 inline constexpr uint32 CONFLAGRATION_IMPACT_WINDOW_MS = 2 * IN_MILLISECONDS;
-inline constexpr float EREDAR_TWINS_CONFLAG_ARRIVAL_DISTANCE = 1.0f;
 
+// A Shadow Nova on a bot this far off the stack still reaches the farthest Alythess tank position
+// (9.6 yd from the stack, of 10 yd).
 inline constexpr float EREDAR_TWINS_P2_STACK_ARRIVAL_DISTANCE = 0.3f;
 // A bot within this distance of a waypoint heads for the next point on the route.
 inline constexpr float EREDAR_TWINS_WAYPOINT_REACHED_DISTANCE = 1.0f;
@@ -110,7 +109,7 @@ inline Position const ALYTHESS_START_POSITION = { 1819.180f, 625.539f, 33.4038f 
 // Shadow Blades (20 yd), which clears the tank's Flame Touched. Visited in order. She backs off a
 // victim within half their combat reaches added, 2.6 yd once Empower (Sacrolash dead) and Bloodlust
 // both grow them, so the move from the last to the first passes 2.56 yd from her in phase 1 and
-// 2.73 in phase 2.
+// 2.78 in phase 2.
 inline std::array const ALYTHESS_TANK_POSITIONS = {
     Position{ 1820.310f, 630.150f, 33.404f },
     Position{ 1815.800f, 628.800f, 33.404f },
@@ -121,7 +120,7 @@ inline std::array const ALYTHESS_TANK_POSITIONS = {
 // Replaces the last tank position once Alythess is Empowered; out of Shadow Blades (20.4 yd).
 inline Position const ALYTHESS_EMPOWERED_LAST_TANK_POSITION = { 1823.400f, 622.500f, 33.404f };
 
-// Jumps from the balcony land within 13 yd of the ranged position, as far as a player's jump down
+// Jumps from the balcony land about 13 yd from the ranged position, as far as a player's jump down
 // the 18 yd drop carries.
 // The melee, the Sacrolash tanks, and a ranged bot Sacrolash chases land here while she lives.
 inline Position const EREDAR_TWINS_SACROLASH_LANDING_POSITION = { 1808.100f, 616.500f, 33.404f };
@@ -134,7 +133,7 @@ inline Position const EREDAR_TWINS_ALYTHESS_LANDING_POSITION =  { 1818.600f, 611
 inline Position const SACROLASH_TANK_POSITION =               { 1799.000f, 618.900f, 33.404f };
 inline Position const EREDAR_TWINS_P1_RANGED_POSITION =       { 1808.076f, 603.460f, 51.684f };
 // A ranged bot that pulls aggro on Alythess waits here, out of the stack, so Blaze doesn't hit the
-// ranged stack. The twins are in LoS from only ~10 yd of the balcony edge; this is its east end.
+// ranged stack. Only about 10 yd of the balcony edge has sight of the twins; this is its east end.
 inline Position const EREDAR_TWINS_P1_RANGED_ASIDE_POSITION = { 1813.000f, 602.000f, 51.610f };
 
 // A bot (not the Alythess tank) holding Alythess waits here on the floor, where her Blazes land
@@ -144,8 +143,8 @@ inline Position const EREDAR_TWINS_FLOOR_ASIDE_POSITION = { 1817.200f, 616.000f,
 inline Position const EREDAR_TWINS_FLOOR_CONFLAG_POSITION =   { 1807.400f, 635.800f, 33.404f };
 inline Position const EREDAR_TWINS_BALCONY_CONFLAG_POSITION = { 1801.133f, 584.456f, 50.696f };
 
-// Phase 2: everybody but the Alythess tank in one stack, in her melee range on her far side from
-// Sacrolash, 4.4 yd from the nearest Alythess tank position, so a Shadow Nova reaches the tank.
+// Phase 2: everybody but the Alythess tank stacks here, in her melee range on her far side from
+// Sacrolash. A Shadow Nova on the stack reaches the tank at every position (farthest 9.6 yd).
 inline Position const EREDAR_TWINS_P2_STACK_POSITION =      { 1823.900f, 626.900f, 33.404f };
 // Hunters' shots fail within their melee range of the target, 6.08 yd from Empowered Alythess's
 // center (6.53 yd with Bloodlust), so they stand just outside it, 1.8 yd from the stack and inside

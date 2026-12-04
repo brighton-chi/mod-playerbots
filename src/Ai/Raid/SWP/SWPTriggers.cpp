@@ -408,7 +408,7 @@ bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
     return !sacrolash || sacrolash->GetVictim() == bot;
 }
 
-// Hunters misdirect Sacrolash all through phase 1 and nothing in phase 2.
+// Hunters misdirect all through phase 1 and not in phase 2.
 bool EredarTwinsHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER)
