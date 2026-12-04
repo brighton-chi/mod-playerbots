@@ -82,7 +82,9 @@ inline constexpr uint8 ALYTHESS_TANK_FIRST_INDEX = 3;
 inline constexpr float EREDAR_TWINS_STEP_ASIDE_ARRIVAL_DISTANCE = 1.0f;
 
 inline constexpr uint8 FLAME_TOUCHED_PROTECT_STACKS = 5;
-inline constexpr int32 FLAME_SEAR_PROTECT_WINDOW_MS = 2 * IN_MILLISECONDS;
+// An immunity clears Flame Sear and every Flame Touched stack, so it is used only while Flame Sear
+// (6s) has at least this long left, with most of its damage still to come.
+inline constexpr int32 FLAME_SEAR_MIN_REMAINING_MS = 4 * IN_MILLISECONDS;
 
 // Conflagration hits players within 8 yd of its target, who then burn players within 8 yd of them.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
