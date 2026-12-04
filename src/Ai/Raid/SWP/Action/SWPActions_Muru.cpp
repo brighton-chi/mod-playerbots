@@ -165,7 +165,7 @@ bool MuruAssignDpsPriorityAction::Execute(Event /*event*/)
 
     bool const isHeld =
         (target->GetEntry() == Id(SwpNpcs::NPC_ENTROPIUS) && IsEntropiusDpsHoldActive(bot)) ||
-        (target->GetEntry() == Id(SwpNpcs::NPC_MURU) && IsMuruSentinelHoldActive(botAI, target));
+        (target->GetEntry() == Id(SwpNpcs::NPC_MURU) && IsMuruPhaseChangeHoldActive(botAI, target));
     if (isHeld)
     {
         return IsAttackingTarget(bot, target) ? StopAttackingTarget(bot, target) :
@@ -191,7 +191,7 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
     facts.isMuruPhase = IsMuruPhaseActive(muru);
     facts.darknessActive = IsMuruDarknessActive(muru);
     facts.isMelee = PlayerbotAI::IsMelee(bot);
-    facts.isMuruHeld = IsMuruSentinelHoldActive(botAI, muru);
+    facts.isMuruHeld = IsMuruPhaseChangeHoldActive(botAI, muru);
     // Shadow Priests stay on M'uru in phase 1, except during any final 5% HP hold, during which
     // they assume the same target priority as other ranged.
     facts.isShadowPriest = !facts.isMuruHeld && bot->getClass() == CLASS_PRIEST &&
@@ -338,8 +338,11 @@ bool MuruMeleeFleeTheDarknessAction::Execute(Event /*event*/)
         if (IsTankingMuruVoidSentinel(botAI))
             return false;
 
-        if (!PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) && IsMuruDarknessEarly(muru))
+        if (!PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) &&
+            IsMuruDarknessEarlyWindowActive(muru))
+        {
             return StepToPosition(holdingPosition);
+        }
 
         if (bot->GetExactDist2d(muru) > MURU_DARKNESS_CLEARANCE)
             return false;
@@ -581,7 +584,7 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
 
     Unit* muru = targets.muru;
     if (IsMuruPhaseActive(muru) && !IsMuruDarknessActive(muru) &&
-        !IsMuruSentinelHoldActive(botAI, muru))
+        !IsMuruPhaseChangeHoldActive(botAI, muru))
     {
         return muru;
     }

@@ -36,8 +36,7 @@ Unit* ResolveLivingUnit(PlayerbotAI* botAI, ObjectGuid const& guid)
     return unit && unit->IsAlive() ? unit : nullptr;
 }
 
-// An encounter unit that "possible targets" would list: not M'uru once it turns unselectable for
-// Entropius, and not a Void Spawn a warlock has enslaved, which is friendly.
+// Not M'uru once its phase ends (unselectable), nor a Void Spawn a warlock has enslaved (friendly).
 Unit* ResolveMuruEncounterTarget(PlayerbotAI* botAI, ObjectGuid const& guid)
 {
     Unit* unit = ResolveLivingUnit(botAI, guid);
@@ -45,11 +44,11 @@ Unit* ResolveMuruEncounterTarget(PlayerbotAI* botAI, ObjectGuid const& guid)
         !unit->IsFriendlyTo(botAI->GetBot()) ? unit : nullptr;
 }
 
-// Below MURU_VOID_SENTINEL_ANY_DPS_HEALTH_PCT anyone may finish off a Void Sentinel. Above it,
-// only once a tank has it.
+// Ranged attack a Void Sentinel only once a tank has it, or to finish it off below
+// MURU_VOID_SENTINEL_FINISH_HEALTH_PCT.
 bool IsMuruVoidSentinelAttackable(Unit* voidSentinel)
 {
-    if (voidSentinel->GetHealthPct() < MURU_VOID_SENTINEL_ANY_DPS_HEALTH_PCT)
+    if (voidSentinel->GetHealthPct() < MURU_VOID_SENTINEL_FINISH_HEALTH_PCT)
         return true;
 
     Unit* victim = voidSentinel->GetVictim();
@@ -166,7 +165,8 @@ bool IsSpellFuryBuffedFuryMage(Unit* furyMage)
     return furyMage && furyMage->HasAura(Id(SwpSpells::SPELL_SPELL_FURY));
 }
 
-// A new zone is about to summon a Dark Fiend at its center.
+// While a zone has its visual aura (its first 3s), it is about to summon a Dark Fiend at its
+// center, so bots keep the fiend's clearance from it.
 float GetMuruVoidZoneClearance(Unit* voidZone)
 {
     if (!voidZone)
@@ -185,7 +185,7 @@ bool IsMuruPhaseActive(Unit* muru)
     return muru && muru->GetHealth() > 1;
 }
 
-// From the pre-effect's start to the zone's end.
+// Includes the 3s pre-effect before the zone lands, so melee start leaving before it does damage.
 bool IsMuruDarknessActive(Unit* muru)
 {
     return muru && (muru->HasAura(Id(SwpSpells::SPELL_DARKNESS_PRE_EFFECT)) ||
@@ -193,7 +193,7 @@ bool IsMuruDarknessActive(Unit* muru)
 }
 
 // The first MURU_DARKNESS_EARLY_WINDOW_MS from the pre-effect's start.
-bool IsMuruDarknessEarly(Unit* muru)
+bool IsMuruDarknessEarlyWindowActive(Unit* muru)
 {
     if (!muru)
         return false;
@@ -219,42 +219,44 @@ bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target)
         muru->GetExactDist2d(target) <= MURU_DARKNESS_MELEE_TARGET_DISTANCE;
 }
 
-// The entrance for the second assist tank, else the stack.
 Position const& GetMuruHoldingPosition(Player* bot)
 {
     return PlayerbotAI::IsAssistTankOfIndex(bot, 1, true) ? MURU_ENTRANCE_POSITION :
         MURU_STACK_POSITION;
 }
 
-bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
+bool IsMuruPhaseChangeHoldActive(PlayerbotAI* botAI, Unit* muru)
 {
-    if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_SENTINEL_HOLD_HEALTH_PCT)
+    if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_PHASE_CHANGE_HOLD_HEALTH_PCT)
         return false;
+
+    if (IsMuruDarknessEarlyWindowActive(muru))
+        return true;
 
     return std::ranges::any_of(GetMuruUnits(botAI->GetBot()), [botAI](ObjectGuid const& guid)
         { return guid.GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL) &&
             ResolveMuruEncounterTarget(botAI, guid); });
 }
 
-// M'uru is held for everyone during the Sentinel hold, and always for the second assist tank, which
-// guards the entrance when no adds are up.
+// M'uru is held for everyone during the phase change hold, and always for the second assist tank,
+// which guards the entrance when no adds are up.
 bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru)
 {
-    return IsMuruSentinelHoldActive(botAI, muru) || (IsMuruPhaseActive(muru) &&
+    return IsMuruPhaseChangeHoldActive(botAI, muru) || (IsMuruPhaseActive(muru) &&
         PlayerbotAI::IsAssistTankOfIndex(botAI->GetBot(), 1, true));
 }
 
-// Through the Sentinel hold, then from the end of M'uru's phase until the Entropius DPS hold ends.
+// The phase change hold, then from the end of M'uru's phase until the Entropius DPS hold ends.
 bool ShouldMuruPetsBePassive(PlayerbotAI* botAI, Unit* muru)
 {
     if (!muru)
         return false;
 
-    return IsMuruPhaseActive(muru) ? IsMuruSentinelHoldActive(botAI, muru) :
+    return IsMuruPhaseActive(muru) ? IsMuruPhaseChangeHoldActive(botAI, muru) :
         IsEntropiusDpsHoldActive(botAI->GetBot());
 }
 
-// The owner's current target, but never a Dark Fiend (which would be targeted by a bot only with a
+// The owner's current target, but never a Dark Fiend (which would be targeted by a bot only to
 // dispel), and never M'uru or Entropius while pets should be in passive stance.
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru)
 {
@@ -285,7 +287,7 @@ bool IsSpellFuryReservedForMages(Unit* furyMage)
     return elapsedMs < static_cast<int32>(SPELL_FURY_MAGE_PRIORITY_MS);
 }
 
-// As is standard, the hold counts as active until its clock starts.
+// As is standard, the hold is active until its clock is started by the mechanic tracker.
 bool IsEntropiusDpsHoldActive(Player* bot)
 {
     MuruEncounterState const* state = FindMuruState(bot->GetInstanceId());
@@ -295,7 +297,6 @@ bool IsEntropiusDpsHoldActive(Player* bot)
     return getMSTimeDiff(*state->entropiusDpsHoldStartMs, getMSTime()) < ENTROPIUS_DPS_HOLD_MS;
 }
 
-// M'uru, Entropius, their adds, the void zones (Darkness), the Dark Fiends, and the Singularities.
 GuidVector FindMuruUnitGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
@@ -371,7 +372,6 @@ bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
         !IsWithinStandardSpellRange(bot, unit, facts.standardSpellRange))
         return false;
 
-    // Melee don't attack any adds within Darkness (M'uru is handled below).
     if (!isMuru && facts.isMelee && facts.darknessActive &&
         IsMeleeTargetInMuruDarkness(facts.targets.muru, unit))
     {
@@ -380,7 +380,6 @@ bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
 
     switch (unit->GetEntry())
     {
-        // Ranged may attack M'uru during Darkness, melee only outside it.
         case Id(SwpNpcs::NPC_MURU):
         {
             if (!facts.isMuruPhase || facts.isMuruHeld)
@@ -441,7 +440,7 @@ Unit* GetBestMuruTarget(Player* bot, MuruTargetFacts const& facts, SwpNpcs npc)
             return nullptr;
     }
 
-    // Measured from the stack position, not the bot, so every bot picks the same add.
+    // Measured from the stack, not the bot, so bots don't wander far from it.
     Unit* best = nullptr;
     for (Unit* add : *adds)
     {
@@ -533,8 +532,6 @@ uint32 GetReadyBerserkerDisarm(Player* bot)
     return spellId;
 }
 
-// Tanks disarm a Berserker that is hitting them, and others the Berserker they attack, so the
-// cast never turns the bot away from its own target.
 Unit* FindMuruBerserkerToDisarm(PlayerbotAI* botAI, uint32 disarm)
 {
     if (!disarm)

@@ -681,7 +681,7 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     }
 
     // Any other reach action during Darkness: tanks only, after the early window.
-    return PlayerbotAI::IsTank(bot) && !IsMuruDarknessEarly(muru) ? 1.0f : 0.0f;
+    return PlayerbotAI::IsTank(bot) && !IsMuruDarknessEarlyWindowActive(muru) ? 1.0f : 0.0f;
 }
 
 // A brief hold, on Entropius only (not adds), for ENTROPIUS_DPS_HOLD_MS at the start of phase 2.

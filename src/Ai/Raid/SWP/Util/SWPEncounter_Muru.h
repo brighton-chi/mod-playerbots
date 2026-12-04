@@ -56,7 +56,7 @@ inline constexpr float MURU_MAX_DPS_HEALTH_PCT = 97.0f;
 // Tanks won't try to pick up anything farther than this distance from the ranged stack.
 inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 30.0f;
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT = 80.0f;
-inline constexpr float MURU_VOID_SENTINEL_ANY_DPS_HEALTH_PCT = 10.0f;
+inline constexpr float MURU_VOID_SENTINEL_FINISH_HEALTH_PCT = 10.0f;
 // Shadow Pulse (46087) is a 10 yd AoE centered on the Void Sentinel, pulsed every 3s by 46086.
 // Melee end up about 4 yd from their target, and there's also variability from
 // the tank moving adds.
@@ -96,9 +96,10 @@ inline constexpr float DARK_FIEND_CLEARANCE = DARK_FIEND_BLAST_RANGE + 5.0f;
 // Mass Dispel (32375) hits within this distance of where it lands.
 inline constexpr float MURU_MASS_DISPEL_RADIUS = 15.0f;
 
-// Below this, no one attacks M'uru while a Void Sentinel is up, so Entropius doesn't come out
-// with the adds still up.
-inline constexpr float MURU_SENTINEL_HOLD_HEALTH_PCT = 5.0f;
+// The phase change hold: below this, no one attacks M'uru while a Void Sentinel is up or while
+// Darkness is in its early window. So Entropius never arrives with the most dangerous add up, or
+// with more than 6s of Darkness left. The other adds aren't waited for.
+inline constexpr float MURU_PHASE_CHANGE_HOLD_HEALTH_PCT = 5.0f;
 
 // DPS hold Entropius this long after it first appears, so the main tank gets aggro first.
 inline constexpr uint32 ENTROPIUS_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
@@ -129,6 +130,8 @@ inline constexpr float SINGULARITY_SEARCH_RADIUS = 30.0f;
 inline Position const MURU_CENTER_POSITION =               { 1816.250f, 625.484f, 69.604f };
 inline Position const MURU_STACK_POSITION =                { 1836.532f, 608.957f, 71.222f };
 inline Position const MURU_ENTRANCE_POSITION =             { 1840.567f, 605.769f, 71.250f };
+// Sentinels spawn at many points, so the first assist tank takes each one to whichever of these is
+// nearer. Both positions are clear of the ranged stack and Darkness.
 inline Position const MURU_VOID_SENTINEL_N_TANK_POSITION = { 1840.448f, 630.605f, 70.567f };
 inline Position const MURU_VOID_SENTINEL_E_TANK_POSITION = { 1814.960f, 601.646f, 70.547f };
 
@@ -157,10 +160,10 @@ inline std::vector<SwpNpcs> const MURU_MELEE_TARGET_PRIORITY = {
 
 bool IsMuruPhaseActive(Unit* muru);
 bool IsMuruDarknessActive(Unit* muru);
-bool IsMuruDarknessEarly(Unit* muru);
+bool IsMuruDarknessEarlyWindowActive(Unit* muru);
 bool IsMeleeTargetInMuruDarkness(Unit* muru, Unit* target);
 Position const& GetMuruHoldingPosition(Player* bot);
-bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru);
+bool IsMuruPhaseChangeHoldActive(PlayerbotAI* botAI, Unit* muru);
 bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru);
 bool ShouldMuruPetsBePassive(PlayerbotAI* botAI, Unit* muru);
 Unit* GetMuruPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* muru);
