@@ -273,6 +273,18 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class PrinceMalchezaarDisableHealingOnEnfeebledMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    PrinceMalchezaarDisableHealingOnEnfeebledMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "prince malchezaar disable healing on enfeebled",
+            KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Nightbane
 
 class NightbaneDelaySummonsAndPetAttacksMultiplier : public KarazhanEncounterMultiplier

@@ -13,6 +13,8 @@ class Pet;
 class PlayerbotAI;
 class Unit;
 
+bool CannotBeHealed(Unit* unit);
+
 class PartyMemberToHeal : public PartyMemberValue
 {
 public:
@@ -24,6 +26,16 @@ public:
 protected:
     Unit* Calculate() override;
     bool Check(Unit* player) override;
+    virtual bool IsLastResort(Unit* unit);
+};
+
+class PartyMemberToShield : public PartyMemberToHeal
+{
+public:
+    PartyMemberToShield(PlayerbotAI* botAI) : PartyMemberToHeal(botAI, "party member to shield") {}
+
+protected:
+    bool IsLastResort(Unit* unit) override;
 };
 
 class PartyMemberToProtect : public PartyMemberValue

@@ -77,7 +77,6 @@ HEAL_ACTION(CastRenewAction, "renew");
 HEAL_PARTY_ACTION(CastLesserHealOnPartyAction, "lesser heal", 50.0f, HealingManaEfficiency::MEDIUM);
 HEAL_PARTY_ACTION(CastHealOnPartyAction, "heal", 50.0f, HealingManaEfficiency::MEDIUM);
 HEAL_PARTY_ACTION(CastGreaterHealOnPartyAction, "greater heal", 50.0f, HealingManaEfficiency::MEDIUM);
-HEAL_PARTY_ACTION(CastPowerWordShieldOnPartyAction, "power word: shield", 15.0f, HealingManaEfficiency::VERY_HIGH);
 HEAL_PARTY_ACTION(CastFlashHealOnPartyAction, "flash heal", 15.0f, HealingManaEfficiency::LOW);
 HEAL_PARTY_ACTION(CastRenewOnPartyAction, "renew", 15.0f, HealingManaEfficiency::VERY_HIGH);
 // HEAL_PARTY_ACTION(CastPrayerOfMendingAction, "prayer of mending", 10.0f, HealingManaEfficiency::HIGH);
@@ -224,28 +223,55 @@ public:
     virtual std::string const GetTargetName() { return "current target"; }
 };
 
-class CastPowerWordShieldOnAlmostFullHealthBelowAction : public HealPartyMemberAction
+class CastPowerWordShieldOnPartyAction : public HealPartyMemberAction
+{
+public:
+    CastPowerWordShieldOnPartyAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(
+            botAI, "power word: shield", 15.0f, HealingManaEfficiency::VERY_HIGH)
+    {
+    }
+
+    std::string const GetTargetName() override { return "party member to shield"; }
+};
+
+class CastPowerWordShieldBelowHealthAction : public HealPartyMemberAction
+{
+public:
+    CastPowerWordShieldBelowHealthAction(PlayerbotAI* botAI, uint8 estAmount)
+        : HealPartyMemberAction(botAI, "power word: shield", estAmount, HealingManaEfficiency::HIGH)
+    {
+    }
+
+    bool isUseful() override;
+    Unit* GetTarget() override;
+
+protected:
+    virtual float GetMaxHealthPct() const = 0;
+};
+
+class CastPowerWordShieldOnAlmostFullHealthBelowAction : public CastPowerWordShieldBelowHealthAction
 {
 public:
     CastPowerWordShieldOnAlmostFullHealthBelowAction(PlayerbotAI* botAI)
-        : HealPartyMemberAction(botAI, "power word: shield", 15.0f, HealingManaEfficiency::HIGH)
+        : CastPowerWordShieldBelowHealthAction(botAI, 15.0f)
     {
     }
 
-    bool isUseful() override;
-    Unit* GetTarget() override;
+protected:
+    float GetMaxHealthPct() const override;
 };
 
-class CastPowerWordShieldOnNotFullAction : public HealPartyMemberAction
+class CastPowerWordShieldOnNotFullAction : public CastPowerWordShieldBelowHealthAction
 {
 public:
     CastPowerWordShieldOnNotFullAction(PlayerbotAI* botAI)
-        : HealPartyMemberAction(botAI, "power word: shield", 5.0f, HealingManaEfficiency::HIGH)
+        : CastPowerWordShieldBelowHealthAction(botAI, 5.0f)
     {
     }
 
-    bool isUseful() override;
-    Unit* GetTarget() override;
+protected:
+    float GetMaxHealthPct() const override;
 };
 
 class CastFearWardOnMainTankAction : public BuffOnMainTankAction
