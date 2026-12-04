@@ -53,34 +53,37 @@ struct KiljaedenHandsPlan
     std::unordered_map<ObjectGuid, KiljaedenHand> misdirectControllers;
 };
 
-inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
-    Id(SwpObjects::GO_DRAGON_ORB_1),
-    Id(SwpObjects::GO_DRAGON_ORB_2),
-    Id(SwpObjects::GO_DRAGON_ORB_3),
-    Id(SwpObjects::GO_DRAGON_ORB_4),
-};
-
-inline std::array const KILJAEDEN_DRAGON_SPELLS = {
-    Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE),
-    Id(SwpSpells::SPELL_DRAGON_BREATH_HASTE),
-    Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE),
-};
-
-inline constexpr float KILJAEDEN_PHASE3_HEALTH_PCT = 85.0f;
-inline constexpr float KILJAEDEN_PHASE4_HEALTH_PCT = 55.0f;
-
-// After Kil'jaeden becomes attackable, every bot but the main tank holds DPS on him this long.
-inline constexpr uint32 KILJAEDEN_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
-
-inline constexpr uint32 KILJAEDEN_ADD_CACHE_INTERVAL_MS = 200;
-inline constexpr uint32 DRAGON_ORB_CACHE_INTERVAL_MS = 200;
-
 // The orb user is announced out of combat within this 2D distance of the controller's spawn.
 inline constexpr float KILJAEDEN_ORB_USER_ANNOUNCE_DISTANCE = 100.0f;
 // Since M'uru is above Kil'jaeden, a Z offset ensures announcement only after M'uru.
 inline constexpr float KILJAEDEN_ORB_USER_ANNOUNCE_Z = 40.0f;
 // Beyond this 2D distance the announcement is forgotten, so a raid that returns hears it again.
 inline constexpr float KILJAEDEN_ORB_USER_REARM_DISTANCE = 150.0f;
+
+// Measured from the center of the Sunwell. The Hands are summoned within 20 yd of it, and every
+// raid position is within 42 yd.
+inline constexpr float KILJAEDEN_ADD_SEARCH_RADIUS = 80.0f;
+inline constexpr uint32 KILJAEDEN_ADD_CACHE_INTERVAL_MS = 200;
+
+// The controller summons the Hands here, and a summon's home position is its spawn point.
+inline constexpr float HAND_SPAWN_TOLERANCE = 1.0f;
+// Timing between stuns for bots to coordinate them. A gate based purely on UNIT_STATE_STUNNED
+// still results in spam stuns due to the delay between a spell casting and resolving.
+inline constexpr uint32 HAND_CONTROL_CLAIM_MS = 1500;
+inline constexpr uint8 HAND_STUN_MIN_COMBO_POINTS = 4;
+// Hands cast Shadow Infusion (45772) at or below 20% HP, which makes them permanently immune
+// to both stun and silence.
+inline constexpr float HAND_CC_IMMUNE_HEALTH_PCT = 20.0f;
+// Hammer of Justice is a single-target spell that counts both combat reaches so its actual range is
+// its tooltip range of 10 yd + a player's 1.5 yd (1.95 yd with Bloodlust) + 2.5 yd (Hand) = 14 yd
+// (14.45 yd with Bloodlust). Holding a little inside that threshold leaves room for the Hand to
+// shift between the range check and the cast landing.
+inline constexpr float HAND_HOLY_PALADIN_STANDOFF = 12.0f;
+
+// After Kil'jaeden becomes attackable, every bot but the main tank holds DPS on him this long.
+inline constexpr uint32 KILJAEDEN_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
+inline constexpr float KILJAEDEN_PHASE3_HEALTH_PCT = 85.0f;
+inline constexpr float KILJAEDEN_PHASE4_HEALTH_PCT = 55.0f;
 
 // Knockback (47115) hits everyone within 9 yd of KJ's center (3D, no combat reach) every second.
 inline constexpr float KILJAEDEN_KNOCKBACK_RADIUS = 9.0f;
@@ -91,40 +94,24 @@ inline constexpr float KILJAEDEN_ROUTE_LINE_CLEARANCE = KILJAEDEN_KNOCKBACK_RADI
 // How far past its tangent a bot going around him aims along the ring, in radians.
 inline constexpr float KILJAEDEN_ROUTE_LEAD_ANGLE = 0.3f;
 
-// Measured from the center of the Sunwell. The Hands are summoned within 20 yd of it, and every
-// raid position is within 42 yd.
-inline constexpr float KILJAEDEN_ADD_SEARCH_RADIUS = 80.0f;
-// Hammer of Justice is a single-target spell that counts both combat reaches so its actual range is
-// its tooltip range of 10 yd + a player's 1.5 yd (1.95 yd with Bloodlust) + 2.5 yd (Hand) = 14 yd
-// (14.45 yd with Bloodlust). Holding a little inside that threshold leaves room for the Hand to
-// shift between the range check and the cast landing.
-inline constexpr float HAND_HOLY_PALADIN_STANDOFF = 12.0f;
-// Timing between stuns for bots to coordinate them. A gate based purely on UNIT_STATE_STUNNED
-// still results in spam stuns due to the delay between a spell casting and resolving.
-inline constexpr uint32 HAND_CONTROL_CLAIM_MS = 1500;
-inline constexpr uint8 HAND_STUN_MIN_COMBO_POINTS = 4;
-// Hands cast Shadow Infusion (45772) at or below 20% HP, which makes them permanently immune
-// to both stun and silence.
-inline constexpr float HAND_CC_IMMUNE_HEALTH_PCT = 20.0f;
-// The controller summons the Hands here, and a summon's home position is its spawn point.
-inline constexpr float HAND_SPAWN_TOLERANCE = 1.0f;
-
 // Throttle assigned ranged position rebuilds since they should be stable during the encounter.
 inline constexpr uint32 KILJAEDEN_RANGED_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
-inline constexpr uint32 ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS = 250;
-// Only up to two ranged bots may share a slot when an Armageddon forces a reshuffle.
-inline constexpr uint8 KILJAEDEN_MAX_BOTS_PER_RANGED_SLOT = 2;
-inline constexpr uint32 ARMAGEDDON_HAZARD_DURATION_MS = 10 * IN_MILLISECONDS;
-inline constexpr float ARMAGEDDON_HAZARD_RADIUS = 9.0f; // no combat reaches added
-inline constexpr float ARMAGEDDON_CLEARANCE = ARMAGEDDON_HAZARD_RADIUS + 2.0f;
 
+inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
+    Id(SwpObjects::GO_DRAGON_ORB_1),
+    Id(SwpObjects::GO_DRAGON_ORB_2),
+    Id(SwpObjects::GO_DRAGON_ORB_3),
+    Id(SwpObjects::GO_DRAGON_ORB_4),
+};
 inline constexpr float DRAGON_ORB_SEARCH_RADIUS = 200.0f;
+inline constexpr uint32 DRAGON_ORB_CACHE_INTERVAL_MS = 200;
 inline constexpr float DRAGON_ORB_IN_USE_HOLD_DISTANCE = 15.0f;
-// Shield of the Blue (45848) lasts 5s and Darkness of a Thousand Souls (46605) is an 8s channel, so
-// the dragon casts once <4.5s remain.
-inline constexpr int32 SHIELD_OF_THE_BLUE_CAST_WINDOW_MS = 4500;
-// How far bots with Fire Bloom stay away from the Darkness stack until the Shield cast window.
-inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
+
+inline std::array const KILJAEDEN_DRAGON_SPELLS = {
+    Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE),
+    Id(SwpSpells::SPELL_DRAGON_BREATH_HASTE),
+    Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE),
+};
 // Breath: Haste and Breath: Revitalize are 13 yd cones on allies, so the dragon stops a little
 // under half that from its target and looks for a cluster of roughly the same to cover at once.
 inline constexpr float KILJAEDEN_DRAGON_BREATH_STANDOFF = 6.0f;
@@ -137,7 +124,28 @@ inline constexpr float KILJAEDEN_DRAGON_STACK_READY_DISTANCE = 3.0f;
 inline constexpr float KILJAEDEN_DRAGON_SHIELD_DISTANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 2.0f;
 
-inline Position const SUNWELL_CENTER_POSITION =       { 1698.450f, 628.030f, 28.199f };
+// Shield of the Blue (45848) lasts 5s and Darkness of a Thousand Souls (46605) is an 8s channel, so
+// the dragon casts once <4.5s remain.
+inline constexpr int32 SHIELD_OF_THE_BLUE_CAST_WINDOW_MS = 4500;
+// How far bots with Fire Bloom stay away from the Darkness stack until the Shield cast window.
+inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
+
+inline constexpr uint32 ARMAGEDDON_HAZARD_DURATION_MS = 10 * IN_MILLISECONDS;
+inline constexpr float ARMAGEDDON_HAZARD_RADIUS = 9.0f; // no combat reaches added
+inline constexpr float ARMAGEDDON_CLEARANCE = ARMAGEDDON_HAZARD_RADIUS + 2.0f;
+inline constexpr uint32 ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS = 250;
+// Only up to two ranged bots may share a slot when an Armageddon forces a reshuffle.
+inline constexpr uint8 KILJAEDEN_MAX_BOTS_PER_RANGED_SLOT = 2;
+
+inline Position const SUNWELL_CENTER_POSITION = { 1698.450f, 628.030f, 28.199f };
+
+// By KiljaedenHand. The raid enters from the south, so the center Hand is the nearest.
+inline std::array const KILJAEDEN_HAND_SPAWN_POSITIONS = {
+    Position{ 1684.099f, 618.848f, 27.670f },
+    Position{ 1688.380f, 641.100f, 27.500f },
+    Position{ 1702.620f, 611.190f, 27.660f },
+};
+
 // Also where the raid stacks for Shield of the Blue during Darkness of a Thousand Souls.
 inline Position const KILJAEDEN_TANK_POSITION =       { 1705.876f, 636.145f, 27.836f };
 inline Position const KILJAEDEN_S_MELEE_POSITION =    { 1684.160f, 630.488f, 27.215f };
@@ -171,13 +179,6 @@ inline std::array const KILJAEDEN_RANGED_POSITIONS = {
 };
 inline constexpr uint8 KILJAEDEN_TOTAL_RANGED_SLOT_COUNT =
     std::tuple_size_v<decltype(KILJAEDEN_RANGED_POSITIONS)>;
-
-// By KiljaedenHand. The raid enters from the south, so the center Hand is the nearest.
-inline std::array const KILJAEDEN_HAND_SPAWN_POSITIONS = {
-    Position{ 1684.099f, 618.848f, 27.670f },
-    Position{ 1688.380f, 641.100f, 27.500f },
-    Position{ 1702.620f, 611.190f, 27.660f },
-};
 
 GuidVector FindKiljaedenAddGuids(Player* bot);
 std::vector<Unit*> GetKiljaedenHands(PlayerbotAI* botAI);
