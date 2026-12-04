@@ -562,7 +562,11 @@ bool MuruHunterShouldMisdirectTrigger::IsActiveInEncounter()
 
 bool MuruEntropiusShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    return PlayerbotAI::IsMainTank(bot) && FindThreatTarget(bot, "entropius");
+    if (!PlayerbotAI::IsMainTank(bot))
+        return false;
+
+    Unit* entropius = FindThreatTarget(bot, "entropius");
+    return entropius && AI_VALUE(Unit*, "current target") != entropius;
 }
 
 bool MuruTankIsAttackingHeldMuruTrigger::IsActiveInEncounter()

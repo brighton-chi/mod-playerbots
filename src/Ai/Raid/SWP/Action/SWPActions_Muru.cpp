@@ -46,10 +46,7 @@ bool MuruMisdirectEnemyToTankAction::Execute(Event /*event*/)
 bool MuruMainTankPickUpEntropiusAction::Execute(Event /*event*/)
 {
     Unit* entropius = FindThreatTarget(bot, "entropius");
-    if (!entropius)
-        return false;
-
-    return AI_VALUE(Unit*, "current target") != entropius && Attack(entropius);
+    return entropius && Attack(entropius);
 }
 
 // Exclusions keep tanks from picking up a held M'uru, but not from attacking it when it is already
@@ -431,6 +428,11 @@ bool MuruSecondAssistTankGuardRangedAction::Execute(Event /*event*/)
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
+}
+
+bool MuruSecondAssistTankGuardRangedAction::isUseful()
+{
+    return bot->GetExactDist2d(MURU_ENTRANCE_POSITION) > SWP_ARRIVAL_DISTANCE;
 }
 
 bool MuruMeleeFleeTheDarknessAction::Execute(Event /*event*/)

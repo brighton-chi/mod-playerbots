@@ -628,6 +628,7 @@ public:
     MuruSecondAssistTankGuardRangedAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "m'uru second assist tank guard ranged") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class MuruMeleeFleeTheDarknessAction : public MovementAction
