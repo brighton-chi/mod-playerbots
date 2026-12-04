@@ -49,8 +49,8 @@ bool MuruMainTankPickUpEntropiusAction::Execute(Event /*event*/)
     return entropius && Attack(entropius);
 }
 
-// Exclusions keep tanks from picking up a held M'uru, but not from attacking it when it is already
-// their target.
+// Target exclusions keep tanks from initiating an attack on a held M'uru, but not from attacking it
+// when it is already their target.
 bool MuruTankStopAttackingMuruAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
@@ -192,7 +192,8 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
     facts.darknessActive = IsMuruDarknessActive(muru);
     facts.isMelee = PlayerbotAI::IsMelee(bot);
     facts.isMuruHeld = IsMuruSentinelHoldActive(botAI, muru);
-    // Shadow Priests take the ranged priority while M'uru is held.
+    // Shadow Priests stay on M'uru in phase 1, except during any final 5% HP hold, during which
+    // they assume the same target priority as other ranged.
     facts.isShadowPriest = !facts.isMuruHeld && bot->getClass() == CLASS_PRIEST &&
         botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
     facts.isOtherRanged = !facts.isMelee && !facts.isShadowPriest;
@@ -300,7 +301,6 @@ bool MuruKillDarkFiendsWithDispelAction::Execute(Event /*event*/)
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
     if (muru && IsMuruPhaseActive(muru))
     {
-        // Mass Dispel on M'uru reaches fiends around him, whatever the bot's distance to them.
         bool const isFiendNearMuru = std::ranges::any_of(darkFiends, [&](Creature* darkFiend)
             { return darkFiend->GetExactDist(muru) <
                 MURU_MASS_DISPEL_RADIUS + darkFiend->GetCombatReach(); });
@@ -449,7 +449,7 @@ bool MuruInterruptFelFireballAction::Execute(Event /*event*/)
 }
 
 // The Spell Lock rank a living Felhunter can cast at the target now, checked because CanCastSpell
-// passes any spell the pet knows without checking range or cooldown.
+// passes any spell the pet knows without checking range or, unlike bots, cooldown.
 uint32 MuruInterruptFelFireballAction::GetReadySpellLock(Creature* pet, Unit* furyMage)
 {
     if (!pet || !furyMage || !pet->IsAlive() || pet->GetEntry() != NPC_FELHUNTER)
@@ -466,8 +466,7 @@ uint32 MuruInterruptFelFireballAction::GetReadySpellLock(Creature* pet, Unit* fu
             continue;
 
         if (pet->GetSpellHistory()->HasCooldown(spellLock) ||
-            !IsInSpellReach(pet, furyMage, spellLock) ||
-            !pet->IsWithinLOSInMap(furyMage))
+            !IsInSpellReach(pet, furyMage, spellLock) || !pet->IsWithinLOSInMap(furyMage))
         {
             return 0;
         }
@@ -520,9 +519,12 @@ bool MuruCastSpellstealOnSpellFuryAction::Execute(Event /*event*/)
 
 bool MuruWarlockEnslaveVoidSpawnAction::Execute(Event /*event*/)
 {
+    Creature* voidSpawn = FindAvailableVoidSpawnForEnslave(botAI);
+    if (!voidSpawn)
+        return false;
+
     uint32 const enslaveDemon = AI_VALUE2(uint32, "spell id", "enslave demon");
-    Creature* voidSpawn = FindAvailableVoidSpawnForEnslave(botAI, enslaveDemon);
-    return voidSpawn && botAI->CanCastSpell(enslaveDemon, voidSpawn) &&
+    return botAI->CanCastSpell(enslaveDemon, voidSpawn) &&
         botAI->CastSpell(enslaveDemon, voidSpawn);
 }
 
@@ -540,15 +542,6 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
 
     float const volleyReach = MURU_SHADOW_BOLT_VOLLEY_RADIUS + target->GetCombatReach();
     if (voidSpawn->GetExactDist(target) > volleyReach)
-        return commandedAttack;
-
-    // Volley damage can make a fiend target the Void Spawn, which may be close enough to set it off
-    // at once.
-    bool const isDarkFiendInVolley = std::ranges::any_of(
-        GetMuruDarkFiends(botAI), [voidSpawn](Creature* darkFiend)
-        { return voidSpawn->GetExactDist(darkFiend) <=
-            MURU_SHADOW_BOLT_VOLLEY_RADIUS + darkFiend->GetCombatReach(); });
-    if (isDarkFiendInVolley)
         return commandedAttack;
 
     constexpr uint32 volleySpellId = Id(SwpSpells::SPELL_SHADOW_BOLT_VOLLEY);
@@ -641,8 +634,6 @@ bool MuruEscapeTheSingularityAction::Execute(Event /*event*/)
     return FleePosition(singularity->GetPosition(), clearance, minInterval);
 }
 
-// In passive stance, a pet attacks only the targets it is commanded onto, and M'uru and Entropius
-// are never among them.
 bool MuruSetPetStanceAction::Execute(Event /*event*/)
 {
     Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);

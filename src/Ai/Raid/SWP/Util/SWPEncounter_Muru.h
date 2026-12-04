@@ -100,7 +100,7 @@ inline constexpr float MURU_MASS_DISPEL_RADIUS = 15.0f;
 // with the adds still up.
 inline constexpr float MURU_SENTINEL_HOLD_HEALTH_PCT = 5.0f;
 
-// DPS hold Entropius this long after he first appears, so the main tank gets aggro first.
+// DPS hold Entropius this long after it first appears, so the main tank gets aggro first.
 inline constexpr uint32 ENTROPIUS_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
 // With no adds up in phase 2, ranged spread on a ring this far from M'uru's spawn, then keep
 // ENTROPIUS_RANGED_SPACING from the nearest player.
@@ -189,7 +189,7 @@ bool IsMuruVoidZoneNear(PlayerbotAI* botAI);
 bool IsMuruDarkFiendNear(PlayerbotAI* botAI);
 bool TryGetMuruClearPosition(PlayerbotAI* botAI, Position& destination);
 float GetSingularityClearance(Player* bot, Unit* entropius);
-Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI, uint32 enslaveDemon);
+Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI);
 Creature* GetEnslavedVoidSpawn(Player* bot);
 
 // Shared encounter state

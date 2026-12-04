@@ -449,9 +449,13 @@ void AppendMuruTankExclusions(
         return;
 
     bool const isMuruExcluded = IsMuruDarknessActive(muru) || IsMuruHeldForBot(botAI, muru);
-
     ObjectGuid const muruGuid = muru->GetGUID();
 
+    // Void Spawns have weak melee and mostly spam AoE, so tanks ignore them unless there is nothing
+    // else to attack, in which case they go contribute DPS (except for the second assist tank, who
+    // always ignores them and instead guards the entrance if only Void Spawns are up).
+    GuidVector voidSpawns;
+    bool hasOtherTarget = PlayerbotAI::IsAssistTankOfIndex(bot, 1, true);
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
         Unit* attacker = botAI->GetUnit(guid);
@@ -463,6 +467,8 @@ void AppendMuruTankExclusions(
         {
             if (IsMuruVoidSentinelTankedByOther(bot, attacker))
                 exclusions.insert(guid);
+            else
+                hasOtherTarget = true;
             continue;
         }
 
@@ -473,8 +479,19 @@ void AppendMuruTankExclusions(
         }
 
         if (attacker->GetExactDist2d(MURU_STACK_POSITION) > MURU_MAX_TARGET_DISTANCE_FROM_STACK)
+        {
             exclusions.insert(guid);
+            continue;
+        }
+
+        if (attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SPAWN))
+            voidSpawns.push_back(guid);
+        else if (!exclusions.contains(guid))
+            hasOtherTarget = true;
     }
+
+    if (hasOtherTarget)
+        exclusions.insert(voidSpawns.begin(), voidSpawns.end());
 }
 
 // If there are 3 tanks, a tank attacks only its assigned Hand while that Hand is alive.

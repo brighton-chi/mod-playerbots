@@ -36,7 +36,7 @@ Unit* ResolveLivingUnit(PlayerbotAI* botAI, ObjectGuid const& guid)
     return unit && unit->IsAlive() ? unit : nullptr;
 }
 
-// An encounter unit that "possible targets" would list: not M'uru once he turns unselectable for
+// An encounter unit that "possible targets" would list: not M'uru once it turns unselectable for
 // Entropius, and not a Void Spawn a warlock has enslaved, which is friendly.
 Unit* ResolveMuruEncounterTarget(PlayerbotAI* botAI, ObjectGuid const& guid)
 {
@@ -749,8 +749,13 @@ float GetSingularityClearance(Player* bot, Unit* entropius)
         SINGULARITY_TANK_CLEARANCE : SINGULARITY_CLEARANCE;
 }
 
-Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI, uint32 enslaveDemon)
+Creature* FindAvailableVoidSpawnForEnslave(PlayerbotAI* botAI)
 {
+    uint32 const enslaveDemon =
+        botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "enslave demon")->Get();
+    if (!enslaveDemon)
+        return nullptr;
+
     Player* bot = botAI->GetBot();
     SpellReach const reach = GetSpellReach(bot, enslaveDemon);
 
