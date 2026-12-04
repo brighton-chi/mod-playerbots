@@ -55,7 +55,7 @@ inline constexpr float MURU_ROOM_SEARCH_RADIUS = 70.0f;
 inline constexpr float MURU_MAX_DPS_HEALTH_PCT = 97.0f;
 // Tanks won't try to pick up anything farther than this distance from the ranged stack so they
 // don't end up holding adds out of attack range.
-inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 30.0f;
+inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 32.0f;
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT = 80.0f;
 // A Void Sentinel below this health can be attacked by ranged, even if untanked.
 inline constexpr float MURU_VOID_SENTINEL_FINISH_HEALTH_PCT = 10.0f;
