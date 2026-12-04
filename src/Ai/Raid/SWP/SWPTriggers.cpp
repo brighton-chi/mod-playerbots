@@ -250,10 +250,7 @@ bool FelmystEncapsulateOnMageOrPaladinTrigger::IsActiveInEncounter()
 
     // A Paladin should not bubble if it is actively tanking, or assigned to tank, Felmyst.
     Unit* felmyst = GetEncounterBoss();
-    if (!felmyst)
-        return false;
-
-    return felmyst->GetVictim() != bot && !PlayerbotAI::IsMainTank(bot);
+    return felmyst && felmyst->GetVictim() != bot && !PlayerbotAI::IsMainTank(bot);
 }
 
 bool FelmystNearEncapsulatedPlayerTrigger::IsActiveInEncounter()
@@ -455,10 +452,7 @@ bool EredarTwinsOnlyAlythessRemainsTrigger::IsActiveInEncounter()
     if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z)
         return false;
 
-    if (IsAlythessTank(bot))
-        return false;
-
-    if (FindSacrolash(bot))
+    if (IsAlythessTank(bot) || FindSacrolash(bot))
         return false;
 
     return !IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), nullptr);
@@ -692,10 +686,7 @@ bool MuruFuryMageHasSpellFuryTrigger::IsActiveInEncounter()
 
 bool MuruVoidSpawnAvailableForEnslaveTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_WARLOCK)
-        return false;
-
-    if (bot->GetCharm())
+    if (bot->getClass() != CLASS_WARLOCK || bot->GetCharm())
         return false;
 
     return FindAvailableVoidSpawnForEnslave(
@@ -704,10 +695,7 @@ bool MuruVoidSpawnAvailableForEnslaveTrigger::IsActiveInEncounter()
 
 bool MuruWarlockHasEnslavedVoidSpawnTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_WARLOCK)
-        return false;
-
-    return GetEnslavedVoidSpawn(bot);
+    return bot->getClass() == CLASS_WARLOCK && GetEnslavedVoidSpawn(bot);
 }
 
 // Phase 2 only: void zones are Entropius's, and phase 1 fiends are left to the dispellers.
@@ -734,10 +722,7 @@ bool MuruTheSingularityIsNearTrigger::IsActiveInEncounter()
 // An enslaved Void Spawn is commanded by its own action, so its warlock's stance is left alone.
 bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
 {
-    if (!HasControllableMinion(bot))
-        return false;
-
-    if (GetEnslavedVoidSpawn(bot))
+    if (!HasControllableMinion(bot) || GetEnslavedVoidSpawn(bot))
         return false;
 
     return IsMinionStanceWrongForHold(bot, IsMuruHeldForBot(botAI, GetEncounterBoss()));
@@ -820,10 +805,7 @@ bool KiljaedenShouldBeTankedTrigger::IsActiveInEncounter()
     if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
         return false;
 
-    if (HasKiljaedenDragonAura(bot))
-        return false;
-
-    return !IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
+    return !HasKiljaedenDragonAura(bot) && !IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
 }
 
 bool KiljaedenMeleeShouldSplitIntoTwoGroupsTrigger::IsActiveInEncounter()
@@ -835,10 +817,7 @@ bool KiljaedenMeleeShouldSplitIntoTwoGroupsTrigger::IsActiveInEncounter()
     if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
         return false;
 
-    if (HasKiljaedenDragonAura(bot))
-        return false;
-
-    return !IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
+    return !HasKiljaedenDragonAura(bot) && !IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden);
 }
 
 bool KiljaedenRangedShouldKeepFormationTrigger::IsActiveInEncounter()
@@ -850,10 +829,7 @@ bool KiljaedenRangedShouldKeepFormationTrigger::IsActiveInEncounter()
     if (!kiljaeden && !AreKiljaedenHandsDefeated(bot))
         return false;
 
-    if (HasKiljaedenDragonAura(bot))
-        return false;
-
-    if (IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden))
+    if (HasKiljaedenDragonAura(bot) || IsKiljaedenCastingDarknessOfAThousandSouls(kiljaeden))
         return false;
 
     // Allow Demo Locks to AoE the Reflections they can reach without entering the Knockback
@@ -929,17 +905,14 @@ bool KiljaedenBotControlsDragonTrigger::IsActiveInEncounter()
     if (!GetEncounterBoss())
         return false;
 
-    if (!HasKiljaedenDragonAura(bot))
-        return false;
-
-    return GetKiljaedenControlledDragon(bot);
+    return HasKiljaedenDragonAura(bot) && GetKiljaedenControlledDragon(bot);
 }
 
 bool KiljaedenStaleRootAfterDragonTrigger::IsActiveInEncounter()
 {
-    // Shield of the Blue stuns the drake it is cast from. The drake dies on the last tick of its
-    // second Shield, before the stun expires, and the possession ends before the stun is removed,
-    // so the unroot is applied to the drake and the orb user bot is left with the root flag set.
+    // Shield of the Blue stuns the drake it is cast by. The drake dies on the last tick of its
+    // second Shield, before the stun expires. The possession ends before the stun is removed,
+    // so the unroot is applied to the drake, while the orb user bot is left with the root flag set.
     if (!HasUsedKiljaedenDragonOrb(bot) || HasKiljaedenDragonAura(bot))
         return false;
 
