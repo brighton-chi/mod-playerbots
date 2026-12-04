@@ -27,12 +27,6 @@ namespace SwpHelpers
 namespace
 {
 
-std::vector<Position> const& GetCachedBlazePositions(PlayerbotAI* botAI)
-{
-    return botAI->GetAiObjectContext()
-        ->GetValue<std::vector<Position>>("eredar twins blaze")->RefGet();
-}
-
 // Positions around Alythess follow her if she moves. Her script never chases, but the core moves
 // her to a melee attack point around her victim when it is in her melee range, isn't attacking
 // her, and is crowded by another attacker (MoveCircleChecks), and backs her off a victim inside
@@ -49,6 +43,50 @@ Position GetAdjustedPosition(Unit* alythess, Position const& basePosition)
     return Position(
         basePosition.GetPositionX() + offsetX, basePosition.GetPositionY() + offsetY,
         basePosition.GetPositionZ() + offsetZ);
+}
+
+// The stack, or the hunters' position for a hunter.
+Position GetEredarTwinsPhase2Position(Player* bot, Unit* alythess)
+{
+    return GetAdjustedPosition(
+        alythess, bot->getClass() == CLASS_HUNTER ?
+            EREDAR_TWINS_P2_HUNTER_POSITION : EREDAR_TWINS_P2_STACK_POSITION);
+}
+
+std::vector<Position> const& GetCachedBlazePositions(PlayerbotAI* botAI)
+{
+    return botAI->GetAiObjectContext()
+        ->GetValue<std::vector<Position>>("eredar twins blaze positions")->RefGet();
+}
+
+bool IsClearOfBlaze(PlayerbotAI* botAI, Position const& position, float clearance)
+{
+    for (Position const& blaze : GetCachedBlazePositions(botAI))
+    {
+        if (blaze.GetExactDist2d(position) <= clearance)
+            return false;
+    }
+
+    return true;
+}
+
+// The first clear fallback while a Blaze patch is on the bot's phase 2 position; empty otherwise,
+// and while every fallback has a patch too.
+std::optional<Position> GetEredarTwinsPhase2Fallback(PlayerbotAI* botAI, Unit* alythess)
+{
+    Player* bot = botAI->GetBot();
+    constexpr float clearance = EREDAR_TWINS_P2_BLAZE_CLEARANCE;
+    if (IsClearOfBlaze(botAI, GetEredarTwinsPhase2Position(bot, alythess), clearance))
+        return std::nullopt;
+
+    for (Position const& basePosition : EREDAR_TWINS_P2_FALLBACK_POSITIONS)
+    {
+        Position const fallback = GetAdjustedPosition(alythess, basePosition);
+        if (IsClearOfBlaze(botAI, fallback, clearance))
+            return fallback;
+    }
+
+    return std::nullopt;
 }
 
 // True if a straight move from the bot to the destination keeps clear of a patch at every
@@ -68,22 +106,26 @@ bool IsClearOfAlythessTankPositions(Player* bot, Unit* alythess, Position const&
     return true;
 }
 
-bool IsClearOfBlaze(PlayerbotAI* botAI, Position const& position, float clearance)
-{
-    for (Position const& blaze : GetCachedBlazePositions(botAI))
-    {
-        if (blaze.GetExactDist2d(position) <= clearance)
-            return false;
-    }
-
-    return true;
-}
-
 // Hold once the bot has closed to within the ratio of the lowest tank threat on that boss.
 bool HasClosedOnTankThreat(Unit* boss, Player* bot, float tankThreat, float threatHoldRatio)
 {
     return tankThreat > 0.0f &&
         boss->GetThreatMgr().GetThreat(bot) >= tankThreat * threatHoldRatio;
+}
+
+// One tank holds Alythess, so her ceiling is read directly rather than scanned for.
+bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
+{
+    Player* alythessTank = GetAlythessTank(bot);
+    if (!alythessTank || alythessTank == bot || !alythessTank->IsAlive())
+        return false;
+
+    auto& threatMgr = alythess->GetThreatMgr();
+    if (!threatMgr.IsThreatenedBy(alythessTank))
+        return false;
+
+    return HasClosedOnTankThreat(
+        alythess, bot, threatMgr.GetThreat(alythessTank), ALYTHESS_THREAT_HOLD_RATIO);
 }
 
 } // end anonymous namespace
@@ -111,33 +153,6 @@ Position GetAlythessTankPosition(Unit* alythess, uint8 index)
     return GetAdjustedPosition(alythess, ALYTHESS_TANK_POSITIONS[index]);
 }
 
-// The stack, or the hunters' position for a hunter.
-Position GetEredarTwinsPhase2Position(Player* bot, Unit* alythess)
-{
-    return GetAdjustedPosition(
-        alythess, bot->getClass() == CLASS_HUNTER ?
-            EREDAR_TWINS_P2_HUNTER_POSITION : EREDAR_TWINS_P2_STACK_POSITION);
-}
-
-// The first clear fallback while a Blaze patch is on the bot's phase 2 position; empty otherwise,
-// and while every fallback has a patch too.
-std::optional<Position> GetEredarTwinsPhase2Fallback(PlayerbotAI* botAI, Unit* alythess)
-{
-    Player* bot = botAI->GetBot();
-    constexpr float clearance = EREDAR_TWINS_P2_BLAZE_CLEARANCE;
-    if (IsClearOfBlaze(botAI, GetEredarTwinsPhase2Position(bot, alythess), clearance))
-        return std::nullopt;
-
-    for (Position const& basePosition : EREDAR_TWINS_P2_FALLBACK_POSITIONS)
-    {
-        Position const fallback = GetAdjustedPosition(alythess, basePosition);
-        if (IsClearOfBlaze(botAI, fallback, clearance))
-            return fallback;
-    }
-
-    return std::nullopt;
-}
-
 // Where a bot holding Alythess waits: on the balcony, or on the floor.
 Position GetEredarTwinsStepAsidePosition(Unit* alythess, bool onBalcony)
 {
@@ -163,7 +178,7 @@ Position GetEredarTwinsPhase2RouteTarget(PlayerbotAI* botAI, Unit* alythess)
         GetAdjustedPosition(alythess, EREDAR_TWINS_P2_POSITION_0_WAYPOINT);
     Position const position4Waypoint =
         GetAdjustedPosition(alythess, EREDAR_TWINS_P2_POSITION_4_WAYPOINT);
-    constexpr float arrival = EREDAR_TWINS_WAYPOINT_ARRIVAL_DISTANCE;
+    constexpr float arrival = EREDAR_TWINS_WAYPOINT_REACHED_DISTANCE;
 
     // A bot on the leg between two route points keeps heading for the second, since the straight
     // line to it can pass just inside the clearance there.
@@ -205,20 +220,20 @@ bool UpdateEredarTwinsClassRoleAnnouncement(PlayerbotAI* botAI)
 
 // A prot paladin, chosen by the class role picker rules. If there is no prot paladin, then the main
 // tank, whatever class, is assigned to Alythess.
-Player* GetAlythessTank(Player* bot)
+Player* GetAlythessTank(Player* player)
 {
-    SwpInstanceState const* state = FindSwpState(bot->GetInstanceId());
+    SwpInstanceState const* state = FindSwpState(player->GetInstanceId());
     if (!state || !state->alythessPaladinTank.choice)
         return nullptr;
 
     ClassRoleAssignment const& assignment = state->alythessPaladinTank;
     if (!GetClassRolePlayerGuid(assignment).IsEmpty())
-        return GetClassRolePlayer(bot, assignment);
+        return GetClassRolePlayer(player, assignment);
 
     if (assignment.announcedChoice && !assignment.announcedChoice->guid.IsEmpty())
         return nullptr;
 
-    Player* mainTank = GetGroupMainTank(bot);
+    Player* mainTank = GetGroupMainTank(player);
     return mainTank && PlayerbotAI::IsTank(mainTank) ? mainTank : nullptr;
 }
 
@@ -251,24 +266,9 @@ Player* GetSacrolashFirstTank(Player* bot)
 }
 
 // Sacrolash is held by every tank except the one assigned to Alythess.
-bool IsAnySacrolashTank(Player* bot)
+bool IsSacrolashTank(Player* player)
 {
-    return PlayerbotAI::IsTank(bot) && GetAlythessTank(bot) != bot;
-}
-
-// One tank holds Alythess, so her ceiling is read directly rather than scanned for.
-bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
-{
-    Player* alythessTank = GetAlythessTank(bot);
-    if (!alythessTank || alythessTank == bot || !alythessTank->IsAlive())
-        return false;
-
-    auto& threatMgr = alythess->GetThreatMgr();
-    if (!threatMgr.IsThreatenedBy(alythessTank))
-        return false;
-
-    return HasClosedOnTankThreat(
-        alythess, bot, threatMgr.GetThreat(alythessTank), ALYTHESS_THREAT_HOLD_RATIO);
+    return PlayerbotAI::IsTank(player) && GetAlythessTank(player) != player;
 }
 
 // The Sacrolash tank second on her threat, whom Confounding Blow sends her to, or the only one.
@@ -349,9 +349,8 @@ bool IsEredarTwinsStartHoldWindowActive(Player* bot)
 }
 
 // The start hold window, for everyone but the tanks.
-bool IsEredarTwinsStartHoldActive(PlayerbotAI* botAI)
+bool IsEredarTwinsStartHoldActive(Player* bot)
 {
-    Player* bot = botAI->GetBot();
     return !PlayerbotAI::IsTank(bot) && IsEredarTwinsStartHoldWindowActive(bot);
 }
 

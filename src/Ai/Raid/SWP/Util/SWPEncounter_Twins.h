@@ -18,7 +18,6 @@
 #include <vector>
 
 class Player;
-class PlayerbotAI;
 class Unit;
 
 namespace SwpHelpers
@@ -68,7 +67,7 @@ inline constexpr uint32 EREDAR_TWINS_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
 // DPS cooldowns are held until Sacrolash is at this percent. Eredar Twins is a threat-sensitive
 // fight due to Sacrolash dropping threat on tanks and Alythess targeting Conflagration based on
 // Sacrolash's threat table.
-inline constexpr float EREDAR_TWINS_MAX_DPS_HP_PERCENT = 80.0f;
+inline constexpr float EREDAR_TWINS_MAX_DPS_HEALTH_PCT = 80.0f;
 // Don't exceed this percentage of the tank's threat. For Sacrolash, the limit is based on the
 // second highest tank (unless there is only one Sacrolash tank).
 inline constexpr float SACROLASH_THREAT_HOLD_RATIO = 0.8f;
@@ -127,6 +126,7 @@ inline Position const EREDAR_TWINS_P1_RANGED_POSITION =       { 1808.076f, 603.4
 inline Position const EREDAR_TWINS_P1_RANGED_ASIDE_POSITION = { 1813.000f, 602.000f, 51.610f };
 inline Position const EREDAR_TWINS_FLOOR_CONFLAG_POSITION =   { 1807.400f, 635.800f, 33.404f };
 inline Position const EREDAR_TWINS_BALCONY_CONFLAG_POSITION = { 1801.133f, 584.456f, 50.696f };
+inline constexpr float EREDAR_TWINS_CONFLAG_ARRIVAL_DISTANCE = 1.0f;
 
 // A bot (not the Alythess tank) holding Alythess waits here on the floor, where her Blazes land
 // away from everyone.
@@ -145,7 +145,8 @@ inline Position const EREDAR_TWINS_P2_HUNTER_POSITION =     { 1825.430f, 627.790
 inline Position const EREDAR_TWINS_P2_POSITION_0_WAYPOINT = { 1816.300f, 639.800f, 33.404f };
 inline Position const EREDAR_TWINS_P2_STACK_WAYPOINT =      { 1828.800f, 628.400f, 33.404f };
 inline Position const EREDAR_TWINS_P2_POSITION_4_WAYPOINT = { 1827.000f, 618.500f, 33.404f };
-inline constexpr float EREDAR_TWINS_WAYPOINT_ARRIVAL_DISTANCE = 1.0f;
+// A bot within this distance of a waypoint heads for the next point on the route.
+inline constexpr float EREDAR_TWINS_WAYPOINT_REACHED_DISTANCE = 1.0f;
 inline constexpr float EREDAR_TWINS_ROUTE_LEG_TOLERANCE = 0.5f;
 // A stray Blaze patch (from a human holding Alythess, or a victim that can't step aside) on a bot's
 // phase 2 position sends it to the first of these clear of every patch: 9 yd from Alythess, a
@@ -162,21 +163,18 @@ inline constexpr float EREDAR_TWINS_P2_BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 0
 Unit* FindAlythess(Player* bot);
 Unit* FindSacrolash(Player* bot);
 Position GetAlythessTankPosition(Unit* alythess, uint8 index);
-Position GetEredarTwinsPhase2Position(Player* bot, Unit* alythess);
-std::optional<Position> GetEredarTwinsPhase2Fallback(PlayerbotAI* botAI, Unit* alythess);
 Position GetEredarTwinsStepAsidePosition(Unit* alythess, bool onBalcony);
 Position GetEredarTwinsPhase2RouteTarget(PlayerbotAI* botAI, Unit* alythess);
 bool UpdateEredarTwinsClassRoleAnnouncement(PlayerbotAI* botAI);
-Player* GetAlythessTank(Player* bot);
+Player* GetAlythessTank(Player* player);
 bool IsAlythessTank(Player* player);
 bool IsHoldingAlythessAggro(Player* player, Unit* alythess);
 Player* GetSacrolashFirstTank(Player* bot);
-bool IsAnySacrolashTank(Player* bot);
-bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess);
+bool IsSacrolashTank(Player* player);
 Player* GetSacrolashSecondTank(Player* bot, Unit* sacrolash);
 bool IsAlythessPullMisdirectHunter(Player* bot);
 bool IsEredarTwinsStartHoldWindowActive(Player* bot);
-bool IsEredarTwinsStartHoldActive(PlayerbotAI* botAI);
+bool IsEredarTwinsStartHoldActive(Player* bot);
 EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot);
 std::vector<Position> FindEredarTwinsBlazePositions(Player* bot);
 bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position);

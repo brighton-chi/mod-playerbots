@@ -143,7 +143,7 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
         case SwpBosses::DATA_EREDAR_TWINS:
         {
             Unit* sacrolash = FindSacrolash(bot);
-            return sacrolash && sacrolash->GetHealthPct() > EREDAR_TWINS_MAX_DPS_HP_PERCENT ?
+            return sacrolash && sacrolash->GetHealthPct() > EREDAR_TWINS_MAX_DPS_HEALTH_PCT ?
                 0.0f : 1.0f;
         }
         case SwpBosses::DATA_KALECGOS:
@@ -527,7 +527,7 @@ float EredarTwinsHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    return IsEredarTwinsStartHoldActive(botAI) ? GetDpsHoldValue(bot, action) : 1.0f;
+    return IsEredarTwinsStartHoldActive(bot) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
 float EredarTwinsControlThreatMultiplier::GetValueInEncounter(Action* action)
@@ -595,17 +595,17 @@ float EredarTwinsIsolateConflagrationMultiplier::GetValueInEncounter(Action* act
     if (!sacrolash)
         return 1.0f;
 
-    ObjectGuid const conflagTargetGuid =
+    ObjectGuid const conflagrationTargetGuid =
         GetEredarTwinsConflagrationTargetGuid(FindAlythess(bot), sacrolash);
-    if (conflagTargetGuid.IsEmpty())
+    if (conflagrationTargetGuid.IsEmpty())
         return 1.0f;
 
-    if (conflagTargetGuid == bot->GetGUID())
+    if (conflagrationTargetGuid == bot->GetGUID())
         return 0.0f;
 
     // If Sacrolash's victim is targeted by Conflagration, keep others from moving toward Sacrolash.
     Unit* victim = sacrolash->GetVictim();
-    return victim && victim->GetGUID() == conflagTargetGuid ? 0.0f : 1.0f;
+    return victim && victim->GetGUID() == conflagrationTargetGuid ? 0.0f : 1.0f;
 }
 
 // M'uru

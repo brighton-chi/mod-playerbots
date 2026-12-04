@@ -450,24 +450,24 @@ protected:
 
 // Eredar Twins
 
-class EredarTwinsHunterShouldMisdirectTrigger : public SunwellEncounterTrigger
-{
-public:
-    EredarTwinsHunterShouldMisdirectTrigger(PlayerbotAI* botAI)
-        : SunwellEncounterTrigger(
-            botAI, "eredar twins hunter should misdirect",
-            SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
 class EredarTwinsShouldLeaveBalconyTrigger : public SunwellEncounterTrigger
 {
 public:
     EredarTwinsShouldLeaveBalconyTrigger(PlayerbotAI* botAI)
         : SunwellEncounterTrigger(
             botAI, "eredar twins should leave balcony",
+            SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class EredarTwinsHunterShouldMisdirectTrigger : public SunwellEncounterTrigger
+{
+public:
+    EredarTwinsHunterShouldMisdirectTrigger(PlayerbotAI* botAI)
+        : SunwellEncounterTrigger(
+            botAI, "eredar twins hunter should misdirect",
             SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
 
 protected:

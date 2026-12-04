@@ -160,20 +160,20 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("eredar twins ranged should stack on balcony",
         { NextAction("eredar twins ranged stack at balcony edge", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("eredar twins should focus dps",
-        { NextAction("eredar twins dps prioritize sacrolash", ACTION_RAID) }));
-
-    triggers.push_back(new TriggerNode("eredar twins should manage pet aggression",
-        { NextAction("eredar twins set pet stance", ACTION_RAID + 4) }));
-
-    triggers.push_back(new TriggerNode("eredar twins too many flame touched stacks",
-        { NextAction("eredar twins remove flame sear", ACTION_RAID + 3) }));
-
     triggers.push_back(new TriggerNode("eredar twins only alythess remains",
         { NextAction("eredar twins stack behind alythess", ACTION_RAID + 4) }));
 
     triggers.push_back(new TriggerNode("eredar twins alythess targets non-tank",
         { NextAction("eredar twins step aside from stack", ACTION_EMERGENCY + 2) }));
+
+    triggers.push_back(new TriggerNode("eredar twins too many flame touched stacks",
+        { NextAction("eredar twins remove flame sear", ACTION_RAID + 3) }));
+
+    triggers.push_back(new TriggerNode("eredar twins should focus dps",
+        { NextAction("eredar twins dps prioritize sacrolash", ACTION_RAID) }));
+
+    triggers.push_back(new TriggerNode("eredar twins should manage pet aggression",
+        { NextAction("eredar twins set pet stance", ACTION_RAID + 4) }));
 
     triggers.push_back(new TriggerNode("eredar twins active conflagration target",
         { NextAction("eredar twins vanish from conflagration", ACTION_EMERGENCY + 11),

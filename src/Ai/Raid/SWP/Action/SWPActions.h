@@ -409,14 +409,6 @@ private:
 
 // Eredar Twins
 
-class EredarTwinsJumpFromBalconyAction : public MovementAction
-{
-public:
-    EredarTwinsJumpFromBalconyAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "eredar twins jump from balcony") {}
-    bool Execute(Event event) override;
-};
-
 class EredarTwinsAnnounceClassRolesAction : public Action
 {
 public:
@@ -424,6 +416,14 @@ public:
         : Action(botAI, "eredar twins announce class roles") {}
     bool Execute(Event event) override;
     bool isUseful() override;
+};
+
+class EredarTwinsJumpFromBalconyAction : public MovementAction
+{
+public:
+    EredarTwinsJumpFromBalconyAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "eredar twins jump from balcony") {}
+    bool Execute(Event event) override;
 };
 
 class EredarTwinsMisdirectToTanksAction : public Action
@@ -448,7 +448,7 @@ public:
     EredarTwinsAlythessTankMoveOutOfBlazeAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "eredar twins alythess tank move out of blaze") {}
     bool Execute(Event event) override;
-    bool ResetAlythessTankState() { return EncounterHelpers::ResetIfSet(_alythessTankStep); }
+    bool ResetAlythessTankStep() { return EncounterHelpers::ResetIfSet(_alythessTankStep); }
 
 private:
     // Unset until the tank first moves, when it starts from the position it landed on.

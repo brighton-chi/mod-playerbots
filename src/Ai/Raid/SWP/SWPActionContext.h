@@ -134,11 +134,11 @@ public:
         creators["felmyst set pet stance"] = &RaidSwpActionContext::felmyst_set_pet_stance;
 
         // Eredar Twins
-        creators["eredar twins jump from balcony"] =
-            &RaidSwpActionContext::eredar_twins_jump_from_balcony;
-
         creators["eredar twins announce class roles"] =
             &RaidSwpActionContext::eredar_twins_announce_class_roles;
+
+        creators["eredar twins jump from balcony"] =
+            &RaidSwpActionContext::eredar_twins_jump_from_balcony;
 
         creators["eredar twins misdirect to tanks"] =
             &RaidSwpActionContext::eredar_twins_misdirect_to_tanks;
@@ -467,13 +467,13 @@ private:
     }
 
     // Eredar Twins
-    static Action* eredar_twins_jump_from_balcony(PlayerbotAI* botAI)
-    {
-        return new EredarTwinsJumpFromBalconyAction(botAI);
-    }
     static Action* eredar_twins_announce_class_roles(PlayerbotAI* botAI)
     {
         return new EredarTwinsAnnounceClassRolesAction(botAI);
+    }
+    static Action* eredar_twins_jump_from_balcony(PlayerbotAI* botAI)
+    {
+        return new EredarTwinsJumpFromBalconyAction(botAI);
     }
     static Action* eredar_twins_misdirect_to_tanks(PlayerbotAI* botAI)
     {

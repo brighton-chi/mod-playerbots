@@ -15,6 +15,16 @@
 using namespace SwpHelpers;
 using namespace EncounterHelpers;
 
+bool EredarTwinsAnnounceClassRolesAction::Execute(Event /*event*/)
+{
+    return UpdateEredarTwinsClassRoleAnnouncement(botAI);
+}
+
+bool EredarTwinsAnnounceClassRolesAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, SWP_MAP_ID);
+}
+
 // While Sacrolash lives, everyone lands on her side, a ranged bot she is chasing included so she
 // comes back to her tanks; the Alythess tank lands on Alythess's side, as does everyone in phase 2.
 // Each then moves on to its position.
@@ -44,16 +54,6 @@ bool EredarTwinsJumpFromBalconyAction::Execute(Event /*event*/)
     return JumpTo(
         SWP_MAP_ID, landingPosition.GetPositionX(), landingPosition.GetPositionY(),
         landingPosition.GetPositionZ(), MovementPriority::MOVEMENT_FORCED);
-}
-
-bool EredarTwinsAnnounceClassRolesAction::Execute(Event /*event*/)
-{
-    return UpdateEredarTwinsClassRoleAnnouncement(botAI);
-}
-
-bool EredarTwinsAnnounceClassRolesAction::isUseful()
-{
-    return IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
 // At the pull the first bot hunter gives Alythess to her tank and the rest give Sacrolash to her
@@ -100,7 +100,7 @@ bool EredarTwinsPositionSacrolashTanksAction::Execute(Event /*event*/)
     // tank she is hitting draws her along the line, and the other tank simply joins it.
     Unit* victim = sacrolash->GetVictim();
     Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
-    if (!victimPlayer || !IsAnySacrolashTank(victimPlayer) ||
+    if (!victimPlayer || !IsSacrolashTank(victimPlayer) ||
         !victimPlayer->IsWithinMeleeRange(sacrolash))
     {
         return false;
@@ -262,7 +262,7 @@ bool EredarTwinsDpsPrioritizeSacrolashAction::Execute(Event /*event*/)
         return false;
 
     // Select a target without attacking while the DPS hold is active.
-    return IsEredarTwinsStartHoldActive(botAI) ? SelectTarget(botAI, twinTarget) :
+    return IsEredarTwinsStartHoldActive(bot) ? SelectTarget(botAI, twinTarget) :
         Attack(twinTarget);
 }
 
@@ -295,12 +295,15 @@ bool EredarTwinsConflagrationTargetMoveFromGroupAction::Execute(Event /*event*/)
     Position const& position = bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z ?
         EREDAR_TWINS_BALCONY_CONFLAG_POSITION : EREDAR_TWINS_FLOOR_CONFLAG_POSITION;
 
-    constexpr float arrivalDist = 1.0f;
     float moveX;
     float moveY;
     bool backwards;
-    if (!GetStepToPosition(bot, position, arrivalDist, nullptr, moveX, moveY, backwards))
+    if (!GetStepToPosition(
+            bot, position, EREDAR_TWINS_CONFLAG_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
+            backwards))
+    {
         return false;
+    }
 
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,

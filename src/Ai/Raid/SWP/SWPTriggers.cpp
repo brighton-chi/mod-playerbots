@@ -390,6 +390,18 @@ bool FelmystShouldManagePetAggressionTrigger::IsActiveInEncounter()
 
 // Eredar Twins
 
+bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
+{
+    if (bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z)
+        return false;
+
+    if (PlayerbotAI::IsMelee(bot))
+        return true;
+
+    Unit* sacrolash = FindSacrolash(bot);
+    return !sacrolash || sacrolash->GetVictim() == bot;
+}
+
 // Hunters misdirect Sacrolash all through phase 1 and nothing in phase 2.
 bool EredarTwinsHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
@@ -405,21 +417,9 @@ bool EredarTwinsHunterShouldMisdirectTrigger::IsActiveInEncounter()
     return FindSacrolash(bot);
 }
 
-bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
-{
-    if (bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z)
-        return false;
-
-    if (PlayerbotAI::IsMelee(bot))
-        return true;
-
-    Unit* sacrolash = FindSacrolash(bot);
-    return !sacrolash || sacrolash->GetVictim() == bot;
-}
-
 bool EredarTwinsSacrolashShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z || !IsAnySacrolashTank(bot))
+    if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z || !IsSacrolashTank(bot))
         return false;
 
     Unit* sacrolash = FindSacrolash(bot);
@@ -506,13 +506,13 @@ bool EredarTwinsSacrolashVictimHasConflagrationTrigger::IsActiveInEncounter()
     if (!sacrolash)
         return false;
 
-    ObjectGuid const conflagTargetGuid =
+    ObjectGuid const conflagrationTargetGuid =
         GetEredarTwinsConflagrationTargetGuid(FindAlythess(bot), sacrolash);
-    if (conflagTargetGuid.IsEmpty() || conflagTargetGuid == bot->GetGUID())
+    if (conflagrationTargetGuid.IsEmpty() || conflagrationTargetGuid == bot->GetGUID())
         return false;
 
     Unit* victim = sacrolash->GetVictim();
-    return victim && victim->GetGUID() == conflagTargetGuid;
+    return victim && victim->GetGUID() == conflagrationTargetGuid;
 }
 
 bool EredarTwinsConflagrationTargetIsStunnedTrigger::IsActiveInEncounter()

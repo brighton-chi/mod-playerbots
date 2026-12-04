@@ -17,12 +17,24 @@
 #include "Value.h"
 #include <vector>
 
+class KalecgosSpectralRiftValue : public CalculatedValue<ObjectGuid>
+{
+public:
+    KalecgosSpectralRiftValue(PlayerbotAI* botAI)
+        : CalculatedValue<ObjectGuid>(
+              botAI, "kalecgos spectral rift", SwpHelpers::SPECTRAL_RIFT_CACHE_INTERVAL_MS) {}
+
+protected:
+    ObjectGuid Calculate() override { return SwpHelpers::FindKalecgosSpectralRiftGuid(bot); }
+};
+
 class EredarTwinsBlazePositionsValue : public CalculatedValue<std::vector<Position>>
 {
 public:
     EredarTwinsBlazePositionsValue(PlayerbotAI* botAI)
         : CalculatedValue<std::vector<Position>>(
-              botAI, "eredar twins blaze", SwpHelpers::EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS) {}
+              botAI, "eredar twins blaze positions",
+              SwpHelpers::EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS) {}
 
 protected:
     std::vector<Position> Calculate() override
@@ -46,17 +58,6 @@ protected:
     }
 };
 
-class KalecgosSpectralRiftValue : public CalculatedValue<ObjectGuid>
-{
-public:
-    KalecgosSpectralRiftValue(PlayerbotAI* botAI)
-        : CalculatedValue<ObjectGuid>(
-              botAI, "kalecgos spectral rift", SwpHelpers::SPECTRAL_RIFT_CACHE_INTERVAL_MS) {}
-
-protected:
-    ObjectGuid Calculate() override { return SwpHelpers::FindKalecgosSpectralRiftGuid(bot); }
-};
-
 class KiljaedenDragonOrbsValue : public CalculatedValue<GuidVector>
 {
 public:
@@ -73,24 +74,25 @@ class RaidSwpValueContext : public NamedObjectContext<UntypedValue>
 public:
     RaidSwpValueContext()
     {
-        creators["eredar twins blaze"] = &RaidSwpValueContext::eredar_twins_blaze;
-        creators["eredar twins threat holds"] = &RaidSwpValueContext::eredar_twins_threat_holds;
         creators["kalecgos spectral rift"] = &RaidSwpValueContext::kalecgos_spectral_rift;
+        creators["eredar twins blaze positions"] =
+            &RaidSwpValueContext::eredar_twins_blaze_positions;
+        creators["eredar twins threat holds"] = &RaidSwpValueContext::eredar_twins_threat_holds;
         creators["kiljaeden dragon orbs"] = &RaidSwpValueContext::kiljaeden_dragon_orbs;
     }
 
 private:
-    static UntypedValue* eredar_twins_blaze(PlayerbotAI* botAI)
+    static UntypedValue* kalecgos_spectral_rift(PlayerbotAI* botAI)
+    {
+        return new KalecgosSpectralRiftValue(botAI);
+    }
+    static UntypedValue* eredar_twins_blaze_positions(PlayerbotAI* botAI)
     {
         return new EredarTwinsBlazePositionsValue(botAI);
     }
     static UntypedValue* eredar_twins_threat_holds(PlayerbotAI* botAI)
     {
         return new EredarTwinsThreatHoldsValue(botAI);
-    }
-    static UntypedValue* kalecgos_spectral_rift(PlayerbotAI* botAI)
-    {
-        return new KalecgosSpectralRiftValue(botAI);
     }
     static UntypedValue* kiljaeden_dragon_orbs(PlayerbotAI* botAI)
     {
