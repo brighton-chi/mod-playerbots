@@ -207,12 +207,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class HalazziShouldFocusDpsTrigger : public ZulAmanEncounterTrigger
+class HalazziShouldFocusAttacksTrigger : public ZulAmanEncounterTrigger
 {
 public:
-    HalazziShouldFocusDpsTrigger(PlayerbotAI* botAI)
+    HalazziShouldFocusAttacksTrigger(PlayerbotAI* botAI)
         : ZulAmanEncounterTrigger(
-            botAI, "halazzi should focus dps", ZaHelpers::ZaBosses::DATA_HALAZZI) {}
+            botAI, "halazzi should focus attacks", ZaHelpers::ZaBosses::DATA_HALAZZI) {}
 
 protected:
     bool IsActiveInEncounter() override;

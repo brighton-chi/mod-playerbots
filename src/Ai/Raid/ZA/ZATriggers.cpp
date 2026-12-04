@@ -161,7 +161,7 @@ bool HalazziSpiritLynxHasAppearedTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
 }
 
-bool HalazziShouldFocusDpsTrigger::IsActiveInEncounter()
+bool HalazziShouldFocusAttacksTrigger::IsActiveInEncounter()
 {
     return PlayerbotAI::IsDps(bot);
 }

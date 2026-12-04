@@ -283,12 +283,12 @@ protected:
 
 // Eredar Twins
 
-class EredarTwinsDisableAutoTargetingMultiplier : public SunwellEncounterMultiplier
+class EredarTwinsDisableDefaultTargetingMultiplier : public SunwellEncounterMultiplier
 {
 public:
-    EredarTwinsDisableAutoTargetingMultiplier(PlayerbotAI* botAI)
+    EredarTwinsDisableDefaultTargetingMultiplier(PlayerbotAI* botAI)
         : SunwellEncounterMultiplier(
-            botAI, "eredar twins disable auto targeting",
+            botAI, "eredar twins disable default targeting",
             SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
 
 protected:

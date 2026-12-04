@@ -125,8 +125,8 @@ bool ShouldHoldAlythessThreat(Player* bot, Unit* alythess)
 
 } // end anonymous namespace
 
-// Each twin, if it is on the bot's threat list. Alythess also stands for the encounter boss, so
-// she is found only while the encounter is in progress.
+// Each twin, if it is on the bot's threat list. Alythess stands for the encounter boss, so
+// Sacrolash is found via a threat list seach.
 Unit* FindAlythess(Player* bot)
 {
     return GetSwpBoss(bot, SwpBosses::DATA_EREDAR_TWINS);
@@ -148,7 +148,7 @@ Position GetAlythessTankPosition(Unit* alythess, uint8 index)
     return GetAdjustedPosition(alythess, ALYTHESS_TANK_POSITIONS[index]);
 }
 
-// Where a bot holding Alythess waits: on the balcony, or on the floor.
+// Where a bot that has pulled aggro on Alythess (other than her tank) waits.
 Position GetEredarTwinsStepAsidePosition(Unit* alythess, bool onBalcony)
 {
     return onBalcony ? EREDAR_TWINS_P1_RANGED_ASIDE_POSITION :
@@ -213,8 +213,8 @@ bool UpdateEredarTwinsClassRoleAnnouncement(PlayerbotAI* botAI)
         });
 }
 
-// A protection paladin chosen by the class role rules. If none was ever chosen, the main tank, if
-// it is a tank, whatever its class.
+// Alythess is tanked by a protection paladin chosen by the class role rules. If there is none, then
+// the main tank, whatever its class, is assigned.
 Player* GetAlythessTank(Player* player)
 {
     SwpInstanceState const* state = FindSwpState(player->GetInstanceId());
@@ -243,7 +243,7 @@ bool IsHoldingAlythessAggro(Player* player, Unit* alythess)
     return player && alythess && alythess->GetVictim() == player && !IsAlythessTank(player);
 }
 
-// The main tank, else the first living assist tank, never the Alythess tank.
+// The main tank, else the first living assist tank, and never the Alythess tank.
 Player* GetSacrolashFirstTank(Player* bot)
 {
     Player* alythessTank = GetAlythessTank(bot);
@@ -260,13 +260,13 @@ Player* GetSacrolashFirstTank(Player* bot)
     return nullptr;
 }
 
-// Sacrolash is held by every tank except the one assigned to Alythess.
+// Sacrolash is attacked by every tank except the one assigned to Alythess.
 bool IsSacrolashTank(Player* player)
 {
     return PlayerbotAI::IsTank(player) && GetAlythessTank(player) != player;
 }
 
-// The Sacrolash tank second on her threat, whom Confounding Blow sends her to, or the only one.
+// The second-highest tank on Sacrolash's threat list, or the highest if there is only one.
 Player* GetSacrolashSecondTank(Player* bot, Unit* sacrolash)
 {
     Player* alythessTank = GetAlythessTank(bot);
@@ -329,8 +329,7 @@ bool IsAlythessPullMisdirectHunter(Player* bot)
     return false;
 }
 
-// The first EREDAR_TWINS_DPS_HOLD_MS of Sacrolash's fight, which the tanks spend taking aggro,
-// whatever the bot's role.
+// The first EREDAR_TWINS_DPS_HOLD_MS after the pull, for the tanks to get aggro.
 bool IsEredarTwinsStartHoldWindowActive(Player* bot)
 {
     EredarTwinsEncounterState const* state = FindEredarTwinsState(bot->GetInstanceId());
@@ -426,8 +425,8 @@ bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrola
     return GetEredarTwinsConflagrationTargetGuid(alythess, sacrolash) == bot->GetGUID();
 }
 
-// Another player, targeted by Conflagration and held in place by a Shadow Image's Shadowfury.
-// Images are Sacrolash's summons and despawn with her.
+// Another player, targeted by Conflagration but stunned by a Shadow Image's Shadowfury. Images are
+// Sacrolash's summons and despawn with her.
 Player* FindEredarTwinsStunnedConflagrationTarget(Player* bot)
 {
     Unit* sacrolash = FindSacrolash(bot);

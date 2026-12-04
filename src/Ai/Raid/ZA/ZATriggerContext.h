@@ -73,7 +73,7 @@ public:
         creators["halazzi spirit lynx has appeared"] =
             &RaidZulAmanTriggerContext::halazzi_spirit_lynx_has_appeared;
 
-        creators["halazzi should focus dps"] = &RaidZulAmanTriggerContext::halazzi_should_focus_dps;
+        creators["halazzi should focus attacks"] = &RaidZulAmanTriggerContext::halazzi_should_focus_attacks;
 
         // Hex Lord Malacrass
         creators["hex lord malacrass hunter should misdirect"] =
@@ -201,9 +201,9 @@ private:
     {
         return new HalazziSpiritLynxHasAppearedTrigger(botAI);
     }
-    static Trigger* halazzi_should_focus_dps(PlayerbotAI* botAI)
+    static Trigger* halazzi_should_focus_attacks(PlayerbotAI* botAI)
     {
-        return new HalazziShouldFocusDpsTrigger(botAI);
+        return new HalazziShouldFocusAttacksTrigger(botAI);
     }
 
     // Hex Lord Malacrass

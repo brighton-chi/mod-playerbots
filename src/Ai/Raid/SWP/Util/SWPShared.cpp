@@ -38,7 +38,7 @@ constexpr std::string_view BossName(SwpBosses boss)
             return "brutallus";
         case SwpBosses::DATA_FELMYST:
             return "felmyst";
-        // Sacrolash is killed first, so Alythess stands for the encounter.
+        // Sacrolash is killed first, so Alythess stands for the whole encounter.
         case SwpBosses::DATA_EREDAR_TWINS:
             return "grand warlock alythess";
         case SwpBosses::DATA_MURU:

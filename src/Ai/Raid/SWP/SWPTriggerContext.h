@@ -153,8 +153,8 @@ public:
         creators["eredar twins too many flame touched stacks"] =
             &RaidSwpTriggerContext::eredar_twins_too_many_flame_touched_stacks;
 
-        creators["eredar twins should focus dps"] =
-            &RaidSwpTriggerContext::eredar_twins_should_focus_dps;
+        creators["eredar twins should focus attacks"] =
+            &RaidSwpTriggerContext::eredar_twins_should_focus_attacks;
 
         creators["eredar twins should manage pet aggression"] =
             &RaidSwpTriggerContext::eredar_twins_should_manage_pet_aggression;
@@ -462,9 +462,9 @@ private:
     {
         return new EredarTwinsTooManyFlameTouchedStacksTrigger(botAI);
     }
-    static Trigger* eredar_twins_should_focus_dps(PlayerbotAI* botAI)
+    static Trigger* eredar_twins_should_focus_attacks(PlayerbotAI* botAI)
     {
-        return new EredarTwinsShouldFocusDpsTrigger(botAI);
+        return new EredarTwinsShouldFocusAttacksTrigger(botAI);
     }
     static Trigger* eredar_twins_should_manage_pet_aggression(PlayerbotAI* botAI)
     {

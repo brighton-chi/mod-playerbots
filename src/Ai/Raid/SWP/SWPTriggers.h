@@ -342,7 +342,6 @@ protected:
     bool IsActiveInEncounter() override;
 
 private:
-    // The touchdown the bot's early move started under.
     uint32 _earlyMoveTouchdownMs = 0;
 };
 
@@ -455,8 +454,7 @@ class EredarTwinsShouldLeaveBalconyTrigger : public SunwellEncounterTrigger
 public:
     EredarTwinsShouldLeaveBalconyTrigger(PlayerbotAI* botAI)
         : SunwellEncounterTrigger(
-            botAI, "eredar twins should leave balcony",
-            SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
+            botAI, "eredar twins should leave balcony", SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
 
 protected:
     bool IsActiveInEncounter() override;
@@ -546,12 +544,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class EredarTwinsShouldFocusDpsTrigger : public SunwellEncounterTrigger
+class EredarTwinsShouldFocusAttacksTrigger : public SunwellEncounterTrigger
 {
 public:
-    EredarTwinsShouldFocusDpsTrigger(PlayerbotAI* botAI)
+    EredarTwinsShouldFocusAttacksTrigger(PlayerbotAI* botAI)
         : SunwellEncounterTrigger(
-            botAI, "eredar twins should focus dps", SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
+            botAI, "eredar twins should focus attacks", SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
 
 protected:
     bool IsActiveInEncounter() override;

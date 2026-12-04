@@ -485,10 +485,9 @@ bool EredarTwinsTooManyFlameTouchedStacksTrigger::IsActiveInEncounter()
     return flameTouched && flameTouched->GetStackAmount() >= FLAME_TOUCHED_PROTECT_STACKS;
 }
 
-bool EredarTwinsShouldFocusDpsTrigger::IsActiveInEncounter()
+bool EredarTwinsShouldFocusAttacksTrigger::IsActiveInEncounter()
 {
-    // Healers are included to flip to their combat engines since dps assist is disabled. The
-    // Sacrolash tanks join once she is dead.
+    // Sacrolash tanks are included only to attack Alythess after Sacrolash is dead.
     return !PlayerbotAI::IsTank(bot) || (!IsAlythessTank(bot) && !FindSacrolash(bot));
 }
 

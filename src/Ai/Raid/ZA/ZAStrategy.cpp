@@ -69,7 +69,7 @@ void RaidZulAmanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("halazzi spirit lynx has appeared",
         { NextAction("halazzi first assist tank attack spirit lynx", ACTION_RAID) }));
 
-    triggers.push_back(new TriggerNode("halazzi should focus dps",
+    triggers.push_back(new TriggerNode("halazzi should focus attacks",
         { NextAction("halazzi dps attack totem and boss", ACTION_RAID) }));
 
     // Hex Lord Malacrass

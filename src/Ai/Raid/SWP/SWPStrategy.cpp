@@ -169,7 +169,7 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("eredar twins too many flame touched stacks",
         { NextAction("eredar twins remove flame sear", ACTION_RAID + 3) }));
 
-    triggers.push_back(new TriggerNode("eredar twins should focus dps",
+    triggers.push_back(new TriggerNode("eredar twins should focus attacks",
         { NextAction("eredar twins dps prioritize sacrolash", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("eredar twins should manage pet aggression",
@@ -327,7 +327,7 @@ void RaidSwpStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new FelmystDisableDotsOnAddsMultiplier(botAI));
 
     // Eredar Twins
-    multipliers.push_back(new EredarTwinsDisableAutoTargetingMultiplier(botAI));
+    multipliers.push_back(new EredarTwinsDisableDefaultTargetingMultiplier(botAI));
     multipliers.push_back(new EredarTwinsHoldDpsAtStartMultiplier(botAI));
     multipliers.push_back(new EredarTwinsControlThreatMultiplier(botAI));
     multipliers.push_back(new EredarTwinsControlMovementMultiplier(botAI));
@@ -438,7 +438,7 @@ void AppendMuruTankExclusions(
         return;
 
     bool const darknessActive = IsMuruDarknessActive(muru);
-    // Even during Darkness, the first assist tank has full freedom to pick up Sentinels.
+    // Even during Darkness, the first assist tank needs full freedom to pick up Sentinels.
     bool const distanceUnrestricted = darknessActive &&
         PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
     bool const isMuruExcluded = darknessActive || IsMuruHeldForBot(botAI, muru);
@@ -451,7 +451,7 @@ void AppendMuruTankExclusions(
         if (!attacker)
             continue;
 
-        // A Sentinel is left to the tank that has it, wherever it is.
+        // Once any tank has picked up a Sentinel, the other tanks stop attacking it.
         if (attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
         {
             if (IsMuruVoidSentinelTankedByOther(bot, attacker))
@@ -473,7 +473,7 @@ void AppendMuruTankExclusions(
     }
 }
 
-// With a tank for each Hand, a tank attacks only its own Hand while that Hand lives.
+// If there are 3 tanks, a tank attacks only its assigned Hand while that Hand is alive.
 void AppendKiljaedenHandTankExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
 {
@@ -496,8 +496,8 @@ void AppendKiljaedenHandTankExclusions(
     }
 }
 
-// Shield Orbs fly out of melee reach. Ranged skip the ones they cannot hit from where they stand,
-// since they cannot leave their positions to reach them.
+// Ranged need to stay in formation due to Fire Bloom and Armageddons, so they cannot try to reach
+// Shield Orbs that are out of range. Melee cannot reach Shield Orbs at all, so they also skip them.
 void AppendKiljaedenShieldOrbExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
 {
@@ -522,10 +522,10 @@ void AppendKiljaedenShieldOrbExclusions(
     }
 }
 
-// Non-tanks do not attack Reflections they cannot hit from where they stand, since their position
-// actions would pull them straight back. Melee and Demo Locks in Metamorphosis (who may leave their
-// positions while Reflections are up) also skip Reflections inside Kil'jaeden's Knockback radius,
-// or if reaching them would require crossing it.
+// With one exception, Non-tanks do not attack Reflections they cannot hit from where they stand,
+// since they need to stay in formation. Demo Locks in Metamorphosis are the sole exception to take
+// advantage of their insane AoE damage. However, they (and melee) orphosis) skip Reflections inside
+// Kil'jaeden's Knockback radius, or if reaching them would require crossing it.
 void AppendKiljaedenReflectionExclusions(
     PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
 {

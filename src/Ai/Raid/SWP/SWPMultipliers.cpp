@@ -307,16 +307,16 @@ float KalecgosHoldDpsMultiplier::GetValueInEncounter(Action* action)
 
 float BrutallusControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    // Melee positions are all within Brutallus's melee range, so no need to block reach target for
-    // melee. His victim might not be--while the tank action tries to stay in melee range, it's
-    // possible that the process of positioning would temporarily result in a gap.
     if (dynamic_cast<ReachTargetAction*>(action) ||
         dynamic_cast<CastReachTargetSpellAction*>(action))
     {
+        // Melee positions are all within Brutallus's melee range, so no need to block their reach.
         if (!PlayerbotAI::IsMelee(bot))
             return 0.0f;
 
         Unit* brutallus = GetEncounterBoss();
+        // Brutallus's victim might not be in melee range, because while the tank action tries to
+        // stay in it, the process of positioning can temporarily result in a gap.
         return brutallus && brutallus->GetVictim() == bot ? 0.0f : 1.0f;
     }
 
@@ -324,7 +324,7 @@ float BrutallusControlMovementMultiplier::GetValueInEncounter(Action* action)
         IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
-// Killing Spree teleports the rogue 8 yd behind Brutallus, and its way back to its slot can pass
+// Killing Spree teleports the rogue 8 yd behind Brutallus, and its move back to its slot can pass
 // within 2 yd of a burning melee player.
 float BrutallusNoKillingSpreeWhenNearbyBurnMultiplier::GetValueInEncounter(Action* action)
 {
@@ -504,19 +504,16 @@ float FelmystDisableDotsOnAddsMultiplier::GetValueInEncounter(Action* action)
 
 // Eredar Twins
 
-// The Twins actions pick every bot's target. Drop target would also send a bot whose target died
-// or went out of sight to its non-combat engine (a shadow priest drops Shadowform there). The twins
-// are immune to taunts: the bots' own immunity check stops the others, but Righteous Defense is
-// cast on a friendly, so it would pass and waste its cooldown.
-float EredarTwinsDisableAutoTargetingMultiplier::GetValueInEncounter(Action* action)
+// Twins actions select every bot's target. Because the ranged Conflagration spot is out of LoS of
+// the bosses, stopping drop target keeps Conflagration-targeted bots in combat.
+float EredarTwinsDisableDefaultTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
     return dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action) ||
         dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
-        dynamic_cast<DropTargetAction*>(action) ||
-        dynamic_cast<CastRighteousDefenseAction*>(action) ? 0.0f : 1.0f;
+        dynamic_cast<DropTargetAction*>(action) ? 0.0f : 1.0f;
 }
 
 float EredarTwinsHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
@@ -556,20 +553,17 @@ float EredarTwinsControlThreatMultiplier::GetValueInEncounter(Action* action)
 
 float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    // Killing Spree is off for the Conflagration target, and in phase 2, where it can land the
-    // rogue in a Blaze patch.
     if (IsKillingSpree(bot, action))
     {
+        // The phase 2 block is needed because Killing Spree puts the rogue in active Blaze range.
         Unit* sacrolash = FindSacrolash(bot);
         return !sacrolash || IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash) ?
             0.0f : 1.0f;
     }
 
     if (dynamic_cast<CombatFormationMoveAction*>(action) ||
-        dynamic_cast<FollowAction*>(action) ||
-        dynamic_cast<FleeAction*>(action) ||
-        dynamic_cast<AvoidAoeAction*>(action) ||
-        IsRepositionAction(bot, action))
+        dynamic_cast<AvoidAoeAction*>(action) || dynamic_cast<FleeAction*>(action) ||
+        IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action))
     {
         return 0.0f;
     }
