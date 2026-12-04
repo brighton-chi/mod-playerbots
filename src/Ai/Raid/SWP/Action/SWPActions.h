@@ -749,6 +749,7 @@ public:
     KiljaedenAnnounceDragonOrbUserAction(PlayerbotAI* botAI)
         : Action(botAI, "kil'jaeden announce dragon orb user") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KiljaedenControlHandsOfTheDeceiverAction : public Action
@@ -771,6 +772,7 @@ public:
     KiljaedenMarkHandOfTheDeceiverAction(PlayerbotAI* botAI)
         : Action(botAI, "kil'jaeden mark hand of the deceiver") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KiljaedenMoveHolyPaladinIntoStunRangeAction : public MovementAction
@@ -779,6 +781,7 @@ public:
     KiljaedenMoveHolyPaladinIntoStunRangeAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kil'jaeden move holy paladin into stun range") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KiljaedenTankAssignedHandAction : public AttackAction
@@ -814,6 +817,15 @@ public:
     bool Execute(Event event) override;
 };
 
+class KiljaedenPickUpSinisterReflectionAction : public AttackAction
+{
+public:
+    KiljaedenPickUpSinisterReflectionAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "kil'jaeden pick up sinister reflection") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class KiljaedenPositionAndMoveTanksAction : public AttackAction
 {
 public:
@@ -822,7 +834,6 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool PickUpSinisterReflections(Creature* reflection);
     bool MoveAroundKiljaedenToReflection();
     bool StepToPosition(Position const& position, float arrivalDist);
 };

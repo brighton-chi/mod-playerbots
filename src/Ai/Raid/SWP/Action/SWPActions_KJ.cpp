@@ -18,14 +18,16 @@ using namespace EncounterHelpers;
 
 bool KiljaedenAnnounceDragonOrbUserAction::Execute(Event /*event*/)
 {
-    return IsMechanicTrackerBot(bot, SWP_MAP_ID) && UpdateKiljaedenDragonOrbUserAnnouncement(botAI);
+    return UpdateKiljaedenDragonOrbUserAnnouncement(botAI);
+}
+
+bool KiljaedenAnnounceDragonOrbUserAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
 bool KiljaedenMarkHandOfTheDeceiverAction::Execute(Event /*event*/)
 {
-    if (!IsMechanicTrackerBot(bot, SWP_MAP_ID))
-        return false;
-
     Group* group = bot->GetGroup();
     if (!group)
         return false;
@@ -37,12 +39,14 @@ bool KiljaedenMarkHandOfTheDeceiverAction::Execute(Event /*event*/)
     return MarkTargetWithSkull(bot, hand);
 }
 
+bool KiljaedenMarkHandOfTheDeceiverAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, SWP_MAP_ID);
+}
+
 // Hammer of Justice!
 bool KiljaedenMoveHolyPaladinIntoStunRangeAction::Execute(Event /*event*/)
 {
-    if (bot->getClass() != CLASS_PALADIN || !PlayerbotAI::IsHeal(bot))
-        return false;
-
     Unit* hand = nullptr;
     if (!TryGetKiljaedenControlledHand(botAI, hand))
         hand = GetKiljaedenSkullHand(botAI);
@@ -65,13 +69,15 @@ bool KiljaedenMoveHolyPaladinIntoStunRangeAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+bool KiljaedenMoveHolyPaladinIntoStunRangeAction::isUseful()
+{
+    return bot->getClass() == CLASS_PALADIN && PlayerbotAI::IsHeal(bot);
+}
+
 bool KiljaedenTankAssignedHandAction::Execute(Event /*event*/)
 {
     Unit* hand = GetKiljaedenTankedHand(botAI);
-    if (!hand || AI_VALUE(Unit*, "current target") == hand)
-        return false;
-
-    return Attack(hand);
+    return hand && Attack(hand);
 }
 
 bool KiljaedenMisdirectHandToTankAction::Execute(Event /*event*/)
@@ -198,32 +204,18 @@ bool KiljaedenSelectTargetForHoldAction::Execute(Event /*event*/)
     return SelectTarget(botAI, AI_VALUE(Unit*, "tank target"));
 }
 
-bool KiljaedenPositionAndMoveTanksAction::Execute(Event /*event*/)
-{
-    if (!PlayerbotAI::IsMainTank(bot))
-    {
-        // This grid search captures the 3s after spawn, during which Reflections are passive and
-        // neither "find target" nor standard target acquisition through "attackers" can locate it.
-        if (Creature* reflection = GetNearestSinisterReflection(bot))
-        {
-            // Once Reflections are aggressive, tank assist can take over.
-            if (reflection->GetReactState() == REACT_PASSIVE &&
-                PickUpSinisterReflections(reflection))
-            {
-                return true;
-            }
-
-            return MoveAroundKiljaedenToReflection();
-        }
-    }
-
-    return StepToPosition(KILJAEDEN_TANK_POSITION, SWP_ARRIVAL_DISTANCE);
-}
-
 // When Reflections activate after 3s, they begin attack with SMART_ACTION_ATTACK_START, which sets
 // a random victim. Thus, the first hit after activation immediately grabs aggro.
-bool KiljaedenPositionAndMoveTanksAction::PickUpSinisterReflections(Creature* reflection)
+bool KiljaedenPickUpSinisterReflectionAction::Execute(Event /*event*/)
 {
+    // This grid search captures the 3s after spawn, during which Reflections are passive and
+    // neither "find target" nor standard target acquisition through "attackers" can locate it.
+    Creature* reflection = GetNearestSinisterReflection(bot);
+
+    // Once Reflections are aggressive, tank assist can take over.
+    if (!reflection || reflection->GetReactState() != REACT_PASSIVE)
+        return false;
+
     if (AI_VALUE(Unit*, "current target") != reflection)
         return Attack(reflection);
 
@@ -250,6 +242,19 @@ bool KiljaedenPositionAndMoveTanksAction::PickUpSinisterReflections(Creature* re
         default:
             return false;
     }
+}
+
+bool KiljaedenPickUpSinisterReflectionAction::isUseful()
+{
+    return !PlayerbotAI::IsMainTank(bot);
+}
+
+bool KiljaedenPositionAndMoveTanksAction::Execute(Event /*event*/)
+{
+    if (!PlayerbotAI::IsMainTank(bot) && GetNearestSinisterReflection(bot))
+        return MoveAroundKiljaedenToReflection();
+
+    return StepToPosition(KILJAEDEN_TANK_POSITION, SWP_ARRIVAL_DISTANCE);
 }
 
 // The standard move to a target goes straight, so an off-tank whose Reflection is across Kil'jaeden

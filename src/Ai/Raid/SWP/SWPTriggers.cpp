@@ -744,7 +744,11 @@ bool KiljaedenHandsOfTheDeceiverAreActiveTrigger::IsActiveInEncounter()
 
 bool KiljaedenHandsShouldBeTankedSeparatelyTrigger::IsActiveInEncounter()
 {
-    return PlayerbotAI::IsTank(bot) && GetKiljaedenTankedHand(botAI);
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* hand = GetKiljaedenTankedHand(botAI);
+    return hand && AI_VALUE(Unit*, "current target") != hand;
 }
 
 bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()

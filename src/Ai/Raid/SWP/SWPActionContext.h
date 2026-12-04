@@ -266,6 +266,8 @@ public:
         creators["kil'jaeden select target for hold"] =
             &RaidSwpActionContext::kiljaeden_select_target_for_hold;
 
+        creators["kil'jaeden pick up sinister reflection"] =
+            &RaidSwpActionContext::kiljaeden_pick_up_sinister_reflection;
         creators["kil'jaeden position and move tanks"] =
             &RaidSwpActionContext::kiljaeden_position_and_move_tanks;
 
@@ -657,6 +659,10 @@ private:
     static Action* kiljaeden_select_target_for_hold(PlayerbotAI* botAI)
     {
         return new KiljaedenSelectTargetForHoldAction(botAI);
+    }
+    static Action* kiljaeden_pick_up_sinister_reflection(PlayerbotAI* botAI)
+    {
+        return new KiljaedenPickUpSinisterReflectionAction(botAI);
     }
     static Action* kiljaeden_position_and_move_tanks(PlayerbotAI* botAI)
     {

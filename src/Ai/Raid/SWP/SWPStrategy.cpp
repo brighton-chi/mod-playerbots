@@ -275,7 +275,8 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("kil'jaeden select target for hold", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("kil'jaeden should be tanked",
-        { NextAction("kil'jaeden position and move tanks", ACTION_RAID) }));
+        { NextAction("kil'jaeden pick up sinister reflection", ACTION_RAID + 1),
+          NextAction("kil'jaeden position and move tanks", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("kil'jaeden melee should split into two groups",
         { NextAction("kil'jaeden position melee and avoid armageddons", ACTION_RAID) }));
