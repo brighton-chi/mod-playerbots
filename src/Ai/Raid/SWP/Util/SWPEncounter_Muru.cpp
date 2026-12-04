@@ -23,6 +23,13 @@ namespace SwpHelpers
 namespace
 {
 
+GuidVector const& GetMuruUnits(Player* bot)
+{
+    return GetInstanceCreatureList(
+        SwpState(bot->GetInstanceId()).muruUnits, MURU_UNIT_CACHE_INTERVAL_MS, bot,
+        FindMuruUnitGuids);
+}
+
 Unit* ResolveLivingUnit(PlayerbotAI* botAI, ObjectGuid const& guid)
 {
     Unit* unit = botAI->GetUnit(guid);
@@ -36,6 +43,24 @@ Unit* ResolveMuruEncounterTarget(PlayerbotAI* botAI, ObjectGuid const& guid)
     Unit* unit = ResolveLivingUnit(botAI, guid);
     return unit && !unit->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) &&
         !unit->IsFriendlyTo(botAI->GetBot()) ? unit : nullptr;
+}
+
+// Below MURU_VOID_SENTINEL_ANY_DPS_HEALTH_PCT anyone may finish off a Void Sentinel. Above it,
+// only once a tank has it.
+bool IsMuruVoidSentinelAttackable(Unit* voidSentinel)
+{
+    if (voidSentinel->GetHealthPct() < MURU_VOID_SENTINEL_ANY_DPS_HEALTH_PCT)
+        return true;
+
+    Unit* victim = voidSentinel->GetVictim();
+    Player* player = victim ? victim->ToPlayer() : nullptr;
+    return player && PlayerbotAI::IsTank(player);
+}
+
+bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSentinels)
+{
+    return std::ranges::any_of(voidSentinels, [add](Unit* voidSentinel)
+        { return add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL; });
 }
 
 // The reach of the spell the bot stuns a Berserker with.
@@ -66,48 +91,6 @@ SpellReach GetBerserkerStunReach(PlayerbotAI* botAI)
                 GetSpellReach(bot, Id(SwpSpells::SPELL_WAR_STOMP)) : SpellReach{};
         }
     }
-}
-
-// The spell the bot, or a Warlock's Felhunter, interrupts a Fury Mage with.
-uint32 GetFuryMageInterruptSpell(Player* bot)
-{
-    switch (bot->getClass())
-    {
-        case CLASS_DEATH_KNIGHT:
-            return Id(SwpSpells::SPELL_STRANGULATE);
-        case CLASS_HUNTER:
-            return Id(SwpSpells::SPELL_SILENCING_SHOT);
-        case CLASS_MAGE:
-            return Id(SwpSpells::SPELL_COUNTERSPELL);
-        case CLASS_PRIEST:
-            return Id(SwpSpells::SPELL_SILENCE);
-        case CLASS_ROGUE:
-            return Id(SwpSpells::SPELL_KICK);
-        case CLASS_SHAMAN:
-            return Id(SwpSpells::SPELL_WIND_SHEAR);
-        case CLASS_WARLOCK:
-            return Id(SwpSpells::SPELL_SPELL_LOCK_RANK_1);
-        case CLASS_WARRIOR:
-            return Id(SwpSpells::SPELL_PUMMEL);
-        default:
-            return 0;
-    }
-}
-
-bool IsFlurriedBerserker(Unit* berserker)
-{
-    return berserker && berserker->HasAura(Id(SwpSpells::SPELL_FLURRY)) &&
-        !berserker->HasUnitState(UNIT_STATE_STUNNED);
-}
-
-bool IsCastingFelFireball(Unit* furyMage)
-{
-    return furyMage && furyMage->FindCurrentSpellBySpellId(Id(SwpSpells::SPELL_FEL_FIREBALL));
-}
-
-bool IsSpellFuryBuffedFuryMage(Unit* furyMage)
-{
-    return furyMage && furyMage->HasAura(Id(SwpSpells::SPELL_SPELL_FURY));
 }
 
 Unit* SelectNearestQualifying(
@@ -141,6 +124,58 @@ Unit* SelectNearestQualifying(
     }
 
     return best;
+}
+
+bool IsFlurriedBerserker(Unit* berserker)
+{
+    return berserker && berserker->HasAura(Id(SwpSpells::SPELL_FLURRY)) &&
+        !berserker->HasUnitState(UNIT_STATE_STUNNED);
+}
+
+// The spell the bot, or a Warlock's Felhunter, interrupts a Fury Mage with.
+uint32 GetFuryMageInterruptSpell(Player* bot)
+{
+    switch (bot->getClass())
+    {
+        case CLASS_DEATH_KNIGHT:
+            return Id(SwpSpells::SPELL_STRANGULATE);
+        case CLASS_HUNTER:
+            return Id(SwpSpells::SPELL_SILENCING_SHOT);
+        case CLASS_MAGE:
+            return Id(SwpSpells::SPELL_COUNTERSPELL);
+        case CLASS_PRIEST:
+            return Id(SwpSpells::SPELL_SILENCE);
+        case CLASS_ROGUE:
+            return Id(SwpSpells::SPELL_KICK);
+        case CLASS_SHAMAN:
+            return Id(SwpSpells::SPELL_WIND_SHEAR);
+        case CLASS_WARLOCK:
+            return Id(SwpSpells::SPELL_SPELL_LOCK_RANK_1);
+        case CLASS_WARRIOR:
+            return Id(SwpSpells::SPELL_PUMMEL);
+        default:
+            return 0;
+    }
+}
+
+bool IsCastingFelFireball(Unit* furyMage)
+{
+    return furyMage && furyMage->FindCurrentSpellBySpellId(Id(SwpSpells::SPELL_FEL_FIREBALL));
+}
+
+bool IsSpellFuryBuffedFuryMage(Unit* furyMage)
+{
+    return furyMage && furyMage->HasAura(Id(SwpSpells::SPELL_SPELL_FURY));
+}
+
+// A new zone is about to summon a Dark Fiend at its center.
+float GetMuruVoidZoneClearance(Unit* voidZone)
+{
+    if (!voidZone)
+        return 0.0f;
+
+    return voidZone->HasAura(Id(SwpSpells::SPELL_VOID_ZONE_VISUAL)) ?
+        DARK_FIEND_CLEARANCE : MURU_VOID_ZONE_CLEARANCE;
 }
 
 } // end anonymous namespace
@@ -195,7 +230,7 @@ Position const& GetMuruHoldingPosition(Player* bot)
 
 bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
 {
-    if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_SENTINEL_HOLD_HP_PERCENT)
+    if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_SENTINEL_HOLD_HEALTH_PCT)
         return false;
 
     return std::ranges::any_of(GetMuruUnits(botAI->GetBot()), [botAI](ObjectGuid const& guid)
@@ -267,13 +302,6 @@ GuidVector FindMuruUnitGuids(Player* bot)
         });
 }
 
-GuidVector const& GetMuruUnits(Player* bot)
-{
-    return GetInstanceCreatureList(
-        SwpState(bot->GetInstanceId()).muruUnits, MURU_UNIT_CACHE_INTERVAL_MS, bot,
-        FindMuruUnitGuids);
-}
-
 void GatherMuruEncounterTargets(PlayerbotAI* botAI, MuruEncounterTargets& targets)
 {
     for (ObjectGuid const& guid : GetMuruUnits(botAI->GetBot()))
@@ -323,6 +351,99 @@ std::vector<SwpNpcs> const& GetMuruTargetPriority(MuruTargetFacts const& facts)
     return facts.isOtherRanged ? MURU_RANGED_TARGET_PRIORITY : MURU_MELEE_TARGET_PRIORITY;
 }
 
+bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
+{
+    if (!unit || !unit->IsAlive())
+        return false;
+
+    bool const isMuru = unit->GetEntry() == Id(SwpNpcs::NPC_MURU);
+    if (!isMuru && facts.holdsStack &&
+        !IsWithinStandardSpellRange(bot, unit, facts.standardSpellRange))
+        return false;
+
+    // Melee don't attack any adds within Darkness (M'uru is handled below).
+    if (!isMuru && facts.isMelee && facts.darknessActive &&
+        IsMeleeTargetInMuruDarkness(facts.targets.muru, unit))
+    {
+        return false;
+    }
+
+    switch (unit->GetEntry())
+    {
+        // Shadow Priests stay on M'uru, and Melee will as long as Darkness is not active.
+        case Id(SwpNpcs::NPC_MURU):
+        {
+            if (!facts.isMuruPhase || facts.isMuruHeld)
+                return false;
+            return facts.isOtherRanged || facts.isShadowPriest || !facts.darknessActive;
+        }
+        case Id(SwpNpcs::NPC_ENTROPIUS):
+            return true;
+        case Id(SwpNpcs::NPC_VOID_SENTINEL):
+        {
+            if (!IsMuruVoidSentinelAttackable(unit))
+                return false;
+            if (facts.isShadowPriest)
+                return !facts.isMuruPhase;
+            return facts.isOtherRanged;
+        }
+        case Id(SwpNpcs::NPC_VOID_SPAWN):
+            return facts.isOtherRanged;
+        case Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE):
+        case Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER):
+        {
+            if (facts.isMelee && IsMuruAddInVoidSentinelPulse(unit, facts.targets.voidSentinels))
+                return false;
+            if (facts.isShadowPriest)
+                return !facts.isMuruPhase;
+            if (facts.isOtherRanged)
+                return true;
+            return facts.darknessActive || facts.isMuruHeld || !facts.isMuruPhase;
+        }
+        default:
+            return false;
+    }
+}
+
+Unit* GetBestMuruTarget(Player* bot, MuruTargetFacts const& facts, SwpNpcs npc)
+{
+    MuruEncounterTargets const& targets = facts.targets;
+    std::vector<Unit*> const* adds = nullptr;
+    switch (npc)
+    {
+        case SwpNpcs::NPC_MURU:
+            return IsMuruTargetAllowed(bot, facts, targets.muru) ? targets.muru : nullptr;
+        case SwpNpcs::NPC_ENTROPIUS:
+            return IsMuruTargetAllowed(bot, facts, targets.entropius) ? targets.entropius : nullptr;
+        case SwpNpcs::NPC_VOID_SENTINEL:
+            adds = &targets.voidSentinels;
+            break;
+        case SwpNpcs::NPC_VOID_SPAWN:
+            adds = &targets.voidSpawns;
+            break;
+        case SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE:
+            adds = &targets.furyMages;
+            break;
+        case SwpNpcs::NPC_SHADOWSWORD_BERSERKER:
+            adds = &targets.berserkers;
+            break;
+        default:
+            return nullptr;
+    }
+
+    // Measured from the stack position, not the bot, so every bot picks the same add.
+    Unit* best = nullptr;
+    for (Unit* add : *adds)
+    {
+        bool const isNearer = !best ||
+            add->GetExactDist2d(MURU_STACK_POSITION) < best->GetExactDist2d(MURU_STACK_POSITION);
+        if (isNearer && IsMuruTargetAllowed(bot, facts, add))
+            best = add;
+    }
+
+    return best;
+}
+
 Unit* SelectNearestMuruTargetByEntry(
     Unit* currentTarget, uint32 entry, std::vector<Unit*> const& candidates, Position const& origin)
 {
@@ -349,12 +470,6 @@ Unit* SelectNearestMuruTargetByEntry(
     }
 
     return selected;
-}
-
-bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSentinels)
-{
-    return std::ranges::any_of(voidSentinels, [add](Unit* voidSentinel)
-        { return add->GetExactDist2d(voidSentinel) < MURU_MELEE_ADD_MIN_DIST_FROM_SENTINEL; });
 }
 
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI)
@@ -530,16 +645,6 @@ bool IsMuruVoidSentinelTankedByOther(Player* bot, Unit* unit)
     Unit* victim = unit->GetVictim();
     Player* player = victim ? victim->ToPlayer() : nullptr;
     return player && player != bot && PlayerbotAI::IsTank(player);
-}
-
-// A new zone is about to summon a Dark Fiend at its center.
-float GetMuruVoidZoneClearance(Unit* voidZone)
-{
-    if (!voidZone)
-        return 0.0f;
-
-    return voidZone->HasAura(Id(SwpSpells::SPELL_VOID_ZONE_VISUAL)) ?
-        DARK_FIEND_CLEARANCE : MURU_VOID_ZONE_CLEARANCE;
 }
 
 bool IsMuruVoidZoneNear(PlayerbotAI* botAI)

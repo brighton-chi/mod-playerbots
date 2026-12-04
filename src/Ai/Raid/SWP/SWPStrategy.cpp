@@ -205,14 +205,14 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("m'uru ranged should stack or spread",
         { NextAction("m'uru position ranged by phase", ACTION_RAID + 1) }));
 
+    triggers.push_back(new TriggerNode("m'uru should assign dps priority",
+        { NextAction("m'uru assign dps priority", ACTION_RAID) }));
+
     triggers.push_back(new TriggerNode("m'uru void sentinel should be tanked",
         { NextAction("m'uru tanks move sentinel to safe position", ACTION_RAID + 1) }));
 
     triggers.push_back(new TriggerNode("m'uru entrance should be guarded",
         { NextAction("m'uru second assist tank guard ranged", ACTION_RAID) }));
-
-    triggers.push_back(new TriggerNode("m'uru should assign dps priority",
-        { NextAction("m'uru assign dps priority", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("m'uru dark fiends spawned",
         { NextAction("m'uru kill dark fiends with dispel", ACTION_EMERGENCY + 10) }));
@@ -471,7 +471,7 @@ void AppendMuruTankExclusions(
         if (distanceUnrestricted)
             continue;
 
-        if (attacker->GetExactDist2d(MURU_STACK_POSITION) > MURU_MAX_TARGET_DIST_FROM_STACK)
+        if (attacker->GetExactDist2d(MURU_STACK_POSITION) > MURU_MAX_TARGET_DISTANCE_FROM_STACK)
             exclusions.insert(guid);
     }
 }

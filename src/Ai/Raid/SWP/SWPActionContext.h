@@ -199,14 +199,14 @@ public:
 
         creators["m'uru assign dps priority"] = &RaidSwpActionContext::muru_assign_dps_priority;
 
-        creators["m'uru kill dark fiends with dispel"] =
-            &RaidSwpActionContext::muru_kill_dark_fiends_with_dispel;
-
         creators["m'uru tanks move sentinel to safe position"] =
             &RaidSwpActionContext::muru_tanks_move_sentinel_to_safe_position;
 
         creators["m'uru second assist tank guard ranged"] =
             &RaidSwpActionContext::muru_second_assist_tank_guard_ranged;
+
+        creators["m'uru kill dark fiends with dispel"] =
+            &RaidSwpActionContext::muru_kill_dark_fiends_with_dispel;
 
         creators["m'uru melee flee the darkness"] =
             &RaidSwpActionContext::muru_melee_flee_the_darkness;
@@ -561,10 +561,6 @@ private:
     {
         return new MuruAssignDpsPriorityAction(botAI);
     }
-    static Action* muru_kill_dark_fiends_with_dispel(PlayerbotAI* botAI)
-    {
-        return new MuruKillDarkFiendsWithDispelAction(botAI);
-    }
     static Action* muru_tanks_move_sentinel_to_safe_position(PlayerbotAI* botAI)
     {
         return new MuruTanksMoveSentinelToSafePositionAction(botAI);
@@ -572,6 +568,10 @@ private:
     static Action* muru_second_assist_tank_guard_ranged(PlayerbotAI* botAI)
     {
         return new MuruSecondAssistTankGuardRangedAction(botAI);
+    }
+    static Action* muru_kill_dark_fiends_with_dispel(PlayerbotAI* botAI)
+    {
+        return new MuruKillDarkFiendsWithDispelAction(botAI);
     }
     static Action* muru_melee_flee_the_darkness(PlayerbotAI* botAI)
     {
@@ -591,7 +591,7 @@ private:
     }
     static Action* muru_cast_spellsteal_on_spell_fury(PlayerbotAI* botAI)
     {
-        return new MuruCastSpellStealOnSpellFuryAction(botAI);
+        return new MuruCastSpellstealOnSpellFuryAction(botAI);
     }
     static Action* muru_warlock_enslave_void_spawn(PlayerbotAI* botAI)
     {

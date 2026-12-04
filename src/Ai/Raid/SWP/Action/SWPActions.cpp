@@ -94,8 +94,8 @@ bool SunwellResetEncounterStatesAction::Execute(Event /*event*/)
     }
 
     // M'uru
-    Action* muruAction = context->GetAction("m'uru position ranged by phase");
-    if (muruAction && static_cast<MuruPositionRangedByPhaseAction*>(muruAction)
+    Action* muruRangedAction = context->GetAction("m'uru position ranged by phase");
+    if (muruRangedAction && static_cast<MuruPositionRangedByPhaseAction*>(muruRangedAction)
             ->ResetEntropiusRangedPositionReached())
     {
         reset = true;

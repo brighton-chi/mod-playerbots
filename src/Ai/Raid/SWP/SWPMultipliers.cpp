@@ -138,7 +138,7 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
                 return 0.0f;
 
             // Other DPS cooldowns can be used on M'uru just after the pull.
-            return boss->GetHealthPct() > MURU_MAX_DPS_HP_PERCENT ? 0.0f : 1.0f;
+            return boss->GetHealthPct() > MURU_MAX_DPS_HEALTH_PCT ? 0.0f : 1.0f;
         }
         case SwpBosses::DATA_EREDAR_TWINS:
         {

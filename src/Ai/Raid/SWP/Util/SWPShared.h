@@ -162,14 +162,14 @@ enum class SwpNpcs : uint32
 
     // M'uru
     NPC_MURU                     = 25741,
-    NPC_VOID_SENTINEL            = 25772,
     NPC_DARK_FIEND               = 25744,
-    NPC_DARKNESS                 = 25879,
+    NPC_VOID_SENTINEL            = 25772,
     NPC_SHADOWSWORD_BERSERKER    = 25798,
     NPC_SHADOWSWORD_FURY_MAGE    = 25799,
     NPC_VOID_SPAWN               = 25824,
     NPC_ENTROPIUS                = 25840,
     NPC_SINGULARITY              = 25855,
+    NPC_DARKNESS                 = 25879,
 
     // Kil'jaeden <The Deceiver>
     NPC_KILJAEDEN                = 25315,

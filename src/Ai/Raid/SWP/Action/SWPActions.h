@@ -606,14 +606,6 @@ private:
     Unit* ResolveMuruDpsTarget(Unit* currentTarget);
 };
 
-class MuruKillDarkFiendsWithDispelAction : public Action
-{
-public:
-    MuruKillDarkFiendsWithDispelAction(PlayerbotAI* botAI)
-        : Action(botAI, "m'uru kill dark fiends with dispel") {}
-    bool Execute(Event event) override;
-};
-
 class MuruTanksMoveSentinelToSafePositionAction : public AttackAction
 {
 public:
@@ -629,6 +621,14 @@ public:
         : MovementAction(botAI, "m'uru second assist tank guard ranged") {}
     bool Execute(Event event) override;
     bool isUseful() override;
+};
+
+class MuruKillDarkFiendsWithDispelAction : public Action
+{
+public:
+    MuruKillDarkFiendsWithDispelAction(PlayerbotAI* botAI)
+        : Action(botAI, "m'uru kill dark fiends with dispel") {}
+    bool Execute(Event event) override;
 };
 
 class MuruMeleeFleeTheDarknessAction : public MovementAction
@@ -670,10 +670,10 @@ private:
     bool CastWarriorInterrupt(Unit* furyMage);
 };
 
-class MuruCastSpellStealOnSpellFuryAction : public Action
+class MuruCastSpellstealOnSpellFuryAction : public Action
 {
 public:
-    MuruCastSpellStealOnSpellFuryAction(PlayerbotAI* botAI)
+    MuruCastSpellstealOnSpellFuryAction(PlayerbotAI* botAI)
         : Action(botAI, "m'uru cast spellsteal on spell fury") {}
     bool Execute(Event event) override;
 };

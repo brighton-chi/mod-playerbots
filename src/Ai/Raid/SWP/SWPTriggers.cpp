@@ -553,11 +553,11 @@ bool MuruHunterShouldMisdirectTrigger::IsActiveInEncounter()
     }
 
     Unit* voidSentinel = FindThreatTarget(bot, "void sentinel");
-    if (voidSentinel && voidSentinel->GetHealthPct() > MURU_MISDIRECT_MIN_TARGET_HP_PERCENT)
+    if (voidSentinel && voidSentinel->GetHealthPct() > MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT)
         return true;
 
     Unit* entropius = FindThreatTarget(bot, "entropius");
-    return entropius && entropius->GetHealthPct() > MURU_MISDIRECT_MIN_TARGET_HP_PERCENT;
+    return entropius && entropius->GetHealthPct() > MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT;
 }
 
 bool MuruEntropiusShouldBeTankedTrigger::IsActiveInEncounter()
