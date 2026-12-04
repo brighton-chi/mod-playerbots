@@ -44,18 +44,6 @@ Unit* ResolveMuruEncounterTarget(PlayerbotAI* botAI, ObjectGuid const& guid)
         !unit->IsFriendlyTo(botAI->GetBot()) ? unit : nullptr;
 }
 
-// Ranged attack a Void Sentinel only once a tank has it, or to finish it off below
-// MURU_VOID_SENTINEL_FINISH_HEALTH_PCT.
-bool IsMuruVoidSentinelAttackable(Unit* voidSentinel)
-{
-    if (voidSentinel->GetHealthPct() < MURU_VOID_SENTINEL_FINISH_HEALTH_PCT)
-        return true;
-
-    Unit* victim = voidSentinel->GetVictim();
-    Player* player = victim ? victim->ToPlayer() : nullptr;
-    return player && PlayerbotAI::IsTank(player);
-}
-
 bool IsMuruAddInVoidSentinelPulse(Unit* add, std::vector<Unit*> const& voidSentinels)
 {
     if (!add)
@@ -185,7 +173,7 @@ bool IsMuruPhaseActive(Unit* muru)
     return muru && muru->GetHealth() > 1;
 }
 
-// Includes the 3s pre-effect before the zone lands, so melee start leaving before it does damage.
+// Includes the 3s pre-effect before the Darkness zone lands, so melee leave before it does damage.
 bool IsMuruDarknessActive(Unit* muru)
 {
     return muru && (muru->HasAura(Id(SwpSpells::SPELL_DARKNESS_PRE_EFFECT)) ||
@@ -362,6 +350,18 @@ std::vector<SwpNpcs> const& GetMuruTargetPriority(MuruTargetFacts const& facts)
     return facts.isOtherRanged ? MURU_RANGED_TARGET_PRIORITY : MURU_MELEE_TARGET_PRIORITY;
 }
 
+// Ranged and the enslaved Void Spawn attack a Void Sentinel only once a tank has it, or to finish
+// it off below MURU_VOID_SENTINEL_FINISH_HEALTH_PCT.
+bool IsMuruVoidSentinelAttackable(Unit* voidSentinel)
+{
+    if (voidSentinel->GetHealthPct() < MURU_VOID_SENTINEL_FINISH_HEALTH_PCT)
+        return true;
+
+    Unit* victim = voidSentinel->GetVictim();
+    Player* player = victim ? victim->ToPlayer() : nullptr;
+    return player && PlayerbotAI::IsTank(player);
+}
+
 bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
 {
     if (!unit || !unit->IsAlive())
@@ -453,11 +453,11 @@ Unit* GetBestMuruTarget(Player* bot, MuruTargetFacts const& facts, SwpNpcs npc)
     return best;
 }
 
-Unit* SelectNearestMuruTargetByEntry(
-    Unit* currentTarget, uint32 entry, std::vector<Unit*> const& candidates, Position const& origin)
+Unit* SelectNearestMuruTarget(
+    Unit* currentTarget, std::vector<Unit*> const& candidates, Position const& origin)
 {
     Unit* selected = nullptr;
-    if (currentTarget && currentTarget->IsAlive() && currentTarget->GetEntry() == entry)
+    if (std::ranges::find(candidates, currentTarget) != candidates.end())
         selected = currentTarget;
 
     for (Unit* candidate : candidates)

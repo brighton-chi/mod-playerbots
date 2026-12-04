@@ -563,24 +563,17 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
     GatherMuruEncounterTargets(botAI, targets);
 
     Position const& origin = voidSpawn->GetPosition();
-    Unit* currentTarget = AI_VALUE(Unit*, "current target");
-    if (Unit* furyMage = SelectNearestMuruTargetByEntry(
-            currentTarget, Id(SwpNpcs::NPC_SHADOWSWORD_FURY_MAGE), targets.furyMages, origin))
-    {
+    Unit* victim = voidSpawn->GetVictim();
+    if (Unit* furyMage = SelectNearestMuruTarget(victim, targets.furyMages, origin))
         return furyMage;
-    }
 
-    if (Unit* berserker = SelectNearestMuruTargetByEntry(
-            currentTarget, Id(SwpNpcs::NPC_SHADOWSWORD_BERSERKER), targets.berserkers, origin))
-    {
+    if (Unit* berserker = SelectNearestMuruTarget(victim, targets.berserkers, origin))
         return berserker;
-    }
 
-    if (Unit* voidSentinel = SelectNearestMuruTargetByEntry(
-            currentTarget, Id(SwpNpcs::NPC_VOID_SENTINEL), targets.voidSentinels, origin))
-    {
+    std::erase_if(targets.voidSentinels, [](Unit* voidSentinel)
+        { return !IsMuruVoidSentinelAttackable(voidSentinel); });
+    if (Unit* voidSentinel = SelectNearestMuruTarget(victim, targets.voidSentinels, origin))
         return voidSentinel;
-    }
 
     Unit* muru = targets.muru;
     if (IsMuruPhaseActive(muru) && !IsMuruDarknessActive(muru) &&

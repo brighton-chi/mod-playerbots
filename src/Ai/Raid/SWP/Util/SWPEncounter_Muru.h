@@ -41,45 +41,50 @@ struct MuruTargetFacts
     bool isShadowPriest = false;
     bool isOtherRanged = false;
     bool isMuruHeld = false;
-    // Ranged hold the stack all through the M'uru phase, so they attack only adds in spell range.
     bool holdsStack = false;
     float standardSpellRange = 0.0f;
 };
 
 inline constexpr uint32 MURU_UNIT_CACHE_INTERVAL_MS = 200;
-// Measured from M'uru's spawn. The Shadowsword adds are summoned up to 55 yd away, and the Void
-// Sentinel portals are within 42 yd.
+// Measured from M'uru's spawn point. The Shadowsword adds are summoned up to 55 yd away, and the
+// Void Sentinel portals are within 42 yd.
 inline constexpr float MURU_ROOM_SEARCH_RADIUS = 70.0f;
 
-// DPS cooldowns are held until M'uru is at this health, to allow for initial positioning.
+// DPS cooldowns are held until M'uru is at this health. Threat is no issue, so the hold is just to
+// allow for initial positioning and can end earlier than the standard BOSS_ENGAGED_HEALTH_PCT.
 inline constexpr float MURU_MAX_DPS_HEALTH_PCT = 97.0f;
-// Tanks won't try to pick up anything farther than this distance from the ranged stack.
+// Tanks won't try to pick up anything farther than this distance from the ranged stack so they
+// don't end up holding adds out of attack range.
 inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 30.0f;
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT = 80.0f;
+// A Void Sentinel below this health can be attacked by ranged, even if untanked.
 inline constexpr float MURU_VOID_SENTINEL_FINISH_HEALTH_PCT = 10.0f;
 // Shadow Pulse (46087) is a 10 yd AoE centered on the Void Sentinel, pulsed every 3s by 46086.
-// Melee end up about 4 yd from their target, and there's also variability from
-// the tank moving adds.
-inline constexpr float MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL = 15.0f;
+inline constexpr float MURU_SHADOW_PULSE_HAZARD_RADIUS = 10.0f;
+// Melee end up about 4 yd from their target.
+inline constexpr float MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL =
+    MURU_SHADOW_PULSE_HAZARD_RADIUS + 5.0f;
 
 // Hunters and shamans leave a new Spell Fury this long for a mage to Spellsteal, which allows for a
-// mage's global cooldown.
+// mage's global cooldown to be available. If not stolen by that point, the aura can be purged.
 inline constexpr uint32 SPELL_FURY_MAGE_PRIORITY_MS = 2 * IN_MILLISECONDS;
-// The enslaved Void Spawn keeps its target unless another of the same kind is this much nearer.
+// The enslaved Void Spawn keeps its victim unless one of the same kind is this much nearer to it.
 inline constexpr float MURU_TARGET_SWITCH_MARGIN = 10.0f;
 // Radius of Shadow Bolt Volley (46082), which is centered on the enslaved Void Spawn.
 inline constexpr float MURU_SHADOW_BOLT_VOLLEY_RADIUS = 20.0f;
 
-// Darkness cycle: 45998 ticks every 45s and triggers the 3s pre-effect 45999 on M'uru, whose own
-// tick casts 45996, a zone at M'uru's position doing 3k a second for 20s. The zone is M'uru's
-// dynamic object, so it outlasts the aura wipe at the transition to Entropius.
+// Darkness cycle: from the pull, M'uru's aura 45998 triggers the 3s pre-effect 45999 on it every
+// 45s, whose own tick casts 45996, the Darkness zone at M'uru's position, doing 3k a second for
+// 20s. The Darkness zone is a dynamic object, not an aura on M'uru, so it outlasts the aura wipe
+// when M'uru's phase ends.
 inline constexpr uint32 MURU_DARKNESS_PRE_EFFECT_MS = 3 * IN_MILLISECONDS;
 inline constexpr uint32 MURU_DARKNESS_DURATION_MS = 20 * IN_MILLISECONDS;
-// This is an arbitrary window to allow tanks a bit more time to get positioned
-// after Darkness starts.
+// From the pre-effect's start, the main and second assist tanks go to their holding positions,
+// clear of the Dark Fiends but placed to guard everyone else, and take only adds near them.
+// Below 5%, M'uru isn't pushed into phase 2 during the window. After it, tanks may go farther.
 inline constexpr uint32 MURU_DARKNESS_EARLY_WINDOW_MS = 10 * IN_MILLISECONDS;
-// The zone hits a player whose center is within 16.5 yd of M'uru's (15 yd plus a player's 1.5 yd
-// combat reach).
+// The Darkness zone hits a player whose center is within 16.5 yd of M'uru's (15 yd plus a player's
+// 1.5 yd combat reach).
 inline constexpr float MURU_DARKNESS_RADIUS = 15.0f;
 inline constexpr float MURU_DARKNESS_CLEARANCE = MURU_DARKNESS_RADIUS + 5.0f;
 // Melee don't attack a unit this close to M'uru during Darkness: 1.5 yd for their reach, 5 yd for
@@ -172,11 +177,11 @@ bool IsEntropiusDpsHoldActive(Player* bot);
 GuidVector FindMuruUnitGuids(Player* bot);
 void GatherMuruEncounterTargets(PlayerbotAI* botAI, MuruEncounterTargets& targets);
 std::vector<SwpNpcs> const& GetMuruTargetPriority(MuruTargetFacts const& facts);
+bool IsMuruVoidSentinelAttackable(Unit* voidSentinel);
 bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit);
 Unit* GetBestMuruTarget(Player* bot, MuruTargetFacts const& facts, SwpNpcs npc);
-Unit* SelectNearestMuruTargetByEntry(
-    Unit* currentTarget, uint32 entry, std::vector<Unit*> const& candidates,
-    Position const& origin);
+Unit* SelectNearestMuruTarget(
+    Unit* currentTarget, std::vector<Unit*> const& candidates, Position const& origin);
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI);
 Unit* FindMuruFuryMageToInterrupt(PlayerbotAI* botAI);
 Unit* FindMuruFuryMageToSpellsteal(PlayerbotAI* botAI);
