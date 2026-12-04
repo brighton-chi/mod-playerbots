@@ -180,7 +180,7 @@ Unit* MuruAssignDpsPriorityAction::ResolveMuruDpsTarget(Unit* currentTarget)
     if (!muru && !entropius)
         return nullptr;
 
-    // Start the Entropius phase's DPS hold clock.
+    // The first bot to see Entropius starts his DPS hold.
     if (entropius)
         EmplaceIfUnset(MuruState(bot->GetInstanceId()).entropiusFirstSeenMs, getMSTime());
 

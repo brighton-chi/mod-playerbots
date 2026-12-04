@@ -47,24 +47,25 @@ struct MuruTargetFacts
 };
 
 inline constexpr uint32 MURU_UNIT_CACHE_INTERVAL_MS = 200;
-// Measured from the center of M'uru's platform. The Shadowsword adds are summoned 55 yd away, and
-// the Void Sentinel portals are within 41 yd.
+// Measured from M'uru's spawn. The Shadowsword adds are summoned up to 55 yd away, and the Void
+// Sentinel portals are within 42 yd.
 inline constexpr float MURU_ROOM_SEARCH_RADIUS = 70.0f;
 
-// DPS cooldowns are held until 97% to allow for initial positioning.
+// DPS cooldowns are held until M'uru is at this health, to allow for initial positioning.
 inline constexpr float MURU_MAX_DPS_HEALTH_PCT = 97.0f;
 // Tanks won't try to pick up anything farther than this distance from the ranged stack.
 inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 30.0f;
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT = 80.0f;
 inline constexpr float MURU_VOID_SENTINEL_ANY_DPS_HEALTH_PCT = 10.0f;
 // Shadow Pulse (46087) is a 10 yd AoE centered on the Void Sentinel, pulsed every 3s by 46086.
-// Melee end up ~4 yd from their target, and there's also variability from the tank moving adds.
+// Melee end up about 4 yd from their target, and there's also variability from
+// the tank moving adds.
 inline constexpr float MURU_MELEE_ADD_MIN_DISTANCE_FROM_SENTINEL = 15.0f;
 
 // Hunters and shamans leave a new Spell Fury this long for a mage to Spellsteal, which allows for a
 // mage's global cooldown.
 inline constexpr uint32 SPELL_FURY_MAGE_PRIORITY_MS = 2 * IN_MILLISECONDS;
-// Targeting is based on the nearest mob; this buffer is to keep targets sticky.
+// The enslaved Void Spawn keeps its target unless another of the same kind is this much nearer.
 inline constexpr float MURU_TARGET_SWITCH_MARGIN = 10.0f;
 // Radius of Shadow Bolt Volley (46082), which is centered on the enslaved Void Spawn.
 inline constexpr float MURU_SHADOW_BOLT_VOLLEY_RADIUS = 20.0f;
@@ -74,16 +75,18 @@ inline constexpr float MURU_SHADOW_BOLT_VOLLEY_RADIUS = 20.0f;
 // dynamic object, so it outlasts the aura wipe at the transition to Entropius.
 inline constexpr uint32 MURU_DARKNESS_PRE_EFFECT_MS = 3 * IN_MILLISECONDS;
 inline constexpr uint32 MURU_DARKNESS_DURATION_MS = 20 * IN_MILLISECONDS;
-// This is an arbitrary window to allow tanks a bit more time to get positioned after Darkness.
+// This is an arbitrary window to allow tanks a bit more time to get positioned
+// after Darkness starts.
 inline constexpr uint32 MURU_DARKNESS_EARLY_WINDOW_MS = 10 * IN_MILLISECONDS;
 // The zone hits a player whose center is within 16.5 yd of M'uru's (15 yd plus a player's 1.5 yd
-// combat reach; Bloodlust is held for Entropius).
+// combat reach).
 inline constexpr float MURU_DARKNESS_RADIUS = 15.0f;
 inline constexpr float MURU_DARKNESS_CLEARANCE = MURU_DARKNESS_RADIUS + 5.0f;
 // Melee don't attack a unit this close to M'uru during Darkness: 1.5 yd for their reach, 5 yd for
 // melee range, and a 1.5 yd margin.
 inline constexpr float MURU_DARKNESS_MELEE_TARGET_DISTANCE = MURU_DARKNESS_RADIUS + 8.0f;
-// How far melee DPS wander from their holding position to attack during Darkness.
+// During Darkness, melee take only targets within this distance of their holding position: the
+// stack, or the entrance for the second assist tank.
 inline constexpr float MURU_HOLDING_POSITION_RADIUS = 25.0f;
 
 // A Dark Fiend detonates when it comes within 7 yd (center to center) of the player it chases.
@@ -111,6 +114,8 @@ inline constexpr float MURU_VOID_ZONE_HAZARD_RADIUS = 3.0f;
 inline constexpr float MURU_VOID_ZONE_CLEARANCE = MURU_VOID_ZONE_HAZARD_RADIUS + 1.5f;
 // How far a bot looks for a position clear of every void zone and fiend.
 inline constexpr float MURU_CLEAR_POSITION_SEARCH_RADIUS = 15.0f;
+// Tight, because the position is the nearest clear point, just outside a clearance; stopping short
+// of it could leave the bot inside.
 inline constexpr float MURU_CLEAR_POSITION_ARRIVAL_DISTANCE = 0.5f;
 
 // A Singularity throws everyone within 7 yd of its center (46230) from 8s after it appears. Bots
@@ -127,7 +132,7 @@ inline Position const MURU_ENTRANCE_POSITION =             { 1840.567f, 605.769f
 inline Position const MURU_VOID_SENTINEL_N_TANK_POSITION = { 1840.448f, 630.605f, 70.567f };
 inline Position const MURU_VOID_SENTINEL_E_TANK_POSITION = { 1814.960f, 601.646f, 70.547f };
 
-// Target priority by role, best first (GetMuruTargetPriority)
+// Target priority by role, best first.
 inline std::vector<SwpNpcs> const MURU_SHADOW_PRIEST_TARGET_PRIORITY = {
     SwpNpcs::NPC_MURU,
     SwpNpcs::NPC_VOID_SENTINEL,

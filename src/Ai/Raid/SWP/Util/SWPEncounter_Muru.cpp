@@ -242,7 +242,8 @@ bool IsMuruSentinelHoldActive(PlayerbotAI* botAI, Unit* muru)
             ResolveMuruEncounterTarget(botAI, guid); });
 }
 
-// The second assist tank guards the entrance when adds are not up, so it never attacks M'uru.
+// M'uru is held for everyone during the Sentinel hold, and always for the second assist tank, which
+// guards the entrance when no adds are up.
 bool IsMuruHeldForBot(PlayerbotAI* botAI, Unit* muru)
 {
     return IsMuruSentinelHoldActive(botAI, muru) || (IsMuruPhaseActive(muru) &&
@@ -374,7 +375,7 @@ bool IsMuruTargetAllowed(Player* bot, MuruTargetFacts const& facts, Unit* unit)
 
     switch (unit->GetEntry())
     {
-        // Shadow Priests stay on M'uru, and Melee will as long as Darkness is not active.
+        // Ranged may attack M'uru during Darkness, melee only outside it.
         case Id(SwpNpcs::NPC_MURU):
         {
             if (!facts.isMuruPhase || facts.isMuruHeld)

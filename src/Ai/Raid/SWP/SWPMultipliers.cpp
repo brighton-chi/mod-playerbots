@@ -646,8 +646,6 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    // Remainder is checking only for validity of reach actions.
-
     if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) &&
         FindThreatTarget(bot, "void sentinel"))
     {
@@ -662,7 +660,7 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (PlayerbotAI::IsRanged(bot) && IsMuruPhaseActive(muru))
         return 0.0f;
 
-    // Tanks select M'uru as a target when invalid (e.g., during Darkness) only to stay in combat.
+    // A tank keeps a held M'uru selected only to stay in combat, so it doesn't move to him.
     if (action->GetTarget() == muru && PlayerbotAI::IsTank(bot) && IsMuruHeldForBot(botAI, muru))
         return 0.0f;
 
@@ -735,8 +733,8 @@ float MuruLetMagesStealSpellFuryMultiplier::GetValueInEncounter(Action* action)
 }
 
 // M'uru turns unselectable when defeated, 9s before Entropius appears. If no adds are up during
-// that period, bots switch to their non-combat engines. Keep them in it to avoid burning mana with
-// non-combat actions (e.g., buffing, tanks/DPS topping off raid members with heals).
+// that period, bots switch to their non-combat engines. Keeping them in combat stops non-combat
+// actions from burning mana (buffing, or tanks and DPS topping off raid members with heals).
 float MuruHoldCombatThroughTransitionMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<DropTargetAction*>(action))

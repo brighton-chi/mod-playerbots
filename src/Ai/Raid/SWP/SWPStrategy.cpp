@@ -450,7 +450,7 @@ void AppendMuruTankExclusions(
         if (!attacker)
             continue;
 
-        // Once any tank has picked up a Sentinel, the other tanks stop attacking it.
+        // A Sentinel another tank holds is left to that tank.
         if (attacker->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
         {
             if (IsMuruVoidSentinelTankedByOther(bot, attacker))
