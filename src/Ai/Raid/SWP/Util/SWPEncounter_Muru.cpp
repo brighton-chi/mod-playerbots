@@ -218,8 +218,12 @@ bool IsMuruPhaseChangeHoldActive(PlayerbotAI* botAI, Unit* muru)
     if (!IsMuruPhaseActive(muru) || muru->GetHealthPct() >= MURU_PHASE_CHANGE_HOLD_HEALTH_PCT)
         return false;
 
-    if (IsMuruDarknessEarlyWindowActive(muru))
+    DynamicObject* darkness = muru->GetDynObject(Id(SwpSpells::SPELL_DARKNESS));
+    if (darkness &&
+        darkness->GetDuration() > static_cast<int32>(MURU_PHASE_CHANGE_DARKNESS_LEFT_MS))
+    {
         return true;
+    }
 
     return std::ranges::any_of(GetMuruUnits(botAI->GetBot()), [botAI](ObjectGuid const& guid)
         { return guid.GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL) &&

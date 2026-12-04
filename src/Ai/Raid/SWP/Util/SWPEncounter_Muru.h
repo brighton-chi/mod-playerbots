@@ -53,9 +53,6 @@ inline constexpr float MURU_ROOM_SEARCH_RADIUS = 70.0f;
 // DPS cooldowns are held until M'uru is at this health. Threat is no issue, so the hold is just to
 // allow for initial positioning and can end earlier than the standard BOSS_ENGAGED_HEALTH_PCT.
 inline constexpr float MURU_MAX_DPS_HEALTH_PCT = 97.0f;
-// Tanks won't try to pick up anything farther than this distance from the ranged stack so they
-// don't end up holding adds out of attack range.
-inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 32.0f;
 inline constexpr float MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT = 80.0f;
 // A Void Sentinel below this health can be attacked by ranged, even if untanked.
 inline constexpr float MURU_VOID_SENTINEL_FINISH_HEALTH_PCT = 10.0f;
@@ -81,35 +78,41 @@ inline constexpr uint32 MURU_DARKNESS_PRE_EFFECT_MS = 3 * IN_MILLISECONDS;
 inline constexpr uint32 MURU_DARKNESS_DURATION_MS = 20 * IN_MILLISECONDS;
 // From the pre-effect's start, the main and second assist tanks go to their holding positions,
 // clear of the Dark Fiends but placed to guard everyone else, and take only adds near them.
-// Below 5%, M'uru isn't pushed into phase 2 during the window. After it, tanks may go farther.
+// After the window, tanks may go farther.
 inline constexpr uint32 MURU_DARKNESS_EARLY_WINDOW_MS = 10 * IN_MILLISECONDS;
-// The Darkness zone hits a player whose center is within 16.5 yd of M'uru's (15 yd plus a player's
-// 1.5 yd combat reach).
-inline constexpr float MURU_DARKNESS_RADIUS = 15.0f;
-inline constexpr float MURU_DARKNESS_CLEARANCE = MURU_DARKNESS_RADIUS + 5.0f;
-// Melee don't attack a unit this close to M'uru during Darkness: 1.5 yd for their reach, 5 yd for
-// melee range, and a 1.5 yd margin.
-inline constexpr float MURU_DARKNESS_MELEE_TARGET_DISTANCE = MURU_DARKNESS_RADIUS + 8.0f;
+// The Darkness zone hits a player whose center is within this distance of M'uru's: 15 yd plus a
+// player's 1.5 yd combat reach.
+inline constexpr float MURU_DARKNESS_HAZARD_RADIUS = 16.5f;
+inline constexpr float MURU_DARKNESS_CLEARANCE = MURU_DARKNESS_HAZARD_RADIUS + 3.5f;
+// Melee don't attack a unit this close to M'uru during Darkness: 5 yd melee range, 1.5 yd margin.
+inline constexpr float MURU_DARKNESS_MELEE_TARGET_DISTANCE = MURU_DARKNESS_HAZARD_RADIUS + 6.5f;
 // During Darkness, melee take only targets within this distance of their holding position: the
 // stack, or the entrance for the second assist tank.
 inline constexpr float MURU_HOLDING_POSITION_RADIUS = 25.0f;
+// In phase 1, tanks won't try to pick up anything farther than this distance from the ranged stack
+// so they don't end up holding adds out of attack range.
+inline constexpr float MURU_MAX_TARGET_DISTANCE_FROM_STACK = 32.0f;
 
 // A Dark Fiend detonates when it comes within 7 yd (center to center) of the player it chases.
-// Everyone keeps clear of it, as touching one is almost a guaranteed wipe.
+// That player is picked at random, so everyone keeps clear of every fiend just in case.
 inline constexpr float DARK_FIEND_BLAST_RANGE = 7.0f;
 inline constexpr float DARK_FIEND_CLEARANCE = DARK_FIEND_BLAST_RANGE + 5.0f;
-// Mass Dispel (32375) hits within this distance of where it lands.
+// Mass Dispel (32375) is ground targeted and dispels every unit within this distance of the point
+// it is cast at.
 inline constexpr float MURU_MASS_DISPEL_RADIUS = 15.0f;
 
-// The phase change hold: below this, no one attacks M'uru while a Void Sentinel is up or while
-// Darkness is in its early window. So Entropius never arrives with the most dangerous add up, or
-// with more than 6s of Darkness left. The other adds aren't waited for.
+// The phase change hold: below this health, no one attacks M'uru while a Void Sentinel is up or
+// while more than MURU_PHASE_CHANGE_DARKNESS_LEFT_MS of a Darkness zone is left. So phase 2 never
+// starts with the most dangerous add up, or with more than 3s of Darkness left. A pre-effect isn't
+// held for, because the aura wipe at the end of M'uru's phase removes it before it casts the zone.
 inline constexpr float MURU_PHASE_CHANGE_HOLD_HEALTH_PCT = 5.0f;
+inline constexpr uint32 MURU_PHASE_CHANGE_DARKNESS_LEFT_MS = 10 * IN_MILLISECONDS;
 
-// DPS hold Entropius this long after it first appears, so the main tank gets aggro first.
+// Hold DPS on Entropius this long after it first appears to let the main tank get aggro.
 inline constexpr uint32 ENTROPIUS_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
-// With no adds up in phase 2, ranged spread on a ring this far from M'uru's spawn, then keep
-// ENTROPIUS_RANGED_SPACING from the nearest player.
+// Once phase 1's adds are dead, ranged move once to their own points on a ring this far from
+// M'uru's spawn, an initial spread against Singularities, void zones, and Dark Fiends. Afterward,
+// they only keep ENTROPIUS_RANGED_SPACING from the nearest player.
 inline constexpr float ENTROPIUS_RANGED_SPREAD_RADIUS = 25.0f;
 inline constexpr float ENTROPIUS_RANGED_SPACING = 4.0f;
 
@@ -120,20 +123,27 @@ inline constexpr float MURU_VOID_ZONE_HAZARD_RADIUS = 3.0f;
 inline constexpr float MURU_VOID_ZONE_CLEARANCE = MURU_VOID_ZONE_HAZARD_RADIUS + 1.5f;
 // How far a bot looks for a position clear of every void zone and fiend.
 inline constexpr float MURU_CLEAR_POSITION_SEARCH_RADIUS = 15.0f;
-// Tight, because the position is the nearest clear point, just outside a clearance; stopping short
-// of it could leave the bot inside.
+// The search steps out 1 yd at a time, so the position it finds can be under 1 yd farther from a
+// void zone or Dark Fiend than the distance bots keep from it. Stopping at the standard 2 yd
+// SWP_ARRIVAL_DISTANCE could leave the bot closer than that distance.
 inline constexpr float MURU_CLEAR_POSITION_ARRIVAL_DISTANCE = 0.5f;
 
-// A Singularity throws everyone within 7 yd of its center (46230) from 8s after it appears. Bots
-// leave from the moment it appears, for time to react. Entropius's victim keeps farther away, so
-// melee on Entropius have room.
+// A Singularity traps everyone within 7 yd of its center (46230), beginning 8s after it appears.
+// Bots run away as soon as it appears. Entropius's victim keeps farther away than other bots to
+// leave space for melee to stay on Entropius.
 inline constexpr float SINGULARITY_HAZARD_RADIUS = 7.0f;
 inline constexpr float SINGULARITY_CLEARANCE = SINGULARITY_HAZARD_RADIUS + 3.0f;
 inline constexpr float SINGULARITY_TANK_CLEARANCE = 20.0f;
 inline constexpr float SINGULARITY_SEARCH_RADIUS = 30.0f;
 
+// M'uru's spawn point. M'uru never moves, and Entropius is summoned here.
 inline Position const MURU_CENTER_POSITION =               { 1816.250f, 625.484f, 69.604f };
+// The ranged stack in phase 1: 26.2 yd from M'uru, 9.7 yd outside the Darkness zone.
 inline Position const MURU_STACK_POSITION =                { 1836.532f, 608.957f, 71.222f };
+// The second assist tank's guard position, between the stack and where half of each Shadowsword
+// wave spawns (a Fury Mage and two Berserkers, by the room gate): 5.1 yd from the stack and 9.2 yd
+// from that spawn point. The other half spawns by the passage gate to the Sunwell, 80.8 yd from
+// the stack, far enough that tanks easily pick those adds up before they arrive.
 inline Position const MURU_ENTRANCE_POSITION =             { 1840.567f, 605.769f, 71.250f };
 // Sentinels spawn at many points, so the first assist tank takes each one to whichever of these is
 // nearer. Both positions are clear of the ranged stack and Darkness.

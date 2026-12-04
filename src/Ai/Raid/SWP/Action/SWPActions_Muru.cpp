@@ -80,8 +80,10 @@ bool MuruPositionRangedByPhaseAction::Execute(Event /*event*/)
 
     bool const hasActiveAdds =
         !targets.voidSentinels.empty() || !targets.furyMages.empty() || !targets.berserkers.empty();
+    if (hasActiveAdds)
+        return false;
 
-    if (!hasActiveAdds && !_entropiusRangedPositionReached)
+    if (!_entropiusRangedPositionReached)
     {
         Position position;
         if (!TryGetEntropiusInitialRangedPosition(position))
