@@ -444,7 +444,6 @@ float ReliquaryOfSoulsDoNotWasteHealingMultiplier::GetValueInEncounter(Action* a
 
     if (dynamic_cast<CastPowerWordShieldOnAlmostFullHealthBelowAction*>(action) ||
         dynamic_cast<CastPowerWordShieldOnNotFullAction*>(action) ||
-        dynamic_cast<CastPowerWordShieldAction*>(action) ||
         dynamic_cast<CastPowerWordShieldOnPartyAction*>(action))
     {
         return 1.0f;
