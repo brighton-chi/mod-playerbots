@@ -808,15 +808,17 @@ float KiljaedenDisableMainTankAssistMultiplier::GetValueInEncounter(Action* acti
     return kiljaeden && kiljaeden->GetVictim() == bot ? 0.0f : 1.0f;
 }
 
-// Only Kil'jaeden is held, so Volatile Felfire Fiends still left from the Hands are killed.
 float KiljaedenHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsDpsHoldCandidate(bot, action) || !IsKiljaedenStartDpsHoldActive(botAI))
         return 1.0f;
 
     Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden || (action->GetTarget() != kiljaeden &&
-        AI_VALUE(Unit*, "current target") != kiljaeden))
+    if (!kiljaeden)
+        return 1.0f,
+
+    if (PlayerbotAI::IsRanged(bot) &&
+        (action->GetTarget() != kiljaeden && AI_VALUE(Unit*, "current target") != kiljaeden))
     {
         return 1.0f;
     }
@@ -849,14 +851,12 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (dynamic_cast<ReachTargetAction*>(action))
         return IsReachTargetHeld(action) ? 0.0f : 1.0f;
 
-    // Follow too: in the 11 s before Kil'jaeden engages, a bot out of combat runs its non-combat
-    // engine, where follow would take it from its position back to the group.
     return dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action) ||
         dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Once the Hands are down, everyone but the tanks has a fixed position, and a reach goes straight
-// to its target, often through his Knockback. The Hands of the Deceiver phase has no positions.
+// to its target, possibly through his Knockback or into Fire Bloom or Armageddon.
 bool KiljaedenControlMovementMultiplier::IsReachTargetHeld(Action* action)
 {
     if (PlayerbotAI::IsTank(bot))
