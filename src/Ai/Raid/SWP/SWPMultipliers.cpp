@@ -815,8 +815,9 @@ float KiljaedenHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
 
     Unit* kiljaeden = GetEncounterBoss();
     if (!kiljaeden)
-        return 1.0f,
+        return 1.0f;
 
+    // Ranged are not held from attacking remaining Volatile Felfire Fiends.
     if (PlayerbotAI::IsRanged(bot) &&
         (action->GetTarget() != kiljaeden && AI_VALUE(Unit*, "current target") != kiljaeden))
     {
@@ -833,7 +834,6 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!isReachSpell && !isTeleport && !dynamic_cast<MovementAction*>(action))
         return 1.0f;
 
-    // Don't hold during the Hands phase.
     if (!GetEncounterBoss() && !AreKiljaedenHandsDefeated(bot))
         return 1.0f;
 
