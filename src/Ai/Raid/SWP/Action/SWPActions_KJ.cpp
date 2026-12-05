@@ -56,8 +56,9 @@ bool KiljaedenControlHandsOfTheDeceiverAction::Execute(Event /*event*/)
     return false;
 }
 
-// Stuns share one diminishing returns group on a Hand: the third lasts a quarter as long and the
-// fourth not at all, until 15 s pass without one. Silences don't diminish on creatures.
+// Stuns share one diminishing returns group on a creature target. The 2nd stun lasts half as long,
+// the 3rd lasts a quarter as long, and the 4th has no effect, until 15s pass without a stun.
+// Silences are not subject to diminishing returns on creatures.
 bool KiljaedenControlHandsOfTheDeceiverAction::IsStunDiminished(Unit* hand)
 {
     return hand->GetDiminishing(DIMINISHING_CONTROLLED_STUN) >= DIMINISHING_LEVEL_3;
@@ -65,7 +66,10 @@ bool KiljaedenControlHandsOfTheDeceiverAction::IsStunDiminished(Unit* hand)
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
 {
-    auto const getSpellId = [&](char const* name) { return AI_VALUE2(uint32, "spell id", name); };
+    auto const getSpellId = [&](char const* name)
+    {
+        return AI_VALUE2(uint32, "spell id", name);
+    };
 
     switch (bot->getClass())
     {
@@ -158,8 +162,7 @@ bool KiljaedenMoveHolyPaladinIntoStunRangeAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, hand->GetPosition(), HAND_HOLY_PALADIN_STANDOFF, nullptr, moveX, moveY,
-            backwards))
+            bot, hand->GetPosition(), HAND_HOLY_PALADIN_STANDOFF, nullptr, moveX, moveY, backwards))
     {
         return false;
     }
@@ -209,14 +212,15 @@ bool KiljaedenSelectTargetForHoldAction::isUseful()
 }
 
 // When Reflections activate after 3s, they attack the closest player within 50 yd without adding
-// threat, so the first hit after activation takes aggro.
+// threat, so the first hit after activation pulls aggro.
 bool KiljaedenPickUpSinisterReflectionAction::Execute(Event /*event*/)
 {
     // The add list finds Reflections in the 3s after they appear, while they are passive and out of
     // combat, so not among "attackers".
     Creature* reflection = GetNearestSinisterReflection(bot);
 
-    // Once Reflections are aggressive, tank assist can take over.
+    // Once Reflections are aggressive, we don't need this custom action anymore, and tank assist
+    // can take over.
     if (!reflection || reflection->GetReactState() != REACT_PASSIVE)
         return false;
 
@@ -548,8 +552,9 @@ bool KiljaedenDragonBuffAndProtectRaidAction::Execute(Event /*event*/)
     if (!kiljaeden)
         return false;
 
-    // End remaining bot drake control after phase changes, which may not be ideal but
-    // is the safer approach without knowing the player's composition or raid knowledge.
+    // End remaining bot drake control after phase changes. This does lose the opportunity to buff
+    // further until the next orb, but it allows for more predictable timing with respect to this
+    // strategy.
     if (kiljaeden->FindCurrentSpellBySpellId(Id(SwpSpells::SPELL_SHADOW_SPIKE)))
     {
         if (!HasKiljaedenDragonAura(bot))
@@ -683,8 +688,8 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
     return CastKiljaedenDragonSpell(dragon, spellId);
 }
 
-// See KiljaedenStaleRootAfterDragonTrigger for the mechanism. This covers a drake lost
-// mid-encounter; the same release runs again from the Sunwell reset once the encounter is over.
+// See KiljaedenStaleRootAfterDragonTrigger for the mechanism. This covers a dragon that is lost
+// mid-encounter. The same release runs from the Sunwell reset action once the encounter is over.
 bool KiljaedenReleaseStaleRootAction::Execute(Event /*event*/)
 {
     return ReleaseStaleRootFlag(bot);

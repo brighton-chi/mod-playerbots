@@ -451,7 +451,6 @@ public:
     bool ResetAlythessTankStep() { return EncounterHelpers::ResetIfSet(_alythessTankStep); }
 
 private:
-    // Unset until the tank first moves, when it starts from the position it landed on.
     std::optional<uint8> _alythessTankStep;
 };
 

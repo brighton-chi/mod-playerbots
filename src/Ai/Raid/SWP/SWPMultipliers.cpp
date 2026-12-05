@@ -833,7 +833,6 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!isReachSpell && !isTeleport && !dynamic_cast<MovementAction*>(action))
         return 1.0f;
 
-    // Don't hold during the Hands phase.
     if (!GetEncounterBoss() && !AreKiljaedenHandsDefeated(bot))
         return 1.0f;
 
