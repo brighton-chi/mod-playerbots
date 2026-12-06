@@ -111,7 +111,8 @@ inline std::array const KILJAEDEN_DRAGON_ORB_DATA = {
     Id(SwpObjectData::DATA_DRAGON_ORB_4),
 };
 // While an orb is in use, the orb user holds within this distance of it. Without the hold, orb
-// users dropped their dragons in testing; the cause isn't known.
+// user had a tendency to drop its dragon. I don't know the cause, and I don't know if this for sure
+// is still needed.
 inline constexpr float DRAGON_ORB_IN_USE_HOLD_DISTANCE = 15.0f;
 
 inline std::array const KILJAEDEN_DRAGON_SPELLS = {
@@ -130,13 +131,14 @@ inline constexpr uint8 KILJAEDEN_DRAGON_MIN_CLUSTER_SIZE = 3;
 inline constexpr float KILJAEDEN_DRAGON_SHIELD_DISTANCE = 1.0f;
 
 // Shield of the Blue (45848) lasts 5s, so the dragon casts it once Darkness of a Thousand Souls
-// (46605) lands in under 4.5s.
+// has less than 4.5s left before it lands.
 inline constexpr int32 SHIELD_OF_THE_BLUE_CAST_WINDOW_MS = 4500;
 // The dragon moves onto the stack this long before Darkness lands, which leaves it 1s to cover the
 // breath standoff (at most 6 yd at 8 yd/s) before the cast window.
 inline constexpr int32 SHIELD_OF_THE_BLUE_MOVE_WINDOW_MS = 5500;
-// Fire Bloom hits allies within 10 yd of its bearer, so bearers wait this far from the Darkness
-// stack until the Shield cast window.
+// Fire Bloom (45641) puts a 20s aura on five players that every 2s hits the bearer and every ally
+// within 10 yd of it (45642). Bots with Fire Bloom wait this far from the Darkness stack until the
+// Shield cast window, when they join the stack and the Shield clears the aura.
 inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
 
 // An Armageddon's meteor lands 8.5s after its spot on the ground is marked. The marker despawns
@@ -145,8 +147,10 @@ inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
 inline constexpr uint32 ARMAGEDDON_HAZARD_DURATION_MS = 10 * IN_MILLISECONDS;
 inline constexpr float ARMAGEDDON_HAZARD_RADIUS = 9.0f; // no combat reaches added
 inline constexpr float ARMAGEDDON_CLEARANCE = ARMAGEDDON_HAZARD_RADIUS + 2.0f;
-inline constexpr uint32 ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS = 250;
-// At most this many ranged bots share a slot when an Armageddon forces a reshuffle.
+// How often the ranged reshuffle is redone while Armageddons are up. A new one appears at most
+// every 2s and lands 8.5s later, so this costs little of the time to move.
+inline constexpr uint32 ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS = 500;
+// At most this many ranged bots may share a slot when an Armageddon forces a reshuffle.
 inline constexpr uint8 KILJAEDEN_MAX_BOTS_PER_RANGED_SLOT = 2;
 
 // The controller's spawn. Kil'jaeden is summoned above it and never moves, so it is his center too.
@@ -161,16 +165,18 @@ inline std::array const KILJAEDEN_HAND_SPAWN_POSITIONS = {
 
 // Also where the raid stacks for Shield of the Blue during Darkness of a Thousand Souls.
 inline Position const KILJAEDEN_TANK_POSITION =       { 1705.876f, 636.145f, 27.836f };
-// Melee other than tanks alternate between the south and east positions in group order.
+// Melee other than tanks are assigned to one of these positions, alternating by group order.
 inline Position const KILJAEDEN_S_MELEE_POSITION =    { 1684.160f, 630.488f, 27.215f };
 inline Position const KILJAEDEN_E_MELEE_POSITION =    { 1702.162f, 614.013f, 27.516f };
-// Melee with Fire Bloom wait here so that their group isn't splashed, and melee also go here when
-// Armageddons target both melee positions.
+// Melee with Fire Bloom wait here (between the standard positions, farther back from Kil'jaeden) to
+// avoid splashing their groups. Also serves as an emergency fallback position when Armageddons
+// target both standard positions.
 inline Position const KILJAEDEN_MELEE_BACK_POSITION = { 1687.648f, 616.227f, 27.447f };
 
 // Filled in index order, healers first, then ranged DPS, each by GUID. Slots 0-6 are the best
-// healer points and 7-8 the best for an 8th and 9th healer; with fewer healers, DPS start sooner.
-// 11.5 yd apart: Fire Bloom on one bot, or an Armageddon or Shadow Spike at one, spares the rest.
+// healer points and 7-8 the best for an 8th and 9th healer, but the fill order is not contingent on
+// how many healers vs. ranged DPS are in the raid. The positions are 11.5 yd apart so Fire Bloom
+// on one bot, or an Armageddon or Shadow Spike at a position, does not damage other positions.
 inline std::array const KILJAEDEN_RANGED_POSITIONS = {
     Position{ 1714.670f, 628.720f, 27.326f },
     Position{ 1697.702f, 644.247f, 27.402f },

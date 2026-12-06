@@ -506,7 +506,7 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
         }
     }
 
-    // Failsafe to keep the orb user from leaving early
+    // Failsafe to keep the orb user from leaving early.
     if (closestInUseOrb)
     {
         // Temporary: whether the hold ever runs, and for whom.
@@ -599,7 +599,8 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
     Position const& stackPosition = KILJAEDEN_TANK_POSITION;
     float const distanceToStack = dragon->GetExactDist2d(stackPosition);
 
-    // Where the dragon's current move ends, if it is moving.
+    // How far from the stack the dragon's current move ends, if it is moving. A move is sent only
+    // when the current one ends elsewhere, so a move in progress isn't restarted every tick.
     std::optional<float> moveEndDistanceToStack;
     if (!dragon->movespline->Finalized())
     {
@@ -622,8 +623,8 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
             return true;
         }
 
-        // On the stack early, the dragon waits without breathing, because a breath would put
-        // the Shield on its 1s global cooldown.
+        // If the dragon arrives at the stack early, it waits without casting, because a breath
+        // holds its other spells, notably the Shield, for 1s.
         if (darknessTimeLeftMs >= SHIELD_OF_THE_BLUE_CAST_WINDOW_MS ||
             dragon->IsNonMeleeSpellCast(false))
         {
@@ -660,9 +661,10 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
     if (dragon->IsNonMeleeSpellCast(false))
         return false;
 
-    // A move away from the stack leaves the dragon facing away from it. A turn takes effect on the
-    // dragon's next update, and the breath's 60° cone is aimed by its facing when cast, so the
-    // breath waits until the stack is within 7.5° of straight ahead.
+    // A move away from the stack leaves the dragon facing away from it, and a turn only takes
+    // effect on its next update. The cone (30° to each side) is aimed when the breath is cast, and
+    // from the standoff the stack spans up to about 21° to each side, so the dragon breathes only
+    // once it faces the stack within 7.5° to keep the whole stack inside the cone.
     constexpr float stackFacingArc = static_cast<float>(M_PI) / 12.0f;
     if (!dragon->HasInArc(stackFacingArc, &stackPosition))
     {
