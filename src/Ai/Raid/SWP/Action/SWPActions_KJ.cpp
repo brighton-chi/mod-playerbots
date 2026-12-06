@@ -463,14 +463,10 @@ bool KiljaedenStackForShieldOfTheBlueAction::Execute(Event /*event*/)
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, false);
 
-    // IMPORTANT: MoveTo refuses a new step until the last one's wait runs out, and the wait equals
-    // the step's length, divided by the bot's speed when the step started. If a snare (e.g., Flame
-    // Dart) ends mid-step, the bot finishes the step at full speed then stands for the rest of the
-    // wait. Returning false then would let a lower priority action start a cast, and the AI runs no
-    // actions until a cast bar finishes, so the bot would stand through the cast. The spell
-    // listener doesn't cover the gap because it interrupts only casts in progress when Darkness
-    // starts (we don't want to interrupt bots from casting once they are in within Shield radius.
-    // So this action action keeps the tick while the bot can move.
+    // MoveTo refuses a new step until the last one's wait runs out: the step's length over the
+    // bot's speed when it started. If a snare (e.g., Flame Dart) ends mid-step, the bot finishes
+    // the step at full speed, then stands for the rest of the wait. Returning false then would let
+    // a lower-priority action start a cast that holds the bot, so this action keeps the tick.
     return isMoving || botAI->CanMove();
 }
 
@@ -512,6 +508,11 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
     // Failsafe to keep the orb user from leaving early
     if (closestInUseOrb)
     {
+        // Temporary: whether the hold ever runs, and for whom.
+        LOG_INFO("playerbots", "KJ orb hold: {} at {:.1f} yd from in-use orb {}, casting {}",
+            bot->GetName(), closestInUseOrbDistance, closestInUseOrb->GetGUID().ToString(),
+            bot->IsNonMeleeSpellCast(false));
+
         if (closestInUseOrbDistance <= DRAGON_ORB_IN_USE_HOLD_DISTANCE)
             return true;
 
@@ -523,7 +524,12 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
 
     if (closestOrb->IsAtInteractDistance(*bot, closestOrb->GetInteractionDistance()))
     {
+        // Temporary: whether the use gave Vengeance at once (45833 cast inside Use).
+        bool const wasCasting = bot->IsNonMeleeSpellCast(false);
         closestOrb->Use(bot);
+        LOG_INFO("playerbots", "KJ orb use: {} used orb {}, casting before {}, Vengeance after {}",
+            bot->GetName(), closestOrb->GetGUID().ToString(), wasCasting,
+            HasKiljaedenDragonAura(bot));
         KiljaedenState(bot->GetInstanceId()).dragonOrbUsers.insert(bot->GetGUID());
         return true;
     }
@@ -535,7 +541,8 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
         closestOrb->GetPositionX() + std::cos(angle) * targetDist,
         closestOrb->GetPositionY() + std::sin(angle) * targetDist, bot->GetPositionZ());
 
-    // The interaction test above is the arrival test; the step lands on the approach point.
+    // Arrival 0, so the bot steps all the way to the approach point: with the standard arrival
+    // distance it would stop outside the orb's interaction distance and never use it.
     return StepToPosition(approach, 0.0f);
 }
 
