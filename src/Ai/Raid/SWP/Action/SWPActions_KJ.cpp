@@ -211,12 +211,12 @@ bool KiljaedenSelectTargetForHoldAction::isUseful()
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
-// When Reflections activate after 3s, they attack the closest player within 50 yd without adding
-// threat, so the first hit after activation pulls aggro.
+// Reflections are summoned passive and turn aggressive after 3s. Then they attack the closest
+// player within 50 yd without adding threat, so the first hit after that pulls aggro.
 bool KiljaedenPickUpSinisterReflectionAction::Execute(Event /*event*/)
 {
-    // The add list finds Reflections in the 3s after they appear, while they are passive and out of
-    // combat, so not among "attackers".
+    // Bots' normal targeting can't find a passive Reflection, because "attackers" lists only units
+    // with a group member on their threat list. The add list finds it by entry.
     Creature* reflection = GetNearestSinisterReflection(bot);
 
     // Once Reflections are aggressive, we don't need this custom action anymore, and tank assist
@@ -265,8 +265,8 @@ bool KiljaedenPositionAndMoveTanksAction::Execute(Event /*event*/)
     return StepToPosition(KILJAEDEN_TANK_POSITION, SWP_ARRIVAL_DISTANCE);
 }
 
-// The standard move to a target goes straight, so an off-tank whose Reflection is across Kil'jaeden
-// goes around him on the ring until the straight line clears, then the standard move takes over.
+// An off-tank's reach to a Reflection goes straight, so if that line crosses the Knockback, the
+// off-tank goes around on the ring until the reach can take over.
 bool KiljaedenPositionAndMoveTanksAction::MoveAroundKiljaedenToReflection()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
@@ -463,9 +463,14 @@ bool KiljaedenStackForShieldOfTheBlueAction::Execute(Event /*event*/)
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, false);
 
-    // A step is refused while the last one's wait runs, and the wait is set at the speed the step
-    // started with. A snare that ends mid-step (Flame Dart) leaves the bot standing for the rest of
-    // the wait, so the action keeps the tick: otherwise a cast can start then and hold the bot.
+    // IMPORTANT: MoveTo refuses a new step until the last one's wait runs out, and the wait equals
+    // the step's length, divided by the bot's speed when the step started. If a snare (e.g., Flame
+    // Dart) ends mid-step, the bot finishes the step at full speed then stands for the rest of the
+    // wait. Returning false then would let a lower priority action start a cast, and the AI runs no
+    // actions until a cast bar finishes, so the bot would stand through the cast. The spell
+    // listener doesn't cover the gap because it interrupts only casts in progress when Darkness
+    // starts (we don't want to interrupt bots from casting once they are in within Shield radius.
+    // So this action action keeps the tick while the bot can move.
     return isMoving || botAI->CanMove();
 }
 

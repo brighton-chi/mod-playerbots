@@ -862,12 +862,14 @@ bool KiljaedenControlMovementMultiplier::IsReachTargetHeld(Action* action)
     if (PlayerbotAI::IsTank(bot))
         return false;
 
-    // Demo Locks in Metamorphosis leave their positions to melee Reflections.
+    // Demo Locks in Metamorphosis leave their positions to melee Reflections they can reach
+    // without crossing Kil'jaeden's Knockback.
     if (bot->getClass() == CLASS_WARLOCK && bot->HasAura(Id(SwpSpells::SPELL_METAMORPHOSIS)) &&
         dynamic_cast<ReachMeleeAction*>(action))
     {
         Unit* target = action->GetTarget();
-        return !target || target->GetEntry() != Id(SwpNpcs::NPC_SINISTER_REFLECTION);
+        return !target || target->GetEntry() != Id(SwpNpcs::NPC_SINISTER_REFLECTION) ||
+            IsMeleeBlockedByKiljaedenKnockback(*bot, *target);
     }
 
     return true;

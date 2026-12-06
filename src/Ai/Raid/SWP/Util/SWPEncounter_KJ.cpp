@@ -67,8 +67,8 @@ bool CanControlKiljaedenSideHand(Player* member)
         case CLASS_PRIEST:
             return member->HasSpell(Id(SwpSpells::SPELL_SILENCE));
         case CLASS_WARLOCK:
-            // Lower ranks stay known, so rank 1 means the warlock has the talent; the cast itself
-            // uses the highest rank known.
+            // Lower ranks stay known, so rank 1 means the warlock has the talent. The cast itself
+            // still uses the highest rank known.
             return member->HasSpell(Id(SwpSpells::SPELL_SHADOWFURY_RANK_1));
         default:
             return false;
@@ -800,8 +800,10 @@ bool IsMeleeBlockedByKiljaedenKnockback(Position const& from, Position const& ta
         IsLineThroughKiljaedenKnockback(from, target);
 }
 
-// One step toward the destination, going around Kil'jaeden's Knockback when the straight line would
-// cross it. Returns false once the bot is within arrivalDist (2D) of the destination.
+// One step toward the destination. Every position move in the fight comes through here, so it
+// goes around Kil'jaeden's Knockback on the ring when the straight line would cross it. The
+// engine's own moves (reach, charges) go straight; KiljaedenControlMovementMultiplier handles them.
+// Returns false once the bot is within arrivalDist (2D) of the destination.
 bool GetKiljaedenStepToPosition(
     Player* bot, Position const& destination, float arrivalDist, float& stepX, float& stepY)
 {
