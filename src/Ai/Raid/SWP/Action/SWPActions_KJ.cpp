@@ -6,6 +6,7 @@
 
 #include "SWPActions.h"
 #include "EncounterHelpers.h"
+#include "MoveSpline.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
 #include "SWPEncounter_KJ.h"
@@ -596,44 +597,76 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
         return false;
 
     Position const& stackPosition = KILJAEDEN_TANK_POSITION;
-    float const distanceToStack = dragon->GetExactDist2d(
-        stackPosition.GetPositionX(), stackPosition.GetPositionY());
+    float const distanceToStack = dragon->GetExactDist2d(stackPosition);
 
-    if (distanceToStack > KILJAEDEN_DRAGON_STACK_READY_DISTANCE)
+    // Where the dragon's current move ends, if it is moving.
+    std::optional<float> moveEndDistanceToStack;
+    if (!dragon->movespline->Finalized())
     {
-        if (dragon->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE &&
-            dragon->isMoving())
+        G3D::Vector3 const moveEnd = dragon->movespline->FinalDestination();
+        moveEndDistanceToStack = stackPosition.GetExactDist2d(moveEnd.x, moveEnd.y);
+    }
+
+    if (darknessTimeLeftMs < SHIELD_OF_THE_BLUE_MOVE_WINDOW_MS)
+    {
+        if (distanceToStack > KILJAEDEN_DRAGON_SHIELD_DISTANCE)
+        {
+            if (!moveEndDistanceToStack ||
+                *moveEndDistanceToStack > KILJAEDEN_DRAGON_SHIELD_DISTANCE)
+            {
+                dragon->GetMotionMaster()->MovePoint(
+                    0, stackPosition.GetPositionX(), stackPosition.GetPositionY(),
+                    stackPosition.GetPositionZ());
+            }
+
+            return true;
+        }
+
+        // On the stack early, the dragon waits without breathing, because a breath would put
+        // the Shield on its 1s global cooldown.
+        if (darknessTimeLeftMs >= SHIELD_OF_THE_BLUE_CAST_WINDOW_MS ||
+            dragon->IsNonMeleeSpellCast(false))
         {
             return true;
         }
 
-        float const deltaX = stackPosition.GetPositionX() - dragon->GetPositionX();
-        float const deltaY = stackPosition.GetPositionY() - dragon->GetPositionY();
-        float const moveRatio =
-            (distanceToStack - KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE) / distanceToStack;
-        float const moveX = dragon->GetPositionX() + deltaX * moveRatio;
-        float const moveY = dragon->GetPositionY() + deltaY * moveRatio;
+        return CastKiljaedenDragonSpell(dragon, Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE));
+    }
 
-        dragon->GetMotionMaster()->MovePoint(0, moveX, moveY, stackPosition.GetPositionZ());
+    auto const isInBreathBand = [](float distance)
+    {
+        return std::abs(distance - KILJAEDEN_DRAGON_BREATH_STANDOFF) <=
+            KILJAEDEN_DRAGON_STANDOFF_TOLERANCE;
+    };
+
+    if (distanceToStack > 0.0f && !isInBreathBand(distanceToStack))
+    {
+        if (!moveEndDistanceToStack || !isInBreathBand(*moveEndDistanceToStack))
+        {
+            float const moveRatio =
+                (distanceToStack - KILJAEDEN_DRAGON_BREATH_STANDOFF) / distanceToStack;
+            dragon->GetMotionMaster()->MovePoint(
+                0,
+                dragon->GetPositionX() +
+                    (stackPosition.GetPositionX() - dragon->GetPositionX()) * moveRatio,
+                dragon->GetPositionY() +
+                    (stackPosition.GetPositionY() - dragon->GetPositionY()) * moveRatio,
+                stackPosition.GetPositionZ());
+        }
+
         return true;
     }
 
     if (dragon->IsNonMeleeSpellCast(false))
         return false;
 
-    if (darknessTimeLeftMs < SHIELD_OF_THE_BLUE_CAST_WINDOW_MS)
+    // A move away from the stack leaves the dragon facing away from it. A turn takes effect on the
+    // dragon's next update, and the breath's 60° cone is aimed by its facing when cast, so the
+    // breath waits until the stack is within 7.5° of straight ahead.
+    constexpr float stackFacingArc = static_cast<float>(M_PI) / 12.0f;
+    if (!dragon->HasInArc(stackFacingArc, &stackPosition))
     {
-        if (distanceToStack <= KILJAEDEN_DRAGON_SHIELD_DISTANCE)
-            return CastKiljaedenDragonSpell(dragon, Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE));
-
-        if (dragon->GetMotionMaster()->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE ||
-            !dragon->isMoving())
-        {
-            dragon->GetMotionMaster()->MovePoint(
-                0, stackPosition.GetPositionX(), stackPosition.GetPositionY(),
-                stackPosition.GetPositionZ());
-        }
-
+        dragon->SetFacingTo(dragon->GetAngle(&stackPosition));
         return true;
     }
 

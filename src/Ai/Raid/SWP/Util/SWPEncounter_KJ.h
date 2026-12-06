@@ -121,21 +121,20 @@ inline std::array const KILJAEDEN_DRAGON_SPELLS = {
 };
 // Breath: Haste and Breath: Revitalize are 13 yd cones on allies, so the dragon stops a little
 // under half that from its target and looks for a cluster of roughly the same to cover at once.
+// During Darkness, the target is the stack, which the 60° cone then covers whole.
 inline constexpr float KILJAEDEN_DRAGON_BREATH_STANDOFF = 6.0f;
 inline constexpr float KILJAEDEN_DRAGON_STANDOFF_TOLERANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_CLUSTER_RADIUS = 6.0f;
 inline constexpr uint8 KILJAEDEN_DRAGON_MIN_CLUSTER_SIZE = 3;
-// During Darkness, a dragon farther than this from the stack first moves to
-// KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE from it.
-inline constexpr float KILJAEDEN_DRAGON_STACK_READY_DISTANCE = 3.0f;
 // The Shield is centered on the dragon, so it is cast from the stack position itself.
-// The breaths are cast from short of it so that their cones cover the stacked raid.
 inline constexpr float KILJAEDEN_DRAGON_SHIELD_DISTANCE = 1.0f;
-inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 2.0f;
 
 // Shield of the Blue (45848) lasts 5s, so the dragon casts it once Darkness of a Thousand Souls
 // (46605) lands in under 4.5s.
 inline constexpr int32 SHIELD_OF_THE_BLUE_CAST_WINDOW_MS = 4500;
+// The dragon moves onto the stack this long before Darkness lands, which leaves it 1s to cover the
+// breath standoff (at most 6 yd at 8 yd/s) before the cast window.
+inline constexpr int32 SHIELD_OF_THE_BLUE_MOVE_WINDOW_MS = 5500;
 // Fire Bloom hits allies within 10 yd of its bearer, so bearers wait this far from the Darkness
 // stack until the Shield cast window.
 inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
