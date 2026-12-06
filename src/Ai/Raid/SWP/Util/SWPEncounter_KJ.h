@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include <vector>
 
+class GameObject;
 class Player;
 class PlayerbotAI;
 class Unit;
@@ -103,16 +104,12 @@ inline constexpr float KILJAEDEN_ROUTE_LEAD_ANGLE = 0.3f;
 // How often the ranged position action checks the group for ranged bots that joined or left.
 inline constexpr uint32 KILJAEDEN_RANGED_ASSIGNMENT_REBUILD_INTERVAL_MS = 2 * IN_MILLISECONDS;
 
-inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
-    Id(SwpObjects::GO_DRAGON_ORB_1),
-    Id(SwpObjects::GO_DRAGON_ORB_2),
-    Id(SwpObjects::GO_DRAGON_ORB_3),
-    Id(SwpObjects::GO_DRAGON_ORB_4),
+inline std::array const KILJAEDEN_DRAGON_ORB_DATA = {
+    Id(SwpObjectData::DATA_DRAGON_ORB_1),
+    Id(SwpObjectData::DATA_DRAGON_ORB_2),
+    Id(SwpObjectData::DATA_DRAGON_ORB_3),
+    Id(SwpObjectData::DATA_DRAGON_ORB_4),
 };
-// Measured from the bot. The orbs stand 46-49 yd from the center of the Sunwell, and every raid
-// position is within 42 yd of it.
-inline constexpr float DRAGON_ORB_SEARCH_RADIUS = 200.0f;
-inline constexpr uint32 DRAGON_ORB_CACHE_INTERVAL_MS = 200;
 // While an orb is in use, the orb user holds within this distance of it. Without the hold, orb
 // users dropped their dragons in testing; the cause isn't known.
 inline constexpr float DRAGON_ORB_IN_USE_HOLD_DISTANCE = 15.0f;
@@ -227,7 +224,7 @@ bool GetKiljaedenStepToPosition(
     Player* bot, Position const& destination, float arrivalDist, float& stepX, float& stepY);
 Position GetKiljaedenFireBloomWaitPosition(Player* bot);
 bool CanClearKiljaedenFireBloomWithImmunity(Player* bot, Unit* kiljaeden);
-GuidVector FindKiljaedenDragonOrbGuids(Player* bot);
+std::vector<GameObject*> GetKiljaedenDragonOrbs(Player* bot);
 bool UpdateKiljaedenDragonOrbUser(PlayerbotAI* botAI);
 bool UpdateKiljaedenDragonOrbUserAnnouncement(PlayerbotAI* botAI);
 Player* GetKiljaedenDragonOrbUser(Player* bot);

@@ -844,12 +844,10 @@ bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
     if (GetKiljaedenDragonOrbUser(bot) != bot || HasKiljaedenDragonAura(bot))
         return false;
 
-    for (auto const& orbGuid : context->GetValue<GuidVector>("kiljaeden dragon orbs")->RefGet())
+    for (GameObject* orb : GetKiljaedenDragonOrbs(bot))
     {
-        GameObject* orb = botAI->GetGameObject(orbGuid);
-        if (orb &&
-            (orb->HasGameObjectFlag(GO_FLAG_IN_USE) ||
-             !orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE)))
+        if (orb->HasGameObjectFlag(GO_FLAG_IN_USE) ||
+            !orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE))
         {
             return true;
         }

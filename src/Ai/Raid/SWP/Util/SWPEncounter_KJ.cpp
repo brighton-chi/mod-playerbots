@@ -6,6 +6,7 @@
 
 #include "SWPEncounter_KJ.h"
 #include "EncounterHelpers.h"
+#include "InstanceScript.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
@@ -876,21 +877,21 @@ bool CanClearKiljaedenFireBloomWithImmunity(Player* bot, Unit* kiljaeden)
         !(spellInfo->ExcludeCasterAuraSpell && bot->HasAura(spellInfo->ExcludeCasterAuraSpell));
 }
 
-GuidVector FindKiljaedenDragonOrbGuids(Player* bot)
+// The orbs never despawn, so the instance script's records stay valid for the instance.
+std::vector<GameObject*> GetKiljaedenDragonOrbs(Player* bot)
 {
-    GuidVector guids;
-    guids.reserve(KILJAEDEN_DRAGON_ORB_ENTRIES.size());
+    std::vector<GameObject*> orbs;
+    InstanceScript* instance = bot->GetInstanceScript();
+    if (!instance)
+        return orbs;
 
-    for (uint32 const orbEntry : KILJAEDEN_DRAGON_ORB_ENTRIES)
+    for (uint32 const data : KILJAEDEN_DRAGON_ORB_DATA)
     {
-        if (GameObject* orb =
-                bot->FindNearestGameObject(orbEntry, DRAGON_ORB_SEARCH_RADIUS, true))
-        {
-            guids.push_back(orb->GetGUID());
-        }
+        if (GameObject* orb = instance->GetGameObject(data))
+            orbs.push_back(orb);
     }
 
-    return guids;
+    return orbs;
 }
 
 // The orb user is the first living assistant bot in group order. If there is none, a player must

@@ -9,7 +9,6 @@
 
 #include "NamedObjectContext.h"
 #include "ObjectGuid.h"
-#include "SWPEncounter_KJ.h"
 #include "SWPEncounter_Kalec.h"
 #include "SWPEncounter_Twins.h"
 #include "SWPShared.h"
@@ -58,17 +57,6 @@ protected:
     }
 };
 
-class KiljaedenDragonOrbsValue : public CalculatedValue<GuidVector>
-{
-public:
-    KiljaedenDragonOrbsValue(PlayerbotAI* botAI)
-        : CalculatedValue<GuidVector>(
-              botAI, "kiljaeden dragon orbs", SwpHelpers::DRAGON_ORB_CACHE_INTERVAL_MS) {}
-
-protected:
-    GuidVector Calculate() override { return SwpHelpers::FindKiljaedenDragonOrbGuids(bot); }
-};
-
 class RaidSwpValueContext : public NamedObjectContext<UntypedValue>
 {
 public:
@@ -78,7 +66,6 @@ public:
         creators["eredar twins blaze positions"] =
             &RaidSwpValueContext::eredar_twins_blaze_positions;
         creators["eredar twins threat holds"] = &RaidSwpValueContext::eredar_twins_threat_holds;
-        creators["kiljaeden dragon orbs"] = &RaidSwpValueContext::kiljaeden_dragon_orbs;
     }
 
 private:
@@ -93,10 +80,6 @@ private:
     static UntypedValue* eredar_twins_threat_holds(PlayerbotAI* botAI)
     {
         return new EredarTwinsThreatHoldsValue(botAI);
-    }
-    static UntypedValue* kiljaeden_dragon_orbs(PlayerbotAI* botAI)
-    {
-        return new KiljaedenDragonOrbsValue(botAI);
     }
 };
 

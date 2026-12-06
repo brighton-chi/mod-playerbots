@@ -37,6 +37,16 @@ enum class SwpBosses : uint32
     DATA_KILJAEDEN                  = 5,
 };
 
+// Object data keys from sunwell_plateau.h, under which the instance script records objects.
+enum class SwpObjectData : uint32
+{
+    // Kil'jaeden <The Deceiver>
+    DATA_DRAGON_ORB_1               = 14,
+    DATA_DRAGON_ORB_2               = 15,
+    DATA_DRAGON_ORB_3               = 16,
+    DATA_DRAGON_ORB_4               = 17,
+};
+
 enum class SwpSpells : uint32
 {
     // Trash - Apocalypse Guard
@@ -192,12 +202,6 @@ enum class SwpObjects : uint32
 
     // Eredar Twins
     GO_BLAZE         = 187366,
-
-    // Kil'jaeden <The Deceiver>
-    GO_DRAGON_ORB_1  = 187869,
-    GO_DRAGON_ORB_2  = 188114,
-    GO_DRAGON_ORB_3  = 188115,
-    GO_DRAGON_ORB_4  = 188116,
 };
 
 // Shared

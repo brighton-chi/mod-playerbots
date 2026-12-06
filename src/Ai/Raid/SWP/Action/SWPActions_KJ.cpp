@@ -481,12 +481,8 @@ bool KiljaedenUseDragonOrbAction::Execute(Event /*event*/)
     float closestDistance = std::numeric_limits<float>::max();
     float closestInUseOrbDistance = std::numeric_limits<float>::max();
 
-    for (auto const& orbGuid : context->GetValue<GuidVector>("kiljaeden dragon orbs")->RefGet())
+    for (GameObject* orb : GetKiljaedenDragonOrbs(bot))
     {
-        GameObject* orb = botAI->GetGameObject(orbGuid);
-        if (!orb)
-            continue;
-
         float const distance = bot->GetExactDist2d(orb);
         if (orb->HasGameObjectFlag(GO_FLAG_IN_USE))
         {
