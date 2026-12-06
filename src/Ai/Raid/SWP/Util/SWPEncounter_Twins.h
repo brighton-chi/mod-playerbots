@@ -47,7 +47,7 @@ inline constexpr EncounterHelpers::ClassRole ALYTHESS_PALADIN_TANK_ROLE = {
 };
 // 60 yd covers the twins' room, including the balcony above it.
 inline constexpr float EREDAR_TWINS_CLASS_ROLE_ANNOUNCE_DISTANCE = 60.0f;
-// The announcement re-arms once the tracker is this far from Alythess's spawn.
+// Beyond this 2D distance, the announcement is forgotten, so a raid that returns hears it again.
 inline constexpr float EREDAR_TWINS_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 
 // A bot above this height is considered on the balcony.

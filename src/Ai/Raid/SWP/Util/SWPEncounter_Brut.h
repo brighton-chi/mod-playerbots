@@ -43,7 +43,8 @@ inline constexpr float DEGREE_TO_RADIAN = M_PI / 180.0f;
 // Ranged slots are 4.4 yd apart, so neighbors stopped this far from each other remain outside
 // Burn's 2 yd spread.
 inline constexpr float BRUTALLUS_ARRIVAL_DISTANCE = 1.0f;
-inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
+// How often the position actions check the group for bots that joined or left.
+inline constexpr uint32 BRUTALLUS_ASSIGNMENT_REBUILD_INTERVAL_MS = 2 * IN_MILLISECONDS;
 
 // Meteor Slash splits 20,000 fire damage between the players in its 120° cone, and each player hit
 // takes 75% more fire damage per stack. With a typical raid configuration, the 4th slash hits hard

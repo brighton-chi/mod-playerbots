@@ -71,57 +71,61 @@ bool KiljaedenControlHandsOfTheDeceiverAction::CastStunOnHand(Unit* hand)
         return AI_VALUE2(uint32, "spell id", name);
     };
 
-    switch (bot->getClass())
+    auto const castClassStun = [&]()
     {
-        case CLASS_DRUID:
+        switch (bot->getClass())
         {
-            return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
-                    CastOnHand(hand, getSpellId("bash"))) ||
-                (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
-                 bot->GetComboPoints() >= HAND_STUN_MIN_COMBO_POINTS &&
-                 CastOnHand(hand, getSpellId("maim")));
+            case CLASS_DRUID:
+            {
+                return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
+                        CastOnHand(hand, getSpellId("bash"))) ||
+                    (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
+                     bot->GetComboPoints() >= HAND_STUN_MIN_COMBO_POINTS &&
+                     CastOnHand(hand, getSpellId("maim")));
+            }
+            case CLASS_PALADIN:
+                return CastOnHand(hand, getSpellId("hammer of justice"));
+            case CLASS_ROGUE:
+            {
+                return bot->GetComboPoints() >= HAND_STUN_MIN_COMBO_POINTS &&
+                    CastOnHand(hand, getSpellId("kidney shot"));
+            }
+            case CLASS_WARLOCK:
+                return CastOnHand(hand, getSpellId("shadowfury"));
+            case CLASS_WARRIOR:
+            {
+                return CastOnHand(hand, Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
+                    (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) &&
+                     CastOnHand(hand, getSpellId("shockwave")));
+            }
+            default:
+                return false;
         }
-        case CLASS_MAGE:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_DEEP_FREEZE));
-        case CLASS_PALADIN:
-            return CastOnHand(hand, getSpellId("hammer of justice"));
-        case CLASS_ROGUE:
-        {
-            return bot->GetComboPoints() >= HAND_STUN_MIN_COMBO_POINTS &&
-                CastOnHand(hand, getSpellId("kidney shot"));
-        }
-        case CLASS_WARLOCK:
-            return CastOnHand(hand, getSpellId("shadowfury"));
-        case CLASS_WARRIOR:
-        {
-            return CastOnHand(hand, Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
-                (bot->isInFront(hand, SHOCKWAVE_CONE_ARC) &&
-                 CastOnHand(hand, getSpellId("shockwave")));
-        }
-        default:
-        {
-            return bot->getRace() == RACE_TAUREN &&
-                CastOnHand(hand, Id(SwpSpells::SPELL_WAR_STOMP));
-        }
-    }
+    };
+
+    return castClassStun() ||
+        (bot->getRace() == RACE_TAUREN && CastOnHand(hand, Id(SwpSpells::SPELL_WAR_STOMP)));
 }
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastSilenceOnHand(Unit* hand)
 {
-    switch (bot->getClass())
+    auto const castClassSilence = [&]()
     {
-        case CLASS_HUNTER:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCING_SHOT));
-        case CLASS_PRIEST:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCE));
-        case CLASS_DEATH_KNIGHT:
-            return CastOnHand(hand, Id(SwpSpells::SPELL_STRANGULATE));
-        default:
+        switch (bot->getClass())
         {
-            return bot->getRace() == RACE_BLOODELF &&
-                CastOnHand(hand, AI_VALUE2(uint32, "spell id", "arcane torrent"));
+            case CLASS_HUNTER:
+                return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCING_SHOT));
+            case CLASS_PRIEST:
+                return CastOnHand(hand, Id(SwpSpells::SPELL_SILENCE));
+            case CLASS_DEATH_KNIGHT:
+                return CastOnHand(hand, Id(SwpSpells::SPELL_STRANGULATE));
+            default:
+                return false;
         }
-    }
+    };
+
+    return castClassSilence() || (bot->getRace() == RACE_BLOODELF &&
+        CastOnHand(hand, AI_VALUE2(uint32, "spell id", "arcane torrent")));
 }
 
 bool KiljaedenControlHandsOfTheDeceiverAction::CastOnHand(Unit* hand, uint32 spellId)
@@ -564,7 +568,7 @@ bool KiljaedenDragonBuffAndProtectRaidAction::Execute(Event /*event*/)
     if (!kiljaeden)
         return false;
 
-    // End remaining bot drake control after phase changes. This does lose the ability to buff until
+    // End remaining bot dragon control at phase changes. This does lose the ability to buff until
     // the next orb, but it makes timing for the strategy more predictable to start over each phase.
     if (kiljaeden->FindCurrentSpellBySpellId(Id(SwpSpells::SPELL_SHADOW_SPIKE)))
     {

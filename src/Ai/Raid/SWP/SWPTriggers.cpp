@@ -863,9 +863,9 @@ bool KiljaedenBotControlsDragonTrigger::IsActiveInEncounter()
     return HasKiljaedenDragonAura(bot) && GetKiljaedenControlledDragon(bot);
 }
 
-// Shield of the Blue stuns the drake it is cast by. The drake dies on the last tick of its
+// Shield of the Blue stuns the dragon that casts it. The dragon dies on the last tick of its
 // second Shield, before the stun expires. The possession ends before the stun is removed,
-// so the unroot is applied to the drake, while the orb user bot is left with the root flag set.
+// so the unroot is applied to the dragon, while the orb user bot is left with the root flag set.
 bool KiljaedenStaleRootAfterDragonTrigger::IsActiveInEncounter()
 {
     if (!HasUsedKiljaedenDragonOrb(bot) || HasKiljaedenDragonAura(bot))

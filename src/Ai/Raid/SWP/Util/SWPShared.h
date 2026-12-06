@@ -100,7 +100,6 @@ enum class SwpSpells : uint32
     // Mage
     SPELL_COUNTERSPELL                  = 2139,
     SPELL_SPELLSTEAL                    = 30449,
-    SPELL_DEEP_FREEZE                   = 44572,
 
     // Paladin
     SPELL_CLEANSE                       = 4987,

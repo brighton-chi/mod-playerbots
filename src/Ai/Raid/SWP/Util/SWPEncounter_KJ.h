@@ -40,63 +40,68 @@ enum class KiljaedenHand : uint8
 
 inline constexpr uint8 KILJAEDEN_HAND_COUNT = 3;
 
-// Who controls which Hand, and with three tanks, who tanks each one. Built once when the Hands
-// engage. The main tank takes the last Hand to die, and the assist tanks take the two before it.
+// Hands phase strategy. The kill order, from the perspective of facing the Sunwell from outside the
+// room, is: (1) center, (2) right (east), (3) left (west). Bots with a ranged stun or silence
+// (including DKs), and holy paladins (Hammer of Justice), are split between the side Hands. Melee
+// dps CC the kill target. If the raid has three tanks, they are each assigned to a Hand, and
+// taunts/misdirects are handled by the strategy. With fewer than three tanks, the tanks will rely
+// on standard tank targeting, but the kill order and CC assignment strategies are still
+// implemented. The plan is built once, when the Hands engage.
 struct KiljaedenHandsPlan
 {
     bool isBuilt = false;
     // By KiljaedenHand. Empty unless three tanks were present when the Hands engaged.
     std::array<ObjectGuid, KILJAEDEN_HAND_COUNT> tanks = {};
-    std::unordered_map<ObjectGuid, KiljaedenHand> handControllers;
-    std::unordered_set<ObjectGuid> skullControllers;
-    // By hunter, in group order: the first Hand in kill order, then the second, then the third.
-    std::unordered_map<ObjectGuid, KiljaedenHand> misdirectControllers;
+    std::unordered_map<ObjectGuid, KiljaedenHand> handControlAssignments;
+    std::unordered_set<ObjectGuid> skullHandMelee;
+    std::unordered_map<ObjectGuid, KiljaedenHand> misdirectAssignments;
 };
 
-// The orb user is announced out of combat within this 2D distance of the controller's spawn.
+// The orb user is announced outside encounters within this 2D distance of the controller's spawn.
 inline constexpr float KILJAEDEN_ORB_USER_ANNOUNCE_DISTANCE = 100.0f;
 // M'uru's room is above Kil'jaeden's (Z 70 against 28), so the orb user is announced only
-// below this Z.
+// below this Z, which is reached toward the end of the ramp down to the Sunwell.
 inline constexpr float KILJAEDEN_ORB_USER_ANNOUNCE_Z = 40.0f;
-// Beyond this 2D distance the announcement is forgotten, so a raid that returns hears it again.
+// Beyond this 2D distance, the announcement is forgotten, so a raid that returns hears it again.
 inline constexpr float KILJAEDEN_ORB_USER_REARM_DISTANCE = 150.0f;
 
 // Measured from the center of the Sunwell. The Hands are summoned within 20 yd of it, and every
-// raid position is within 42 yd.
+// fixed raid position is within 42 yd, but 80 yd extends into the hallway to cover the pull.
 inline constexpr float KILJAEDEN_ADD_SEARCH_RADIUS = 80.0f;
 inline constexpr uint32 KILJAEDEN_ADD_CACHE_INTERVAL_MS = 200;
 
-// A Hand is told apart by its home position, which is its spawn point, within this distance.
+// Despite being present before the encounter, Hands are not pre-existing and do not have dbGuids.
+// Therefore, the three Hands are distinguished by their spawn points, within this distance.
 inline constexpr float HAND_SPAWN_TOLERANCE = 1.0f;
-// Timing between stuns and silences for bots to coordinate them. A gate based purely on the stun or
-// silence state still results in spam casts due to the delay between a spell casting and resolving.
+// Timing between stuns and silences for bots to coordinate them.
 inline constexpr uint32 HAND_CONTROL_CLAIM_MS = 1500;
+// For Maim and Kidney Shot, to avoid short stuns that waste cooldowns and pad diminishing returns.
 inline constexpr uint8 HAND_STUN_MIN_COMBO_POINTS = 4;
 // Hands cast Shadow Infusion (45772) at or below 20% HP, which makes them permanently immune
 // to both stun and silence.
 inline constexpr float HAND_CC_IMMUNE_HEALTH_PCT = 20.0f;
 // Hammer of Justice is a single-target spell that counts both combat reaches so its actual range is
-// its tooltip range of 10 yd + a player's 1.5 yd (1.95 yd with Bloodlust) + 2.5 yd (Hand) = 14 yd
-// (14.45 yd with Bloodlust). Holding a little inside that threshold leaves room for the Hand to
-// shift between the range check and the cast landing.
+// its tooltip range of 10 yd + 1.5 yd (player) + 2.5 yd (Hand) = 14 yd. Holding a little inside
+// that threshold leaves room for the Hand to shift a bit without the bot needing to reposition.
 inline constexpr float HAND_HOLY_PALADIN_STANDOFF = 12.0f;
 
-// After Kil'jaeden becomes attackable, every bot but the main tank holds DPS on him this long.
+// Once Kil'jaeden becomes attackable, every bot but the main tank holds DPS on him this long.
 inline constexpr uint32 KILJAEDEN_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
 inline constexpr float KILJAEDEN_PHASE3_HEALTH_PCT = 85.0f;
 inline constexpr float KILJAEDEN_PHASE4_HEALTH_PCT = 55.0f;
 
-// Knockback (47115) hits everyone within 9 yd of his center (3D, no combat reach) every second.
+// Knockback (47115) hits everyone within 9 yd of KJ's center (3D, no combat reach) every second.
 inline constexpr float KILJAEDEN_KNOCKBACK_RADIUS = 9.0f;
-// Bots go around him on this ring when a straight line would pass through the Knockback.
+// Bots go around Kil'jaeden on this ring when a straight line would pass through the Knockback.
 inline constexpr float KILJAEDEN_KNOCKBACK_CLEARANCE = KILJAEDEN_KNOCKBACK_RADIUS + 1.5f;
-// A straight line that keeps at least this far from his center is taken as is.
+// A straight line that stays at least this far from Kil'jaeden's center counts as clear of the
+// Knockback, so a move along it doesn't go around the ring.
 inline constexpr float KILJAEDEN_ROUTE_LINE_CLEARANCE = KILJAEDEN_KNOCKBACK_RADIUS + 1.0f;
-// How far past its tangent a bot going around him aims along the ring, in radians.
+// How far past its tangent a bot going around Kil'jaeden aims along the ring, in radians.
 inline constexpr float KILJAEDEN_ROUTE_LEAD_ANGLE = 0.3f;
 
-// Throttle assigned ranged position rebuilds since they should be stable during the encounter.
-inline constexpr uint32 KILJAEDEN_RANGED_ASSIGNMENT_REBUILD_INTERVAL_MS = 1000;
+// How often the ranged position action checks the group for ranged bots that joined or left.
+inline constexpr uint32 KILJAEDEN_RANGED_ASSIGNMENT_REBUILD_INTERVAL_MS = 2 * IN_MILLISECONDS;
 
 inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
     Id(SwpObjects::GO_DRAGON_ORB_1),
@@ -104,6 +109,8 @@ inline std::array const KILJAEDEN_DRAGON_ORB_ENTRIES = {
     Id(SwpObjects::GO_DRAGON_ORB_3),
     Id(SwpObjects::GO_DRAGON_ORB_4),
 };
+// Measured from the bot. The orbs stand 46-49 yd from the center of the Sunwell, and every raid
+// position is within 42 yd of it.
 inline constexpr float DRAGON_ORB_SEARCH_RADIUS = 200.0f;
 inline constexpr uint32 DRAGON_ORB_CACHE_INTERVAL_MS = 200;
 // While an orb is in use, the orb user holds within this distance of it. Without the hold, orb
@@ -121,8 +128,10 @@ inline constexpr float KILJAEDEN_DRAGON_BREATH_STANDOFF = 6.0f;
 inline constexpr float KILJAEDEN_DRAGON_STANDOFF_TOLERANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_CLUSTER_RADIUS = 6.0f;
 inline constexpr uint8 KILJAEDEN_DRAGON_MIN_CLUSTER_SIZE = 3;
+// During Darkness, a dragon farther than this from the stack first moves to
+// KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE from it.
 inline constexpr float KILJAEDEN_DRAGON_STACK_READY_DISTANCE = 3.0f;
-// The Shield is centered on the drake, so it is cast from the stack position itself.
+// The Shield is centered on the dragon, so it is cast from the stack position itself.
 // The breaths are cast from short of it so that their cones cover the stacked raid.
 inline constexpr float KILJAEDEN_DRAGON_SHIELD_DISTANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 2.0f;
@@ -130,10 +139,13 @@ inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 2.0f;
 // Shield of the Blue (45848) lasts 5s, so the dragon casts it once Darkness of a Thousand Souls
 // (46605) lands in under 4.5s.
 inline constexpr int32 SHIELD_OF_THE_BLUE_CAST_WINDOW_MS = 4500;
-// How far bots with Fire Bloom stay away from the Darkness stack until the Shield cast window.
+// Fire Bloom hits allies within 10 yd of its bearer, so bearers wait this far from the Darkness
+// stack until the Shield cast window.
 inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
 
-// An Armageddon Target lands 8.5s after it appears, unless it despawns first (8-10s).
+// An Armageddon's meteor lands 8.5s after its spot on the ground is marked. The marker despawns
+// at a random 8-10s, and a despawn before the impact cancels the meteor, so about a quarter never
+// land. That looks like a script bug, but I can't say for sure it's not Blizzlike.
 inline constexpr uint32 ARMAGEDDON_HAZARD_DURATION_MS = 10 * IN_MILLISECONDS;
 inline constexpr float ARMAGEDDON_HAZARD_RADIUS = 9.0f; // no combat reaches added
 inline constexpr float ARMAGEDDON_CLEARANCE = ARMAGEDDON_HAZARD_RADIUS + 2.0f;
@@ -153,13 +165,15 @@ inline std::array const KILJAEDEN_HAND_SPAWN_POSITIONS = {
 
 // Also where the raid stacks for Shield of the Blue during Darkness of a Thousand Souls.
 inline Position const KILJAEDEN_TANK_POSITION =       { 1705.876f, 636.145f, 27.836f };
+// Melee other than tanks alternate between the south and east positions in group order.
 inline Position const KILJAEDEN_S_MELEE_POSITION =    { 1684.160f, 630.488f, 27.215f };
 inline Position const KILJAEDEN_E_MELEE_POSITION =    { 1702.162f, 614.013f, 27.516f };
 // Melee with Fire Bloom wait here so that their group isn't splashed, and melee also go here when
 // Armageddons target both melee positions.
 inline Position const KILJAEDEN_MELEE_BACK_POSITION = { 1687.648f, 616.227f, 27.447f };
 
-// Assigned in order, healers first: 0-6 healers, 7-8 an 8th and 9th healer, else ranged DPS.
+// Filled in index order, healers first, then ranged DPS, each by GUID. Slots 0-6 are the best
+// healer points and 7-8 the best for an 8th and 9th healer; with fewer healers, DPS start sooner.
 // 11.5 yd apart: Fire Bloom on one bot, or an Armageddon or Shadow Spike at one, spares the rest.
 inline std::array const KILJAEDEN_RANGED_POSITIONS = {
     Position{ 1714.670f, 628.720f, 27.326f },
