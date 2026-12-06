@@ -40,7 +40,7 @@ bool CanInterrupt(Player* player, Unit* unit)
     if (!player->HasSpell(interrupt) || player->GetSpellHistory()->HasCooldown(interrupt))
         return false;
 
-    return !IsInSpellReach(player, unit, interrupt) && player->IsWithinLOSInMap(unit);
+    return IsInSpellReach(player, unit, interrupt) && player->IsWithinLOSInMap(unit);
 }
 
 }
