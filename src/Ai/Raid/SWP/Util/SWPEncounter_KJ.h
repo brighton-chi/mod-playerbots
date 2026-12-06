@@ -121,22 +121,22 @@ inline std::array const KILJAEDEN_DRAGON_SPELLS = {
     Id(SwpSpells::SPELL_DRAGON_BREATH_HASTE),
     Id(SwpSpells::SPELL_DRAGON_BREATH_REVITALIZE),
 };
-// Breath: Haste and Breath: Revitalize are 13 yd cones on allies, so the dragon stops a little
-// under half that from its target and looks for a cluster of roughly the same to cover at once.
-// During Darkness, the target is the stack, which the 90° cone then covers whole.
+// Breath: Haste and Breath: Revitalize are 13 yd, 90° cones on allies, so outside Darkness the
+// dragon stops a little under half that from its target and looks for a cluster of roughly the same
+// to cover at once.
 inline constexpr float KILJAEDEN_DRAGON_BREATH_STANDOFF = 6.0f;
 inline constexpr float KILJAEDEN_DRAGON_STANDOFF_TOLERANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_CLUSTER_RADIUS = 6.0f;
 inline constexpr uint8 KILJAEDEN_DRAGON_MIN_CLUSTER_SIZE = 3;
+// During Darkness the dragon breathes on the stack from this distance. The cone covers the whole
+// stack from 3 yd, and the step onto the stack for the Shield then fits in its cast window.
+inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 3.0f;
 // The Shield is centered on the dragon, so it is cast from the stack position itself.
 inline constexpr float KILJAEDEN_DRAGON_SHIELD_DISTANCE = 1.0f;
 
-// Shield of the Blue (45848) lasts 5s, so the dragon casts it once Darkness of a Thousand Souls
-// has less than 4.5s left before it lands.
+// Shield of the Blue (45848) lasts 5s, so once Darkness of a Thousand Souls has less than 4.5s
+// left before it lands, the dragon moves onto the stack and casts it.
 inline constexpr int32 SHIELD_OF_THE_BLUE_CAST_WINDOW_MS = 4500;
-// The dragon moves onto the stack this long before Darkness lands, which leaves it 1s to cover the
-// breath standoff (at most 6 yd at 8 yd/s) before the cast window.
-inline constexpr int32 SHIELD_OF_THE_BLUE_MOVE_WINDOW_MS = 5500;
 // Fire Bloom (45641) puts a 20s aura on five players that every 2s hits the bearer and every ally
 // within 10 yd of it (45642). Bots with Fire Bloom wait this far from the Darkness stack until the
 // Shield cast window, when they join the stack and the Shield clears the aura.

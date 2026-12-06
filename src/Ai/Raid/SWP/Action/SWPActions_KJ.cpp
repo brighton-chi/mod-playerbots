@@ -608,7 +608,7 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
         moveEndDistanceToStack = stackPosition.GetExactDist2d(moveEnd.x, moveEnd.y);
     }
 
-    if (darknessTimeLeftMs < SHIELD_OF_THE_BLUE_MOVE_WINDOW_MS)
+    if (darknessTimeLeftMs < SHIELD_OF_THE_BLUE_CAST_WINDOW_MS)
     {
         if (distanceToStack > KILJAEDEN_DRAGON_SHIELD_DISTANCE)
         {
@@ -623,21 +623,17 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
             return true;
         }
 
-        // If the dragon arrives at the stack early, it waits without casting, because a breath
-        // holds its other spells, notably the Shield, for 1s.
-        if (darknessTimeLeftMs >= SHIELD_OF_THE_BLUE_CAST_WINDOW_MS ||
-            dragon->IsNonMeleeSpellCast(false))
-        {
+        if (dragon->IsNonMeleeSpellCast(false))
             return true;
-        }
 
         return CastKiljaedenDragonSpell(dragon, Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE));
     }
 
-    if (distanceToStack > 0.0f && !IsInBreathBand(distanceToStack))
+    constexpr float standoff = KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE;
+    if (distanceToStack > 0.0f && !IsInBreathBand(distanceToStack, standoff))
     {
-        if (!moveEndDistanceToStack || !IsInBreathBand(*moveEndDistanceToStack))
-            MoveToBreathStandoff(dragon, stackPosition, distanceToStack);
+        if (!moveEndDistanceToStack || !IsInBreathBand(*moveEndDistanceToStack, standoff))
+            MoveToBreathStandoff(dragon, stackPosition, distanceToStack, standoff);
 
         return true;
     }
@@ -647,8 +643,8 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
 
     // A move away from the stack leaves the dragon facing away from it, and a turn only takes
     // effect on its next update. The cone (45° to each side) is aimed when the breath is cast, and
-    // from the standoff the stack spans up to about 21° to each side, so any facing within 24° of
-    // the stack covers it. The dragon waits until it faces the stack within 7.5°.
+    // from 3 yd the stack spans about 39° to each side, so the dragon breathes only once it faces
+    // the stack within 7.5°, which leaves at most a sliver of the stack outside the cone.
     constexpr float stackFacingArc = static_cast<float>(M_PI) / 12.0f;
     if (!dragon->HasInArc(stackFacingArc, &stackPosition))
     {
@@ -699,9 +695,10 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
         return false;
 
     float const distanceToTarget = dragon->GetExactDist2d(target);
-    if (distanceToTarget > 0.0f && !IsInBreathBand(distanceToTarget))
+    if (distanceToTarget > 0.0f &&
+        !IsInBreathBand(distanceToTarget, KILJAEDEN_DRAGON_BREATH_STANDOFF))
     {
-        MoveToBreathStandoff(dragon, *target, distanceToTarget);
+        MoveToBreathStandoff(dragon, *target, distanceToTarget, KILJAEDEN_DRAGON_BREATH_STANDOFF);
         return true;
     }
 
@@ -709,17 +706,15 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
     return CastKiljaedenDragonSpell(dragon, spellId);
 }
 
-bool KiljaedenDragonBuffAndProtectRaidAction::IsInBreathBand(float distance) const
+bool KiljaedenDragonBuffAndProtectRaidAction::IsInBreathBand(float distance, float standoff) const
 {
-    return std::abs(distance - KILJAEDEN_DRAGON_BREATH_STANDOFF) <=
-        KILJAEDEN_DRAGON_STANDOFF_TOLERANCE;
+    return std::abs(distance - standoff) <= KILJAEDEN_DRAGON_STANDOFF_TOLERANCE;
 }
 
 void KiljaedenDragonBuffAndProtectRaidAction::MoveToBreathStandoff(
-    Unit* dragon, Position const& target, float distanceToTarget)
+    Unit* dragon, Position const& target, float distanceToTarget, float standoff)
 {
-    float const moveRatio =
-        (distanceToTarget - KILJAEDEN_DRAGON_BREATH_STANDOFF) / distanceToTarget;
+    float const moveRatio = (distanceToTarget - standoff) / distanceToTarget;
     dragon->GetMotionMaster()->MovePoint(
         0, dragon->GetPositionX() + (target.GetPositionX() - dragon->GetPositionX()) * moveRatio,
         dragon->GetPositionY() + (target.GetPositionY() - dragon->GetPositionY()) * moveRatio,

@@ -890,8 +890,9 @@ public:
 private:
     bool ExecuteDuringDarknessOfAThousandSouls(Unit* kiljaeden, Unit* dragon);
     bool ExecuteOutsideDarknessOfAThousandSouls(Unit* dragon);
-    bool IsInBreathBand(float distance) const;
-    void MoveToBreathStandoff(Unit* dragon, Position const& target, float distanceToTarget);
+    bool IsInBreathBand(float distance, float standoff) const;
+    void MoveToBreathStandoff(
+        Unit* dragon, Position const& target, float distanceToTarget, float standoff);
 };
 
 class KiljaedenReleaseStaleRootAction : public Action
