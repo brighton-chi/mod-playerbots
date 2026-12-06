@@ -156,6 +156,8 @@ inline Position const EREDAR_TWINS_P2_HUNTER_POSITION =         { 1825.430f, 627
 inline Position const EREDAR_TWINS_P2_POSITION_0_WAYPOINT =     { 1816.300f, 639.800f, 33.404f };
 inline Position const EREDAR_TWINS_P2_STACK_WAYPOINT =          { 1828.800f, 628.400f, 33.404f };
 inline Position const EREDAR_TWINS_P2_POSITION_4_WAYPOINT =     { 1827.000f, 618.500f, 33.404f };
+inline Position const EREDAR_TWINS_P2_POSITION_3_WAYPOINT =     { 1818.600f, 611.000f, 33.404f };
+inline Position const EREDAR_TWINS_P2_POSITION_2_WAYPOINT =     { 1808.100f, 616.500f, 33.404f };
 // If a stray Blaze patch (most likely from a human tank on Alythess) lands on a bot's phase 2
 // position, the bot moves to the first of these positions that is clear of every patch.
 inline std::array const EREDAR_TWINS_P2_FALLBACK_POSITIONS = {
@@ -185,6 +187,7 @@ std::vector<Position> FindEredarTwinsBlazePositions(Player* bot);
 bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position);
 ObjectGuid GetEredarTwinsConflagrationTargetGuid(Unit* alythess, Unit* sacrolash);
 bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrolash);
+bool IsEredarTwinsConflagrationActive(Player* bot, Unit* alythess, Unit* sacrolash);
 Player* FindEredarTwinsStunnedConflagrationTarget(Player* bot);
 void RecordEredarTwinsConflagrationImpact(Player* target);
 

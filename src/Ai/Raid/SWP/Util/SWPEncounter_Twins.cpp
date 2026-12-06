@@ -159,7 +159,8 @@ Position GetEredarTwinsStepAsidePosition(Unit* alythess, bool onBalcony)
 // crosses the Alythess tank positions.
 // Every waypoint leads to the stack waypoint, from which the straight line to the bot's position is
 // clear. The position 4 waypoint serves the landing and the floor step-aside; from Sacrolash's
-// side its line crosses the tank positions, so bots there go around position 0.
+// side its line crosses the tank positions, so bots there go around positions 2 and 3, which keeps
+// them clear of the floor Conflagration position.
 Position GetEredarTwinsPhase2RouteTarget(PlayerbotAI* botAI, Unit* alythess)
 {
     if (std::optional<Position> const fallback = GetEredarTwinsPhase2Fallback(botAI, alythess))
@@ -173,6 +174,10 @@ Position GetEredarTwinsPhase2RouteTarget(PlayerbotAI* botAI, Unit* alythess)
         GetAdjustedPosition(alythess, EREDAR_TWINS_P2_POSITION_0_WAYPOINT);
     Position const position4Waypoint =
         GetAdjustedPosition(alythess, EREDAR_TWINS_P2_POSITION_4_WAYPOINT);
+    Position const position3Waypoint =
+        GetAdjustedPosition(alythess, EREDAR_TWINS_P2_POSITION_3_WAYPOINT);
+    Position const position2Waypoint =
+        GetAdjustedPosition(alythess, EREDAR_TWINS_P2_POSITION_2_WAYPOINT);
     constexpr float arrival = EREDAR_TWINS_WAYPOINT_REACHED_DISTANCE;
 
     // A bot on the leg between two route points keeps heading for the second, since the straight
@@ -197,10 +202,22 @@ Position GetEredarTwinsPhase2RouteTarget(PlayerbotAI* botAI, Unit* alythess)
         return stackWaypoint;
     }
 
-    if (IsClearOfAlythessTankPositions(bot, alythess, position4Waypoint))
+    if (IsClearOfAlythessTankPositions(bot, alythess, position4Waypoint) ||
+        isOnLeg(position3Waypoint, position4Waypoint) ||
+        bot->GetExactDist2d(position3Waypoint) <= arrival)
+    {
         return position4Waypoint;
+    }
 
-    return position0Waypoint;
+    if (IsClearOfAlythessTankPositions(bot, alythess, position3Waypoint) ||
+        isOnLeg(position2Waypoint, position3Waypoint) ||
+        bot->GetExactDist2d(position2Waypoint) <= arrival)
+    {
+        return position3Waypoint;
+    }
+
+    return bot->GetExactDist2d(position0Waypoint) < bot->GetExactDist2d(position2Waypoint) ?
+        position0Waypoint : position2Waypoint;
 }
 
 bool UpdateEredarTwinsClassRoleAnnouncement(PlayerbotAI* botAI)
@@ -428,6 +445,19 @@ ObjectGuid GetEredarTwinsConflagrationTargetGuid(Unit* alythess, Unit* sacrolash
 bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrolash)
 {
     return GetEredarTwinsConflagrationTargetGuid(alythess, sacrolash) == bot->GetGUID();
+}
+
+bool IsEredarTwinsConflagrationActive(Player* bot, Unit* alythess, Unit* sacrolash)
+{
+    if (!GetEredarTwinsConflagrationTargetGuid(alythess, sacrolash).IsEmpty())
+        return true;
+
+    EredarTwinsEncounterState const* state = FindEredarTwinsState(bot->GetInstanceId());
+    if (!state || !state->conflagrationImpact)
+        return false;
+
+    Player* target = ObjectAccessor::GetPlayer(*bot, state->conflagrationImpact->targetGuid);
+    return target && target->HasAura(Id(SwpSpells::SPELL_CONFLAGRATION));
 }
 
 // Another player, targeted by Conflagration but stunned by a Shadow Image's Shadowfury. Images are

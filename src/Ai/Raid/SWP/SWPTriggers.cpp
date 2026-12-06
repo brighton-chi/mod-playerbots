@@ -398,12 +398,20 @@ bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
     if (bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z)
         return false;
 
+    Unit* alythess = FindAlythess(bot);
+    Unit* sacrolash = FindSacrolash(bot);
+    if (IsEredarTwinsConflagrationTarget(bot, alythess, sacrolash))
+        return false;
+
     if (PlayerbotAI::IsMelee(bot))
         return true;
 
-    Unit* sacrolash = FindSacrolash(bot);
     // A ranged bot Sacrolash is chasing jumps down so she doesn't run up the ramp to the balcony.
-    return !sacrolash || sacrolash->GetVictim() == bot;
+    if (sacrolash)
+        return sacrolash->GetVictim() == bot;
+
+    // Healers wait out any Conflagration, since a target on the balcony is out of reach from below.
+    return !PlayerbotAI::IsHeal(bot) || !IsEredarTwinsConflagrationActive(bot, alythess, nullptr);
 }
 
 // Hunters misdirect all through phase 1 and not in phase 2.
@@ -432,7 +440,10 @@ bool EredarTwinsSacrolashShouldBeTankedTrigger::IsActiveInEncounter()
 
 bool EredarTwinsAlythessShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    return bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z && IsAlythessTank(bot);
+    if (bot->GetPositionZ() > EREDAR_TWINS_BALCONY_Z || !IsAlythessTank(bot))
+        return false;
+
+    return !IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), FindSacrolash(bot));
 }
 
 bool EredarTwinsRangedShouldStackOnBalconyTrigger::IsActiveInEncounter()
@@ -505,8 +516,7 @@ bool EredarTwinsShouldManagePetAggressionTrigger::IsActiveInEncounter()
 
 bool EredarTwinsActiveConflagrationTargetTrigger::IsActiveInEncounter()
 {
-    Unit* sacrolash = FindSacrolash(bot);
-    return sacrolash && IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), sacrolash);
+    return IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), FindSacrolash(bot));
 }
 
 bool EredarTwinsSacrolashVictimHasConflagrationTrigger::IsActiveInEncounter()
