@@ -365,11 +365,11 @@ bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::TryGetMeleePosition(Positi
 bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::TryAdjustMeleeForArmageddon(
     Position& position)
 {
-    KiljaedenEncounterState const* state = FindKiljaedenState(bot->GetInstanceId());
+    uint32 const instanceId = bot->GetInstanceId();
+    KiljaedenEncounterState const* state = FindKiljaedenState(instanceId);
     if (!state || state->armageddons.empty())
         return true;
 
-    uint32 const instanceId = bot->GetInstanceId();
     if (IsOutsideKiljaedenArmageddons(instanceId, position))
         return true;
 
@@ -634,26 +634,10 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
         return CastKiljaedenDragonSpell(dragon, Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE));
     }
 
-    auto const isInBreathBand = [](float distance)
+    if (distanceToStack > 0.0f && !IsInBreathBand(distanceToStack))
     {
-        return std::abs(distance - KILJAEDEN_DRAGON_BREATH_STANDOFF) <=
-            KILJAEDEN_DRAGON_STANDOFF_TOLERANCE;
-    };
-
-    if (distanceToStack > 0.0f && !isInBreathBand(distanceToStack))
-    {
-        if (!moveEndDistanceToStack || !isInBreathBand(*moveEndDistanceToStack))
-        {
-            float const moveRatio =
-                (distanceToStack - KILJAEDEN_DRAGON_BREATH_STANDOFF) / distanceToStack;
-            dragon->GetMotionMaster()->MovePoint(
-                0,
-                dragon->GetPositionX() +
-                    (stackPosition.GetPositionX() - dragon->GetPositionX()) * moveRatio,
-                dragon->GetPositionY() +
-                    (stackPosition.GetPositionY() - dragon->GetPositionY()) * moveRatio,
-                stackPosition.GetPositionZ());
-        }
+        if (!moveEndDistanceToStack || !IsInBreathBand(*moveEndDistanceToStack))
+            MoveToBreathStandoff(dragon, stackPosition, distanceToStack);
 
         return true;
     }
@@ -662,9 +646,9 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
         return false;
 
     // A move away from the stack leaves the dragon facing away from it, and a turn only takes
-    // effect on its next update. The cone (30° to each side) is aimed when the breath is cast, and
-    // from the standoff the stack spans up to about 21° to each side, so the dragon breathes only
-    // once it faces the stack within 7.5° to keep the whole stack inside the cone.
+    // effect on its next update. The cone (45° to each side) is aimed when the breath is cast, and
+    // from the standoff the stack spans up to about 21° to each side, so any facing within 24° of
+    // the stack covers it. The dragon waits until it faces the stack within 7.5°.
     constexpr float stackFacingArc = static_cast<float>(M_PI) / 12.0f;
     if (!dragon->HasInArc(stackFacingArc, &stackPosition))
     {
@@ -715,23 +699,31 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
         return false;
 
     float const distanceToTarget = dragon->GetExactDist2d(target);
-    if (distanceToTarget > KILJAEDEN_DRAGON_BREATH_STANDOFF + KILJAEDEN_DRAGON_STANDOFF_TOLERANCE ||
-        (distanceToTarget > 0.0f &&
-         distanceToTarget < KILJAEDEN_DRAGON_BREATH_STANDOFF - KILJAEDEN_DRAGON_STANDOFF_TOLERANCE))
+    if (distanceToTarget > 0.0f && !IsInBreathBand(distanceToTarget))
     {
-        float const deltaX = target->GetPositionX() - dragon->GetPositionX();
-        float const deltaY = target->GetPositionY() - dragon->GetPositionY();
-        float const moveRatio =
-            (distanceToTarget - KILJAEDEN_DRAGON_BREATH_STANDOFF) / distanceToTarget;
-        float const moveX = dragon->GetPositionX() + deltaX * moveRatio;
-        float const moveY = dragon->GetPositionY() + deltaY * moveRatio;
-
-        dragon->GetMotionMaster()->MovePoint(0, moveX, moveY, target->GetPositionZ());
+        MoveToBreathStandoff(dragon, *target, distanceToTarget);
         return true;
     }
 
     dragon->SetFacingToObject(target);
     return CastKiljaedenDragonSpell(dragon, spellId);
+}
+
+bool KiljaedenDragonBuffAndProtectRaidAction::IsInBreathBand(float distance) const
+{
+    return std::abs(distance - KILJAEDEN_DRAGON_BREATH_STANDOFF) <=
+        KILJAEDEN_DRAGON_STANDOFF_TOLERANCE;
+}
+
+void KiljaedenDragonBuffAndProtectRaidAction::MoveToBreathStandoff(
+    Unit* dragon, Position const& target, float distanceToTarget)
+{
+    float const moveRatio =
+        (distanceToTarget - KILJAEDEN_DRAGON_BREATH_STANDOFF) / distanceToTarget;
+    dragon->GetMotionMaster()->MovePoint(
+        0, dragon->GetPositionX() + (target.GetPositionX() - dragon->GetPositionX()) * moveRatio,
+        dragon->GetPositionY() + (target.GetPositionY() - dragon->GetPositionY()) * moveRatio,
+        target.GetPositionZ());
 }
 
 // See KiljaedenStaleRootAfterDragonTrigger for the mechanism. This covers a dragon that is lost

@@ -774,7 +774,7 @@ bool KiljaedenShouldHoldDpsAtStartTrigger::IsActiveInEncounter()
         return false;
 
     // Kil'jaeden becoming attackable puts the raid on his threat list. Not until then does the
-    // tracker starts the hold's clock, ensuring no bot attacks Kil'jaeden before it starts.
+    // tracker start the hold's clock, ensuring no bot attacks Kil'jaeden before it starts.
     return GetEncounterBoss() && IsMechanicTrackerBot(bot, SWP_MAP_ID);
 }
 
@@ -837,11 +837,11 @@ bool KiljaedenCastsDarknessOfAThousandSoulsTrigger::IsActiveInEncounter()
 
 bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
 {
-    Unit* kiljaeden = GetEncounterBoss();
-    if (!kiljaeden || kiljaeden->GetHealthPct() > KILJAEDEN_PHASE3_HEALTH_PCT)
+    if (GetKiljaedenDragonOrbUser(bot) != bot || HasKiljaedenDragonAura(bot))
         return false;
 
-    if (GetKiljaedenDragonOrbUser(bot) != bot || HasKiljaedenDragonAura(bot))
+    Unit* kiljaeden = GetEncounterBoss();
+    if (!kiljaeden || kiljaeden->GetHealthPct() > KILJAEDEN_PHASE3_HEALTH_PCT)
         return false;
 
     for (GameObject* orb : GetKiljaedenDragonOrbs(bot))

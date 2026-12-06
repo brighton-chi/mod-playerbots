@@ -825,11 +825,11 @@ public:
     bool isUseful() override;
 };
 
-class KiljaedenPositionAndMoveTanksAction : public AttackAction
+class KiljaedenPositionAndMoveTanksAction : public MovementAction
 {
 public:
     KiljaedenPositionAndMoveTanksAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "kil'jaeden position and move tanks") {}
+        : MovementAction(botAI, "kil'jaeden position and move tanks") {}
     bool Execute(Event event) override;
 
 private:
@@ -890,6 +890,8 @@ public:
 private:
     bool ExecuteDuringDarknessOfAThousandSouls(Unit* kiljaeden, Unit* dragon);
     bool ExecuteOutsideDarknessOfAThousandSouls(Unit* dragon);
+    bool IsInBreathBand(float distance) const;
+    void MoveToBreathStandoff(Unit* dragon, Position const& target, float distanceToTarget);
 };
 
 class KiljaedenReleaseStaleRootAction : public Action

@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include <vector>
 
+class Creature;
 class GameObject;
 class Player;
 class PlayerbotAI;
@@ -42,7 +43,7 @@ enum class KiljaedenHand : uint8
 inline constexpr uint8 KILJAEDEN_HAND_COUNT = 3;
 
 // Hands phase strategy. The kill order, from the perspective of facing the Sunwell from outside the
-// room, is: (1) center, (2) right (east), (3) left (west). Bots with a ranged stun or silence
+// room, is: (1) center, (2) left (west), (3) right (east). Bots with a ranged stun or silence
 // (including DKs), and holy paladins (Hammer of Justice), are split between the side Hands. Melee
 // dps CC the kill target. If the raid has three tanks, they are each assigned to a Hand, and
 // taunts/misdirects are handled by the strategy. With fewer than three tanks, the tanks will rely
@@ -110,8 +111,8 @@ inline std::array const KILJAEDEN_DRAGON_ORB_DATA = {
     Id(SwpObjectData::DATA_DRAGON_ORB_3),
     Id(SwpObjectData::DATA_DRAGON_ORB_4),
 };
-// While an orb is in use, the orb user holds within this distance of it. Without the hold, orb
-// user had a tendency to drop its dragon. I don't know the cause, and I don't know if this for sure
+// While an orb is in use, the orb user holds within this distance of it. Without the hold, the orb
+// user had a tendency to drop its dragon. I don't know the cause, and I don't know for sure if this
 // is still needed.
 inline constexpr float DRAGON_ORB_IN_USE_HOLD_DISTANCE = 15.0f;
 
@@ -122,7 +123,7 @@ inline std::array const KILJAEDEN_DRAGON_SPELLS = {
 };
 // Breath: Haste and Breath: Revitalize are 13 yd cones on allies, so the dragon stops a little
 // under half that from its target and looks for a cluster of roughly the same to cover at once.
-// During Darkness, the target is the stack, which the 60° cone then covers whole.
+// During Darkness, the target is the stack, which the 90° cone then covers whole.
 inline constexpr float KILJAEDEN_DRAGON_BREATH_STANDOFF = 6.0f;
 inline constexpr float KILJAEDEN_DRAGON_STANDOFF_TOLERANCE = 1.0f;
 inline constexpr float KILJAEDEN_DRAGON_CLUSTER_RADIUS = 6.0f;
@@ -156,7 +157,7 @@ inline constexpr uint8 KILJAEDEN_MAX_BOTS_PER_RANGED_SLOT = 2;
 // The controller's spawn. Kil'jaeden is summoned above it and never moves, so it is his center too.
 inline Position const SUNWELL_CENTER_POSITION = { 1698.450f, 628.030f, 28.199f };
 
-// By KiljaedenHand. The raid enters from the south, so the center Hand is the nearest.
+// By KiljaedenHand. The raid enters from the southeast, so the center Hand is the nearest.
 inline std::array const KILJAEDEN_HAND_SPAWN_POSITIONS = {
     Position{ 1684.099f, 618.848f, 27.670f },
     Position{ 1688.380f, 641.100f, 27.500f },

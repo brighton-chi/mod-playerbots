@@ -785,16 +785,16 @@ bool IsLineThroughKiljaedenKnockback(Position const& from, Position const& to)
     float const fromY = from.GetPositionY();
     float const deltaX = to.GetPositionX() - fromX;
     float const deltaY = to.GetPositionY() - fromY;
-    float const lengthSq = deltaX * deltaX + deltaY * deltaY;
-    if (lengthSq <= 0.0f)
+    float const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+    if (lengthSquared <= 0.0f)
         return false;
 
-    float const t = ((center.GetPositionX() - fromX) * deltaX +
-        (center.GetPositionY() - fromY) * deltaY) / lengthSq;
-    if (t <= 0.0f || t >= 1.0f)
+    float const ratio = ((center.GetPositionX() - fromX) * deltaX +
+        (center.GetPositionY() - fromY) * deltaY) / lengthSquared;
+    if (ratio <= 0.0f || ratio >= 1.0f)
         return false;
 
-    return center.GetExactDist2d(fromX + deltaX * t, fromY + deltaY * t) <
+    return center.GetExactDist2d(fromX + deltaX * ratio, fromY + deltaY * ratio) <
         KILJAEDEN_ROUTE_LINE_CLEARANCE;
 }
 
@@ -806,10 +806,11 @@ bool IsMeleeBlockedByKiljaedenKnockback(Position const& from, Position const& ta
         IsLineThroughKiljaedenKnockback(from, target);
 }
 
-// One step toward the destination. Every position move in the fight comes through here, so it
-// goes around Kil'jaeden's Knockback on the ring when the straight line would cross it. The
-// engine's own moves (reach, charges) go straight; KiljaedenControlMovementMultiplier handles them.
-// Returns false once the bot is within arrivalDist (2D) of the destination.
+// One step toward the destination. Every bot position move once the Hands are down comes through
+// here, so it goes around Kil'jaeden's Knockback on the ring when the straight line would cross it.
+// Moves from the standard strategies, such as reaching a target or a charge, go straight;
+// KiljaedenControlMovementMultiplier handles them. Returns false once the bot is within
+// arrivalDist (2D) of the destination.
 bool GetKiljaedenStepToPosition(
     Player* bot, Position const& destination, float arrivalDist, float& stepX, float& stepY)
 {
@@ -835,11 +836,11 @@ Position GetKiljaedenFireBloomWaitPosition(Player* bot)
     float const towardCenter = stack.GetAngle(&center);
 
     // The angle from the stack-to-center line at which the wait circle meets the ring.
-    float const ringCos = (FIRE_BLOOM_STANDOFF * FIRE_BLOOM_STANDOFF +
+    float const ringAngleCosine = (FIRE_BLOOM_STANDOFF * FIRE_BLOOM_STANDOFF +
         stackDistance * stackDistance -
         KILJAEDEN_KNOCKBACK_CLEARANCE * KILJAEDEN_KNOCKBACK_CLEARANCE) /
         (2.0f * FIRE_BLOOM_STANDOFF * stackDistance);
-    float const ringAngle = std::acos(std::clamp(ringCos, -1.0f, 1.0f));
+    float const ringAngle = std::acos(std::clamp(ringAngleCosine, -1.0f, 1.0f));
 
     float angle = stack.GetAngle(bot);
     float const offset = Position::NormalizeOrientation(angle - towardCenter);
@@ -1063,12 +1064,16 @@ Player* FindBestKiljaedenDragonClusterTarget(Player* bot, Unit* dragon, uint32 s
         {
             if (!bestTarget)
                 return true;
+
             if (clusterSize != bestClusterSize)
                 return clusterSize > bestClusterSize;
+
             if (totalClusterSize != bestTotalClusterSize)
                 return totalClusterSize > bestTotalClusterSize;
+
             if (distanceToDragon != bestDistanceToDragon)
                 return distanceToDragon < bestDistanceToDragon;
+
             return candidate->GetGUID() < bestTarget->GetGUID();
         };
 

@@ -818,8 +818,8 @@ float KiljaedenHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     // Ranged are not held from attacking remaining Volatile Felfire Fiends.
-    if (PlayerbotAI::IsRanged(bot) &&
-        (action->GetTarget() != kiljaeden && AI_VALUE(Unit*, "current target") != kiljaeden))
+    if (PlayerbotAI::IsRanged(bot) && action->GetTarget() != kiljaeden &&
+        AI_VALUE(Unit*, "current target") != kiljaeden)
     {
         return 1.0f;
     }
@@ -856,7 +856,7 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
 }
 
 // Once the Hands are down, everyone but the tanks has a fixed position, and a reach goes straight
-// to its target, possibly through his Knockback or into Fire Bloom or Armageddon.
+// to its target, possibly through Kil'jaeden's Knockback or into Fire Bloom or Armageddon.
 bool KiljaedenControlMovementMultiplier::IsReachTargetHeld(Action* action)
 {
     if (PlayerbotAI::IsTank(bot))
