@@ -416,9 +416,9 @@ bool FelmystManageLandingDpsTimerAction::Execute(Event /*event*/)
 
     if (felmyst->IsFlying())
     {
-        // When engaged, Felmyst lands on the pulling player, so the landing points used after each
-        // air phase don't apply. Use above 95% health instead as a proxy for the initial landing.
-        if (!IsFelmystLanding(felmyst) && felmyst->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT)
+        // At the pull, Felmyst lands on the pulling player, so the landing points used after each
+        // air phase don't apply. Until her first takeoff, any flight counts as landing instead.
+        if (state.takeoffMs && !IsFelmystLanding(felmyst))
             return clearTimers();
 
         if (state.landingDpsWaitStartMs)

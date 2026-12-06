@@ -808,8 +808,8 @@ bool IsFelmystFogMovementSuppressed(Unit* felmyst)
 
 bool IsFelmystAirPhaseTargetSuppressed(Unit* felmyst)
 {
-    return felmyst && felmyst->IsFlying() &&
-        felmyst->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT && !IsFelmystLanding(felmyst);
+    FelmystEncounterState const* state = GetFelmystAirborneState(felmyst);
+    return state && state->takeoffMs && !IsFelmystLanding(felmyst);
 }
 
 // From takeoff until she leaves for the side point.
