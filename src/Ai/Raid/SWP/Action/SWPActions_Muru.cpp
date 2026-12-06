@@ -382,25 +382,36 @@ bool MuruCastStunOnBerserkerAction::Execute(Event /*event*/)
             botAI->CastSpell(spellId, berserker);
     };
 
-    switch (bot->getClass())
+    auto const castClassStun = [&]()
     {
-        case CLASS_DRUID:
-            return castStun(getSpellId("bash")) || castStun(getSpellId("maim"));
-        case CLASS_PALADIN:
-            return castStun(getSpellId("hammer of justice"));
-        case CLASS_ROGUE:
-            return castStun(getSpellId("kidney shot"));
-        case CLASS_WARLOCK:
-            return castStun(getSpellId("shadowfury"));
-        case CLASS_WARRIOR:
+        switch (bot->getClass())
         {
-            return castStun(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
-                (bot->isInFront(berserker, SHOCKWAVE_CONE_ARC) &&
-                 castStun(getSpellId("shockwave")));
+            case CLASS_DRUID:
+            {
+                return (botAI->HasStrategy("bear", BOT_STATE_COMBAT) &&
+                        castStun(getSpellId("bash"))) ||
+                    (botAI->HasStrategy("cat", BOT_STATE_COMBAT) &&
+                     castStun(getSpellId("maim")));
+            }
+            case CLASS_PALADIN:
+                return castStun(getSpellId("hammer of justice"));
+            case CLASS_ROGUE:
+                return castStun(getSpellId("kidney shot"));
+            case CLASS_WARLOCK:
+                return castStun(getSpellId("shadowfury"));
+            case CLASS_WARRIOR:
+            {
+                return castStun(Id(SwpSpells::SPELL_CONCUSSION_BLOW)) ||
+                    (bot->isInFront(berserker, SHOCKWAVE_CONE_ARC) &&
+                     castStun(getSpellId("shockwave")));
+            }
+            default:
+                return false;
         }
-        default:
-            return bot->getRace() == RACE_TAUREN && castStun(Id(SwpSpells::SPELL_WAR_STOMP));
-    }
+    };
+
+    return castClassStun() ||
+        (bot->getRace() == RACE_TAUREN && castStun(Id(SwpSpells::SPELL_WAR_STOMP)));
 }
 
 bool MuruDisarmBerserkerAction::Execute(Event /*event*/)
