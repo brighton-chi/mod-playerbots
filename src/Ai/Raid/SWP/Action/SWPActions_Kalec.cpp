@@ -181,32 +181,19 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
 {
     if (!_initialRangedPositionReached)
     {
-        Position const& initialPos = KALECGOS_INITIAL_RANGED_POSITION;
-        constexpr float initialRangedRadius = 10.0f;
-
-        if (bot->GetExactDist2d(initialPos) <= initialRangedRadius)
-        {
-            _initialRangedPositionReached = true;
-            return false;
-        }
-
-        // Aim at the circle's edge on the bot's follow angle, so the ranged fan out.
-        float const angle = GetFollowAngle();
-        Position const rimPosition(
-            initialPos.GetPositionX() + std::cos(angle) * initialRangedRadius,
-            initialPos.GetPositionY() + std::sin(angle) * initialRangedRadius,
-            initialPos.GetPositionZ());
-
-        constexpr float arrivalDist = 0.0f;
         float moveX;
         float moveY;
         bool backwards;
-        if (!GetStepToPosition(bot, rimPosition, arrivalDist, nullptr, moveX, moveY, backwards))
-            return false;
+        if (GetStepToPosition(
+                bot, GetKalecgosInitialRangedSlot(bot), SWP_ARRIVAL_DISTANCE, nullptr, moveX,
+                moveY, backwards))
+        {
+            return MoveTo(
+                SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+                MovementPriority::MOVEMENT_COMBAT, true, false);
+        }
 
-        return MoveTo(
-            SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-            MovementPriority::MOVEMENT_COMBAT, true, false);
+        _initialRangedPositionReached = true;
     }
 
     if (Unit* kalecgos = GetSwpBoss(bot, SwpBosses::DATA_KALECGOS))

@@ -42,6 +42,8 @@ inline constexpr float KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS = 10.0f;
 // ...But there isn't really enough room to spread out that far, so the spread is limited to 6 yd.
 inline constexpr float KALECGOS_RANGED_SPREAD_CLEARANCE =
     KALECGOS_SPECTRAL_BLAST_HAZARD_RADIUS - 4.0f;
+// Ranged bots open the fight on a circle of this radius around KALECGOS_INITIAL_RANGED_POSITION.
+inline constexpr float KALECGOS_INITIAL_RANGED_RADIUS = 10.0f;
 
 // A rift lasts 15s after the Spectral Blast that opens it.
 inline constexpr uint32 SPECTRAL_RIFT_ACTIVE_WINDOW_MS = 15 * IN_MILLISECONDS;
@@ -124,6 +126,7 @@ Creature* GetKalecgosUnit(Player* player, SwpNpcs npc);
 bool ShouldEnterKalecgosRift(Player* bot);
 void RecordSpectralBlastTarget(Player* player, PlayerbotAI* announcerAI);
 void RecordSpectralRealmEnter(Player* player);
+Position GetKalecgosInitialRangedSlot(Player* bot);
 Unit* FindSathrovarr(Player* bot);
 Unit* GetKalecgosSideBoss(Player* bot);
 KalecgosCall GetDueKalecgosCall(Player* bot);

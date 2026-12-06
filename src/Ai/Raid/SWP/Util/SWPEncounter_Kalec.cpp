@@ -12,6 +12,7 @@
 #include "SWPInstanceState.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <string>
 #include <vector>
@@ -664,6 +665,38 @@ void RecordSpectralRealmEnter(Player* player)
     AdvanceKalecgosTankRiftRotation(state, guid);
     if (state.activeRiftOutgoingTankGuid == guid)
         state.activeRiftOutgoingTankGuid = ObjectGuid::Empty;
+}
+
+Position GetKalecgosInitialRangedSlot(Player* bot)
+{
+    uint32 slot = 0;
+    uint32 slotCount = 0;
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member) ||
+                !PlayerbotAI::IsRanged(member))
+            {
+                continue;
+            }
+
+            if (member == bot)
+                slot = slotCount;
+
+            ++slotCount;
+        }
+    }
+
+    float const angle = slotCount ?
+        2.0f * static_cast<float>(M_PI) * static_cast<float>(slot) / static_cast<float>(slotCount) :
+        0.0f;
+    Position const& center = KALECGOS_INITIAL_RANGED_POSITION;
+    return Position(
+        center.GetPositionX() + std::cos(angle) * KALECGOS_INITIAL_RANGED_RADIUS,
+        center.GetPositionY() + std::sin(angle) * KALECGOS_INITIAL_RANGED_RADIUS,
+        center.GetPositionZ());
 }
 
 Unit* FindSathrovarr(Player* bot)
