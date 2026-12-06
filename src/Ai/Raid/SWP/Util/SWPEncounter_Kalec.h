@@ -57,7 +57,7 @@ inline constexpr uint32 SPECTRAL_RIFT_CACHE_INTERVAL_MS = 200;
 inline constexpr float SPECTRAL_REALM_MAX_Z = 50.0f;
 
 // Rogues, mages, and paladins clear Arcane Buffet with an immunity at this many stacks.
-inline constexpr uint8 KALECGOS_ARCANE_BUFFET_CLEAR_STACKS = 10;
+inline constexpr uint8 KALECGOS_ARCANE_BUFFET_CLEAR_STACKS = 8;
 // Curse of Boundless Agony doubles its tick damage every 5s and, when removed or expired, bounces
 // to another player. Decursers wait until this much time is left on the curse to remove it.
 inline constexpr int32 KALECGOS_DISPEL_REMAINING_MS = 15 * IN_MILLISECONDS;

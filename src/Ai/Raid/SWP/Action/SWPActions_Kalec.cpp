@@ -198,7 +198,7 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
 
     if (Unit* kalecgos = GetSwpBoss(bot, SwpBosses::DATA_KALECGOS))
     {
-        constexpr float safeDistFromDragon = 20.0f;
+        constexpr float safeDistFromDragon = 15.0f;
         constexpr uint32 minInterval = 0;
         if (bot->GetExactDist2d(kalecgos) < safeDistFromDragon)
             return FleePosition(kalecgos->GetPosition(), safeDistFromDragon, minInterval);
