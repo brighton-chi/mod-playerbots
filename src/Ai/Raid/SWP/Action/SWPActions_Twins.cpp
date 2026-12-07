@@ -144,11 +144,7 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
         _alythessTankStep = index;
     }
 
-    // After landing, the tank goes to its first position, whether or not it has aggro. This is fine
-    // because Alythess doesn't chase. After that, the tank does not change positions without aggro.
-    if (alythess->GetVictim() != bot && _alythessTankStep)
-        return false;
-
+    // Alythess doesn't chase, so the tank takes its positions whether or not it has aggro.
     float moveX;
     float moveY;
     bool backwards;
@@ -166,7 +162,8 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
 
 bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
 {
-    // A bot that jumped down paths to the position itself, which takes it back up the ramp.
+    // A bot that jumped down returns to the balcony in one move, which paths it up the ramp. Steps
+    // are straight lines at the bot's own height, so they would take it under the balcony.
     Position const& position = EREDAR_TWINS_P1_RANGED_POSITION;
     if (bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z)
     {
