@@ -402,11 +402,10 @@ bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position)
     return IsClearOfBlaze(botAI, position, BLAZE_CLEARANCE);
 }
 
-// The target of a twin's Conflagration cast, once the reaction delay has passed; empty otherwise.
-// A Vanish that stops the cast ends it at once.
-// Alythess casts Conflagration while Sacrolash lives; Sacrolash casts it if Alythess dies first.
-// The cast is read live; once it ends, the twin's next cast replaces it, so the missile's flight
-// comes from the record the spell listener writes.
+// The target of a twin's Conflagration cast, once the reaction delay has passed. Alythess casts it
+// while Sacrolash lives; Sacrolash casts it if Alythess dies (but this strategy kills Sacrolash
+// first). The cast is read live; once it ends, the twin's next cast replaces it, so the missile's
+// flight comes from the record the spell listener writes.
 ObjectGuid GetEredarTwinsConflagrationTargetGuid(Unit* alythess, Unit* sacrolash)
 {
     for (Unit* twin : { alythess, sacrolash })
