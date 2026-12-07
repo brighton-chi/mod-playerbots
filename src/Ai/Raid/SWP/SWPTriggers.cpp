@@ -856,7 +856,7 @@ bool KiljaedenDragonOrbIsActiveTrigger::IsActiveInEncounter()
 
     for (GameObject* orb : GetKiljaedenDragonOrbs(bot))
     {
-        if (orb->HasGameObjectFlag(GO_FLAG_IN_USE) ||
+        if (!orb->HasGameObjectFlag(GO_FLAG_IN_USE) &&
             !orb->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE))
         {
             return true;

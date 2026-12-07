@@ -876,9 +876,6 @@ public:
     KiljaedenUseDragonOrbAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kil'jaeden use dragon orb") {}
     bool Execute(Event event) override;
-
-private:
-    bool StepToPosition(Position const& position, float arrivalDist);
 };
 
 class KiljaedenDragonBuffAndProtectRaidAction : public Action

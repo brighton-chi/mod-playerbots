@@ -111,10 +111,6 @@ inline std::array const KILJAEDEN_DRAGON_ORB_DATA = {
     Id(SwpObjectData::DATA_DRAGON_ORB_3),
     Id(SwpObjectData::DATA_DRAGON_ORB_4),
 };
-// While an orb is in use, the orb user holds within this distance of it. Without the hold, the orb
-// user had a tendency to drop its dragon. I don't know the cause, and I don't know for sure if this
-// is still needed.
-inline constexpr float DRAGON_ORB_IN_USE_HOLD_DISTANCE = 15.0f;
 
 inline std::array const KILJAEDEN_DRAGON_SPELLS = {
     Id(SwpSpells::SPELL_SHIELD_OF_THE_BLUE),
