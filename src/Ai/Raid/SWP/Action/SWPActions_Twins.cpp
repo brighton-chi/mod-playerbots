@@ -163,7 +163,7 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
 bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
 {
     // A bot that jumped down returns to the balcony in one move, which paths it up the ramp. Steps
-    // are straight lines at the bot's own height, so they would take it under the balcony.
+    // are straight lines at the bot's own height, so stepping would take it under the balcony.
     Position const& position = EREDAR_TWINS_P1_RANGED_POSITION;
     if (bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z)
     {
