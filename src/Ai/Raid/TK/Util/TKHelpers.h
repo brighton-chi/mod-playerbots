@@ -416,15 +416,15 @@ struct TkInstanceState
 {
     std::optional<bool> lastRebirthState;
     std::optional<bool> isAlarInPhase2;
-    EncounterHelpers::InstanceCreatureList alarEmbers;
-    EncounterHelpers::InstanceCreatureList alarFlamePatches;
+    EncounterHelpers::InstanceObjectList alarEmbers;
+    EncounterHelpers::InstanceObjectList alarFlamePatches;
     std::vector<ArcaneOrbData> voidReaverArcaneOrbs;
-    EncounterHelpers::InstanceCreatureList solarianAdds;
+    EncounterHelpers::InstanceObjectList solarianAdds;
     std::optional<uint32> advisorDpsHoldTimer;
-    EncounterHelpers::InstanceCreatureList kaelthasPhoenixes;
-    EncounterHelpers::InstanceCreatureList kaelthasLegendaryWeapons;
-    EncounterHelpers::InstanceCreatureList kaelthasFlameStrikes;
-    EncounterHelpers::InstanceCreatureList kaelthasPhoenixEggs;
+    EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
+    EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
+    EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;
+    EncounterHelpers::InstanceObjectList kaelthasPhoenixEggs;
     EncounterHelpers::ClassRoleAssignment capernianTank;
     EncounterHelpers::ClassRoleAssignment sanguinarDebuffHunter;
 };

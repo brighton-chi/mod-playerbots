@@ -155,7 +155,7 @@ GuidVector FindJanalaiAddGuids(Player* bot)
 
 std::vector<Unit*> GetJanalaiAdds(Player* bot, ZaNpcs npc)
 {
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         ZaState(bot->GetInstanceId()).janalaiAdds, JANALAI_ADD_CACHE_INTERVAL_MS, bot,
         FindJanalaiAddGuids);
 
@@ -210,7 +210,7 @@ GuidVector FindFireBombGuids(Player* bot)
 
 std::vector<Unit*> GetFireBombs(Player* bot)
 {
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         ZaState(bot->GetInstanceId()).janalaiFireBombs, FIRE_BOMB_CACHE_INTERVAL_MS, bot,
         FindFireBombGuids);
 
@@ -274,7 +274,7 @@ GuidVector FindCorruptedLightningTotemGuids(Player* bot)
 
 Creature* GetNearestCorruptedLightningTotem(Player* bot)
 {
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         ZaState(bot->GetInstanceId()).halazziTotems, HALAZZI_TOTEM_CACHE_INTERVAL_MS, bot,
         FindCorruptedLightningTotemGuids);
 

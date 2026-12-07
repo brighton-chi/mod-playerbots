@@ -397,7 +397,8 @@ bool IsInSpectralRealm(Player* player)
 bool IsKalecgosDecurser(Player* player)
 {
     uint8 const playerClass = player->getClass();
-    bool const canDecurse = playerClass == CLASS_MAGE || playerClass == CLASS_SHAMAN ||
+    bool const canDecurse = playerClass == CLASS_MAGE ||
+        (playerClass == CLASS_SHAMAN && player->HasSpell(Id(SwpSpells::SPELL_CLEANSE_SPIRIT))) ||
         (playerClass == CLASS_DRUID && PlayerbotAI::IsRanged(player));
     return canDecurse && GET_PLAYERBOT_AI(player)->HasStrategy("cure", BOT_STATE_COMBAT);
 }
@@ -550,7 +551,7 @@ GuidVector FindKalecgosUnitGuids(Player* bot)
 
 Creature* GetKalecgosUnit(Player* player, SwpNpcs npc)
 {
-    GuidVector const& guids = EncounterHelpers::GetInstanceCreatureList(
+    GuidVector const& guids = EncounterHelpers::GetInstanceObjectList(
         SwpState(player->GetInstanceId()).kalecgosUnits, KALECGOS_UNIT_CACHE_INTERVAL_MS, player,
         FindKalecgosUnitGuids);
     for (ObjectGuid const& guid : guids)

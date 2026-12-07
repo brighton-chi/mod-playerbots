@@ -27,11 +27,12 @@ struct SwpInstanceState
     std::optional<EredarTwinsEncounterState> eredarTwins;
     std::optional<MuruEncounterState> muru;
     std::optional<KiljaedenEncounterState> kiljaeden;
-    EncounterHelpers::InstanceCreatureList gauntletVolatileFiends;
-    EncounterHelpers::InstanceCreatureList kalecgosUnits;
-    EncounterHelpers::InstanceCreatureList felmystDemonicVapors;
-    EncounterHelpers::InstanceCreatureList muruUnits;
-    EncounterHelpers::InstanceCreatureList kiljaedenAdds;
+    EncounterHelpers::InstanceObjectList gauntletVolatileFiends;
+    EncounterHelpers::InstanceObjectList kalecgosUnits;
+    EncounterHelpers::InstanceObjectList felmystDemonicVapors;
+    EncounterHelpers::InstanceObjectList eredarTwinsBlazes;
+    EncounterHelpers::InstanceObjectList muruUnits;
+    EncounterHelpers::InstanceObjectList kiljaedenAdds;
     EncounterHelpers::ClassRoleAssignment alythessPaladinTank;
     // Not technically a class role (any class works), but chosen, kept, and announced the same way.
     EncounterHelpers::ClassRoleAssignment kiljaedenDragonOrbUser;

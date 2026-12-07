@@ -166,12 +166,20 @@ bool EredarTwinsAlythessTankMoveOutOfBlazeAction::Execute(Event /*event*/)
 
 bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
 {
+    // A bot that jumped down paths to the position itself, which takes it back up the ramp.
+    Position const& position = EREDAR_TWINS_P1_RANGED_POSITION;
+    if (bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z)
+    {
+        return MoveTo(
+            SWP_MAP_ID, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
+            false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
+    }
+
     float moveX;
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, EREDAR_TWINS_P1_RANGED_POSITION, EREDAR_TWINS_ARRIVAL_DISTANCE, nullptr,
-            moveX, moveY, backwards))
+            bot, position, EREDAR_TWINS_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
     {
         return false;
     }
@@ -183,7 +191,8 @@ bool EredarTwinsRangedStackAtBalconyEdgeAction::Execute(Event /*event*/)
 
 bool EredarTwinsRangedStackAtBalconyEdgeAction::isUseful()
 {
-    return bot->GetExactDist2d(EREDAR_TWINS_P1_RANGED_POSITION) > EREDAR_TWINS_ARRIVAL_DISTANCE;
+    return bot->GetPositionZ() <= EREDAR_TWINS_BALCONY_Z ||
+        bot->GetExactDist2d(EREDAR_TWINS_P1_RANGED_POSITION) > EREDAR_TWINS_ARRIVAL_DISTANCE;
 }
 
 bool EredarTwinsStackBehindAlythessAction::Execute(Event /*event*/)

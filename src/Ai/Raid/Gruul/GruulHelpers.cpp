@@ -136,7 +136,7 @@ GuidVector FindWildFelStalkerGuids(Player* bot)
 
 std::vector<Unit*> GetWildFelStalkers(Player* bot)
 {
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         GruulState(bot->GetInstanceId()).wildFelStalkers, WILD_FEL_STALKER_CACHE_INTERVAL_MS, bot,
         FindWildFelStalkerGuids);
 
@@ -171,7 +171,7 @@ Unit* GetMaulgarCouncilMember(Player* bot, GruulNpcs npc)
     if (!IsBossInProgress(bot, GRUUL_MAP_ID, Id(GruulBosses::DATA_HIGH_KING_MAULGAR)))
         return nullptr;
 
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         GruulState(bot->GetInstanceId()).maulgarCouncil, MAULGAR_COUNCIL_CACHE_INTERVAL_MS, bot,
         FindMaulgarCouncilGuids);
     for (ObjectGuid const& guid : guids)
@@ -302,8 +302,8 @@ void GruulResetInstance(uint32 instanceId)
     if (!state)
         return;
 
-    ResetInstanceCreatureList(state->maulgarCouncil);
-    ResetInstanceCreatureList(state->wildFelStalkers);
+    ResetInstanceObjectList(state->maulgarCouncil);
+    ResetInstanceObjectList(state->wildFelStalkers);
 }
 
 }

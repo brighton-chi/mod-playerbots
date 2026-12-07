@@ -307,10 +307,10 @@ bool IsClassRolePlayer(Player* bot, ClassRoleAssignment const& assignment)
     return !guid.IsEmpty() && guid == bot->GetGUID();
 }
 
-// Instance Creature Lists
+// Instance Object Lists
 
-GuidVector const& GetInstanceCreatureList(
-    InstanceCreatureList& list, uint32 intervalMs, Player* bot, GuidVector (*search)(Player*))
+GuidVector const& GetInstanceObjectList(
+    InstanceObjectList& list, uint32 intervalMs, Player* bot, GuidVector (*search)(Player*))
 {
     uint32 const now = getMSTime();
     if (!list.refreshedAt || getMSTimeDiff(*list.refreshedAt, now) >= intervalMs)
@@ -322,7 +322,7 @@ GuidVector const& GetInstanceCreatureList(
     return list.guids;
 }
 
-void ResetInstanceCreatureList(InstanceCreatureList& list)
+void ResetInstanceObjectList(InstanceObjectList& list)
 {
     list.guids.clear();
     list.refreshedAt.reset();
@@ -352,7 +352,7 @@ private:
     bool const _includeDead;
 };
 
-} // end anonymous namespace (Instance Creature Lists)
+} // end anonymous namespace (Instance Object Lists)
 
 GuidVector FindCreatureGuidsAround(
     Player* bot, Position const& center, float radius, std::vector<uint32> const& entries,

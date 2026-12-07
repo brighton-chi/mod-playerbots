@@ -111,15 +111,15 @@ Player* GetClassRolePlayer(Player* bot, ClassRoleAssignment const& assignment);
 ObjectGuid GetClassRolePlayerGuid(ClassRoleAssignment const& assignment);
 bool IsClassRolePlayer(Player* bot, ClassRoleAssignment const& assignment);
 
-// Instance Creature Lists
+// Instance Object Lists
 
-// A cached creature search kept once in the raid's instance state, instead of once per bot like a
-// CalculatedValue, so one search serves every bot. Share a list only when its result is the same
-// whichever bot runs the search: a fixed center and no per-bot filter. A search specific to a bot
-// (e.g., nearby hazards) stays a CalculatedValue. Do not put a CalculatedValue on top; that only
-// adds a second delay. A raid's reset clears its lists but does not count them in wasSet (see
-// ResetInstanceCreatureList).
-struct InstanceCreatureList
+// A cached creature or GameObject search kept once in the raid's instance state, instead of once
+// per bot like a CalculatedValue, so one search serves every bot. Share a list only when its result
+// is the same whichever bot runs the search: a fixed center and no per-bot filter. A search
+// specific to a bot (e.g., nearby hazards) stays a CalculatedValue. Do not put a CalculatedValue on
+// top; that only adds a second delay. A raid's reset clears its lists but does not count them in
+// wasSet (see ResetInstanceObjectList).
+struct InstanceObjectList
 {
     std::optional<uint32> refreshedAt;
     GuidVector guids;
@@ -130,12 +130,12 @@ struct InstanceCreatureList
 // A longer intervalMs is fine for units present at the pull, while a shorter one is needed if bots
 // must respond quickly to a spawn. Read each list through one getter, so every reader passes the
 // same interval.
-GuidVector const& GetInstanceCreatureList(
-    InstanceCreatureList& list, uint32 intervalMs, Player* bot, GuidVector (*search)(Player*));
+GuidVector const& GetInstanceObjectList(
+    InstanceObjectList& list, uint32 intervalMs, Player* bot, GuidVector (*search)(Player*));
 // Void because clearing a cache is not a reset worth the bot's tick: a reset action that returns
 // true ends the tick, and a list read outside encounters (e.g., Illidan's speech check) would be
 // set again before every reset.
-void ResetInstanceCreatureList(InstanceCreatureList& list);
+void ResetInstanceObjectList(InstanceObjectList& list);
 // Creatures of the entries within 2D radius of a fixed center, on the bot's map and in its phase,
 // in loaded grids only. Living only unless includeDead. Unlike a search centered on the bot, the
 // result is the same whichever bot runs it.

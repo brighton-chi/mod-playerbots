@@ -910,7 +910,7 @@ GuidVector const& GetShadeOfAkamaAdds(Player* bot)
         return none;
     }
 
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         BtState(bot->GetInstanceId()).shadeOfAkamaAdds, SHADE_OF_AKAMA_ADD_CACHE_INTERVAL_MS, bot,
         FindShadeOfAkamaAddGuids);
 }
@@ -976,7 +976,7 @@ GuidVector FindShadowyConstructGuids(Player* bot)
 
 GuidVector const& GetShadowyConstructGuids(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         BtState(bot->GetInstanceId()).gorefiendConstructs,
         GOREFIEND_SPIRIT_CONSTRUCT_CACHE_INTERVAL_MS, bot, FindShadowyConstructGuids);
 }
@@ -1857,7 +1857,7 @@ GuidVector FindIllidanUnitGuids(Player* bot)
 
 GuidVector const& GetIllidanUnits(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         BtState(bot->GetInstanceId()).illidanUnits, ILLIDAN_UNIT_CACHE_INTERVAL_MS, bot,
         FindIllidanUnitGuids);
 }
@@ -2837,7 +2837,7 @@ std::vector<ShadowDemon> FindShadowDemons(Player* bot)
     return shadowDemons;
 }
 
-// Refreshed like GetInstanceCreatureList.
+// Refreshed like GetInstanceObjectList.
 std::vector<ShadowDemon> const& GetShadowDemons(Player* bot)
 {
     ShadowDemonList& list = BtState(bot->GetInstanceId()).illidanShadowDemons;

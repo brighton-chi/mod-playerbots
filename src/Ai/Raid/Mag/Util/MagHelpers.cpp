@@ -97,7 +97,7 @@ GuidVector FindBurningAbyssalGuids(Player* bot)
 
 std::vector<Unit*> GetBurningAbyssals(Player* bot)
 {
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         MagState(bot->GetInstanceId()).burningAbyssals, MAG_CACHE_INTERVAL_MS, bot,
         FindBurningAbyssalGuids);
 

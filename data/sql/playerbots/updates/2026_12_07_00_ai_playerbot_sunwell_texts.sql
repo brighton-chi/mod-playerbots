@@ -7,6 +7,8 @@ DELETE FROM ai_playerbot_texts WHERE name IN (
     'kalecgos_health_call_release',
     'kalecgos_end_hold',
     'kalecgos_sathrovarr_banished',
+    'kalecgos_name_kalecgos',
+    'kalecgos_name_sathrovarr',
     'kiljaeden_designated_dragon_orb_user',
     'kiljaeden_no_designated_dragon_orb_user',
     'kiljaeden_dragon_orb_user_handover',
@@ -23,6 +25,8 @@ DELETE FROM ai_playerbot_texts_chance WHERE name IN (
     'kalecgos_health_call_release',
     'kalecgos_end_hold',
     'kalecgos_sathrovarr_banished',
+    'kalecgos_name_kalecgos',
+    'kalecgos_name_sathrovarr',
     'kiljaeden_designated_dragon_orb_user',
     'kiljaeden_no_designated_dragon_orb_user',
     'kiljaeden_dragon_orb_user_handover',
@@ -48,7 +52,7 @@ VALUES
 INSERT INTO ai_playerbot_texts
     (id, name, text, say_type, reply_type, text_loc1, text_loc2, text_loc3, text_loc4, text_loc5, text_loc6, text_loc7, text_loc8)
 VALUES
-    (1951, 'kalecgos_health_call_hold', '%boss is at %health%. Stop attacking %low until %boss reaches 15%!', 0, 0, '%boss의 생명력은 %health%입니다. %boss의 생명력이 15%가 될 때까지 %low 공격을 멈추세요!', '%boss est à %health%. Arrêtez d''attaquer %low jusqu''à ce que %boss atteigne 15% !', '%boss ist bei %health%. Greift %low nicht an, bis %boss 15% erreicht!', '%boss的生命值为%health%。停止攻击%low，直到%boss降到15%！', '%boss的生命值為%health%。停止攻擊%low，直到%boss降到15%！', '%boss está al %health%. ¡Dejad de atacar a %low hasta que %boss llegue al 15%!', '%boss está al %health%. ¡Dejen de atacar a %low hasta que %boss llegue al 15%!', '%boss: %health% здоровья. Не атакуйте %low, пока %boss не опустится до 15%!');
+    (1951, 'kalecgos_health_call_hold', '%boss is at %health%. Stop attacking %low until %boss reaches 15%!', 0, 0, '%boss의 생명력은 %health%입니다. %boss의 생명력이 15%가 될 때까지 %low 공격을 멈추세요!', '%boss est à %health%. Arrêtez d''attaquer %low jusqu''à ce que %boss atteigne 15% !', '%boss ist bei %health%. Greift %low nicht an, bis %boss 15% erreicht!', '%boss的生命值为%health%。停止攻击%low，直到%boss降到15%！', '%boss的生命值為%health%。停止攻擊%low，直到%boss降到15%！', '%boss está al %health%. ¡Dejad de atacar a %low hasta que %boss llegue al 15%!', '%boss está al %health%. ¡Dejen de atacar a %low hasta que %boss llegue al 15%!', '%boss: %health% здоровья. Не атакуйте босса %low, пока %boss не опустится до 15%!');
 
 INSERT INTO ai_playerbot_texts
     (id, name, text, say_type, reply_type, text_loc1, text_loc2, text_loc3, text_loc4, text_loc5, text_loc6, text_loc7, text_loc8)
@@ -58,7 +62,7 @@ VALUES
 INSERT INTO ai_playerbot_texts
     (id, name, text, say_type, reply_type, text_loc1, text_loc2, text_loc3, text_loc4, text_loc5, text_loc6, text_loc7, text_loc8)
 VALUES
-    (1953, 'kalecgos_health_call_release', '%boss has reached 15%. Attack %low again!', 0, 0, '%boss의 생명력이 15%에 도달했습니다. 다시 %low을(를) 공격하세요!', '%boss a atteint 15%. Attaquez de nouveau %low !', '%boss hat 15% erreicht. Greift %low wieder an!', '%boss已降到15%。重新攻击%low！', '%boss已降到15%。重新攻擊%low！', '%boss ha llegado al 15%. ¡Volved a atacar a %low!', '%boss llegó al 15%. ¡Vuelvan a atacar a %low!', '%boss опустился до 15%. Снова атакуйте %low!');
+    (1953, 'kalecgos_health_call_release', '%boss has reached 15%. Attack %low again!', 0, 0, '%boss의 생명력이 15%에 도달했습니다. 다시 %low을(를) 공격하세요!', '%boss a atteint 15%. Attaquez de nouveau %low !', '%boss hat 15% erreicht. Greift %low wieder an!', '%boss已降到15%。重新攻击%low！', '%boss已降到15%。重新攻擊%low！', '%boss ha llegado al 15%. ¡Volved a atacar a %low!', '%boss llegó al 15%. ¡Vuelvan a atacar a %low!', '%boss опустился до 15%. Снова атакуйте босса %low!');
 
 INSERT INTO ai_playerbot_texts
     (id, name, text, say_type, reply_type, text_loc1, text_loc2, text_loc3, text_loc4, text_loc5, text_loc6, text_loc7, text_loc8)
@@ -95,6 +99,16 @@ INSERT INTO ai_playerbot_texts
 VALUES
     (1960, 'class_role_class_protection_paladin', 'Protection Paladin', 0, 0, '보호 성기사', 'Paladin Protection', 'Schutzpaladin', '防护圣骑士', '防護聖騎士', 'Paladín Protección', 'Paladín Protección', 'Паладин (Защита)');
 
+INSERT INTO ai_playerbot_texts
+    (id, name, text, say_type, reply_type, text_loc1, text_loc2, text_loc3, text_loc4, text_loc5, text_loc6, text_loc7, text_loc8)
+VALUES
+    (1961, 'kalecgos_name_kalecgos', 'Kalecgos', 0, 0, '칼렉고스', 'Kalecgos', 'Kalecgos', '卡雷苟斯', '卡雷苟斯', 'Kalecgos', 'Kalecgos', 'Калесгос');
+
+INSERT INTO ai_playerbot_texts
+    (id, name, text, say_type, reply_type, text_loc1, text_loc2, text_loc3, text_loc4, text_loc5, text_loc6, text_loc7, text_loc8)
+VALUES
+    (1962, 'kalecgos_name_sathrovarr', 'Sathrovarr', 0, 0, '사스로바르', 'Sathrovarr', 'Sathrovarr', '萨索瓦尔', '薩索瓦爾', 'Sathrovarr', 'Sathrovarr', 'Сатроварр');
+
 INSERT INTO ai_playerbot_texts_chance (name, probability) VALUES
     ('kalecgos_tank_sent_to_spectral_realm', 100),
     ('kalecgos_tank_should_enter_spectral_realm', 100),
@@ -104,6 +118,8 @@ INSERT INTO ai_playerbot_texts_chance (name, probability) VALUES
     ('kalecgos_health_call_release', 100),
     ('kalecgos_end_hold', 100),
     ('kalecgos_sathrovarr_banished', 100),
+    ('kalecgos_name_kalecgos', 100),
+    ('kalecgos_name_sathrovarr', 100),
     ('kiljaeden_designated_dragon_orb_user', 100),
     ('kiljaeden_no_designated_dragon_orb_user', 100),
     ('kiljaeden_dragon_orb_user_handover', 100),

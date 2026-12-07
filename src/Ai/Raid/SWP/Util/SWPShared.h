@@ -126,6 +126,7 @@ enum class SwpSpells : uint32
 
     // Shaman
     SPELL_PURGE_RANK_1                  = 370,
+    SPELL_CLEANSE_SPIRIT                = 51886, // Restoration talent; removes curses
     SPELL_WIND_SHEAR                    = 57994,
 
     // Warlock

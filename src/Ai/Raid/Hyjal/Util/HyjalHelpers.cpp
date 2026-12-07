@@ -411,7 +411,7 @@ GuidVector FindInfernalGuids(Player* bot)
 
 GuidVector const& GetInfernalGuids(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         HyjalState(bot->GetInstanceId()).anetheronInfernals, INFERNAL_CACHE_INTERVAL_MS, bot,
         FindInfernalGuids);
 }
@@ -661,7 +661,7 @@ GuidVector FindLesserDoomguardGuids(Player* bot)
 Unit* GetLesserDoomguard(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         HyjalState(bot->GetInstanceId()).azgalorDoomguards, DOOMGUARD_CACHE_INTERVAL_MS, bot,
         FindLesserDoomguardGuids);
     for (ObjectGuid const& guid : guids)

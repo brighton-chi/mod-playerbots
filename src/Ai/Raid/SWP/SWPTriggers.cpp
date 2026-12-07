@@ -34,8 +34,10 @@ bool SunwellClassRolesShouldBeAssignedTrigger::IsActive()
 
 bool SunwellAuraToRemoveTrigger::IsActive()
 {
-    return GetCancelableSelfImmunity(bot) ||
-        (HasBrutallusBurn(bot) && !IsEncounterInProgress(bot, SWP_MAP_ID));
+    if (IsEncounterInProgress(bot, SWP_MAP_ID))
+        return GetCancelableSelfImmunity(bot) != 0;
+
+    return HasBrutallusBurn(bot);
 }
 
 bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()
@@ -366,11 +368,7 @@ bool FelmystMeleeCannotReachFlyingBossTrigger::IsActiveInEncounter()
 
 bool FelmystPlayerIsCharmedByFogTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsDps(bot))
-        return false;
-
-    Unit* felmyst = GetEncounterBoss();
-    return felmyst && GetFelmystCharmedTarget(botAI, felmyst);
+    return PlayerbotAI::IsDps(bot) && GetFelmystCharmedTarget(botAI);
 }
 
 bool FelmystShouldHoldDpsWhileLandingTrigger::IsActiveInEncounter()

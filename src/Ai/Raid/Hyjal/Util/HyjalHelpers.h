@@ -283,8 +283,8 @@ bool GetPendingAirBurstCast(uint32 instanceId, AirBurstData& airBurst);
 
 struct HyjalInstanceState
 {
-    EncounterHelpers::InstanceCreatureList anetheronInfernals;
-    EncounterHelpers::InstanceCreatureList azgalorDoomguards;
+    EncounterHelpers::InstanceObjectList anetheronInfernals;
+    EncounterHelpers::InstanceObjectList azgalorDoomguards;
     std::optional<AirBurstData> archimondeAirBurstTarget;
 };
 

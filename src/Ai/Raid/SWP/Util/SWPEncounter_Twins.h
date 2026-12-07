@@ -183,7 +183,7 @@ bool IsAlythessPullMisdirectHunter(Player* bot);
 bool IsEredarTwinsStartHoldWindowActive(Player* bot);
 bool IsEredarTwinsStartHoldActive(Player* bot);
 EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot);
-std::vector<Position> FindEredarTwinsBlazePositions(Player* bot);
+GuidVector FindEredarTwinsBlazeGuids(Player* bot);
 bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position);
 ObjectGuid GetEredarTwinsConflagrationTargetGuid(Unit* alythess, Unit* sacrolash);
 bool IsEredarTwinsConflagrationTarget(Player* bot, Unit* alythess, Unit* sacrolash);

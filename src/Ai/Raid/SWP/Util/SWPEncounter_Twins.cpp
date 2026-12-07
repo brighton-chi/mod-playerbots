@@ -50,17 +50,20 @@ Position GetEredarTwinsPhase2Position(Player* bot, Unit* alythess)
             EREDAR_TWINS_P2_HUNTER_POSITION : EREDAR_TWINS_P2_STACK_POSITION);
 }
 
-std::vector<Position> const& GetCachedBlazePositions(PlayerbotAI* botAI)
+GuidVector const& GetBlazes(Player* bot)
 {
-    return botAI->GetAiObjectContext()
-        ->GetValue<std::vector<Position>>("eredar twins blaze positions")->RefGet();
+    return GetInstanceObjectList(
+        SwpState(bot->GetInstanceId()).eredarTwinsBlazes, EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS, bot,
+        FindEredarTwinsBlazeGuids);
 }
 
 bool IsClearOfBlaze(PlayerbotAI* botAI, Position const& position, float clearance)
 {
-    for (Position const& blaze : GetCachedBlazePositions(botAI))
+    Player* bot = botAI->GetBot();
+    for (ObjectGuid const& guid : GetBlazes(bot))
     {
-        if (blaze.GetExactDist2d(position) <= clearance)
+        GameObject* blaze = ObjectAccessor::GetGameObject(*bot, guid);
+        if (blaze && blaze->isSpawned() && blaze->GetExactDist2d(position) <= clearance)
             return false;
     }
 
@@ -389,7 +392,7 @@ EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot)
     return holds;
 }
 
-std::vector<Position> FindEredarTwinsBlazePositions(Player* bot)
+GuidVector FindEredarTwinsBlazeGuids(Player* bot)
 {
     Unit* alythess = FindAlythess(bot);
     if (!alythess)
@@ -399,14 +402,11 @@ std::vector<Position> FindEredarTwinsBlazePositions(Player* bot)
     alythess->GetGameObjectListWithEntryInGrid(
         blazes, Id(SwpObjects::GO_BLAZE), BLAZE_SEARCH_RADIUS);
 
-    std::vector<Position> positions;
+    GuidVector guids;
     for (GameObject* blaze : blazes)
-    {
-        if (blaze->isSpawned())
-            positions.push_back(blaze->GetPosition());
-    }
+        guids.push_back(blaze->GetGUID());
 
-    return positions;
+    return guids;
 }
 
 bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position)

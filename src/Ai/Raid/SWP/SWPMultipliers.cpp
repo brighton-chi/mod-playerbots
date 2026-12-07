@@ -338,7 +338,7 @@ float BrutallusNoKillingSpreeWhenNearbyBurnMultiplier::GetValueInEncounter(Actio
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member || !HasBrutallusBurn(member))
+        if (!member || !bot->IsInMap(member) || !HasBrutallusBurn(member))
             continue;
 
         if (PlayerbotAI::IsMelee(member) && !IsBrutallusTank(member))
@@ -473,19 +473,7 @@ float FelmystFocusAttacksOnCharmedPlayerMultiplier::GetValueInEncounter(Action* 
     if (!dynamic_cast<DropTargetAction*>(action) && !dynamic_cast<DpsAssistAction*>(action))
         return 1.0f;
 
-    Unit* felmyst = GetEncounterBoss();
-    if (!felmyst)
-        return 1.0f;
-
-    Player* charmedPlayer = GetFelmystCharmedTarget(botAI, felmyst);
-    if (!charmedPlayer)
-        return 1.0f;
-
-    if (PlayerbotAI::IsMelee(bot))
-        return felmyst->IsFlying() && bot->IsWithinMeleeRange(charmedPlayer) ? 0.0f : 1.0f;
-
-    return PlayerbotAI::IsRanged(bot) && IsWithinStandardSpellRange(botAI, charmedPlayer) ?
-        0.0f : 1.0f;
+    return GetFelmystCharmedTarget(botAI) ? 0.0f : 1.0f;
 }
 
 // DoTs go only on Felmyst, because skeletons and charmed players die too quickly under the raid's

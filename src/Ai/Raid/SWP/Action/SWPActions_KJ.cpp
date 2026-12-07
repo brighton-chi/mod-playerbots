@@ -606,12 +606,9 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteDuringDarknessOfAThousandSo
     if (dragon->IsNonMeleeSpellCast(false))
         return false;
 
-    // A move away from the stack leaves the dragon facing away from it, and a turn only takes
-    // effect on its next update. The cone (45° to each side) is aimed when the breath is cast, and
-    // from 3 yd the stack spans about 39° to each side, so the dragon breathes only once it faces
-    // the stack within 7.5°, which leaves at most a sliver of the stack outside the cone.
-    constexpr float stackFacingArc = static_cast<float>(M_PI) / 12.0f;
-    if (!dragon->HasInArc(stackFacingArc, &stackPosition))
+    // From 3 yd the stack spans about 39° to each side, so facing it within 7.5° leaves at most a
+    // sliver of the stack outside the cone (45° to each side).
+    if (!dragon->HasInArc(KILJAEDEN_DRAGON_BREATH_FACING_ARC, &stackPosition))
     {
         dragon->SetFacingTo(dragon->GetAngle(&stackPosition));
         return true;
@@ -667,7 +664,12 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
         return true;
     }
 
-    dragon->SetFacingToObject(target);
+    if (!dragon->HasInArc(KILJAEDEN_DRAGON_BREATH_FACING_ARC, target))
+    {
+        dragon->SetFacingTo(dragon->GetAngle(target));
+        return true;
+    }
+
     return CastKiljaedenDragonSpell(dragon, spellId);
 }
 

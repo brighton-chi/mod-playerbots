@@ -28,9 +28,13 @@ bool KalecgosAnnounceBossHealthAction::Execute(Event /*event*/)
 
     KalecgosEncounterState& state = KalecgosState(bot->GetInstanceId());
     bool const inSpectralRealm = IsInSpectralRealm(bot);
-    std::string const bossName = inSpectralRealm ? "Sathrovarr" : "Kalecgos";
-    std::string const otherName = inSpectralRealm ? "Kalecgos" : "Sathrovarr";
     PlayerbotTextMgr& textMgr = PlayerbotTextMgr::instance();
+    std::string const kalecgosName =
+        textMgr.GetBotTextOrDefault("kalecgos_name_kalecgos", "Kalecgos", {});
+    std::string const sathrovarrName =
+        textMgr.GetBotTextOrDefault("kalecgos_name_sathrovarr", "Sathrovarr", {});
+    std::string const& bossName = inSpectralRealm ? sathrovarrName : kalecgosName;
+    std::string const& otherName = inSpectralRealm ? kalecgosName : sathrovarrName;
     std::string text;
 
     switch (call)
@@ -204,11 +208,40 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
             return FleePosition(kalecgos->GetPosition(), safeDistFromDragon, minInterval);
     }
 
-    Player* nearestPlayer = GetNearestPlayerInRadius(bot, KALECGOS_RANGED_SPREAD_CLEARANCE);
+    Player* nearestPlayer = GetNearestSurfacePlayer();
     if (!nearestPlayer)
         return false;
 
     return FleePosition(nearestPlayer->GetPosition(), KALECGOS_RANGED_SPREAD_CLEARANCE);
+}
+
+// The Spectral Realm lies below the platform, so a 2D search would also find players down there.
+Player* KalecgosSpreadRangedAction::GetNearestSurfacePlayer() const
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    Player* nearestPlayer = nullptr;
+    float nearestDistance = KALECGOS_RANGED_SPREAD_CLEARANCE;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !bot->IsInMap(member) ||
+            IsInSpectralRealm(member))
+        {
+            continue;
+        }
+
+        float const distance = bot->GetExactDist2d(member);
+        if (distance < nearestDistance)
+        {
+            nearestDistance = distance;
+            nearestPlayer = member;
+        }
+    }
+
+    return nearestPlayer;
 }
 
 bool KalecgosSathrovarrTankStandWithKalecAction::Execute(Event /*event*/)

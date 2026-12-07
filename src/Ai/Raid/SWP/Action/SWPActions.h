@@ -141,6 +141,8 @@ public:
     }
 
 private:
+    Player* GetNearestSurfacePlayer() const;
+
     bool _initialRangedPositionReached = false;
 };
 

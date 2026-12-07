@@ -130,20 +130,22 @@ bool SunwellAssignClassRolesAction::Execute(Event /*event*/)
 
 bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 {
-    if (uint32 const spellId = GetCancelableSelfImmunity(bot))
-    {
-        bot->RemoveOwnedAura(spellId, ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
-        return true;
-    }
+    if (!IsEncounterInProgress(bot, SWP_MAP_ID))
+        return ClearBurnAfterBrutallus();
 
-    return ClearBurnAfterBrutallus();
+    uint32 const spellId = GetCancelableSelfImmunity(bot);
+    if (!spellId)
+        return false;
+
+    bot->RemoveOwnedAura(spellId, ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
+    return true;
 }
 
 // It is Blizzlike for Burn to persist after the kill, but bots will murder the raid without a
 // dedicated non-combat strategy for it. It's not enjoyable to wait the Burn out, so just clear it.
 bool SunwellRemoveAuraAction::ClearBurnAfterBrutallus()
 {
-    if (!HasBrutallusBurn(bot) || IsEncounterInProgress(bot, SWP_MAP_ID))
+    if (!HasBrutallusBurn(bot))
         return false;
 
     bot->RemoveAura(Id(SwpSpells::SPELL_BURN));

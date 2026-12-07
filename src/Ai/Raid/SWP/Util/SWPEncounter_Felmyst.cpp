@@ -24,7 +24,7 @@ namespace
 
 GuidVector const& GetDemonicVapors(Player* player)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         SwpState(player->GetInstanceId()).felmystDemonicVapors, DEMONIC_VAPOR_CACHE_INTERVAL_MS,
         player, FindFelmystDemonicVaporGuids);
 }
@@ -999,8 +999,11 @@ Player* GetFelmystEncapsulateTarget(Player* player)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member || !member->IsAlive() || !member->HasAura(Id(SwpSpells::SPELL_ENCAPSULATE)))
+        if (!member || !member->IsAlive() || !player->IsInMap(member) ||
+            !member->HasAura(Id(SwpSpells::SPELL_ENCAPSULATE)))
+        {
             continue;
+        }
 
         float const distance = player->GetExactDist(member);
         if (distance < closestDistance)
@@ -1046,8 +1049,11 @@ Player* GetFelmystGasNovaDispelTarget(Player* bot)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member || !member->HasAura(Id(SwpSpells::SPELL_GAS_NOVA)))
+        if (!member || !member->IsAlive() || !bot->IsInMap(member) ||
+            !member->HasAura(Id(SwpSpells::SPELL_GAS_NOVA)))
+        {
             continue;
+        }
 
         float const distance = bot->GetExactDist(member);
         if (distance < closestDistance)
@@ -1073,11 +1079,8 @@ bool IsFelmystMassDispelReady(Player* bot)
         spellInfo->CalcPowerCost(bot, spellInfo->GetSchoolMask());
 }
 
-Player* GetFelmystCharmedTarget(PlayerbotAI* botAI, Unit* felmyst)
+Player* GetFelmystCharmedTarget(PlayerbotAI* botAI)
 {
-    if (!felmyst)
-        return nullptr;
-
     Player* bot = botAI->GetBot();
     Group* group = bot->GetGroup();
     if (!group)
@@ -1098,7 +1101,7 @@ Player* GetFelmystCharmedTarget(PlayerbotAI* botAI, Unit* felmyst)
         if (!member->HasAura(Id(SwpSpells::SPELL_FOG_OF_CORRUPTION_CHARM)))
             continue;
 
-        if (isMelee && !felmyst->IsFlying() && !bot->IsWithinMeleeRange(member))
+        if (isMelee && !bot->IsWithinMeleeRange(member))
             continue;
 
         if (isRanged && !IsWithinStandardSpellRange(bot, member, standardSpellRange))

@@ -179,8 +179,8 @@ struct GruulInstanceState
 {
     EncounterHelpers::ClassRoleAssignment kroshMageTank;
     EncounterHelpers::ClassRoleAssignment kigglerMoonkinTank;
-    EncounterHelpers::InstanceCreatureList maulgarCouncil;
-    EncounterHelpers::InstanceCreatureList wildFelStalkers;
+    EncounterHelpers::InstanceObjectList maulgarCouncil;
+    EncounterHelpers::InstanceObjectList wildFelStalkers;
 };
 
 GruulInstanceState& GruulState(uint32 instanceId);

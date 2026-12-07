@@ -537,7 +537,7 @@ GuidVector FindLurkerGuardianGuids(Player* bot)
 std::vector<Unit*> GetLurkerGuardians(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         SscState(bot->GetInstanceId()).lurkerGuardians, LURKER_GUARDIAN_CACHE_INTERVAL_MS, bot,
         FindLurkerGuardianGuids);
 
@@ -614,7 +614,7 @@ namespace
 
 GuidVector const& GetLeotherasUnitGuids(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         SscState(bot->GetInstanceId()).leotherasUnits, LEOTHERAS_CACHE_INTERVAL_MS, bot,
         FindLeotherasUnitGuids);
 }
@@ -950,7 +950,7 @@ GuidVector const* GetKarathressUnitGuids(PlayerbotAI* botAI)
     }
 
     Player* bot = botAI->GetBot();
-    return &GetInstanceCreatureList(
+    return &GetInstanceObjectList(
         SscState(bot->GetInstanceId()).karathressUnits, KARATHRESS_UNIT_CACHE_INTERVAL_MS, bot,
         FindKarathressUnitGuids);
 }
@@ -2490,7 +2490,7 @@ GuidVector FindVashjAddGuids(Player* bot)
 
 GuidVector const& GetVashjAdds(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         SscState(bot->GetInstanceId()).vashjAdds, VASHJ_ADDS_CACHE_INTERVAL_MS, bot,
         FindVashjAddGuids);
 }

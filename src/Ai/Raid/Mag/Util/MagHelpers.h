@@ -144,7 +144,7 @@ struct MagInstanceState
     std::optional<bool> lastBlastNovaState;
     bool ceilingCollapseApplied = false;
     std::unordered_map<ObjectGuid, CubeInfo> botToCubeAssignments;
-    EncounterHelpers::InstanceCreatureList burningAbyssals;
+    EncounterHelpers::InstanceObjectList burningAbyssals;
 };
 
 MagInstanceState& MagState(uint32 instanceId);

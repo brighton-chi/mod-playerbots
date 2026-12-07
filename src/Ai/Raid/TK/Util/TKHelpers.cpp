@@ -97,16 +97,16 @@ std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
     switch (npc)
     {
         case TkNpcs::NPC_EMBER_OF_ALAR:
-            guids = &GetInstanceCreatureList(
+            guids = &GetInstanceObjectList(
                 state.alarEmbers, TK_CACHE_INTERVAL_MS, bot, FindAlarEmberGuids);
             break;
         case TkNpcs::NPC_SOLARIUM_PRIEST:
         case TkNpcs::NPC_SOLARIUM_AGENT:
-            guids = &GetInstanceCreatureList(
+            guids = &GetInstanceObjectList(
                 state.solarianAdds, TK_CACHE_INTERVAL_MS, bot, FindSolarianAddGuids);
             break;
         case TkNpcs::NPC_PHOENIX:
-            guids = &GetInstanceCreatureList(
+            guids = &GetInstanceObjectList(
                 state.kaelthasPhoenixes, TK_CACHE_INTERVAL_MS, bot, FindPhoenixGuids);
             break;
         default:
@@ -349,7 +349,7 @@ GuidVector FindFlamePatchGuids(Player* bot)
 std::vector<Unit*> GetFlamePatches(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         TkState(bot->GetInstanceId()).alarFlamePatches, TK_CACHE_INTERVAL_MS, bot,
         FindFlamePatchGuids);
 
@@ -428,7 +428,7 @@ namespace
 GuidVector const& GetLegendaryWeaponGuids(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         TkState(bot->GetInstanceId()).kaelthasLegendaryWeapons, TK_CACHE_INTERVAL_MS, bot,
         FindLegendaryWeaponGuids);
 }
@@ -690,7 +690,7 @@ GuidVector FindFlameStrikeGuids(Player* bot)
 
 Creature* GetNearestFlameStrikeInRadius(Player* bot, float radius)
 {
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         TkState(bot->GetInstanceId()).kaelthasFlameStrikes, TK_CACHE_INTERVAL_MS, bot,
         FindFlameStrikeGuids);
     return GetNearestInList(bot, guids, radius);
@@ -706,7 +706,7 @@ GuidVector FindPhoenixEggGuids(Player* bot)
 Creature* GetPhoenixEgg(Player* bot)
 {
     constexpr float searchRadius = 75.0f;
-    GuidVector const& guids = GetInstanceCreatureList(
+    GuidVector const& guids = GetInstanceObjectList(
         TkState(bot->GetInstanceId()).kaelthasPhoenixEggs, TK_CACHE_INTERVAL_MS, bot,
         FindPhoenixEggGuids);
     return GetNearestInList(bot, guids, searchRadius);

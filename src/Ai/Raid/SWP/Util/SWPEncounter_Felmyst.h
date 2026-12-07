@@ -174,6 +174,8 @@ inline constexpr float FOG_STOP_PAST_THRESHOLD = 3.0f;
 inline constexpr float FOG_CLEAR_PAST_THRESHOLD = 2.5f;
 // How far the destination after the third breath must be from any vapor.
 inline constexpr float FOG_DESTINATION_VAPOR_CLEARANCE = DEMONIC_VAPOR_HAZARD_RADIUS + 5.0f;
+// Radius of Frost Nova and Frost Trap.
+inline constexpr float FELMYST_UNYIELDING_DEAD_CC_RADIUS = 10.0f;
 
 // Her landing points in the boss script. Her flight destination is matched against them.
 inline Position const FELMYST_LEFT_LANDING_POSITION =  { 1476.770f, 665.094f, 20.642f };
@@ -333,7 +335,7 @@ bool ShouldMoveAwayFromFelmystEncapsulateTarget(
 bool DidEncapsulateOccurThisGroundPhase(Player* bot);
 Player* GetFelmystGasNovaDispelTarget(Player* bot);
 bool IsFelmystMassDispelReady(Player* bot);
-Player* GetFelmystCharmedTarget(PlayerbotAI* botAI, Unit* felmyst);
+Player* GetFelmystCharmedTarget(PlayerbotAI* botAI);
 
 // Shared encounter state
 

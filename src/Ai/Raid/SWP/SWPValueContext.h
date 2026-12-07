@@ -12,9 +12,7 @@
 #include "SWPEncounter_Kalec.h"
 #include "SWPEncounter_Twins.h"
 #include "SWPShared.h"
-#include "Position.h"
 #include "Value.h"
-#include <vector>
 
 class KalecgosSpectralRiftValue : public CalculatedValue<ObjectGuid>
 {
@@ -25,21 +23,6 @@ public:
 
 protected:
     ObjectGuid Calculate() override { return SwpHelpers::FindKalecgosSpectralRiftGuid(bot); }
-};
-
-class EredarTwinsBlazePositionsValue : public CalculatedValue<std::vector<Position>>
-{
-public:
-    EredarTwinsBlazePositionsValue(PlayerbotAI* botAI)
-        : CalculatedValue<std::vector<Position>>(
-              botAI, "eredar twins blaze positions",
-              SwpHelpers::EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS) {}
-
-protected:
-    std::vector<Position> Calculate() override
-    {
-        return SwpHelpers::FindEredarTwinsBlazePositions(bot);
-    }
 };
 
 class EredarTwinsThreatHoldsValue : public CalculatedValue<SwpHelpers::EredarTwinsThreatHolds>
@@ -63,8 +46,6 @@ public:
     RaidSwpValueContext()
     {
         creators["kalecgos spectral rift"] = &RaidSwpValueContext::kalecgos_spectral_rift;
-        creators["eredar twins blaze positions"] =
-            &RaidSwpValueContext::eredar_twins_blaze_positions;
         creators["eredar twins threat holds"] = &RaidSwpValueContext::eredar_twins_threat_holds;
     }
 
@@ -72,10 +53,6 @@ private:
     static UntypedValue* kalecgos_spectral_rift(PlayerbotAI* botAI)
     {
         return new KalecgosSpectralRiftValue(botAI);
-    }
-    static UntypedValue* eredar_twins_blaze_positions(PlayerbotAI* botAI)
-    {
-        return new EredarTwinsBlazePositionsValue(botAI);
     }
     static UntypedValue* eredar_twins_threat_holds(PlayerbotAI* botAI)
     {

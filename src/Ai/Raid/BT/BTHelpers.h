@@ -644,7 +644,7 @@ struct ShadowDemon
     ObjectGuid targetGuid = ObjectGuid::Empty;
 };
 
-// EncounterHelpers::InstanceCreatureList for Shadow Demons, which are kept with their targets.
+// EncounterHelpers::InstanceObjectList for Shadow Demons, which are kept with their targets.
 struct ShadowDemonList
 {
     std::optional<uint32> refreshedAt;
@@ -965,8 +965,8 @@ struct BtInstanceState
     std::optional<std::vector<NajentusSpineAssignment>> najentusSpineAssignments;
     std::optional<ObjectGuid> najentusSpineThrower;
     std::optional<uint32> najentusSpineThrowTime;
-    EncounterHelpers::InstanceCreatureList shadeOfAkamaAdds;
-    EncounterHelpers::InstanceCreatureList gorefiendConstructs;
+    EncounterHelpers::InstanceObjectList shadeOfAkamaAdds;
+    EncounterHelpers::InstanceObjectList gorefiendConstructs;
     std::optional<uint32> councilDpsWaitTimer;
     std::optional<IllidanPhase> illidanLastPhase;
     std::optional<IllidanPhase> illidanPreviousPhase;
@@ -976,7 +976,7 @@ struct BtInstanceState
     std::optional<ObjectGuid> westFlameGuid;
     std::optional<IllidanPhase> illidanTankAggroPhase;
     std::optional<std::unordered_map<ObjectGuid, IllidanInfection>> illidanInfections;
-    EncounterHelpers::InstanceCreatureList illidanUnits;
+    EncounterHelpers::InstanceObjectList illidanUnits;
     ShadowDemonList illidanShadowDemons;
     EncounterHelpers::ClassRoleAssignment zerevorMageTank;
     EncounterHelpers::ClassRoleAssignment illidanWarlockTank;

@@ -324,7 +324,7 @@ bool HalazziDpsAttackTotemAndBossAction::Execute(Event /*event*/)
 
 bool HexLordMalacrassMarkTargetAction::Execute(Event /*event*/)
 {
-    GuidVector const& adds = GetInstanceCreatureList(
+    GuidVector const& adds = GetInstanceObjectList(
         ZaState(bot->GetInstanceId()).hexLordAdds, HEX_LORD_ADD_CACHE_INTERVAL_MS, bot,
         FindHexLordAddGuids);
 

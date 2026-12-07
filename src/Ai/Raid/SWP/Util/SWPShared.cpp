@@ -208,7 +208,7 @@ Creature* GetNearestVolatileFiend(PlayerbotAI* botAI)
     Player* bot = botAI->GetBot();
     bool const nearGauntlet = IsNearGauntlet(bot);
     GuidVector const& guids = nearGauntlet ?
-        GetInstanceCreatureList(
+        GetInstanceObjectList(
             SwpState(bot->GetInstanceId()).gauntletVolatileFiends,
             VOLATILE_FIEND_CACHE_INTERVAL_MS, bot, FindGauntletVolatileFiendGuids) :
         botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet();

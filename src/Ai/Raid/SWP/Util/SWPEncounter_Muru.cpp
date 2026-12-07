@@ -25,7 +25,7 @@ namespace
 
 GuidVector const& GetMuruUnits(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         SwpState(bot->GetInstanceId()).muruUnits, MURU_UNIT_CACHE_INTERVAL_MS, bot,
         FindMuruUnitGuids);
 }

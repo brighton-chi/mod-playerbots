@@ -31,7 +31,7 @@ namespace
 
 GuidVector const& GetKiljaedenAdds(Player* bot)
 {
-    return GetInstanceCreatureList(
+    return GetInstanceObjectList(
         SwpState(bot->GetInstanceId()).kiljaedenAdds, KILJAEDEN_ADD_CACHE_INTERVAL_MS, bot,
         FindKiljaedenAddGuids);
 }

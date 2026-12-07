@@ -328,7 +328,23 @@ bool FelmystCcUnyieldingDeadAction::Execute(Event /*event*/)
 
 bool FelmystCcUnyieldingDeadAction::isUseful()
 {
-    return bot->getClass() == CLASS_MAGE || bot->getClass() == CLASS_HUNTER;
+    if (bot->getClass() != CLASS_MAGE && bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    for (ObjectGuid const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
+    {
+        if (guid.GetEntry() != Id(SwpNpcs::NPC_UNYIELDING_DEAD))
+            continue;
+
+        Unit* unyieldingDead = botAI->GetUnit(guid);
+        if (unyieldingDead && unyieldingDead->IsAlive() &&
+            bot->IsWithinDist(unyieldingDead, FELMYST_UNYIELDING_DEAD_CC_RADIUS))
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
@@ -385,11 +401,7 @@ bool FelmystMeleeClearTargetAction::Execute(Event /*event*/)
 
 bool FelmystKillCharmedPlayerAction::Execute(Event /*event*/)
 {
-    Unit* felmyst = GetSwpBoss(bot, SwpBosses::DATA_FELMYST);
-    if (!felmyst)
-        return false;
-
-    Player* charmedPlayer = GetFelmystCharmedTarget(botAI, felmyst);
+    Player* charmedPlayer = GetFelmystCharmedTarget(botAI);
     if (!charmedPlayer)
         return false;
 
