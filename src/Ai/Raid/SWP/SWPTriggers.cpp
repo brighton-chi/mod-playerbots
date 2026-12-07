@@ -37,7 +37,7 @@ bool SunwellAuraToRemoveTrigger::IsActive()
     if (IsEncounterInProgress(bot, SWP_MAP_ID))
         return GetCancelableSelfImmunity(bot) != 0;
 
-    return HasBrutallusBurn(bot);
+    return HasBrutallusBurnInDeadScar(bot) || HasKiljaedenFireBloomNearSunwell(bot);
 }
 
 bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()

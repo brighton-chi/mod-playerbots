@@ -491,6 +491,11 @@ bool HasBrutallusBurn(Player* player)
     return player->HasAura(Id(SwpSpells::SPELL_BURN));
 }
 
+bool HasBrutallusBurnInDeadScar(Player* bot)
+{
+    return bot->GetExactDist2d(DEAD_SCAR_CENTER) <= DEAD_SCAR_RADIUS && HasBrutallusBurn(bot);
+}
+
 // Shared encounter state
 
 BrutallusEncounterState& BrutallusState(uint32 instanceId)

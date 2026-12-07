@@ -213,12 +213,17 @@ inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float PATH_BACKWARD_STEP_DISTANCE = 2.25f;
 inline constexpr float SWP_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr uint32 MIN_GLOBAL_COOLDOWN_MS = 1000; // Spell.cpp MIN_GCD
-inline constexpr float SHOCKWAVE_CONE_ARC = M_PI / 2.0f;
+inline constexpr float SHOCKWAVE_CONE_ARC = static_cast<float>(M_PI) / 2.0f;
+// Brutallus and Felmyst are fought within this 2D distance of DEAD_SCAR_CENTER; Felmyst's vapor
+// routes reach 57 yd from it.
+inline constexpr float DEAD_SCAR_RADIUS = 65.0f;
 
 // The location of a large, infamous crate, half-buried in the ground, centrally located in the Dead
 // Scar and near Brutallus's starting position. It can interfere with Brutallus positioning and
 // Felmyst vapor and fog avoidance, and it is the bane of this strategy and retail players alike.
 inline Position const DEAD_SCAR_CRATE_POSITION = { 1482.8f, 591.4f, 23.4f };
+// Midway between Felmyst's landing positions.
+inline Position const DEAD_SCAR_CENTER = { 1473.350f, 611.052f, 21.637f };
 
 Unit* GetSwpBoss(Player* bot, SwpBosses boss);
 uint32 GetCancelableSelfImmunity(Player* bot);

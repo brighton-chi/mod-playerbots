@@ -131,7 +131,7 @@ bool SunwellAssignClassRolesAction::Execute(Event /*event*/)
 bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 {
     if (!IsEncounterInProgress(bot, SWP_MAP_ID))
-        return ClearBurnAfterBrutallus();
+        return ClearBurnAfterBrutallus() || ClearFireBloomAfterKiljaeden();
 
     uint32 const spellId = GetCancelableSelfImmunity(bot);
     if (!spellId)
@@ -145,10 +145,21 @@ bool SunwellRemoveAuraAction::Execute(Event /*event*/)
 // dedicated non-combat strategy for it. It's not enjoyable to wait the Burn out, so just clear it.
 bool SunwellRemoveAuraAction::ClearBurnAfterBrutallus()
 {
-    if (!HasBrutallusBurn(bot))
+    if (!HasBrutallusBurnInDeadScar(bot))
         return false;
 
     bot->RemoveAura(Id(SwpSpells::SPELL_BURN));
+    return true;
+}
+
+// It is also Blizzlike for Fire Bloom to persist after the kill, and it keeps hitting allies within
+// 10 yd for up to 20s.
+bool SunwellRemoveAuraAction::ClearFireBloomAfterKiljaeden()
+{
+    if (!HasKiljaedenFireBloomNearSunwell(bot))
+        return false;
+
+    bot->RemoveAura(Id(SwpSpells::SPELL_FIRE_BLOOM));
     return true;
 }
 

@@ -154,7 +154,7 @@ inline constexpr float FELMYST_GROUP_ARRIVAL_DISTANCE = 5.0f;
 inline constexpr float FELMYST_CRATE_CLEARANCE = 4.0f;
 
 inline constexpr uint32 DEMONIC_VAPOR_CACHE_INTERVAL_MS = 200;
-// Measured from FELMYST_ROOM_CENTER, 2D. Vapors appear within 5 yd of their target, and the targets
+// Measured from DEAD_SCAR_CENTER, 2D. Vapors appear within 5 yd of their target, and the targets
 // stand at the group positions or run the routes, which reach 57 yd from it.
 inline constexpr float DEMONIC_VAPOR_SEARCH_RADIUS = 65.0f;
 // Beams and trails hit players and pets within this distance, center to center.
@@ -181,8 +181,6 @@ inline constexpr float FELMYST_UNYIELDING_DEAD_CC_RADIUS = 10.0f;
 // Her landing points in the boss script. Her flight destination is matched against them.
 inline Position const FELMYST_LEFT_LANDING_POSITION =  { 1476.770f, 665.094f, 20.642f };
 inline Position const FELMYST_RIGHT_LANDING_POSITION = { 1469.930f, 557.009f, 22.632f };
-// Midway between the landing positions.
-inline Position const FELMYST_ROOM_CENTER = { 1473.350f, 611.052f, 21.637f };
 
 inline std::array const FELMYST_TANK_POSITIONS = {
     Position{ 1460.145f, 598.290f, 21.869f },

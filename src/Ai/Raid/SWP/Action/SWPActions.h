@@ -46,6 +46,7 @@ public:
 
 private:
     bool ClearBurnAfterBrutallus();
+    bool ClearFireBloomAfterKiljaeden();
 };
 
 class SunwellRemoveDebuffWithImmunityAction : public Action

@@ -324,7 +324,7 @@ bool IsPostThirdBreathWindowOpen(FogBreathState const& tracker)
 GuidVector FindFelmystDemonicVaporGuids(Player* player)
 {
     return FindCreatureGuidsAround(
-        player, FELMYST_ROOM_CENTER, DEMONIC_VAPOR_SEARCH_RADIUS,
+        player, DEAD_SCAR_CENTER, DEMONIC_VAPOR_SEARCH_RADIUS,
         { Id(SwpNpcs::NPC_DEMONIC_VAPOR), Id(SwpNpcs::NPC_DEMONIC_VAPOR_TRAIL) });
 }
 

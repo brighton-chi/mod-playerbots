@@ -229,6 +229,7 @@ bool GetKiljaedenStepToPosition(
     Player* bot, Position const& destination, float arrivalDist, float& stepX, float& stepY);
 Position GetKiljaedenFireBloomWaitPosition(Player* bot);
 bool CanClearKiljaedenFireBloomWithImmunity(Player* bot, Unit* kiljaeden);
+bool HasKiljaedenFireBloomNearSunwell(Player* bot);
 std::vector<GameObject*> GetKiljaedenDragonOrbs(Player* bot);
 bool UpdateKiljaedenDragonOrbUser(PlayerbotAI* botAI);
 bool UpdateKiljaedenDragonOrbUserAnnouncement(PlayerbotAI* botAI);

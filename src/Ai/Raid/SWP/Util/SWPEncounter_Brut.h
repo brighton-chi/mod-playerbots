@@ -154,6 +154,7 @@ Position GetBrutallusLaneStep(Player* bot, Unit& brutallus, Position const& targ
 bool ReleaseBrutallusBurnPad(Player* bot);
 bool IsBrutallusTank(Player* player);
 bool HasBrutallusBurn(Player* player);
+bool HasBrutallusBurnInDeadScar(Player* bot);
 
 // Shared encounter state
 

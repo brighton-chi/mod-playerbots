@@ -878,6 +878,12 @@ bool CanClearKiljaedenFireBloomWithImmunity(Player* bot, Unit* kiljaeden)
         !(spellInfo->ExcludeCasterAuraSpell && bot->HasAura(spellInfo->ExcludeCasterAuraSpell));
 }
 
+bool HasKiljaedenFireBloomNearSunwell(Player* bot)
+{
+    return bot->GetExactDist2d(SUNWELL_CENTER_POSITION) <= KILJAEDEN_ORB_USER_ANNOUNCE_DISTANCE &&
+        bot->HasAura(Id(SwpSpells::SPELL_FIRE_BLOOM));
+}
+
 // The orbs never despawn, so the instance script's records stay valid for the instance.
 std::vector<GameObject*> GetKiljaedenDragonOrbs(Player* bot)
 {
