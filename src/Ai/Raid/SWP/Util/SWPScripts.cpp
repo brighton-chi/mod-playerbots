@@ -211,8 +211,8 @@ void RequestInterruptForMuruDarkFiendVictim(Creature* darkFiend)
     botAI->RequestSpellInterrupt();
 }
 
-// Records a new Armageddon as a hazard. Casts are left to finish, as there's time to cast and still
-// get out, and a bot's move to get out (MovementAction::MoveTo) stops a channel.
+// Records a new Armageddon as a hazard. Pending casts are left to finish, as there's time to finish
+// a cast and still get out. Channels are interrupted by the actions.
 void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
 {
     uint32 const instanceId = armageddonTarget->GetInstanceId();

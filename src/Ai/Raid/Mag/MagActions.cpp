@@ -377,7 +377,7 @@ bool MagtheridonUseManticronCubeAction::HandleCubeInteraction(GameObject* cube)
             float const destX = cube->GetPositionX() + std::cos(angle) * targetDist;
             float const destY = cube->GetPositionY() + std::sin(angle) * targetDist;
 
-            bot->CastStop();
+            bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
             MoveTo(
                 MAG_MAP_ID, destX, destY, cube->GetPositionZ(), false, false, false, false,
                 MovementPriority::MOVEMENT_FORCED, true, false);
@@ -412,7 +412,7 @@ bool MagtheridonUseManticronCubeAction::HandleWaitingPhase(CubeInfo const& cubeI
     if (!FindSafePositionNearCube(cubeInfo, safeWaitDistance, safePos))
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAG_MAP_ID, safePos.GetPositionX(), safePos.GetPositionY(), bot->GetPositionZ(),
         false, false, false, false, MovementPriority::MOVEMENT_FORCED);
@@ -461,7 +461,7 @@ bool MagtheridonMoveOutOfDebrisAction::Execute(Event /*event*/)
     if (!FindSafePosition(safePos))
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAG_MAP_ID, safePos.GetPositionX(), safePos.GetPositionY(), bot->GetPositionZ(),
         false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);

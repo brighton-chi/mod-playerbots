@@ -58,7 +58,7 @@ bool ShirrakFleeFocusFireAction::Execute(Event /*event*/)
     if (currentDistance >= safeDistance)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     float distanceToMove = safeDistance - currentDistance;
     return MoveAway(flare, distanceToMove);
 }

@@ -396,7 +396,7 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
     if (_usedSpine || GetMSTimeDiffToNow(_reactionStartTime) < _reactionDelay)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
     if (!atSpine)
     {
@@ -438,7 +438,7 @@ bool HighWarlordNajentusThrowImpalingSpineAction::Execute(Event /*event*/)
         float const targetX = najentus->GetPositionX() + approachDist * std::cos(angle);
         float const targetY = najentus->GetPositionY() + approachDist * std::sin(angle);
 
-        bot->CastStop();
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         return MoveTo(
             BT_MAP_ID, targetX, targetY, bot->GetPositionZ(), false, false, false, false,
             MovementPriority::MOVEMENT_FORCED, true, false);
@@ -704,7 +704,7 @@ bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         BT_MAP_ID, destination.GetPositionX(), destination.GetPositionY(), bot->GetPositionZ(),
         false, false, false, false, priority, true, false);
@@ -978,7 +978,7 @@ bool TeronGorefiendMoveToCornerToDieAction::Execute(Event /*event*/)
     if (bot->GetExactDist2d(position) <= BT_ARRIVAL_DISTANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         BT_MAP_ID, position.GetPositionX(), position.GetPositionY(), bot->GetPositionZ(),
         false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
@@ -1142,7 +1142,7 @@ bool GurtoggBloodboilRotateRangedGroupsAction::Execute(Event /*event*/)
     Position const point = GetBotPointInGurtoggRectangle(
         bot, center, GURTOGG_TANK_POSITION, GURTOGG_RANGED_HALF_WIDTH, GURTOGG_RANGED_HALF_DEPTH);
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         BT_MAP_ID, point.GetPositionX(), point.GetPositionY(), point.GetPositionZ(), false, false,
         false, false, priority, true, false);
@@ -1186,7 +1186,7 @@ bool GurtoggBloodboilRangedMoveOutOfFrontalConeAction::Execute(Event /*event*/)
         side * std::sqrt(std::max(distance * distance - along * along, 0.0f));
     float const step = targetAcross - across;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         BT_MAP_ID, bot->GetPositionX() - step * std::sin(axisAngle),
         bot->GetPositionY() + step * std::cos(axisAngle), bot->GetPositionZ(), false, false,

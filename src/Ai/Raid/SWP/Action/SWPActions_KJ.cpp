@@ -314,6 +314,9 @@ bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::Execute(Event /*event*/)
     if (!GetKiljaedenStepToPosition(bot, position, SWP_ARRIVAL_DISTANCE, moveX, moveY))
         return false;
 
+    if (!IsOutsideKiljaedenArmageddons(bot->GetInstanceId(), *bot))
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
@@ -418,6 +421,9 @@ bool KiljaedenPositionRangedAndAvoidArmageddonsAction::Execute(Event /*event*/)
             bot, position, KILJAEDEN_RANGED_ARRIVAL_DISTANCE, moveX, moveY))
         return false;
 
+    if (!IsOutsideKiljaedenArmageddons(bot->GetInstanceId(), *bot))
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
@@ -477,6 +483,7 @@ bool KiljaedenStackForShieldOfTheBlueAction::Execute(Event /*event*/)
     if (!GetKiljaedenStepToPosition(bot, destination, SWP_ARRIVAL_DISTANCE, moveX, moveY))
         return false;
 
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     bool const isMoving = MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, false);

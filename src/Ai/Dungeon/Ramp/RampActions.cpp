@@ -34,7 +34,7 @@ bool OmorTreacheryAuraFleeFromPlayersAction::Execute(Event /*event*/)
     if (!GetNearestPlayerInRadius(bot, OMOR_TREACHERY_AURA_SAFE_DISTANCE))
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
     return MoveFromGroup(OMOR_TREACHERY_AURA_SAFE_DISTANCE);
 }
@@ -52,7 +52,7 @@ bool OmorTreacheryAuraFleeFromTankAction::Execute(Event /*event*/)
     if (bot->GetExactDist2d(tank) >= OMOR_TREACHERY_AURA_SAFE_DISTANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(tank, OMOR_TREACHERY_AURA_SAFE_DISTANCE);
 }
 

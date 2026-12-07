@@ -148,7 +148,7 @@ bool HighKingMaulgarMageTankAttackKroshAction::MoveToDesiredDistance(Unit* krosh
     if (currentDistance >= KROSH_BLAST_WAVE_CLEARANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(krosh, KROSH_BLAST_WAVE_CLEARANCE - currentDistance);
 }
 
@@ -225,7 +225,7 @@ bool HighKingMaulgarRunAwayFromWhirlwindAction::Execute(Event /*event*/)
     if (currentDistance >= MAULGAR_WHIRLWIND_CLEARANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(maulgar, MAULGAR_WHIRLWIND_CLEARANCE - currentDistance);
 }
 
@@ -239,7 +239,7 @@ bool HighKingMaulgarBackAwayFromKroshAction::Execute(Event /*event*/)
     if (currentDistance >= KROSH_BLAST_WAVE_CLEARANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return FleePosition(krosh->GetPosition(), KROSH_BLAST_WAVE_CLEARANCE);
 }
 

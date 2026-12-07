@@ -315,7 +315,7 @@ bool AlarAssignNonTankTargetAction::Execute(Event /*event*/)
             float const currentDistance = bot->GetExactDist2d(ember);
             if (currentDistance < EMBER_OF_ALAR_CLEARANCE)
             {
-                bot->CastStop();
+                bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
                 return MoveAway(ember, EMBER_OF_ALAR_CLEARANCE - currentDistance);
             }
         }
@@ -336,7 +336,6 @@ bool AlarJumpFromPlatformAction::Execute(Event /*event*/)
     if (bot->GetPositionZ() > ALAR_BALCONY_Z)
     {
         Position const ground = GetClosestGroundPosition(bot->GetPosition());
-        bot->CastStop();
         return JumpTo(
             TK_MAP_ID, ground.GetPositionX(), ground.GetPositionY(), ground.GetPositionZ(),
             MovementPriority::MOVEMENT_FORCED);
@@ -399,7 +398,6 @@ bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
     if (bot->GetPositionZ() > ALAR_BALCONY_Z)
     {
         Position const ground = GetClosestGroundPosition(bot->GetPosition());
-        bot->CastStop();
         return JumpTo(
             TK_MAP_ID, ground.GetPositionX(), ground.GetPositionY(), ground.GetPositionZ(),
             MovementPriority::MOVEMENT_FORCED);
@@ -493,7 +491,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::AvoidFlamePatch()
         if (bot->GetExactDist2d(flamePatch) < FLAME_PATCH_CLEARANCE)
         {
             Position safestPos = FindSafestNearbyPosition(flamePatches, avoidRadius);
-            bot->CastStop();
+            bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
             return MoveTo(
                 TK_MAP_ID, safestPos.GetPositionX(), safestPos.GetPositionY(),
                 safestPos.GetPositionZ(), false, false, false, false,
@@ -591,7 +589,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
         if (currentDistance >= ALAR_REBIRTH_CLEARANCE)
             return false;
 
-        bot->CastStop();
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         return MoveAway(alar, ALAR_REBIRTH_CLEARANCE - currentDistance);
     }
 
@@ -775,7 +773,7 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
         }
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
     if (!bestCandidates.empty())
     {
@@ -805,7 +803,7 @@ bool HighAstromancerSolarianMoveAwayFromGroupAction::Execute(Event /*event*/)
     if (!GetNearestPlayerInRadius(bot, WRATH_OF_THE_ASTROMANCER_CLEARANCE))
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     // MoveFromGroup measures edge to edge, while the clearance is center to center.
     return MoveFromGroup(
         WRATH_OF_THE_ASTROMANCER_CLEARANCE - bot->GetCombatReach() - DEFAULT_COMBAT_REACH);
@@ -902,7 +900,7 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
     if (currentDistance >= safeDistance)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(thaladred, safeDistance - currentDistance);
 }
 
@@ -1127,7 +1125,7 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         TK_MAP_ID, targetX, targetY, targetZ, false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
@@ -1141,7 +1139,7 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::MeleeStayBackFromCa
     if (currentDistance >= safeDistance)
         return true;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(capernian, safeDistance - currentDistance);
 }
 
@@ -1906,7 +1904,7 @@ bool KaelthasSunstriderAvoidFlameStrikeAction::Execute(Event /*event*/)
     if (!flameStrike)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     constexpr uint32 minInterval = 0;
     return FleePosition(flameStrike->GetPosition(), FLAME_STRIKE_CLEARANCE, minInterval);
 }

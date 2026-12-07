@@ -210,6 +210,7 @@ bool VolatileFiendMoveAwayAction::Execute(Event /*event*/)
     if (distanceToFiend >= VOLATILE_FIEND_CLEARANCE)
         return false;
 
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(fiend, VOLATILE_FIEND_CLEARANCE - distanceToFiend);
 }
 

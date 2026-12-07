@@ -395,7 +395,6 @@ bool TheLurkerBelowRunAroundBehindBossAction::Execute(Event /*event*/)
         if (IsWaitingForLastMove(spinPriority))
             return false;
 
-        bot->CastStop();
         return MoveStraightTo(
             botAI, lurkerX + moveRadius * std::cos(moveAngle),
             lurkerY + moveRadius * std::sin(moveAngle), lurkerZ, spinPriority);
@@ -426,7 +425,7 @@ bool TheLurkerBelowRunAroundBehindBossAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     if (DoesPathRoundLurker(bot, lurker, edgeX, edgeY, lurkerZ, direction))
     {
         return MoveTo(
@@ -700,7 +699,7 @@ bool LeotherasTheBlindRunAwayFromWhirlwindAction::Execute(Event /*event*/)
     if (currentDistance >= LEOTHERAS_WHIRLWIND_CLEARANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(leotherasHumanoid, LEOTHERAS_WHIRLWIND_CLEARANCE - currentDistance);
 }
 

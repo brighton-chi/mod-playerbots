@@ -175,7 +175,7 @@ bool TalonKingIkissLosArcaneExplosionAction::MoveToPillar(
     float const moveX = pillarCenter.GetPositionX() + targetRadius * cos(botAngle);
     float const moveY = pillarCenter.GetPositionY() + targetRadius * sin(botAngle);
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         SETH_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false,
         false, false, MovementPriority::MOVEMENT_FORCED, true, false);
@@ -206,7 +206,7 @@ bool TalonKingIkissLosArcaneExplosionAction::MoveAroundPillar(
     float const moveX = pillarCenter.GetPositionX() + distToPillar * cos(stepAngle);
     float const moveY = pillarCenter.GetPositionY() + distToPillar * sin(stepAngle);
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         SETH_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false,
         false, false, MovementPriority::MOVEMENT_FORCED, true, false);

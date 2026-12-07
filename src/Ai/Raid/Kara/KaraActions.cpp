@@ -549,7 +549,7 @@ bool BigBadWolfRedHoodRunAwayAction::Execute(Event /*event*/)
     if (!hood || !wolf)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     // Feared or stunned: the first step after it replans from where both are then.
     if (!botAI->CanMove())
         return false;
@@ -789,7 +789,7 @@ bool ShadeOfAranRunAwayFromArcaneExplosionAction::Execute(Event /*event*/)
     if (distance >= ARAN_ARCANE_EXPLOSION_CLEARANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     if (bot->GetExactDist2d(aran) > ARAN_PULLED_ONTO_BOSS_DISTANCE)
         return MoveAway(aran, ARAN_ARCANE_EXPLOSION_CLEARANCE - distance);
 
@@ -816,7 +816,7 @@ bool ShadeOfAranMoveBehindBlizzardAction::Execute(Event /*event*/)
     if (!position)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, position->GetPositionX(), position->GetPositionY(), position->GetPositionZ(),
         false, false, false, false, priority, true, false);
@@ -980,7 +980,7 @@ bool NetherspiteBlockBlueOrGreenBeamAction::Execute(Event /*event*/)
     if (!step)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, step->GetPositionX(), step->GetPositionY(), bot->GetPositionZ(), false, false,
         false, false, priority, true, false);
@@ -1007,7 +1007,7 @@ bool NetherspiteWaitToBlockBeamAction::Execute(Event /*event*/)
     if (!step)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, step->GetPositionX(), step->GetPositionY(), bot->GetPositionZ(), false, false,
         false, false, priority, true, false);
@@ -1035,7 +1035,7 @@ bool NetherspiteMoveBetweenBlueAndGreenBeamsAction::Execute(Event /*event*/)
             return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, _destination->GetPositionX(), _destination->GetPositionY(),
         bot->GetPositionZ(), false, false, false, false, priority, true, false);
@@ -1062,7 +1062,7 @@ bool NetherspiteMoveToBanishSlotAction::Execute(Event /*event*/)
     if (!step)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, step->GetPositionX(), step->GetPositionY(), bot->GetPositionZ(), false, false,
         false, false, priority, true, false);
@@ -1662,7 +1662,7 @@ bool PrinceMalchezaarEnfeebledBotRunToSafetyAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority, true,
         backwards);
@@ -1703,7 +1703,7 @@ bool PrinceMalchezaarMoveClearOfHazardsAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority, true,
         backwards);
@@ -1824,7 +1824,7 @@ bool NightbaneRangedMoveFromCharredEarthAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, backwards);
@@ -1851,7 +1851,7 @@ bool NightbaneMeleeMoveFromCharredEarthAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, backwards);
@@ -1920,7 +1920,7 @@ bool NightbaneStackAwayFromRainOfBonesAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, backwards);

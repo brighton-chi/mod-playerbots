@@ -92,7 +92,7 @@ bool ZulAmanRunAwayFromWhirlwindAction::Execute(Event /*event*/)
     if (currentDistance >= ZA_WHIRLWIND_CLEARANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveAway(boss, ZA_WHIRLWIND_CLEARANCE - currentDistance);
 }
 
@@ -121,7 +121,7 @@ bool AkilzonMoveToEyeOfTheStormAction::Execute(Event /*event*/)
     if (!target || bot->GetExactDist2d(target) <= ZA_ARRIVAL_DISTANCE)
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         ZA_MAP_ID, target->GetPositionX(), target->GetPositionY(), bot->GetPositionZ(),
         false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
@@ -252,7 +252,7 @@ bool JanalaiAvoidFireBombsAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         ZA_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
 }
