@@ -70,8 +70,6 @@ enum class TkSpells : uint32
 
     // Hunter
     SPELL_WING_CLIP                 = 2974,
-    SPELL_MISDIRECTION              = 34477,
-    SPELL_MISDIRECTION_AURA         = 35079,
 
     // Rogue
     SPELL_SHIV                      = 5938,

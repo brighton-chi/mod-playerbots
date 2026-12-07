@@ -96,10 +96,6 @@ enum class SscSpells : uint32
     SPELL_TREE_OF_LIFE           = 33891,
     SPELL_DRUID_BERSERK          = 50334,
 
-    // Hunter
-    SPELL_MISDIRECTION           = 34477,
-    SPELL_MISDIRECTION_AURA      = 35079,
-
     // Paladin
     SPELL_DIVINE_SHIELD          = 642,
     SPELL_HAND_OF_FREEDOM        = 1044,
@@ -178,7 +174,6 @@ inline constexpr float PATH_BACKWARD_STEP_DISTANCE = 2.25f;
 inline constexpr float SSC_ARRIVAL_DISTANCE = 2.0f;
 
 Unit* GetSscBoss(Player* bot, SscBosses boss);
-bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank);
 bool CastTankTaunt(PlayerbotAI* botAI, Unit* target);
 bool FindHazardEscapeStep(
     Player* bot, Position const& hazard, float moveDist, float& stepX, float& stepY, float& stepZ);

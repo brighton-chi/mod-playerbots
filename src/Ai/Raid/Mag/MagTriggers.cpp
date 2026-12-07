@@ -47,11 +47,8 @@ bool MagtheridonHunterShouldMisdirectChannelersTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(MagSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(MagSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     return GetChanneler(bot, WEST_CHANNELER_DB_GUID) || GetChanneler(bot, EAST_CHANNELER_DB_GUID);
 }

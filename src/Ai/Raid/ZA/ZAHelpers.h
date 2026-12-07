@@ -68,10 +68,6 @@ enum class ZaSpells : uint32
     SPELL_SHAPE_OF_THE_DRAGONHAWK   = 42608,
     SPELL_CREEPING_PARALYSIS        = 43095,
 
-    // Hunter
-    SPELL_MISDIRECTION              = 34477,
-    SPELL_MISDIRECTION_AURA         = 35079,
-
     // Priest
     SPELL_MASS_DISPEL               = 32375,
 };

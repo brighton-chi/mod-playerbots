@@ -50,19 +50,7 @@ bool ZulAmanMisdirectBossToMainTankAction::Execute(Event /*event*/)
     if (!mainTank || !mainTank->IsAlive())
         return false;
 
-    constexpr uint32 misdirection = Id(ZaSpells::SPELL_MISDIRECTION);
-    if (IsInSpellReach(bot, mainTank, misdirection) &&
-        botAI->CanCastSpell(misdirection, mainTank))
-    {
-        return botAI->CastSpell(misdirection, mainTank);
-    }
-
-    if (!bot->HasAura(Id(ZaSpells::SPELL_MISDIRECTION_AURA)))
-        return false;
-
-    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
-    return IsInSpellReach(bot, boss, steadyShot) && botAI->CanCastSpell(steadyShot, boss) &&
-        botAI->CastSpell(steadyShot, boss);
+    return MisdirectToTank(botAI, boss, mainTank);
 }
 
 bool ZulAmanTanksPositionBossAction::Execute(Event /*event*/)

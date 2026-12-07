@@ -135,8 +135,6 @@ enum class BtSpells : uint32
     SPELL_FEIGN_DEATH                     = 5384,
     SPELL_FROST_TRAP                      = 13809,
     SPELL_FROST_TRAP_AURA                 = 13810,
-    SPELL_MISDIRECTION                    = 34477,
-    SPELL_MISDIRECTION_AURA               = 35079,
 
     // Mage
     SPELL_COUNTERSPELL                    = 2139,
@@ -230,7 +228,6 @@ inline constexpr float BT_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr float SPELLSTEAL_RANGE = 30.0f;
 
 Unit* GetBtBoss(Player* bot, BtBosses boss);
-bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank);
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry);
 uint32 GetAuraElapsedMs(Aura const* aura);
 void FaceUnit(Player* bot, Unit* unit);

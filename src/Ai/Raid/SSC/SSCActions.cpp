@@ -97,7 +97,7 @@ bool SscMisdirectToMainTankAction::Execute(Event /*event*/)
     if (!tank || !tank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, boss, tank);
+    return MisdirectToTank(botAI, boss, tank);
 }
 
 bool SscStopAttackingAction::Execute(Event /*event*/)
@@ -225,7 +225,7 @@ bool HydrossTheUnstableMisdirectToTankAction::Execute(Event /*event*/)
     if (!tank || !tank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, hydross, tank);
+    return MisdirectToTank(botAI, hydross, tank);
 }
 
 bool HydrossTheUnstableStopAttackingAction::Execute(Event event)
@@ -901,7 +901,7 @@ bool LeotherasTheBlindMisdirectDemonFormToTankAction::Execute(Event /*event*/)
     if (!tank)
         tank = GetGroupMainTank(bot);
 
-    return tank && MisdirectTargetToTank(botAI, leotherasDemon, tank);
+    return tank && MisdirectToTank(botAI, leotherasDemon, tank);
 }
 
 bool LeotherasTheBlindSelectTargetForHoldAction::isUseful()
@@ -1136,7 +1136,7 @@ bool FathomLordKarathressMisdirectToTanksAction::Execute(Event /*event*/)
     if (!enemy || !tank || !tank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, enemy, tank);
+    return MisdirectToTank(botAI, enemy, tank);
 }
 
 // Priority: (1) Spitfire Totem, (2) Tidalvess, (3) Caribdis (ranged only), (4) Sharkkis,

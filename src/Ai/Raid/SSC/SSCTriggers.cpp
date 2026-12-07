@@ -35,11 +35,8 @@ bool SscHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(SscSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(SscSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     // Karathress's Misdirections start on Tidalvess, the first council member in the kill order.
     Unit* boss = GetEncounterBossId() == SscBosses::DATA_FATHOM_LORD_KARATHRESS ?
@@ -94,6 +91,9 @@ bool HydrossTheUnstableRangedShouldSpreadInFrostPhaseTrigger::IsActiveInEncounte
 bool HydrossTheUnstableShouldMisdirectUponPhaseChangeTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    if (!CanUseMisdirection(bot))
         return false;
 
     Unit* hydross = GetEncounterBoss();
@@ -340,11 +340,8 @@ bool LeotherasTheBlindHunterShouldMisdirectDemonFormTrigger::IsActiveInEncounter
     if (HasInnerDemon(bot))
         return false;
 
-    if (!bot->HasAura(Id(SscSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(SscSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     return GetLeotherasDemonOrShadow(botAI);
 }

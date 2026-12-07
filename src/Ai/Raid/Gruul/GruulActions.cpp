@@ -339,16 +339,7 @@ bool HighKingMaulgarMisdirectOgresToTanksAction::Execute(Event /*event*/)
     if (!ogre || !tank || !tank->IsAlive())
         return false;
 
-    constexpr uint32 misdirection = Id(GruulSpells::SPELL_MISDIRECTION);
-    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
-        return botAI->CastSpell(misdirection, tank);
-
-    if (!bot->HasAura(Id(GruulSpells::SPELL_MISDIRECTION_AURA)))
-        return false;
-
-    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
-    return IsInSpellReach(bot, ogre, steadyShot) && botAI->CanCastSpell(steadyShot, ogre) &&
-        botAI->CastSpell(steadyShot, ogre);
+    return MisdirectToTank(botAI, ogre, tank);
 }
 
 bool HighKingMaulgarCommandPetTargetAction::Execute(Event /*event*/)

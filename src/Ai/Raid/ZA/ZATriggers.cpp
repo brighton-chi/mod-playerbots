@@ -30,11 +30,8 @@ bool ZulAmanHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(ZaSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(ZaSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     Unit* boss = GetEncounterBoss();
     return boss && boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;

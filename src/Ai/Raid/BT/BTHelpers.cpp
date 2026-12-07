@@ -117,25 +117,6 @@ Unit* GetBtBoss(Player* bot, BtBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank)
-{
-    if (!target || !tank)
-        return false;
-
-    Player* bot = botAI->GetBot();
-    constexpr uint32 misdirection = Id(BtSpells::SPELL_MISDIRECTION);
-    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
-        return botAI->CastSpell(misdirection, tank);
-
-    if (!bot->HasAura(Id(BtSpells::SPELL_MISDIRECTION_AURA)))
-        return false;
-
-    uint32 const steadyShot =
-        botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "steady shot")->Get();
-    return IsInSpellReach(bot, target, steadyShot) && botAI->CanCastSpell(steadyShot, target) &&
-        botAI->CastSpell(steadyShot, target);
-}
-
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry)
 {
     GuidVector matchingGuids;

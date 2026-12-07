@@ -131,19 +131,7 @@ bool MagtheridonMisdirectChannelersToMainTankAction::Execute(Event /*event*/)
     if (!channeler)
         return false;
 
-    constexpr uint32 misdirection = Id(MagSpells::SPELL_MISDIRECTION);
-    if (IsInSpellReach(bot, mainTank, misdirection) &&
-        botAI->CanCastSpell(misdirection, mainTank))
-    {
-        return botAI->CastSpell(misdirection, mainTank);
-    }
-
-    if (!bot->HasAura(Id(MagSpells::SPELL_MISDIRECTION_AURA)))
-        return false;
-
-    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
-    return IsInSpellReach(bot, channeler, steadyShot) &&
-        botAI->CanCastSpell(steadyShot, channeler) && botAI->CastSpell(steadyShot, channeler);
+    return MisdirectToTank(botAI, channeler, mainTank);
 }
 
 bool MagtheridonAttackAndMarkChannelersAction::Execute(Event /*event*/)

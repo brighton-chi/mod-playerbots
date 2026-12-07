@@ -104,16 +104,7 @@ bool AlarMisdirectBossToMainTankAction::Execute(Event /*event*/)
     if (!mainTank)
         return false;
 
-    constexpr uint32 misdirection = Id(TkSpells::SPELL_MISDIRECTION);
-    if (IsInSpellReach(bot, mainTank, misdirection) && botAI->CanCastSpell(misdirection, mainTank))
-        return botAI->CastSpell(misdirection, mainTank);
-
-    if (!bot->HasAura(Id(TkSpells::SPELL_MISDIRECTION_AURA)))
-        return false;
-
-    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
-    return IsInSpellReach(bot, alar, steadyShot) && botAI->CanCastSpell(steadyShot, alar) &&
-        botAI->CastSpell(steadyShot, alar);
+    return MisdirectToTank(botAI, alar, mainTank);
 }
 
 bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
@@ -967,16 +958,7 @@ bool KaelthasSunstriderMisdirectAdvisorsToTanksAction::Execute(Event /*event*/)
     if (!tank || !tank->IsAlive())
         return false;
 
-    constexpr uint32 misdirection = Id(TkSpells::SPELL_MISDIRECTION);
-    if (IsInSpellReach(bot, tank, misdirection) && botAI->CanCastSpell(misdirection, tank))
-        return botAI->CastSpell(misdirection, tank);
-
-    if (!bot->HasAura(Id(TkSpells::SPELL_MISDIRECTION_AURA)))
-        return false;
-
-    uint32 const steadyShot = AI_VALUE2(uint32, "spell id", "steady shot");
-    return IsInSpellReach(bot, advisor, steadyShot) && botAI->CanCastSpell(steadyShot, advisor) &&
-        botAI->CastSpell(steadyShot, advisor);
+    return MisdirectToTank(botAI, advisor, tank);
 }
 
 bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/)

@@ -41,10 +41,6 @@ enum class GruulSpells : uint32
     SPELL_WHIRLWIND         = 33238, // Maulgar
     SPELL_SPELL_SHIELD      = 33054, // Krosh Firehand
 
-    // Hunter
-    SPELL_MISDIRECTION      = 34477,
-    SPELL_MISDIRECTION_AURA = 35079,
-
     // Mage
     SPELL_SPELLSTEAL        = 30449,
 

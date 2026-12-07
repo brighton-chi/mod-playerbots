@@ -137,7 +137,7 @@ bool BlackTempleMisdirectToMainTankAction::Execute(Event /*event*/)
     if (!mainTank || !mainTank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, boss, mainTank);
+    return MisdirectToTank(botAI, boss, mainTank);
 }
 
 bool BlackTemplePositionBossAction::Execute(Event /*event*/)
@@ -1214,7 +1214,7 @@ bool ReliquaryOfSoulsMisdirectToMainTankAction::Execute(Event /*event*/)
 
     Unit* target = desire ? desire : anger;
     return target->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT &&
-        MisdirectTargetToTank(botAI, target, mainTank);
+        MisdirectToTank(botAI, target, mainTank);
 }
 
 bool ReliquaryOfSoulsAdjustDistanceFromSufferingAction::Execute(Event /*event*/)
@@ -1541,7 +1541,7 @@ bool IllidariCouncilMisdirectToTanksAction::Execute(Event /*event*/)
     if (!tankTarget || !tankTarget->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, councilTarget, tankTarget);
+    return MisdirectToTank(botAI, councilTarget, tankTarget);
 }
 
 bool IllidariCouncilMainTankPositionGathiosAction::Execute(Event /*event*/)
@@ -2031,8 +2031,7 @@ bool IllidanStormrageMisdirectToTanksAction::Execute(Event /*event*/)
         phase == IllidanPhase::Maiev)
     {
         Player* mainTank = GetGroupMainTank(bot);
-        return mainTank && mainTank->IsAlive() &&
-            MisdirectTargetToTank(botAI, illidan, mainTank);
+        return mainTank && mainTank->IsAlive() && MisdirectToTank(botAI, illidan, mainTank);
     }
 
     if (phase == IllidanPhase::Flying && TryMisdirectToFlameTanks(group))
@@ -2069,7 +2068,7 @@ bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToFlameTanks(Group* gro
 
     uint8 const flameTankIndex = isEast ?
         ILLIDAN_EAST_FLAME_TANK_INDEX : ILLIDAN_WEST_FLAME_TANK_INDEX;
-    return MisdirectTargetToTank(botAI, flame, GetGroupAssistTank(bot, flameTankIndex));
+    return MisdirectToTank(botAI, flame, GetGroupAssistTank(bot, flameTankIndex));
 }
 
 bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToWarlockTank(Unit* illidan)
@@ -2078,7 +2077,7 @@ bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToWarlockTank(Unit* ill
     if (window == IllidanDpsHold::DemonFormEnd || window == IllidanDpsHold::DemonFormNoPush)
         return false;
 
-    return MisdirectTargetToTank(botAI, illidan, GetIllidanWarlockTank(bot));
+    return MisdirectToTank(botAI, illidan, GetIllidanWarlockTank(bot));
 }
 
 // The main tank's movements are constructed around the core's chase rules in order to position
