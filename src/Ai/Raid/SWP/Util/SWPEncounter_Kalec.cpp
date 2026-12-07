@@ -99,7 +99,7 @@ KalecgosTankGuids GetExpectedTankAssignmentGuids(Player* player)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member)
+        if (!member || !player->IsInMap(member))
             continue;
 
         if (member->GetGUID() == mainTankGuid)
@@ -119,9 +119,9 @@ KalecgosTankGuids GetExpectedTankAssignmentGuids(Player* player)
 
     assistTanks.insert(assistTanks.end(), otherTanks.begin(), otherTanks.end());
 
-    auto const assignSlot = [player, &tankGuids](uint8 slot, Player* tank)
+    auto const assignSlot = [&tankGuids](uint8 slot, Player* tank)
     {
-        if (tank && player->IsInMap(tank))
+        if (tank)
             tankGuids[slot] = tank->GetGUID();
     };
 
@@ -323,6 +323,10 @@ bool GroupHasEligibleEntrant(Player* player, KalecgosEncounterState const& state
         {
             continue;
         }
+
+        // After the banish, only healers enter (ShouldEnterKalecgosRift).
+        if (state.sathrovarrBanishCalled && !PlayerbotAI::IsHeal(member))
+            continue;
 
         if (IsRiftCandidate(member) && CanEnterRiftBeforeExpiry(member, state))
             return true;

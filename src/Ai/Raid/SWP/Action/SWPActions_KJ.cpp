@@ -400,7 +400,8 @@ bool KiljaedenPositionRangedAndAvoidArmageddonsAction::Execute(Event /*event*/)
 
     float moveX;
     float moveY;
-    if (!GetKiljaedenStepToPosition(bot, position, SWP_ARRIVAL_DISTANCE, moveX, moveY))
+    if (!GetKiljaedenStepToPosition(
+            bot, position, KILJAEDEN_RANGED_ARRIVAL_DISTANCE, moveX, moveY))
         return false;
 
     return MoveTo(

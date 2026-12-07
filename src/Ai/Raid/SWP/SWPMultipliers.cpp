@@ -633,9 +633,14 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
+    Unit* target = action->GetTarget();
+
     // The first assist tank is the designated Sentinel tank so is always permitted to reach them.
-    if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) && FindThreatTarget(bot, "void sentinel"))
+    if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) && target &&
+        target->GetEntry() == Id(SwpNpcs::NPC_VOID_SENTINEL))
+    {
         return 1.0f;
+    }
 
     Unit* muru = GetEncounterBoss();
     if (!muru)
@@ -644,8 +649,6 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     // Ranged stay stacked through phase 1. The DPS assignment action ensures targets are in range.
     if (PlayerbotAI::IsRanged(bot) && IsMuruPhaseActive(muru))
         return 0.0f;
-
-    Unit* target = action->GetTarget();
 
     // Tanks keep M'uru selected during an attack hold only to stay in combat, so they shouldn't
     // move to it.
@@ -781,7 +784,9 @@ float KiljaedenHandsControlThreatMultiplier::GetValueInEncounter(Action* action)
     if (!which)
         return 1.0f;
 
-    return GetKiljaedenHandTank(botAI, *which) == bot ? 1.0f : 0.0f;
+    // Any tank may taunt a Hand whose assigned tank is dead.
+    Player* const handTank = GetKiljaedenHandTank(botAI, *which);
+    return !handTank || handTank == bot ? 1.0f : 0.0f;
 }
 
 float KiljaedenDisableMainTankAssistMultiplier::GetValueInEncounter(Action* action)

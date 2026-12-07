@@ -506,25 +506,19 @@ void EnsureKiljaedenRangedAssignments(Player* bot)
             !PlayerbotAI::IsRanged(member);
     });
 
-    std::array<bool, KILJAEDEN_TOTAL_RANGED_SLOT_COUNT> usedSlots = {};
+    std::array<uint8, KILJAEDEN_TOTAL_RANGED_SLOT_COUNT> slotCounts = {};
     for (auto const& assignment : assignments)
     {
         if (assignment.second < KILJAEDEN_TOTAL_RANGED_SLOT_COUNT)
-            usedSlots[assignment.second] = true;
+            ++slotCounts[assignment.second];
     }
 
-    auto const assignNextOpenSlot = [&](Player* member)
+    auto const assignNextSlot = [&](Player* member)
     {
-        for (uint8 slotIndex = 0; slotIndex < KILJAEDEN_TOTAL_RANGED_SLOT_COUNT;
-             ++slotIndex)
-        {
-            if (usedSlots[slotIndex])
-                continue;
-
-            assignments[member->GetGUID()] = slotIndex;
-            usedSlots[slotIndex] = true;
-            return;
-        }
+        uint8 const slotIndex = static_cast<uint8>(std::distance(
+            slotCounts.begin(), std::min_element(slotCounts.begin(), slotCounts.end())));
+        assignments[member->GetGUID()] = slotIndex;
+        ++slotCounts[slotIndex];
     };
 
     std::vector<Player*> healers;
@@ -558,10 +552,10 @@ void EnsureKiljaedenRangedAssignments(Player* bot)
     sortByGuid(rangedDamage);
 
     for (Player* member : healers)
-        assignNextOpenSlot(member);
+        assignNextSlot(member);
 
     for (Player* member : rangedDamage)
-        assignNextOpenSlot(member);
+        assignNextSlot(member);
 }
 
 // A ranged bot whose slot is within ARMAGEDDON_CLEARANCE of where an Armageddon will land moves to

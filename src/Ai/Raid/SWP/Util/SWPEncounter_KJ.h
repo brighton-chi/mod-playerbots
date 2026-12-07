@@ -152,6 +152,9 @@ inline constexpr float ARMAGEDDON_CLEARANCE = ARMAGEDDON_HAZARD_RADIUS + 2.0f;
 inline constexpr uint32 ARMAGEDDON_ASSIGNMENT_REBUILD_INTERVAL_MS = 500;
 // At most this many ranged bots may share a slot when an Armageddon forces a reshuffle.
 inline constexpr uint8 KILJAEDEN_MAX_BOTS_PER_RANGED_SLOT = 2;
+// Tight enough that ranged on neighboring slots (11.5 yd apart) will be sufficiently far apart that
+// Fire Bloom (10 yd) won't splash between them.
+inline constexpr float KILJAEDEN_RANGED_ARRIVAL_DISTANCE = 0.5f;
 
 // The controller's spawn. Kil'jaeden is summoned above it and never moves, so it is his center too.
 inline Position const SUNWELL_CENTER_POSITION = { 1698.450f, 628.030f, 28.199f };
@@ -176,7 +179,8 @@ inline Position const KILJAEDEN_MELEE_BACK_POSITION = { 1687.648f, 616.227f, 27.
 // Filled in index order, healers first, then ranged DPS, each by GUID. Slots 0-6 are the best
 // healer points and 7-8 the best for an 8th and 9th healer, but the fill order is not contingent on
 // how many healers vs. ranged DPS are in the raid. The positions are 11.5 yd apart so Fire Bloom
-// on one bot, or an Armageddon or Shadow Spike at a position, does not damage other positions.
+// on one bot, or an Armageddon or Shadow Spike at a position, does not damage other positions. If
+// there are more than 19 ranged bots, excess bots share the least used slot, in the same order.
 inline std::array const KILJAEDEN_RANGED_POSITIONS = {
     Position{ 1714.670f, 628.720f, 27.326f },
     Position{ 1697.702f, 644.247f, 27.402f },
