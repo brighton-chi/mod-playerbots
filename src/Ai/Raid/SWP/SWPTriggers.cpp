@@ -410,7 +410,8 @@ bool EredarTwinsShouldLeaveBalconyTrigger::IsActiveInEncounter()
     if (sacrolash)
         return sacrolash->GetVictim() == bot;
 
-    // Healers wait out any Conflagration, since a target on the balcony is out of reach from below.
+    // Healers wait out any Conflagration, since its target may be on the balcony, out of reach from
+    // below.
     return !PlayerbotAI::IsHeal(bot) || !IsEredarTwinsConflagrationActive(bot, alythess, nullptr);
 }
 

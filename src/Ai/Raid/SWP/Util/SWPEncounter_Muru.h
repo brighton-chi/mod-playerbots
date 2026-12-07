@@ -84,7 +84,8 @@ inline constexpr uint32 MURU_DARKNESS_EARLY_WINDOW_MS = 10 * IN_MILLISECONDS;
 // player's 1.5 yd combat reach.
 inline constexpr float MURU_DARKNESS_HAZARD_RADIUS = 16.5f;
 inline constexpr float MURU_DARKNESS_CLEARANCE = MURU_DARKNESS_HAZARD_RADIUS + 3.5f;
-// Melee don't attack a unit this close to M'uru during Darkness: 5 yd melee range, 1.5 yd margin.
+// Melee and the enslaved Void Spawn don't attack a unit this close to M'uru during Darkness: 5 yd
+// melee range, 1.5 yd margin.
 inline constexpr float MURU_DARKNESS_MELEE_TARGET_DISTANCE = MURU_DARKNESS_HAZARD_RADIUS + 6.5f;
 // During Darkness, melee take only targets within this distance of their holding position: the
 // stack, or the entrance for the second assist tank.

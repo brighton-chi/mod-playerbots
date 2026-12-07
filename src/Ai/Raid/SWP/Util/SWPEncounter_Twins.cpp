@@ -159,8 +159,9 @@ Position GetEredarTwinsStepAsidePosition(Unit* alythess, bool onBalcony)
 // crosses the Alythess tank positions.
 // Every waypoint leads to the stack waypoint, from which the straight line to the bot's position is
 // clear. The position 4 waypoint serves the landing and the floor step-aside; from Sacrolash's
-// side its line crosses the tank positions, so bots there go around positions 2 and 3, which keeps
-// them clear of the floor Conflagration position.
+// side its line crosses the tank positions, so bots there go around positions 2 and 3, clear of the
+// floor Conflagration position. A bot nearer the position 0 waypoint than the position 2 one goes
+// around position 0 instead.
 Position GetEredarTwinsPhase2RouteTarget(PlayerbotAI* botAI, Unit* alythess)
 {
     if (std::optional<Position> const fallback = GetEredarTwinsPhase2Fallback(botAI, alythess))
