@@ -748,14 +748,12 @@ int32 GetKiljaedenDarknessTimeLeftMs(Unit* kiljaeden)
 bool IsKiljaedenStartDpsHoldActive(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    if (PlayerbotAI::IsMainTank(bot))
-        return false;
-
     KiljaedenEncounterState const* state = FindKiljaedenState(bot->GetInstanceId());
-    if (state && state->dpsHoldStartMs)
-        return getMSTimeDiff(*state->dpsHoldStartMs, getMSTime()) < KILJAEDEN_DPS_HOLD_MS;
+    bool const isHoldActive = state && state->dpsHoldStartMs ?
+        getMSTimeDiff(*state->dpsHoldStartMs, getMSTime()) < KILJAEDEN_DPS_HOLD_MS :
+        GetSwpBoss(bot, SwpBosses::DATA_KILJAEDEN) != nullptr;
 
-    return GetSwpBoss(bot, SwpBosses::DATA_KILJAEDEN) != nullptr;
+    return isHoldActive && (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot));
 }
 
 // From the last Hand's death, except while the bot controls a dragon or Kil'jaeden casts Darkness.

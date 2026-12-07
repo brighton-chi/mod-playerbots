@@ -502,8 +502,11 @@ bool ShouldPositionInFelmystGroundStack(Player* bot, Unit* felmyst)
 
     // Felmyst's victim needs to stay put so she does not move, and the main tank has no stack
     // position because it should either be the victim or trying to get aggro.
-    if (felmyst->GetVictim() == bot || PlayerbotAI::IsMainTank(bot))
+    if (felmyst->GetVictim() == bot ||
+        (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot)))
+    {
         return false;
+    }
 
     // On initial landing, let a tank get aggro before assuming positions.
     if (felmyst->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
@@ -922,7 +925,8 @@ bool IsFelmystLandingHoldWindowActive(Player* bot)
 
 bool IsFelmystLandingDpsHoldActive(Player* bot)
 {
-    return !PlayerbotAI::IsMainTank(bot) && IsFelmystLandingHoldWindowActive(bot);
+    return IsFelmystLandingHoldWindowActive(bot) &&
+        (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot));
 }
 
 // Pets are held while Felmyst flies, so they don't run through vapor trails, and through the
