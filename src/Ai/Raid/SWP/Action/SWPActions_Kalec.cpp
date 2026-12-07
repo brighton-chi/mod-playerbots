@@ -216,7 +216,7 @@ bool KalecgosSpreadRangedAction::Execute(Event /*event*/)
 }
 
 // The Spectral Realm lies below the platform, so a 2D search would also find players down there.
-Player* KalecgosSpreadRangedAction::GetNearestSurfacePlayer() const
+Player* KalecgosSpreadRangedAction::GetNearestSurfacePlayer()
 {
     Group* group = bot->GetGroup();
     if (!group)

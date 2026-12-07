@@ -126,7 +126,7 @@ inline constexpr float KILJAEDEN_DRAGON_CLUSTER_RADIUS = 6.0f;
 inline constexpr uint8 KILJAEDEN_DRAGON_MIN_CLUSTER_SIZE = 3;
 // A breath cone is aimed when it is cast, and a turn takes effect only on the dragon's next update,
 // so the dragon breathes only once it faces its target within 7.5°.
-inline constexpr float KILJAEDEN_DRAGON_BREATH_FACING_ARC = M_PI / 12.0f;
+inline constexpr float KILJAEDEN_DRAGON_BREATH_FACING_ARC = static_cast<float>(M_PI) / 12.0f;
 // During Darkness the dragon breathes on the stack from this distance. The cone covers the whole
 // stack from 3 yd, and the step onto the stack for the Shield then fits in its cast window.
 inline constexpr float KILJAEDEN_DRAGON_STACK_BREATH_DISTANCE = 3.0f;

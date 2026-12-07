@@ -102,8 +102,7 @@ bool MuruPositionRangedByPhaseAction::Execute(Event /*event*/)
     return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), ENTROPIUS_RANGED_SPACING);
 }
 
-bool MuruPositionRangedByPhaseAction::TryGetEntropiusInitialRangedPosition(
-    Position& position) const
+bool MuruPositionRangedByPhaseAction::TryGetEntropiusInitialRangedPosition(Position& position)
 {
     Group* group = bot->GetGroup();
     if (!group)

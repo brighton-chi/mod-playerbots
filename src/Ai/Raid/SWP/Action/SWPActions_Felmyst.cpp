@@ -338,7 +338,7 @@ bool FelmystCcUnyieldingDeadAction::isUseful()
 
         Unit* unyieldingDead = botAI->GetUnit(guid);
         if (unyieldingDead && unyieldingDead->IsAlive() &&
-            bot->IsWithinDist(unyieldingDead, FELMYST_UNYIELDING_DEAD_CC_RADIUS))
+            bot->GetExactDist(unyieldingDead) <= FELMYST_UNYIELDING_DEAD_CC_RADIUS)
         {
             return true;
         }

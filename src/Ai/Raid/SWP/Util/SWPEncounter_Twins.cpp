@@ -15,7 +15,6 @@
 #include "ThreatHelpers.h"
 #include "ThreatManager.h"
 #include <initializer_list>
-#include <list>
 
 using namespace EncounterHelpers;
 
@@ -394,19 +393,8 @@ EredarTwinsThreatHolds FindEredarTwinsThreatHolds(Player* bot)
 
 GuidVector FindEredarTwinsBlazeGuids(Player* bot)
 {
-    Unit* alythess = FindAlythess(bot);
-    if (!alythess)
-        return {};
-
-    std::list<GameObject*> blazes;
-    alythess->GetGameObjectListWithEntryInGrid(
-        blazes, Id(SwpObjects::GO_BLAZE), BLAZE_SEARCH_RADIUS);
-
-    GuidVector guids;
-    for (GameObject* blaze : blazes)
-        guids.push_back(blaze->GetGUID());
-
-    return guids;
+    return FindGameObjectGuidsAround(
+        bot, EREDAR_TWINS_ROOM_CENTER, BLAZE_SEARCH_RADIUS, { Id(SwpObjects::GO_BLAZE) });
 }
 
 bool IsAlythessTankPositionSafe(PlayerbotAI* botAI, Position const& position)

@@ -17,6 +17,7 @@
 #include "DruidActions.h"
 #include "DruidBearActions.h"
 #include "DruidCatActions.h"
+#include "GameObject.h"
 #include "GenericSpellActions.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
@@ -352,6 +353,25 @@ private:
     bool const _includeDead;
 };
 
+class GameObjectEntriesAroundCheck
+{
+public:
+    GameObjectEntriesAroundCheck(
+        Position const& center, float radius, std::vector<uint32> const& entries)
+        : _center(center), _radius(radius), _entries(entries) {}
+
+    bool operator()(GameObject* gameObject) const
+    {
+        return std::find(_entries.begin(), _entries.end(), gameObject->GetEntry()) !=
+            _entries.end() && gameObject->GetExactDist2d(_center) <= _radius;
+    }
+
+private:
+    Position const& _center;
+    float const _radius;
+    std::vector<uint32> const& _entries;
+};
+
 } // end anonymous namespace (Instance Object Lists)
 
 GuidVector FindCreatureGuidsAround(
@@ -368,6 +388,23 @@ GuidVector FindCreatureGuidsAround(
     guids.reserve(creatures.size());
     for (Creature* creature : creatures)
         guids.push_back(creature->GetGUID());
+
+    return guids;
+}
+
+GuidVector FindGameObjectGuidsAround(
+    Player* bot, Position const& center, float radius, std::vector<uint32> const& entries)
+{
+    std::list<GameObject*> gameObjects;
+    GameObjectEntriesAroundCheck check(center, radius, entries);
+    Acore::GameObjectListSearcher<GameObjectEntriesAroundCheck> searcher(bot, gameObjects, check);
+    Cell::VisitObjects(
+        center.GetPositionX(), center.GetPositionY(), bot->GetMap(), searcher, radius);
+
+    GuidVector guids;
+    guids.reserve(gameObjects.size());
+    for (GameObject* gameObject : gameObjects)
+        guids.push_back(gameObject->GetGUID());
 
     return guids;
 }

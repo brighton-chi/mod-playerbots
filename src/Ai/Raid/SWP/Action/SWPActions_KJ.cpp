@@ -319,7 +319,7 @@ bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::TryGetMeleePosition(Position& position) const
+bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::TryGetMeleePosition(Position& position)
 {
     Group* group = bot->GetGroup();
     if (!group)
@@ -408,8 +408,7 @@ bool KiljaedenPositionRangedAndAvoidArmageddonsAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-bool KiljaedenPositionRangedAndAvoidArmageddonsAction::TryGetRangedPosition(
-    Position& position) const
+bool KiljaedenPositionRangedAndAvoidArmageddonsAction::TryGetRangedPosition(Position& position)
 {
     EnsureKiljaedenRangedAssignments(bot);
 
@@ -673,7 +672,7 @@ bool KiljaedenDragonBuffAndProtectRaidAction::ExecuteOutsideDarknessOfAThousandS
     return CastKiljaedenDragonSpell(dragon, spellId);
 }
 
-bool KiljaedenDragonBuffAndProtectRaidAction::IsInBreathBand(float distance, float standoff) const
+bool KiljaedenDragonBuffAndProtectRaidAction::IsInBreathBand(float distance, float standoff)
 {
     return std::abs(distance - standoff) <= KILJAEDEN_DRAGON_STANDOFF_TOLERANCE;
 }

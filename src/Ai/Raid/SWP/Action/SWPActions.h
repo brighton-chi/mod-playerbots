@@ -141,7 +141,7 @@ public:
     }
 
 private:
-    Player* GetNearestSurfacePlayer() const;
+    Player* GetNearestSurfacePlayer();
 
     bool _initialRangedPositionReached = false;
 };
@@ -592,7 +592,7 @@ public:
 
 private:
     bool _entropiusRangedPositionReached = false;
-    bool TryGetEntropiusInitialRangedPosition(Position& position) const;
+    bool TryGetEntropiusInitialRangedPosition(Position& position);
     bool StepToPosition(Position const& position);
 };
 
@@ -848,7 +848,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool TryGetMeleePosition(Position& position) const;
+    bool TryGetMeleePosition(Position& position);
     bool TryAdjustMeleeForArmageddon(Position& position);
 };
 
@@ -860,7 +860,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool TryGetRangedPosition(Position& position) const;
+    bool TryGetRangedPosition(Position& position);
     bool TryAdjustRangedForArmageddon(Position& position);
 };
 
@@ -890,7 +890,7 @@ public:
 private:
     bool ExecuteDuringDarknessOfAThousandSouls(Unit* kiljaeden, Unit* dragon);
     bool ExecuteOutsideDarknessOfAThousandSouls(Unit* dragon);
-    bool IsInBreathBand(float distance, float standoff) const;
+    bool IsInBreathBand(float distance, float standoff);
     void MoveToBreathStandoff(
         Unit* dragon, Position const& target, float distanceToTarget, float standoff);
 };

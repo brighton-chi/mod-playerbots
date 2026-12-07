@@ -72,8 +72,8 @@ inline constexpr uint32 EREDAR_TWINS_THREAT_HOLDS_CACHE_INTERVAL_MS = 100;
 
 inline constexpr uint32 EREDAR_TWINS_BLAZE_CACHE_INTERVAL_MS = 200;
 // Every position tested for Blaze patches moves with Alythess and is within 9.1 yd of her, and no
-// clearance is over 4.5 yd.
-inline constexpr float BLAZE_SEARCH_RADIUS = 20.0f;
+// clearance is over 4.5 yd, so this leaves her about 9 yd to drift from her spawn.
+inline constexpr float BLAZE_SEARCH_RADIUS = 25.0f;
 // A Blaze patch burns players and pets within 3 yd of its center.
 inline constexpr float BLAZE_HAZARD_RADIUS = 3.0f;
 inline constexpr float BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.5f;
@@ -110,6 +110,8 @@ inline constexpr float BLAZE_ROUTE_CLEARANCE = BLAZE_HAZARD_RADIUS + 1.4f;
 inline constexpr float EREDAR_TWINS_P2_BLAZE_CLEARANCE = BLAZE_HAZARD_RADIUS + 0.8f;
 
 inline Position const ALYTHESS_START_POSITION = { 1819.180f, 625.539f, 33.4038f };
+// Midway between the twins' spawns.
+inline Position const EREDAR_TWINS_ROOM_CENTER = { 1816.580f, 625.725f, 33.404f };
 // All tank positions are in Alythess's melee range (4.7-5.0 yd from her) and within Sacrolash's
 // Shadow Blades radius (20 yd), which clears the tank's Flame Touched stacks. Visited in order.
 inline std::array const ALYTHESS_TANK_POSITIONS = {

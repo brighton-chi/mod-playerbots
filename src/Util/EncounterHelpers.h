@@ -142,6 +142,9 @@ void ResetInstanceObjectList(InstanceObjectList& list);
 GuidVector FindCreatureGuidsAround(
     Player* bot, Position const& center, float radius, std::vector<uint32> const& entries,
     bool includeDead = false);
+// The same for GameObjects, spawned or not; readers check isSpawned.
+GuidVector FindGameObjectGuidsAround(
+    Player* bot, Position const& center, float radius, std::vector<uint32> const& entries);
 
 // Raid Target Icons (RTI)
 
