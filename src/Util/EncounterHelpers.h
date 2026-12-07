@@ -341,10 +341,24 @@ bool IsMinionStanceWrongForHold(Player* bot, bool isHeld);
 // Keeps pets and guardians with pet controls out of a fight while a hold lasts. When held, calls
 // them back and sets them passive, saving each one's prior stance. When not held, restores the
 // saved stances and drops them from the list, except a pet that isn't summoned, which keeps its
-// entry until it returns. Returns true if a stance was set or restored. The raid action keeps
-// savedStances as a member; its reset calls this with isHeld false, then clears the list.
+// entry until it returns. Returns true if a stance was set or restored. A raid action should keep
+// savedStances as a member, with its reset calling this with isHeld false and clearing the list.
 bool SetMinionStancesForHold(
     Player* bot, bool isHeld, std::vector<SavedMinionStance>& savedStances);
+
+// Misdirection
+
+// Misdirection (34477) is cast on a player or pet and puts an aura of the same id on the hunter.
+// The hunter's next damaging hit uses up that aura and applies a 4s proc aura (35079). The target
+// of 34477 gets no aura: the hunter's threat manager records it and sends it all the hunter's
+// threat from the cast until 35079 ends. Misdirection is active while either aura is on the hunter.
+bool IsMisdirectionActive(Player* bot);
+// Active, or off cooldown.
+bool CanUseMisdirection(Player* bot);
+// Casts Misdirection on the tank, then while it is active, Steady Shot at the enemy whose threat
+// the tank should get. Every spec has Steady Shot, and it keeps the hunter's casts on that enemy,
+// whatever the hunter's current target. Auto Shot stays on the unit the hunter started shooting.
+bool MisdirectToTank(PlayerbotAI* botAI, Unit* enemy, Player* tank);
 
 // Locking Encounter States
 

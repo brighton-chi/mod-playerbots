@@ -45,11 +45,8 @@ bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     Unit* boss = GetEncounterBoss();
     return boss && boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;
@@ -419,11 +416,8 @@ bool EredarTwinsHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     return FindSacrolash(bot);
 }
@@ -549,11 +543,8 @@ bool MuruHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     Unit* voidSentinel = FindThreatTarget(bot, "void sentinel");
     if (voidSentinel && voidSentinel->GetHealthPct() > MURU_MISDIRECT_MIN_TARGET_HEALTH_PCT)
@@ -765,11 +756,8 @@ bool KiljaedenHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER)
         return false;
 
-    if (!bot->HasAura(Id(SwpSpells::SPELL_MISDIRECTION_AURA)) &&
-        bot->GetSpellHistory()->HasCooldown(Id(SwpSpells::SPELL_MISDIRECTION)))
-    {
+    if (!CanUseMisdirection(bot))
         return false;
-    }
 
     Unit* hand = nullptr;
     Player* tank = nullptr;

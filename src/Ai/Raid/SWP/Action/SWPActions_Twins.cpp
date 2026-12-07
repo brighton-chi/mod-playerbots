@@ -81,7 +81,7 @@ bool EredarTwinsMisdirectToTanksAction::Execute(Event /*event*/)
     if (!boss || !tank || !tank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, boss, tank);
+    return MisdirectToTank(botAI, boss, tank);
 }
 
 bool EredarTwinsPositionSacrolashTanksAction::Execute(Event /*event*/)

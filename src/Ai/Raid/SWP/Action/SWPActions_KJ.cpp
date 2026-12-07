@@ -195,7 +195,7 @@ bool KiljaedenMisdirectHandToTankAction::Execute(Event /*event*/)
     if (!TryGetKiljaedenMisdirect(botAI, hand, tank) || hand->GetVictim() == tank)
         return false;
 
-    return MisdirectTargetToTank(botAI, hand, tank);
+    return MisdirectToTank(botAI, hand, tank);
 }
 
 bool KiljaedenStartDpsHoldTimerAction::Execute(Event /*event*/)

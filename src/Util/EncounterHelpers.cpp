@@ -35,6 +35,7 @@
 #include "RtiTargetValue.h"
 #include "ShamanActions.h"
 #include "Spell.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "WarlockActions.h"
@@ -1352,6 +1353,47 @@ bool SetMinionStancesForHold(Player* bot, bool isHeld, std::vector<SavedMinionSt
     }
 
     return true;
+}
+
+// Misdirection
+
+namespace
+{
+
+constexpr uint32 SPELL_MISDIRECTION = 34477;
+constexpr uint32 SPELL_MISDIRECTION_PROC = 35079;
+
+} // end anonymous namespace (Misdirection)
+
+bool IsMisdirectionActive(Player* bot)
+{
+    return bot->HasAura(SPELL_MISDIRECTION) || bot->HasAura(SPELL_MISDIRECTION_PROC);
+}
+
+bool CanUseMisdirection(Player* bot)
+{
+    return IsMisdirectionActive(bot) || !bot->GetSpellHistory()->HasCooldown(SPELL_MISDIRECTION);
+}
+
+bool MisdirectToTank(PlayerbotAI* botAI, Unit* enemy, Player* tank)
+{
+    if (!enemy || !tank)
+        return false;
+
+    Player* bot = botAI->GetBot();
+    if (IsInSpellReach(bot, tank, SPELL_MISDIRECTION) &&
+        botAI->CanCastSpell(SPELL_MISDIRECTION, tank))
+    {
+        return botAI->CastSpell(SPELL_MISDIRECTION, tank);
+    }
+
+    if (!IsMisdirectionActive(bot))
+        return false;
+
+    uint32 const steadyShot =
+        botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "steady shot")->Get();
+    return IsInSpellReach(bot, enemy, steadyShot) && botAI->CanCastSpell(steadyShot, enemy) &&
+        botAI->CastSpell(steadyShot, enemy);
 }
 
 // Miscellaneous

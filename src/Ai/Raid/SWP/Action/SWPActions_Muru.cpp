@@ -40,7 +40,7 @@ bool MuruMisdirectEnemyToTankAction::Execute(Event /*event*/)
     if (!enemy || !tank || !tank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, enemy, tank);
+    return MisdirectToTank(botAI, enemy, tank);
 }
 
 bool MuruMainTankPickUpEntropiusAction::Execute(Event /*event*/)

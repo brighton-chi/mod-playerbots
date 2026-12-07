@@ -179,7 +179,7 @@ bool SunwellMisdirectToMainTankAction::Execute(Event /*event*/)
     if (!mainTank || !mainTank->IsAlive())
         return false;
 
-    return MisdirectTargetToTank(botAI, boss, mainTank);
+    return MisdirectToTank(botAI, boss, mainTank);
 }
 
 // Trash

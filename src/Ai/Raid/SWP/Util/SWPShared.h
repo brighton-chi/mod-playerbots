@@ -103,8 +103,6 @@ enum class SwpSpells : uint32
     SPELL_MIND_FREEZE                   = 47528,
 
     // Hunter
-    SPELL_MISDIRECTION                  = 34477,
-    SPELL_MISDIRECTION_AURA             = 35079,
     SPELL_SILENCING_SHOT                = 34490,
 
     // Mage
@@ -228,7 +226,6 @@ inline Position const DEAD_SCAR_CENTER = { 1473.350f, 611.052f, 21.637f };
 Unit* GetSwpBoss(Player* bot, SwpBosses boss);
 uint32 GetCancelableSelfImmunity(Player* bot);
 uint32 GetManualCastCooldown(uint32 spellId);
-bool MisdirectTargetToTank(PlayerbotAI* botAI, Unit* target, Player* tank);
 bool GetTankPathStep(
     Player* bot, Position const& position, float arrivalDist, Unit* tankedUnit, float& stepX,
     float& stepY, bool& backwards);
