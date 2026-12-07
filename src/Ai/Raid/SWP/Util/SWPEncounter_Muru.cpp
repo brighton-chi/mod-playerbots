@@ -30,6 +30,12 @@ GuidVector const& GetMuruUnits(Player* bot)
         FindMuruUnitGuids);
 }
 
+bool HasMuruUnit(Player* bot, SwpNpcs npc)
+{
+    return std::ranges::any_of(GetMuruUnits(bot),
+        [npc](ObjectGuid const& guid) { return guid.GetEntry() == Id(npc); });
+}
+
 Unit* ResolveLivingUnit(PlayerbotAI* botAI, ObjectGuid const& guid)
 {
     Unit* unit = botAI->GetUnit(guid);
@@ -487,11 +493,14 @@ Unit* SelectNearestMuruTarget(
 
 Unit* FindMuruBerserkerToStun(PlayerbotAI* botAI)
 {
+    Player* bot = botAI->GetBot();
+    if (!HasMuruUnit(bot, SwpNpcs::NPC_SHADOWSWORD_BERSERKER))
+        return nullptr;
+
     uint32 const spellId = GetBerserkerStunSpell(botAI);
     if (!spellId)
         return nullptr;
 
-    Player* bot = botAI->GetBot();
     return SelectNearestQualifying(
         botAI, bot, SwpNpcs::NPC_SHADOWSWORD_BERSERKER, GetSpellReach(bot, spellId),
         &IsFlurriedBerserker);

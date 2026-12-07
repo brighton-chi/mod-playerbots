@@ -172,6 +172,9 @@ float SunwellDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
 
 float VolatileFiendRestrictApproachMultiplier::GetValue(Action* action)
 {
+    if (bot->GetMapId() != SWP_MAP_ID || IsEncounterInProgress(bot, SWP_MAP_ID))
+        return 1.0f;
+
     if (!dynamic_cast<CastReachTargetSpellAction*>(action) &&
         !dynamic_cast<ReachTargetAction*>(action))
     {
@@ -179,9 +182,6 @@ float VolatileFiendRestrictApproachMultiplier::GetValue(Action* action)
     }
 
     if (PlayerbotAI::IsTank(bot))
-        return 1.0f;
-
-    if (bot->GetMapId() != SWP_MAP_ID || IsEncounterInProgress(bot, SWP_MAP_ID))
         return 1.0f;
 
     Creature* volatileFiend = GetNearestVolatileFiend(botAI);
@@ -662,8 +662,11 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
     // Entropius if a phase transition happens during Darkness.
     if (target && IsMeleeTargetInMuruDarkness(muru, target))
     {
-        if (target->GetEntry() != Id(SwpNpcs::NPC_ENTROPIUS) || !PlayerbotAI::IsMainTank(bot))
+        if (target->GetEntry() != Id(SwpNpcs::NPC_ENTROPIUS) || !PlayerbotAI::IsTank(bot) ||
+            !PlayerbotAI::IsMainTank(bot))
+        {
             return 0.0f;
+        }
     }
     else if (target &&
         target->GetExactDist2d(GetMuruHoldingPosition(bot)) < MURU_HOLDING_POSITION_RADIUS)

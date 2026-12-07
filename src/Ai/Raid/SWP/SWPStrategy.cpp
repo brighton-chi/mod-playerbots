@@ -589,12 +589,13 @@ void RaidSwpStrategy::AppendTargetExclusions(
         return;
 
     AiObjectContext* context = botAI->GetAiObjectContext();
-    AppendVolatileFiendMeleeDpsExclusions(botAI, context, exclusions);
-    AppendApocalypseGuardInfernalDefenseExclusions(botAI, context, exclusions);
-
     std::optional<uint32> const bossId = GetBossInProgress(bot, SWP_MAP_ID);
     if (!bossId)
+    {
+        AppendVolatileFiendMeleeDpsExclusions(botAI, context, exclusions);
+        AppendApocalypseGuardInfernalDefenseExclusions(botAI, context, exclusions);
         return;
+    }
 
     switch (static_cast<SwpBosses>(*bossId))
     {

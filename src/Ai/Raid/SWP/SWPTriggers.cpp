@@ -56,14 +56,19 @@ bool SunwellHunterShouldMisdirectTrigger::IsActiveInEncounter()
 
 bool VolatileFiendSelfDestructsWhenNearTrigger::IsActive()
 {
+    if (IsEncounterInProgress(bot, SWP_MAP_ID))
+        return false;
+
     Unit* fiend = GetNearestVolatileFiend(botAI);
     return fiend && fiend->IsAlive();
 }
 
 bool ApocalypseGuardProtectedByInfernalDefenseTrigger::IsActive()
 {
-    return (bot->getClass() == CLASS_PALADIN || bot->getClass() == CLASS_PRIEST) &&
-        GetInfernalDefenseGuard(botAI);
+    if (bot->getClass() != CLASS_PALADIN && bot->getClass() != CLASS_PRIEST)
+        return false;
+
+    return !IsEncounterInProgress(bot, SWP_MAP_ID) && GetInfernalDefenseGuard(botAI);
 }
 
 // Kalecgos
@@ -211,7 +216,7 @@ bool FelmystGroundPhaseShouldBeTankedTrigger::IsActiveInEncounter()
         return false;
 
     // An assist tank that pulls aggro on Felmyst holds position until the main tank takes her back.
-    if (!PlayerbotAI::IsMainTank(bot) && felmyst->GetVictim() != bot)
+    if (felmyst->GetVictim() != bot && !PlayerbotAI::IsMainTank(bot))
         return false;
 
     return !HasFelmystEarlyMoveStarted(botAI);
@@ -541,7 +546,7 @@ bool MuruHunterShouldMisdirectTrigger::IsActiveInEncounter()
 
 bool MuruEntropiusShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot))
         return false;
 
     Unit* entropius = FindThreatTarget(bot, "entropius");
