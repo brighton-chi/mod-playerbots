@@ -183,9 +183,6 @@ void RaidSwpStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
           NextAction(
               "eredar twins conflagration target move from group", ACTION_EMERGENCY + 10) }));
 
-    triggers.push_back(new TriggerNode("eredar twins sacrolash victim has conflagration",
-        { NextAction("eredar twins move away from sacrolash victim", ACTION_EMERGENCY + 10) }));
-
     triggers.push_back(new TriggerNode("eredar twins conflagration target is stunned",
         { NextAction("eredar twins dispel conflagration target", ACTION_EMERGENCY + 11) }));
 

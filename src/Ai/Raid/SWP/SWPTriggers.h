@@ -591,18 +591,6 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class EredarTwinsSacrolashVictimHasConflagrationTrigger : public SunwellEncounterTrigger
-{
-public:
-    EredarTwinsSacrolashVictimHasConflagrationTrigger(PlayerbotAI* botAI)
-        : SunwellEncounterTrigger(
-            botAI, "eredar twins sacrolash victim has conflagration",
-            SwpHelpers::SwpBosses::DATA_EREDAR_TWINS) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
 class EredarTwinsConflagrationTargetIsStunnedTrigger : public SunwellEncounterTrigger
 {
 public:

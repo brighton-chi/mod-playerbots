@@ -88,9 +88,6 @@ inline constexpr uint8 FLAME_TOUCHED_PROTECT_STACKS = 5;
 // (6s) has at least this long left, with most of its damage still to come.
 inline constexpr int32 FLAME_SEAR_MIN_REMAINING_MS = 4 * IN_MILLISECONDS;
 
-// Conflagration hits players within 8 yd of its target, who then burn players within 8 yd of them.
-inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
-inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
 // Bots wait to react to Conflagration to make the action look more realistic.
 inline constexpr int32 CONFLAGRATION_DELAY_MS = 300;
 // The missile (speed 30) lands up to ~1.5s after the cast ends, so the target stays clear of the
@@ -137,8 +134,9 @@ inline Position const EREDAR_TWINS_P1_RANGED_POSITION =         { 1808.076f, 603
 // the floor, so her Blazes don't land on the bots stacked with it.
 inline Position const EREDAR_TWINS_P1_RANGED_ASIDE_POSITION =   { 1813.000f, 602.000f, 51.610f };
 inline Position const EREDAR_TWINS_FLOOR_ASIDE_POSITION =       { 1817.200f, 616.000f, 33.404f };
+// Conflagration hits players within 8 yd of its target, who then burn players within 8 yd of them.
 // Bots targeted by Conflagration run to one of these positions, based on whether they are on the
-// balcony or floor, which are more than 8 yd clear of the phase 1 ranged and melee positions.
+// balcony or floor, which are comfortably clear of the phase 1 ranged and melee positions.
 inline Position const EREDAR_TWINS_BALCONY_CONFLAG_POSITION =   { 1801.133f, 584.456f, 50.696f };
 inline Position const EREDAR_TWINS_FLOOR_CONFLAG_POSITION =     { 1807.400f, 635.800f, 33.404f };
 

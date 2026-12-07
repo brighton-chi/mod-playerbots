@@ -527,15 +527,6 @@ public:
     bool Execute(Event event) override;
 };
 
-class EredarTwinsMoveAwayFromSacrolashVictimAction : public MovementAction
-{
-public:
-    EredarTwinsMoveAwayFromSacrolashVictimAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "eredar twins move away from sacrolash victim") {}
-    bool Execute(Event event) override;
-    bool isUseful() override;
-};
-
 class EredarTwinsDispelConflagrationTargetAction : public Action
 {
 public:

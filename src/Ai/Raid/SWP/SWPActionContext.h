@@ -176,9 +176,6 @@ public:
         creators["eredar twins conflagration target move from group"] =
             &RaidSwpActionContext::eredar_twins_conflagration_target_move_from_group;
 
-        creators["eredar twins move away from sacrolash victim"] =
-            &RaidSwpActionContext::eredar_twins_move_away_from_sacrolash_victim;
-
         creators["eredar twins dispel conflagration target"] =
             &RaidSwpActionContext::eredar_twins_dispel_conflagration_target;
 
@@ -531,10 +528,6 @@ private:
     static Action* eredar_twins_conflagration_target_move_from_group(PlayerbotAI* botAI)
     {
         return new EredarTwinsConflagrationTargetMoveFromGroupAction(botAI);
-    }
-    static Action* eredar_twins_move_away_from_sacrolash_victim(PlayerbotAI* botAI)
-    {
-        return new EredarTwinsMoveAwayFromSacrolashVictimAction(botAI);
     }
     static Action* eredar_twins_dispel_conflagration_target(PlayerbotAI* botAI)
     {

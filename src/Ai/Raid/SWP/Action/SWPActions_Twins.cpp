@@ -309,19 +309,6 @@ bool EredarTwinsConflagrationTargetMoveFromGroupAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
-bool EredarTwinsMoveAwayFromSacrolashVictimAction::Execute(Event /*event*/)
-{
-    bot->CastStop();
-    return MoveFromGroup(CONFLAGRATION_CLEARANCE);
-}
-
-bool EredarTwinsMoveAwayFromSacrolashVictimAction::isUseful()
-{
-    Unit* sacrolash = FindSacrolash(bot);
-    Unit* victim = sacrolash ? sacrolash->GetVictim() : nullptr;
-    return victim && bot->GetExactDist2d(victim) < CONFLAGRATION_CLEARANCE;
-}
-
 bool EredarTwinsDispelConflagrationTargetAction::Execute(Event /*event*/)
 {
     Player* target = FindEredarTwinsStunnedConflagrationTarget(bot);

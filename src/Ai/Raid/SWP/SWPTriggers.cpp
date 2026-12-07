@@ -512,21 +512,6 @@ bool EredarTwinsActiveConflagrationTargetTrigger::IsActiveInEncounter()
     return IsEredarTwinsConflagrationTarget(bot, FindAlythess(bot), FindSacrolash(bot));
 }
 
-bool EredarTwinsSacrolashVictimHasConflagrationTrigger::IsActiveInEncounter()
-{
-    Unit* sacrolash = FindSacrolash(bot);
-    if (!sacrolash)
-        return false;
-
-    ObjectGuid const conflagrationTargetGuid =
-        GetEredarTwinsConflagrationTargetGuid(FindAlythess(bot), sacrolash);
-    if (conflagrationTargetGuid.IsEmpty() || conflagrationTargetGuid == bot->GetGUID())
-        return false;
-
-    Unit* victim = sacrolash->GetVictim();
-    return victim && victim->GetGUID() == conflagrationTargetGuid;
-}
-
 bool EredarTwinsConflagrationTargetIsStunnedTrigger::IsActiveInEncounter()
 {
     uint8 const botClass = bot->getClass();

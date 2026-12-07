@@ -165,9 +165,6 @@ public:
         creators["eredar twins active conflagration target"] =
             &RaidSwpTriggerContext::eredar_twins_active_conflagration_target;
 
-        creators["eredar twins sacrolash victim has conflagration"] =
-            &RaidSwpTriggerContext::eredar_twins_sacrolash_victim_has_conflagration;
-
         creators["eredar twins conflagration target is stunned"] =
             &RaidSwpTriggerContext::eredar_twins_conflagration_target_is_stunned;
 
@@ -483,10 +480,6 @@ private:
     static Trigger* eredar_twins_active_conflagration_target(PlayerbotAI* botAI)
     {
         return new EredarTwinsActiveConflagrationTargetTrigger(botAI);
-    }
-    static Trigger* eredar_twins_sacrolash_victim_has_conflagration(PlayerbotAI* botAI)
-    {
-        return new EredarTwinsSacrolashVictimHasConflagrationTrigger(botAI);
     }
     static Trigger* eredar_twins_conflagration_target_is_stunned(PlayerbotAI* botAI)
     {
