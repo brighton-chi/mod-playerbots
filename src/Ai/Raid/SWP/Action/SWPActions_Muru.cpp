@@ -588,6 +588,9 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
     if (Unit* voidSentinel = SelectNearestMuruTarget(victim, targets.voidSentinels, origin))
         return voidSentinel;
 
+    if (Unit* otherVoidSpawn = SelectNearestMuruTarget(victim, targets.voidSpawns, origin))
+        return otherVoidSpawn;
+
     Unit* muru = targets.muru;
     if (IsMuruPhaseActive(muru) && !IsMuruDarknessActive(muru) &&
         !IsMuruPhaseChangeHoldActive(botAI, muru))
