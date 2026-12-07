@@ -701,7 +701,8 @@ public:
     bool Execute(Event event) override;
 
 private:
-    Unit* GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn);
+    Unit* GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn, Unit* muru);
+    bool CallOffFromDarknessTarget(Unit* voidSpawn, Unit* muru);
 };
 
 class MuruMoveClearOfVoidZonesAndFiendsAction : public MovementAction

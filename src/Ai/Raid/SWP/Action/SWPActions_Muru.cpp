@@ -550,9 +550,10 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
     if (!voidSpawn)
         return false;
 
-    Unit* target = GetVoidSpawnVolleyPriorityTarget(voidSpawn);
+    Unit* muru = GetSwpBoss(bot, SwpBosses::DATA_MURU);
+    Unit* target = GetVoidSpawnVolleyPriorityTarget(voidSpawn, muru);
     if (!target)
-        return false;
+        return CallOffFromDarknessTarget(voidSpawn, muru);
 
     bool const commandedAttack = CommandPetAttack(voidSpawn, target);
 
@@ -570,10 +571,26 @@ bool MuruVoidSpawnCastShadowBoltVolleyAction::Execute(Event /*event*/)
     return true;
 }
 
-Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(Unit* voidSpawn)
+// Player pets take 90% less damage from creature AoE (Avoidance), but an enslaved Void Spawn
+// doesn't, so like melee it skips targets in Darkness.
+Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
+    Unit* voidSpawn, Unit* muru)
 {
     MuruEncounterTargets targets;
     GatherMuruEncounterTargets(botAI, targets);
+
+    bool const darknessActive = IsMuruDarknessActive(muru);
+    if (darknessActive)
+    {
+        auto const isInDarkness = [muru](Unit* unit)
+            { return IsMeleeTargetInMuruDarkness(muru, unit); };
+        std::erase_if(targets.furyMages, isInDarkness);
+        std::erase_if(targets.berserkers, isInDarkness);
+        std::erase_if(targets.voidSentinels, isInDarkness);
+        std::erase_if(targets.voidSpawns, isInDarkness);
+        if (targets.entropius && isInDarkness(targets.entropius))
+            targets.entropius = nullptr;
+    }
 
     Position const& origin = voidSpawn->GetPosition();
     Unit* victim = voidSpawn->GetVictim();
@@ -591,15 +608,21 @@ Unit* MuruVoidSpawnCastShadowBoltVolleyAction::GetVoidSpawnVolleyPriorityTarget(
     if (Unit* otherVoidSpawn = SelectNearestMuruTarget(victim, targets.voidSpawns, origin))
         return otherVoidSpawn;
 
-    Unit* muru = targets.muru;
-    if (IsMuruPhaseActive(muru) && !IsMuruDarknessActive(muru) &&
-        !IsMuruPhaseChangeHoldActive(botAI, muru))
-    {
+    if (!darknessActive && IsMuruPhaseActive(muru) && !IsMuruPhaseChangeHoldActive(botAI, muru))
         return muru;
-    }
 
     Unit* entropius = targets.entropius;
     return entropius && !IsEntropiusDpsHoldActive(bot) ? entropius : nullptr;
+}
+
+bool MuruVoidSpawnCastShadowBoltVolleyAction::CallOffFromDarknessTarget(Unit* voidSpawn, Unit* muru)
+{
+    Unit* victim = voidSpawn->GetVictim();
+    if (!victim || !IsMuruDarknessActive(muru) || !IsMeleeTargetInMuruDarkness(muru, victim))
+        return false;
+
+    CallBackPets(bot);
+    return true;
 }
 
 bool MuruMoveClearOfVoidZonesAndFiendsAction::Execute(Event /*event*/)
