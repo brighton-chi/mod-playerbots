@@ -360,7 +360,8 @@ bool GetBrutallusMainTankStep(
         float const y = bot->GetPositionY() + std::sin(angle) * stepDistance;
 
         if (DEAD_SCAR_CRATE_POSITION.GetExactDist2d(x, y) < BRUTALLUS_CRATE_CLEARANCE ||
-            !CanTakeStepTowards(bot, x, y, stepDistance, stepX, stepY, stepZ))
+            !CanTakeStepTowards(bot, x, y, stepDistance, stepX, stepY, stepZ) ||
+            DEAD_SCAR_CRATE_POSITION.GetExactDist2d(stepX, stepY) < BRUTALLUS_CRATE_CLEARANCE)
         {
             continue;
         }
