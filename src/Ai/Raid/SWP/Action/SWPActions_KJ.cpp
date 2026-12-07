@@ -373,6 +373,20 @@ bool KiljaedenPositionMeleeAndAvoidArmageddonsAction::TryAdjustMeleeForArmageddo
     if (IsOutsideKiljaedenArmageddons(instanceId, position))
         return true;
 
+    std::array const meleePositions = {
+        &KILJAEDEN_S_MELEE_POSITION, &KILJAEDEN_E_MELEE_POSITION, &KILJAEDEN_MELEE_BACK_POSITION };
+    for (Position const* standingPosition : meleePositions)
+    {
+        if (bot->GetExactDist2d(*standingPosition) <= SWP_ARRIVAL_DISTANCE &&
+            !IsOutsideKiljaedenArmageddons(instanceId, *standingPosition) &&
+            IsOutsideKiljaedenArmageddons(
+                instanceId, *standingPosition, ARMAGEDDON_MELEE_LEAVE_DELAY_MS))
+        {
+            position = *standingPosition;
+            return true;
+        }
+    }
+
     bool const isSouthPosition = position == KILJAEDEN_S_MELEE_POSITION;
     Position const& swapPosition =
         isSouthPosition ? KILJAEDEN_E_MELEE_POSITION : KILJAEDEN_S_MELEE_POSITION;
@@ -463,7 +477,6 @@ bool KiljaedenStackForShieldOfTheBlueAction::Execute(Event /*event*/)
     if (!GetKiljaedenStepToPosition(bot, destination, SWP_ARRIVAL_DISTANCE, moveX, moveY))
         return false;
 
-    bot->CastStop();
     bool const isMoving = MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, false);

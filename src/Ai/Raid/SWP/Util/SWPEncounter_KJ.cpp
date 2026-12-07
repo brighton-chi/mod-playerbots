@@ -464,13 +464,27 @@ void AddKiljaedenArmageddon(uint32 instanceId, Position const& destination)
 {
     PruneExpiredKiljaedenArmageddons(instanceId);
     KiljaedenState(instanceId).armageddons.push_back(
-        { destination, getMSTime() + ARMAGEDDON_HAZARD_DURATION_MS });
+        { destination, getMSTime() + ARMAGEDDON_AVOIDANCE_DURATION_MS });
 }
 
-bool IsOutsideKiljaedenArmageddons(uint32 instanceId, Position const& position)
+bool IsOutsideKiljaedenArmageddons(uint32 instanceId, Position const& position, uint32 minAgeMs)
 {
     KiljaedenEncounterState const* state = FindKiljaedenState(instanceId);
-    return !state || IsOutsideArmageddons(position, state->armageddons);
+    if (!state)
+        return true;
+
+    // A hazard expires ARMAGEDDON_AVOIDANCE_DURATION_MS after it's recorded.
+    uint32 const latestCountedExpiryMs = getMSTime() + ARMAGEDDON_AVOIDANCE_DURATION_MS - minAgeMs;
+    for (KiljaedenArmageddon const& armageddon : state->armageddons)
+    {
+        if (armageddon.expireMs <= latestCountedExpiryMs &&
+            position.GetExactDist2d(armageddon.destination) < ARMAGEDDON_CLEARANCE)
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void PruneExpiredKiljaedenArmageddons(uint32 instanceId)

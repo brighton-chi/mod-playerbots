@@ -644,7 +644,6 @@ bool MuruMoveClearOfVoidZonesAndFiendsAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
     return MoveTo(
         SWP_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);

@@ -211,7 +211,8 @@ void RequestInterruptForMuruDarkFiendVictim(Creature* darkFiend)
     botAI->RequestSpellInterrupt();
 }
 
-// Records a new Armageddon as a hazard and stops the casts of bots within its clearance.
+// Records a new Armageddon as a hazard. Casts are left to finish, as there's time to cast and still
+// get out, and a bot's move to get out (MovementAction::MoveTo) stops a channel.
 void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
 {
     uint32 const instanceId = armageddonTarget->GetInstanceId();
@@ -220,35 +221,22 @@ void RecordKiljaedenArmageddonTarget(Creature* armageddonTarget)
         return;
 
     bool hasSunwellBot = false;
-    std::vector<PlayerbotAI*> botsToInterrupt;
     Map::PlayerList const& players = armageddonTarget->GetMap()->GetPlayers();
     for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
     {
-        Player* player = it->GetSource();
-        PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
-        if (!botAI || !botAI->HasStrategy("sunwell", BOT_STATE_COMBAT))
-            continue;
-
-        hasSunwellBot = true;
-        if (!player->IsAlive() || !IsCastingOrChanneling(player) ||
-            HasKiljaedenDragonAura(player) ||
-            armageddonTarget->GetExactDist2d(player) > ARMAGEDDON_CLEARANCE)
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(it->GetSource());
+        if (botAI && botAI->HasStrategy("sunwell", BOT_STATE_COMBAT))
         {
-            continue;
+            hasSunwellBot = true;
+            break;
         }
-
-        botsToInterrupt.push_back(botAI);
     }
 
     if (!hasSunwellBot)
         return;
 
     KiljaedenState(instanceId).trackedArmageddonTargets.insert(armageddonTarget->GetGUID());
-
     AddKiljaedenArmageddon(instanceId, armageddonTarget->GetPosition());
-
-    for (PlayerbotAI* botAI : botsToInterrupt)
-        botAI->RequestSpellInterrupt();
 }
 
 } // end anonymous namespace

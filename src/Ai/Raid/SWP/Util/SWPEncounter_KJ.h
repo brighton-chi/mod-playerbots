@@ -144,7 +144,16 @@ inline constexpr float FIRE_BLOOM_STANDOFF = 15.0f;
 // An Armageddon's meteor lands 8.5s after its spot on the ground is marked. The marker despawns
 // at a random 8-10s, and a despawn before the impact cancels the meteor, so about a quarter never
 // land. That looks like a script bug, but I can't say for sure it's not Blizzlike.
-inline constexpr uint32 ARMAGEDDON_HAZARD_DURATION_MS = 10 * IN_MILLISECONDS;
+inline constexpr uint32 ARMAGEDDON_HAZARD_DURATION_MS = 8500;
+// Bots continue to stay away from the marked spot until 1s after the impact so they don't react the
+// instant a meteor lands.
+inline constexpr uint32 ARMAGEDDON_AVOIDANCE_DURATION_MS =
+    ARMAGEDDON_HAZARD_DURATION_MS + 1 * IN_MILLISECONDS;
+// Melee wait this long before leaving a position marked by a new Armageddon. Modeling shows fewer
+// hits on melee than leaving at once, probably because when the next Armageddon marks its target 2s
+// later, melee are less likely to be partway to another position, where the Armageddon would land
+// on their route rather than on a position.
+inline constexpr uint32 ARMAGEDDON_MELEE_LEAVE_DELAY_MS = 1 * IN_MILLISECONDS;
 inline constexpr float ARMAGEDDON_HAZARD_RADIUS = 9.0f; // no combat reaches added
 inline constexpr float ARMAGEDDON_CLEARANCE = ARMAGEDDON_HAZARD_RADIUS + 2.0f;
 // How often the ranged reshuffle is redone while Armageddons are up. A new one appears at most
@@ -219,7 +228,9 @@ bool TryGetKiljaedenMisdirect(PlayerbotAI* botAI, Unit*& hand, Player*& tank);
 Unit* GetKiljaedenTankedHand(PlayerbotAI* botAI);
 bool TryGetKiljaedenControlledHand(PlayerbotAI* botAI, Unit*& hand);
 void AddKiljaedenArmageddon(uint32 instanceId, Position const& destination);
-bool IsOutsideKiljaedenArmageddons(uint32 instanceId, Position const& position);
+// Armageddons younger than minAgeMs are ignored.
+bool IsOutsideKiljaedenArmageddons(
+    uint32 instanceId, Position const& position, uint32 minAgeMs = 0);
 void PruneExpiredKiljaedenArmageddons(uint32 instanceId);
 void EnsureKiljaedenRangedAssignments(Player* bot);
 void EnsureKiljaedenRangedArmageddonAssignments(Player* bot);

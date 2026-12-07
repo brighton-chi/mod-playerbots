@@ -210,7 +210,6 @@ bool VolatileFiendMoveAwayAction::Execute(Event /*event*/)
     if (distanceToFiend >= VOLATILE_FIEND_CLEARANCE)
         return false;
 
-    bot->CastStop();
     return MoveAway(fiend, VOLATILE_FIEND_CLEARANCE - distanceToFiend);
 }
 

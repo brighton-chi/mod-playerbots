@@ -222,7 +222,6 @@ bool FelmystMoveToAirGroupPositionAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
     return MoveTo(
         SWP_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
@@ -244,7 +243,6 @@ bool FelmystAvoidDemonicVaporAction::Execute(Event /*event*/)
     if (!GetStepToPosition(bot, destination, 0.0f, nullptr, stepX, stepY, backwards))
         return false;
 
-    bot->CastStop();
     return MoveTo(
         SWP_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
@@ -296,7 +294,6 @@ bool FelmystKiteDemonicVaporAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
     return MoveTo(
         SWP_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
@@ -386,7 +383,6 @@ bool FelmystMoveToSafeFogLaneAction::Execute(Event /*event*/)
         return false;
     }
 
-    bot->CastStop();
     return MoveTo(
         SWP_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
