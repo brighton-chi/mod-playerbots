@@ -603,7 +603,7 @@ bool CanDesignatedTankTauntKalecgos(Player* bot, Unit* kalecgos)
         return true;
     }
 
-    // Anyone but a rotation tank holding Kalecgos has him facing the wrong way already.
+    // Kalecgos attacking anyone but a rotation tank is worse than any turn a taunt can cause.
     Unit* victim = kalecgos->GetVictim();
     KalecgosEncounterState const* state = FindKalecgosState(bot->GetInstanceId());
     return victim && state &&
