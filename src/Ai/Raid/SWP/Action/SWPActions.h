@@ -451,7 +451,10 @@ public:
     EredarTwinsAlythessTankMoveOutOfBlazeAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "eredar twins alythess tank move out of blaze") {}
     bool Execute(Event event) override;
-    bool ResetAlythessTankStep() { return EncounterHelpers::ResetIfSet(_alythessTankStep); }
+    bool ResetAlythessTankStep()
+    {
+        return EncounterHelpers::ResetIfSet(_alythessTankStep);
+    }
 
 private:
     std::optional<uint8> _alythessTankStep;
