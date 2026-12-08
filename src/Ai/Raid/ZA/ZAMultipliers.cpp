@@ -241,8 +241,9 @@ float AkilzonStayInEyeOfTheStormMultiplier::GetValueInEncounter(Action* action)
     if (dynamic_cast<AkilzonMoveToEyeOfTheStormAction*>(action))
         return 1.0f;
 
-    std::optional<uint32> const& stormTimer = ZaState(bot->GetInstanceId()).akilzonStormTimer;
-    return stormTimer && IsInStormWindow(*stormTimer) ? 0.0f : 1.0f;
+    std::optional<uint32> const& stormCycleStartMs =
+        ZaState(bot->GetInstanceId()).akilzonStormCycleStartMs;
+    return stormCycleStartMs && IsInStormWindow(*stormCycleStartMs) ? 0.0f : 1.0f;
 }
 
 // Nalorakk <Bear Avatar>

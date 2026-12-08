@@ -129,7 +129,7 @@ bool AkilzonMoveToEyeOfTheStormAction::Execute(Event /*event*/)
 
 bool AkilzonStartElectricalStormTimerAction::Execute(Event /*event*/)
 {
-    return EmplaceIfUnset(ZaState(bot->GetInstanceId()).akilzonStormTimer, getMSTime());
+    return EmplaceIfUnset(ZaState(bot->GetInstanceId()).akilzonStormCycleStartMs, getMSTime());
 }
 
 // Nalorakk <Bear Avatar>

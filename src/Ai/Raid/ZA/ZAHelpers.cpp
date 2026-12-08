@@ -428,7 +428,7 @@ bool ZaResetInstance(uint32 instanceId)
     if (it == zaStates.end())
         return false;
 
-    bool const wasSet = it->second.akilzonStormTimer.has_value();
+    bool const wasSet = it->second.akilzonStormCycleStartMs.has_value();
     zaStates.erase(it);
     return wasSet;
 }

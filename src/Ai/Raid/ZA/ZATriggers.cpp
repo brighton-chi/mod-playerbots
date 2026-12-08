@@ -60,20 +60,22 @@ bool AkilzonSpreadForStaticDisruptionTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsRanged(bot))
         return false;
 
-    std::optional<uint32> const& stormTimer = ZaState(bot->GetInstanceId()).akilzonStormTimer;
-    if (!stormTimer)
+    std::optional<uint32> const& stormCycleStartMs =
+        ZaState(bot->GetInstanceId()).akilzonStormCycleStartMs;
+    if (!stormCycleStartMs)
         return true;
 
-    return !IsInStormWindow(*stormTimer);
+    return !IsInStormWindow(*stormCycleStartMs);
 }
 
 bool AkilzonElectricalStormIncomingTrigger::IsActiveInEncounter()
 {
-    std::optional<uint32> const& stormTimer = ZaState(bot->GetInstanceId()).akilzonStormTimer;
-    if (!stormTimer)
+    std::optional<uint32> const& stormCycleStartMs =
+        ZaState(bot->GetInstanceId()).akilzonStormCycleStartMs;
+    if (!stormCycleStartMs)
         return false;
 
-    return IsInStormWindow(*stormTimer);
+    return IsInStormWindow(*stormCycleStartMs);
 }
 
 bool AkilzonShouldTrackElectricalStormTrigger::IsActiveInEncounter()

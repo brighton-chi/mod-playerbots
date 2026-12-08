@@ -282,7 +282,7 @@ Player* GetZuljinCreepingParalysisDispelTarget(Player* bot);
 
 struct ZaInstanceState
 {
-    std::optional<uint32> akilzonStormTimer;
+    std::optional<uint32> akilzonStormCycleStartMs;
     EncounterHelpers::InstanceObjectList janalaiAdds;
     EncounterHelpers::InstanceObjectList janalaiFireBombs;
     EncounterHelpers::InstanceObjectList halazziTotems;
