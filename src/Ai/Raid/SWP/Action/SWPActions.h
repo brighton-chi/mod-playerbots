@@ -205,13 +205,13 @@ public:
         if (!_mainTankInPlace && !_placementStartMs)
             return false;
         _mainTankInPlace = false;
-        _placementStartMs = 0;
+        _placementStartMs.reset();
         return true;
     }
 
 private:
     bool _mainTankInPlace = false;
-    uint32 _placementStartMs = 0;
+    std::optional<uint32> _placementStartMs;
 };
 
 class BrutallusPositionMeleeAtRearCenterAction : public MovementAction

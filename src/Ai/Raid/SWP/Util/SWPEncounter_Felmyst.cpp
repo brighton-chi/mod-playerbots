@@ -82,7 +82,7 @@ bool TryGetFlightDestination(Unit* felmyst, Position& destination)
 
 void ClearFelmystAirPhaseState(FelmystEncounterState& state)
 {
-    state.takeoffMs = 0;
+    state.takeoffMs.reset();
     state.airPhaseEnd = FelmystAirEnd::None;
     state.demonicVaporCount = 0;
     state.firstDemonicVaporTargetGuid = ObjectGuid::Empty;
@@ -549,7 +549,7 @@ void AdvanceFelmystEncounterState(Unit* felmyst)
     else if (state.lastSeenFlightState == FelmystFlightState::Grounded && flying)
     {
         state.airPhaseEnd = GetNearestFelmystAirEnd(felmyst);
-        state.touchdownMs = 0;
+        state.touchdownMs.reset();
         state.takeoffMs = getMSTime();
         state.encapsulateOccurredThisGroundPhase = false;
     }
@@ -641,7 +641,7 @@ bool IsFelmystEarlyMoveDue(Player* player, Unit* felmyst)
     uint32 const leadMs =
         static_cast<uint32>(excessDistance / FELMYST_EARLY_MOVE_SPEED * IN_MILLISECONDS);
 
-    return GetMSTimeDiffToNow(state->touchdownMs) + leadMs >= FELMYST_GROUND_PHASE_DURATION_MS;
+    return GetMSTimeDiffToNow(*state->touchdownMs) + leadMs >= FELMYST_GROUND_PHASE_DURATION_MS;
 }
 
 // A step toward the destination, or else 30°, 60°, or 90° to either side of it. A step that would
@@ -824,7 +824,7 @@ bool IsFelmystOverTakeoffPoint(Unit* felmyst)
 
     FelmystEncounterState const* state = FindFelmystState(felmyst->GetInstanceId());
     return state && state->takeoffMs &&
-        GetMSTimeDiffToNow(state->takeoffMs) < FELMYST_TAKEOFF_HOVER_END_MS;
+        GetMSTimeDiffToNow(*state->takeoffMs) < FELMYST_TAKEOFF_HOVER_END_MS;
 }
 
 // In the air phase, Felmyst can't drop below 1 HP, so damage beyond that is wasted until she lands.
@@ -842,7 +842,7 @@ bool IsFelmystDpsCooldownWindowOpen(Player* bot, Unit* felmyst)
     if (!state || !state->touchdownMs)
         return false;
 
-    uint32 const sinceTouchdownMs = GetMSTimeDiffToNow(state->touchdownMs);
+    uint32 const sinceTouchdownMs = GetMSTimeDiffToNow(*state->touchdownMs);
     if (sinceTouchdownMs < FELMYST_DPS_COOLDOWN_START_MS)
         return false;
 

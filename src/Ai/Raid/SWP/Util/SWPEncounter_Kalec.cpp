@@ -26,7 +26,7 @@ namespace
 bool IsActiveRiftOpen(KalecgosEncounterState const& state)
 {
     return state.activeRiftOpenedMs &&
-        getMSTimeDiff(state.activeRiftOpenedMs, getMSTime()) <= SPECTRAL_RIFT_ACTIVE_WINDOW_MS;
+        getMSTimeDiff(*state.activeRiftOpenedMs, getMSTime()) <= SPECTRAL_RIFT_ACTIVE_WINDOW_MS;
 }
 
 bool ClearExpiredActiveRift(KalecgosEncounterState& state)
@@ -34,7 +34,7 @@ bool ClearExpiredActiveRift(KalecgosEncounterState& state)
     if (!state.activeRiftOpenedMs || IsActiveRiftOpen(state))
         return false;
 
-    state.activeRiftOpenedMs = 0;
+    state.activeRiftOpenedMs.reset();
     state.activeRiftGroup = KALECGOS_INVALID_GROUP;
     state.blastedPlayerGuid = ObjectGuid::Empty;
     state.activeRiftOutgoingTankGuid = ObjectGuid::Empty;
@@ -63,7 +63,7 @@ bool CanEnterRiftBeforeExpiry(Player* player, KalecgosEncounterState const& stat
         return true;
 
     uint32 const riftAgeMs = state.activeRiftOpenedMs ?
-        getMSTimeDiff(state.activeRiftOpenedMs, getMSTime()) : 0;
+        getMSTimeDiff(*state.activeRiftOpenedMs, getMSTime()) : 0;
     int32 const riftRemainingMs = static_cast<int32>(SPECTRAL_RIFT_ACTIVE_WINDOW_MS) -
         static_cast<int32>(riftAgeMs) - SPECTRAL_RIFT_ENTRY_MARGIN_MS;
     return exhaustion->GetDuration() <= riftRemainingMs;
