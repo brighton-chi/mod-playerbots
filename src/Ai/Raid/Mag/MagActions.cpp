@@ -327,16 +327,16 @@ bool MagtheridonUseManticronCubeAction::HandleCubeRelease(Unit* magtheridon)
     // Stagger releasing cube so the clickers do not do it on the same tick, which looks stupid.
     constexpr uint32 minReleaseDelayMs = 400;
     constexpr uint32 maxReleaseDelayMs = 1500;
-    uint32 const releaseDelay = urand(minReleaseDelayMs, maxReleaseDelayMs);
+    uint32 const releaseDelayMs = urand(minReleaseDelayMs, maxReleaseDelayMs);
 
     botAI->AddTimedEvent(
         [this]
         {
             bot->CastStop();
         },
-        releaseDelay);
+        releaseDelayMs);
 
-    botAI->SetNextCheckDelay(releaseDelay + ONE_WORLD_UPDATE_MS);
+    botAI->SetNextCheckDelay(releaseDelayMs + ONE_WORLD_UPDATE_MS);
     return true;
 }
 
@@ -362,7 +362,7 @@ bool MagtheridonUseManticronCubeAction::HandleCubeInteraction(GameObject* cube)
     // tick, which looks stupid.
     constexpr uint32 minRunDelayMs = 200;
     constexpr uint32 maxRunDelayMs = 1000;
-    uint32 const runDelay = urand(minRunDelayMs, maxRunDelayMs);
+    uint32 const runDelayMs = urand(minRunDelayMs, maxRunDelayMs);
 
     botAI->AddTimedEvent(
         [this, cubeGuid]
@@ -381,9 +381,9 @@ bool MagtheridonUseManticronCubeAction::HandleCubeInteraction(GameObject* cube)
                 MAG_MAP_ID, destX, destY, cube->GetPositionZ(), false, false, false, false,
                 MovementPriority::MOVEMENT_FORCED, true, false);
         },
-        runDelay);
+        runDelayMs);
 
-    botAI->SetNextCheckDelay(runDelay + ONE_WORLD_UPDATE_MS);
+    botAI->SetNextCheckDelay(runDelayMs + ONE_WORLD_UPDATE_MS);
     return true;
 }
 
@@ -521,15 +521,15 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::Execute(Event /*event*/)
         *state.lastBlastNovaState : state.lastBlastNovaState.emplace(false);
     if (isCasting && !lastState)
     {
-        state.blastNovaTimer = now;
+        state.blastNovaStartMs = now;
         state.blastNovaDelayMs = 0;
     }
 
     lastState = isCasting;
 
     bool updated = false;
-    updated |= EmplaceIfUnset(state.blastNovaTimer, now);
-    updated |= EmplaceIfUnset(state.magDpsHoldTimer, now);
+    updated |= EmplaceIfUnset(state.blastNovaStartMs, now);
+    updated |= EmplaceIfUnset(state.magDpsHoldStartMs, now);
 
     if (magtheridon->GetHealthPct() < CEILING_COLLAPSE_HP_PCT && !state.ceilingCollapseApplied)
     {

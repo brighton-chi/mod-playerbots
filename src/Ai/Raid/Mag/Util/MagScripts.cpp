@@ -41,7 +41,7 @@ private:
     void HandleQuake(Unit* caster)
     {
         MagInstanceState& state = MagState(caster->GetInstanceId());
-        if (state.blastNovaTimer)
+        if (state.blastNovaStartMs)
             state.blastNovaDelayMs += QUAKE_DELAY_MS;
     }
 

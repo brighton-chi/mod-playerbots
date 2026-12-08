@@ -140,7 +140,8 @@ bool IsMagtheridonDpsHoldActive(Player* bot, Unit* magtheridon)
     if (!IsMagtheridonActive(magtheridon) || PlayerbotAI::IsMainTank(bot))
         return false;
 
-    std::optional<uint32> const& holdStart = MagState(magtheridon->GetInstanceId()).magDpsHoldTimer;
+    std::optional<uint32> const& holdStart =
+        MagState(magtheridon->GetInstanceId()).magDpsHoldStartMs;
     return !holdStart || getMSTimeDiff(*holdStart, getMSTime()) <= MAG_DPS_HOLD_MS;
 }
 
@@ -157,10 +158,10 @@ bool IsBlastNovaCasting(Unit* magtheridon)
 bool IsBlastNovaInterimOver(uint32 instanceId)
 {
     MagInstanceState const& state = MagState(instanceId);
-    if (!state.blastNovaTimer)
+    if (!state.blastNovaStartMs)
         return false;
 
-    uint32 const elapsedMs = getMSTimeDiff(*state.blastNovaTimer, getMSTime());
+    uint32 const elapsedMs = getMSTimeDiff(*state.blastNovaStartMs, getMSTime());
     return elapsedMs >= BLAST_NOVA_INTERIM_MS + state.blastNovaDelayMs;
 }
 
@@ -241,8 +242,8 @@ bool MagResetInstance(uint32 instanceId)
         return false;
 
     MagInstanceState const& state = it->second;
-    bool const wasSet = state.magDpsHoldTimer || state.blastNovaTimer || state.blastNovaDelayMs ||
-        state.lastBlastNovaState || state.ceilingCollapseApplied ||
+    bool const wasSet = state.magDpsHoldStartMs || state.blastNovaStartMs ||
+        state.blastNovaDelayMs || state.lastBlastNovaState || state.ceilingCollapseApplied ||
         !state.botToCubeAssignments.empty();
 
     magStates.erase(it);

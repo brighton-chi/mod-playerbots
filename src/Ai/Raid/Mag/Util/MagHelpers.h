@@ -136,9 +136,9 @@ bool IsPositionInActiveConflagration(PlayerbotAI* botAI, float x, float y);
 
 struct MagInstanceState
 {
-    std::optional<uint32> magDpsHoldTimer;
-    std::optional<uint32> blastNovaTimer;
-    // Quake and ceiling collapse delays since blastNovaTimer. Kept apart because getMSTimeDiff
+    std::optional<uint32> magDpsHoldStartMs;
+    std::optional<uint32> blastNovaStartMs;
+    // Quake and ceiling collapse delays since blastNovaStartMs. Kept apart because getMSTimeDiff
     // reads a timestamp later than now as a wrap.
     uint32 blastNovaDelayMs = 0;
     std::optional<bool> lastBlastNovaState;
