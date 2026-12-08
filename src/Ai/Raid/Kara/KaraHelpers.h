@@ -485,8 +485,9 @@ inline constexpr float NETHERSPITE_BEAM_SEARCH_RADIUS = 150.0f;
 inline constexpr float NETHERSPITE_BEAM_WIDTH = 1.5f;
 inline constexpr float NETHERSPITE_BEAM_START = 16.5f;
 inline constexpr float NETHERSPITE_BEAM_CLEARANCE = NETHERSPITE_BEAM_WIDTH + 1.5f;
-// The red beam dance moves the tank 3 yd sideways.
+// The red beam dance moves the tank 3 yd sideways, switching between in and out every 5s.
 inline constexpr float NETHERSPITE_RED_DANCE_STEP = 3.0f;
+inline constexpr uint32 NETHERSPITE_RED_DANCE_INTERVAL_MS = 5 * IN_MILLISECONDS;
 // Beams start 10s into a portal phase. Between 0 and 5s, all non-tanks hold DPS. Between 5s and
 // 10s, non-tanks hold DPS unless a tank is the victim. After beams spawn, nobody holds DPS.
 inline constexpr uint32 NETHERSPITE_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
@@ -736,16 +737,16 @@ Position const* GetRainOfBonesCenter(Unit* nightbane);
 
 struct KaraInstanceState
 {
-    std::optional<uint32> attumenDpsHoldTimer;
+    std::optional<uint32> attumenDpsHoldStartMs;
     EncounterHelpers::InstanceObjectList moroesGuests;
     EncounterHelpers::InstanceObjectList terestianAdds;
     EncounterHelpers::InstanceObjectList aranElementals;
-    std::optional<uint32> netherspitePortalPhaseTimer;
+    std::optional<uint32> netherspitePortalPhaseStartMs;
     std::array<NetherspiteBeamState, NETHERSPITE_BEAMS.size()> netherspiteBeams;
     std::vector<Position> netherspiteVoidZones;
     std::vector<NetherspiteBanishSlot> netherspiteBanishSlots;
     EncounterHelpers::InstanceObjectList malchezaarInfernals;
-    std::optional<uint32> nightbaneDpsHoldTimer;
+    std::optional<uint32> nightbaneDpsHoldStartMs;
     std::optional<NightbaneFlightStage> nightbaneFlightStage;
     std::optional<Position> nightbaneFlightStackPosition;
     std::optional<Position> nightbaneRainOfBonesCenter;

@@ -344,8 +344,8 @@ bool IsAttumenDpsHeld(Player* bot)
         return false;
 
     KaraInstanceState const* state = FindKaraState(bot->GetInstanceId());
-    if (state && state->attumenDpsHoldTimer &&
-        getMSTimeDiff(*state->attumenDpsHoldTimer, getMSTime()) >= ATTUMEN_MOUNTED_DPS_HOLD_MS)
+    if (state && state->attumenDpsHoldStartMs &&
+        getMSTimeDiff(*state->attumenDpsHoldStartMs, getMSTime()) >= ATTUMEN_MOUNTED_DPS_HOLD_MS)
     {
         return false;
     }
@@ -771,8 +771,9 @@ bool CrossesBeam(Player* bot, Unit& netherspite, KaraInstanceState const& state,
 bool CrossesBeamAfterStart(
     Player* bot, Unit& netherspite, KaraInstanceState const& state, float x, float y)
 {
-    uint32 const elapsed = state.netherspitePortalPhaseTimer ?
-        getMSTimeDiff(*state.netherspitePortalPhaseTimer, getMSTime()) : NETHERSPITE_BEAMS_START_MS;
+    std::optional<uint32> const& phaseStart = state.netherspitePortalPhaseStartMs;
+    uint32 const elapsed =
+        phaseStart ? getMSTimeDiff(*phaseStart, getMSTime()) : NETHERSPITE_BEAMS_START_MS;
     float const travelMs = bot->GetExactDist2d(x, y) / NETHERSPITE_BOT_SPEED * IN_MILLISECONDS;
     if (elapsed + travelMs < NETHERSPITE_BEAMS_START_MS)
         return false;
@@ -848,10 +849,10 @@ bool IsNetherspiteDpsHeld(Player* bot, Unit* netherspite)
         return false;
 
     KaraInstanceState const* state = FindKaraState(netherspite->GetInstanceId());
-    if (!state || !state->netherspitePortalPhaseTimer)
+    if (!state || !state->netherspitePortalPhaseStartMs)
         return true;
 
-    uint32 const elapsed = getMSTimeDiff(*state->netherspitePortalPhaseTimer, getMSTime());
+    uint32 const elapsed = getMSTimeDiff(*state->netherspitePortalPhaseStartMs, getMSTime());
     if (elapsed < NETHERSPITE_DPS_HOLD_MS)
         return true;
     if (elapsed >= NETHERSPITE_BEAMS_START_MS)
@@ -1747,8 +1748,8 @@ bool IsNightbaneDpsHeld(Player* bot, Unit* nightbane)
         return true;
 
     KaraInstanceState const* state = FindKaraState(nightbane->GetInstanceId());
-    if (state && state->nightbaneDpsHoldTimer &&
-        getMSTimeDiff(*state->nightbaneDpsHoldTimer, getMSTime()) >= NIGHTBANE_DPS_HOLD_MS)
+    if (state && state->nightbaneDpsHoldStartMs &&
+        getMSTimeDiff(*state->nightbaneDpsHoldStartMs, getMSTime()) >= NIGHTBANE_DPS_HOLD_MS)
     {
         return false;
     }
@@ -1797,9 +1798,9 @@ bool KaraResetInstance(uint32 instanceId)
         return false;
 
     KaraInstanceState const& state = it->second;
-    bool const wasSet = state.attumenDpsHoldTimer || state.netherspitePortalPhaseTimer ||
+    bool const wasSet = state.attumenDpsHoldStartMs || state.netherspitePortalPhaseStartMs ||
         AreNetherspitePortalsKnown(state) || !state.netherspiteVoidZones.empty() ||
-        !state.netherspiteBanishSlots.empty() || state.nightbaneDpsHoldTimer ||
+        !state.netherspiteBanishSlots.empty() || state.nightbaneDpsHoldStartMs ||
         state.nightbaneFlightStage || state.nightbaneFlightStackPosition ||
         state.nightbaneRainOfBonesCenter || state.nightbaneMeleePosition ||
         state.nightbaneRangedPosition;

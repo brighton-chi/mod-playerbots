@@ -180,12 +180,12 @@ public:
     bool ResetRun()
     {
         _run = {};
-        return EncounterHelpers::ResetIfSet(_lastRunStepTime);
+        return EncounterHelpers::ResetIfSet(_lastRunStepMs);
     }
 
 private:
     KaraHelpers::BigBadWolfRunPlan _run;
-    std::optional<uint32> _lastRunStepTime;
+    std::optional<uint32> _lastRunStepMs;
 };
 
 class BigBadWolfProtectRedHoodAction : public Action
@@ -322,17 +322,15 @@ public:
     bool Execute(Event event) override;
     bool ResetRedBeamState()
     {
-        bool const wasSet = _redBeamTimerWasSet || _lastBeamMoveSideways;
-        _redBeamMoveTimer = 0;
+        bool const wasSet = _lastBeamMoveMs || _lastBeamMoveSideways;
+        _lastBeamMoveMs.reset();
         _lastBeamMoveSideways = false;
-        _redBeamTimerWasSet = false;
         return wasSet;
     }
 
 private:
-    uint32 _redBeamMoveTimer = 0;
+    std::optional<uint32> _lastBeamMoveMs;
     bool _lastBeamMoveSideways = false;
-    bool _redBeamTimerWasSet = false;
 };
 
 class NetherspiteBlockBlueOrGreenBeamAction : public MovementAction

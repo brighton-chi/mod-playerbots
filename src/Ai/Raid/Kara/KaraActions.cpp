@@ -351,7 +351,7 @@ bool AttumenTheHuntsmanSelectTargetForHoldAction::Execute(Event /*event*/)
 bool AttumenTheHuntsmanManageDpsTimerAction::Execute(Event /*event*/)
 {
     uint32 const now = getMSTime();
-    return EmplaceIfUnset(KaraState(bot->GetInstanceId()).attumenDpsHoldTimer, now);
+    return EmplaceIfUnset(KaraState(bot->GetInstanceId()).attumenDpsHoldStartMs, now);
 }
 
 // Moroes
@@ -554,7 +554,7 @@ bool BigBadWolfRedHoodRunAwayAction::Execute(Event /*event*/)
     if (!botAI->CanMove())
         return false;
 
-    if (!_lastRunStepTime || GetMSTimeDiffToNow(*_lastRunStepTime) > BIG_BAD_WOLF_RUN_RESTART_MS)
+    if (!_lastRunStepMs || GetMSTimeDiffToNow(*_lastRunStepMs) > BIG_BAD_WOLF_RUN_RESTART_MS)
     {
         _run = GetBigBadWolfRunPlan(
             bot, *wolf, hood->GetDuration() / static_cast<float>(IN_MILLISECONDS));
@@ -583,7 +583,7 @@ bool BigBadWolfRedHoodRunAwayAction::Execute(Event /*event*/)
         return false;
     }
 
-    _lastRunStepTime = getMSTime();
+    _lastRunStepMs = getMSTime();
     return true;
 }
 
@@ -912,23 +912,19 @@ bool NetherspiteBlockRedBeamAction::Execute(Event /*event*/)
 
     if (bot->HasAura(Id(KaraSpells::SPELL_RED_BEAM_DEBUFF)))
     {
-        if (!_redBeamTimerWasSet)
-        {
-            _redBeamMoveTimer = getMSTime();
-            _redBeamTimerWasSet = true;
-        }
+        EmplaceIfUnset(_lastBeamMoveMs, getMSTime());
     }
     else
     {
-        _redBeamTimerWasSet = false;
+        _lastBeamMoveMs.reset();
         _lastBeamMoveSideways = false;
     }
 
-    constexpr uint32 intervalMs = 5 * IN_MILLISECONDS;
-    if (_redBeamTimerWasSet && GetMSTimeDiffToNow(_redBeamMoveTimer) >= intervalMs)
+    if (_lastBeamMoveMs &&
+        GetMSTimeDiffToNow(*_lastBeamMoveMs) >= NETHERSPITE_RED_DANCE_INTERVAL_MS)
     {
         _lastBeamMoveSideways = !_lastBeamMoveSideways;
-        _redBeamMoveTimer = getMSTime();
+        _lastBeamMoveMs = getMSTime();
     }
 
     float x = beam.blockerPosition.GetPositionX();
@@ -1109,13 +1105,13 @@ bool NetherspiteManageTimersAndTrackersAction::Execute(Event /*event*/)
 
     if (IsBanishPhase(netherspite))
     {
-        ResetIfSet(state.netherspitePortalPhaseTimer);
+        ResetIfSet(state.netherspitePortalPhaseStartMs);
         state.netherspiteBeams = {};
         UpdateBanishSlots(netherspite, state);
         return false;
     }
 
-    EmplaceIfUnset(state.netherspitePortalPhaseTimer, getMSTime());
+    EmplaceIfUnset(state.netherspitePortalPhaseStartMs, getMSTime());
     state.netherspiteBanishSlots.clear();
 
     for (NetherspiteBeamData const& data : NETHERSPITE_BEAMS)
@@ -1368,8 +1364,9 @@ void NetherspiteManageTimersAndTrackersAction::UpdateBeamBlockers(
     }
 
     // Near the end of the portal phase, the blocker does not swap, even at threshold stacks.
-    bool const isPhaseEnding = state.netherspitePortalPhaseTimer &&
-        getMSTimeDiff(*state.netherspitePortalPhaseTimer, getMSTime()) >= NETHERSPITE_LAST_SWAP_MS;
+    std::optional<uint32> const& phaseStart = state.netherspitePortalPhaseStartMs;
+    bool const isPhaseEnding =
+        phaseStart && getMSTimeDiff(*phaseStart, getMSTime()) >= NETHERSPITE_LAST_SWAP_MS;
     Player* newBlocker = blocker;
     bool const isDueToStepOn = !isPhaseEnding && blocker && next &&
         HasNetherspiteBeamStackLimit(blocker, data.beam) &&
@@ -1947,14 +1944,14 @@ bool NightbaneManageTimersAndTrackersAction::Execute(Event /*event*/)
         bool updated = ResetIfSet(state.nightbaneFlightStage);
         updated |= ResetIfSet(state.nightbaneFlightStackPosition);
         updated |= ResetIfSet(state.nightbaneRainOfBonesCenter);
-        updated |= EmplaceIfUnset(state.nightbaneDpsHoldTimer, getMSTime());
+        updated |= EmplaceIfUnset(state.nightbaneDpsHoldStartMs, getMSTime());
         std::vector<Position> const& charredEarths = GetCharredEarths(botAI);
         updated |= UpdateMeleePosition(state, *nightbane, charredEarths);
         updated |= UpdateRangedPosition(state, *nightbane, charredEarths);
         return updated;
     }
 
-    bool updated = ResetIfSet(state.nightbaneDpsHoldTimer);
+    bool updated = ResetIfSet(state.nightbaneDpsHoldStartMs);
     updated |= ResetIfSet(state.nightbaneMeleePosition);
     updated |= ResetIfSet(state.nightbaneRangedPosition);
 
