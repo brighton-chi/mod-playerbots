@@ -219,6 +219,11 @@ inline constexpr float HYDROSS_FROST_RANGED_SPREAD_DISTANCE = 5.0f;
 inline constexpr float HYDROSS_CLEANSING_FIELD_RADIUS = 28.0f;
 // The incoming phase's tank waits this far short of the field's edge, on its own side.
 inline constexpr float HYDROSS_HANDOFF_SHORT_DISTANCE = 8.0f;
+// After the current tank's Mark of Hydross maxes out, the tank waits this long before moving to
+// the other position, and DPS hold from then until the phase changes.
+inline constexpr uint32 HYDROSS_HANDOFF_DELAY_MS = 1 * IN_MILLISECONDS;
+// DPS hold for this long after each phase change.
+inline constexpr uint32 HYDROSS_PHASE_START_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
 
 inline Position const HYDROSS_FROST_TANK_POSITION =    { -235.653f, -354.823f, -0.828f };
 inline Position const HYDROSS_NATURE_TANK_POSITION =   { -224.721f, -324.755f, -3.682f };

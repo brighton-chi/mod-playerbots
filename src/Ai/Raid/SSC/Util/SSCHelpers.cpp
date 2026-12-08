@@ -328,13 +328,10 @@ HydrossDpsHoldWindow GetHydrossDpsHoldWindow(Unit* hydross)
         frostPhase ? state.hydrossFrostMarkMaxedMs : state.hydrossNatureMarkMaxedMs;
 
     uint32 const now = getMSTime();
-    constexpr uint32 handOverHoldMs = 1 * IN_MILLISECONDS;
-    constexpr uint32 phaseStartHoldMs = 5 * IN_MILLISECONDS;
-
-    if (markMaxedMs && getMSTimeDiff(*markMaxedMs, now) >= handOverHoldMs)
+    if (markMaxedMs && getMSTimeDiff(*markMaxedMs, now) >= HYDROSS_HANDOFF_DELAY_MS)
         return HydrossDpsHoldWindow::BeforePhaseChange;
 
-    if (!phaseStartMs || getMSTimeDiff(*phaseStartMs, now) < phaseStartHoldMs)
+    if (!phaseStartMs || getMSTimeDiff(*phaseStartMs, now) < HYDROSS_PHASE_START_DPS_HOLD_MS)
     {
         return HydrossDpsHoldWindow::AfterPhaseChange;
     }

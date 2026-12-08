@@ -193,8 +193,7 @@ bool HydrossTheUnstablePositionAndSwapTanksAction::Execute(Event /*event*/)
     std::optional<uint32> const& markMaxedMs =
         _frostTank ? state.hydrossFrostMarkMaxedMs : state.hydrossNatureMarkMaxedMs;
 
-    constexpr uint32 phaseChangeDelayMs = 1 * IN_MILLISECONDS;
-    if (markMaxedMs && getMSTimeDiff(*markMaxedMs, getMSTime()) >= phaseChangeDelayMs)
+    if (markMaxedMs && getMSTimeDiff(*markMaxedMs, getMSTime()) >= HYDROSS_HANDOFF_DELAY_MS)
         return StepTo(otherPosition, hydross);
 
     StopAttackingAndChanneling(bot);
