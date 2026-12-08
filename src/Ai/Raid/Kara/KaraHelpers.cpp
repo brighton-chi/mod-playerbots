@@ -771,11 +771,11 @@ bool CrossesBeam(Player* bot, Unit& netherspite, KaraInstanceState const& state,
 bool CrossesBeamAfterStart(
     Player* bot, Unit& netherspite, KaraInstanceState const& state, float x, float y)
 {
-    std::optional<uint32> const& phaseStart = state.netherspitePortalPhaseStartMs;
-    uint32 const elapsed =
-        phaseStart ? getMSTimeDiff(*phaseStart, getMSTime()) : NETHERSPITE_BEAMS_START_MS;
+    std::optional<uint32> const& phaseStartMs = state.netherspitePortalPhaseStartMs;
+    uint32 const elapsedMs =
+        phaseStartMs ? getMSTimeDiff(*phaseStartMs, getMSTime()) : NETHERSPITE_BEAMS_START_MS;
     float const travelMs = bot->GetExactDist2d(x, y) / NETHERSPITE_BOT_SPEED * IN_MILLISECONDS;
-    if (elapsed + travelMs < NETHERSPITE_BEAMS_START_MS)
+    if (elapsedMs + travelMs < NETHERSPITE_BEAMS_START_MS)
         return false;
 
     return CrossesBeam(bot, netherspite, state, x, y);
@@ -852,10 +852,10 @@ bool IsNetherspiteDpsHeld(Player* bot, Unit* netherspite)
     if (!state || !state->netherspitePortalPhaseStartMs)
         return true;
 
-    uint32 const elapsed = getMSTimeDiff(*state->netherspitePortalPhaseStartMs, getMSTime());
-    if (elapsed < NETHERSPITE_DPS_HOLD_MS)
+    uint32 const elapsedMs = getMSTimeDiff(*state->netherspitePortalPhaseStartMs, getMSTime());
+    if (elapsedMs < NETHERSPITE_DPS_HOLD_MS)
         return true;
-    if (elapsed >= NETHERSPITE_BEAMS_START_MS)
+    if (elapsedMs >= NETHERSPITE_BEAMS_START_MS)
         return false;
 
     Unit* victim = netherspite->GetVictim();

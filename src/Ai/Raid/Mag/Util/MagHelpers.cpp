@@ -140,9 +140,9 @@ bool IsMagtheridonDpsHoldActive(Player* bot, Unit* magtheridon)
     if (!IsMagtheridonActive(magtheridon) || PlayerbotAI::IsMainTank(bot))
         return false;
 
-    std::optional<uint32> const& holdStart =
+    std::optional<uint32> const& holdStartMs =
         MagState(magtheridon->GetInstanceId()).magDpsHoldStartMs;
-    return !holdStart || getMSTimeDiff(*holdStart, getMSTime()) <= MAG_DPS_HOLD_MS;
+    return !holdStartMs || getMSTimeDiff(*holdStartMs, getMSTime()) <= MAG_DPS_HOLD_MS;
 }
 
 bool IsCubeClicker(Player* bot)

@@ -110,12 +110,12 @@ Unit* GetZaBoss(Player* bot, ZaBosses boss)
 
 bool IsInStormWindow(uint32 startMs)
 {
-    uint32 const elapsed = GetMSTimeDiffToNow(startMs);
-    if (elapsed < AKILZON_STORM_PERIOD_MS - AKILZON_STORM_LEAD_MS)
+    uint32 const elapsedMs = GetMSTimeDiffToNow(startMs);
+    if (elapsedMs < AKILZON_STORM_PERIOD_MS - AKILZON_STORM_LEAD_MS)
         return false;
 
-    uint32 const phase = (elapsed + AKILZON_STORM_LEAD_MS) % AKILZON_STORM_PERIOD_MS;
-    return phase < AKILZON_STORM_LEAD_MS + AKILZON_STORM_DURATION_MS;
+    uint32 const phaseMs = (elapsedMs + AKILZON_STORM_LEAD_MS) % AKILZON_STORM_PERIOD_MS;
+    return phaseMs < AKILZON_STORM_LEAD_MS + AKILZON_STORM_DURATION_MS;
 }
 
 Player* GetElectricalStormTarget(Player* bot)

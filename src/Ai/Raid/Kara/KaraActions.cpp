@@ -1364,9 +1364,9 @@ void NetherspiteManageTimersAndTrackersAction::UpdateBeamBlockers(
     }
 
     // Near the end of the portal phase, the blocker does not swap, even at threshold stacks.
-    std::optional<uint32> const& phaseStart = state.netherspitePortalPhaseStartMs;
+    std::optional<uint32> const& phaseStartMs = state.netherspitePortalPhaseStartMs;
     bool const isPhaseEnding =
-        phaseStart && getMSTimeDiff(*phaseStart, getMSTime()) >= NETHERSPITE_LAST_SWAP_MS;
+        phaseStartMs && getMSTimeDiff(*phaseStartMs, getMSTime()) >= NETHERSPITE_LAST_SWAP_MS;
     Player* newBlocker = blocker;
     bool const isDueToStepOn = !isPhaseEnding && blocker && next &&
         HasNetherspiteBeamStackLimit(blocker, data.beam) &&

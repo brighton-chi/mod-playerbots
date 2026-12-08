@@ -951,10 +951,10 @@ bool LeotherasTheBlindManageDpsHoldTimersAction::Execute(Event /*event*/)
 bool LeotherasTheBlindManageDpsHoldTimersAction::TrackWhirlwindEnd(
     Unit* leotheras, SscInstanceState& state, uint32 now)
 {
-    std::optional<uint32>& whirlwindEnd = state.leotherasWhirlwindEndMs;
+    std::optional<uint32>& whirlwindEndMs = state.leotherasWhirlwindEndMs;
     if (IsLeotherasChannelingWhirlwind(leotheras))
     {
-        bool changed = ResetIfSet(whirlwindEnd);
+        bool changed = ResetIfSet(whirlwindEndMs);
         if (!state.leotherasWhirlwindActive)
         {
             state.leotherasWhirlwindActive = true;
@@ -967,13 +967,13 @@ bool LeotherasTheBlindManageDpsHoldTimersAction::TrackWhirlwindEnd(
     if (state.leotherasWhirlwindActive)
     {
         state.leotherasWhirlwindActive = false;
-        whirlwindEnd = now;
+        whirlwindEndMs = now;
         return true;
     }
 
-    if (whirlwindEnd && getMSTimeDiff(*whirlwindEnd, now) >= LEOTHERAS_WHIRLWIND_DPS_HOLD_MS)
+    if (whirlwindEndMs && getMSTimeDiff(*whirlwindEndMs, now) >= LEOTHERAS_WHIRLWIND_DPS_HOLD_MS)
     {
-        whirlwindEnd.reset();
+        whirlwindEndMs.reset();
         return true;
     }
 

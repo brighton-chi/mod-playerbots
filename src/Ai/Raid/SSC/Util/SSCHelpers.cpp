@@ -800,14 +800,15 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     auto const isJustAfterWhirlwind = [&state, now]()
     {
-        std::optional<uint32> const& whirlwindEnd = state.leotherasWhirlwindEndMs;
-        return whirlwindEnd && getMSTimeDiff(*whirlwindEnd, now) < LEOTHERAS_WHIRLWIND_DPS_HOLD_MS;
+        std::optional<uint32> const& whirlwindEndMs = state.leotherasWhirlwindEndMs;
+        return whirlwindEndMs &&
+            getMSTimeDiff(*whirlwindEndMs, now) < LEOTHERAS_WHIRLWIND_DPS_HOLD_MS;
     };
 
     if (IsLeotherasHumanoidPhase(botAI))
     {
-        std::optional<uint32> const& start = state.leotherasHumanoidPhaseStartMs;
-        if (!start || getMSTimeDiff(*start, now) < LEOTHERAS_HUMANOID_DPS_HOLD_MS ||
+        std::optional<uint32> const& startMs = state.leotherasHumanoidPhaseStartMs;
+        if (!startMs || getMSTimeDiff(*startMs, now) < LEOTHERAS_HUMANOID_DPS_HOLD_MS ||
             isJustAfterWhirlwind())
         {
             return LeotherasDpsHoldWindow::Humanoid;
@@ -818,8 +819,8 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     if (IsLeotherasDemonPhase(botAI))
     {
-        std::optional<uint32> const& start = state.leotherasDemonPhaseStartMs;
-        if (!start || getMSTimeDiff(*start, now) < LEOTHERAS_DEMON_DPS_HOLD_MS)
+        std::optional<uint32> const& startMs = state.leotherasDemonPhaseStartMs;
+        if (!startMs || getMSTimeDiff(*startMs, now) < LEOTHERAS_DEMON_DPS_HOLD_MS)
             return LeotherasDpsHoldWindow::Demon;
 
         return LeotherasDpsHoldWindow::None;
@@ -827,8 +828,8 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     if (IsLeotherasFinalPhase(botAI))
     {
-        std::optional<uint32> const& start = state.leotherasFinalPhaseStartMs;
-        if (!start || getMSTimeDiff(*start, now) < LEOTHERAS_FINAL_DPS_HOLD_MS ||
+        std::optional<uint32> const& startMs = state.leotherasFinalPhaseStartMs;
+        if (!startMs || getMSTimeDiff(*startMs, now) < LEOTHERAS_FINAL_DPS_HOLD_MS ||
             isJustAfterWhirlwind())
         {
             return LeotherasDpsHoldWindow::Final;
@@ -1141,9 +1142,9 @@ bool IsKarathressStartHoldWindowActive(Player* bot)
     if (!karathress)
         return false;
 
-    std::optional<uint32> const& holdStart =
+    std::optional<uint32> const& holdStartMs =
         SscState(karathress->GetInstanceId()).karathressDpsHoldStartMs;
-    return !holdStart || getMSTimeDiff(*holdStart, getMSTime()) < KARATHRESS_DPS_HOLD_MS;
+    return !holdStartMs || getMSTimeDiff(*holdStartMs, getMSTime()) < KARATHRESS_DPS_HOLD_MS;
 }
 
 // The start hold window, for non-tanks.

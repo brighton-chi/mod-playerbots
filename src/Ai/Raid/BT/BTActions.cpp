@@ -452,16 +452,16 @@ bool HighWarlordNajentusThrowImpalingSpineAction::Execute(Event /*event*/)
     // For realism, a reaction delay of 0.5 to 1.5s, counted from the shield going up.
     constexpr uint32 minReactionMs = 500;
     constexpr uint32 maxReactionMs = 1500;
-    if (!_throwDelay)
-        _throwDelay = urand(minReactionMs, maxReactionMs);
+    if (!_throwDelayMs)
+        _throwDelayMs = urand(minReactionMs, maxReactionMs);
 
-    if (GetAuraElapsedMs(shield) < _throwDelay)
+    if (GetAuraElapsedMs(shield) < _throwDelayMs)
         return false;
 
     bot->CastStop();
     botAI->ImbueItem(spine, najentus);
     BtState(bot->GetInstanceId()).najentusSpineThrowMs = getMSTime();
-    _throwDelay = 0;
+    _throwDelayMs = 0;
     return true;
 }
 

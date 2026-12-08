@@ -386,9 +386,9 @@ bool IsShadowmoonReaverUnsafeForMagic(Unit* unit)
     if (it == instanceIt->second.end())
         return true;
 
-    uint32 const sinceStart = GetMSTimeDiffToNow(it->second);
-    return sinceStart < REAVER_ABSORPTION_DURATION_MS ||
-        sinceStart >= REAVER_ABSORPTION_MIN_RECAST_MS - REAVER_MAGIC_MARGIN_MS;
+    uint32 const sinceStartMs = GetMSTimeDiffToNow(it->second);
+    return sinceStartMs < REAVER_ABSORPTION_DURATION_MS ||
+        sinceStartMs >= REAVER_ABSORPTION_MIN_RECAST_MS - REAVER_MAGIC_MARGIN_MS;
 }
 
 bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI)
@@ -680,11 +680,11 @@ float GetSupremusFixateTimeRemaining(Unit* supremus)
     if (!snareSelf)
         return 0.0f;
 
-    int64 const elapsed =
+    int64 const elapsedSeconds =
         GameTime::GetGameTime().count() - static_cast<int64>(snareSelf->GetApplyTime());
     int64 const remaining = std::min(
         SUPREMUS_FIXATE_INTERVAL_SECONDS,
-        SUPREMUS_FIXATE_INTERVAL_SECONDS + 1 - elapsed % SUPREMUS_FIXATE_INTERVAL_SECONDS);
+        SUPREMUS_FIXATE_INTERVAL_SECONDS + 1 - elapsedSeconds % SUPREMUS_FIXATE_INTERVAL_SECONDS);
 
     return static_cast<float>(remaining);
 }

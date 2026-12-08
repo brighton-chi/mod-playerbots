@@ -471,9 +471,9 @@ KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelt
     if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
         return KaelthasAdvisorDpsHold::None;
 
-    std::optional<uint32> const& holdStart =
+    std::optional<uint32> const& holdStartMs =
         TkState(kaelthas->GetInstanceId()).advisorDpsHoldStartMs;
-    if (holdStart && getMSTimeDiff(*holdStart, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
+    if (holdStartMs && getMSTimeDiff(*holdStartMs, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
     {
         return KaelthasAdvisorDpsHold::None;
     }

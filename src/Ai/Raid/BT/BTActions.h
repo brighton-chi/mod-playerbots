@@ -186,15 +186,15 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (!_throwDelay)
+        if (!_throwDelayMs)
             return false;
 
-        _throwDelay = 0;
+        _throwDelayMs = 0;
         return true;
     }
 
 private:
-    uint32 _throwDelay = 0;
+    uint32 _throwDelayMs = 0;
 };
 
 // Supremus
