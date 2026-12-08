@@ -212,8 +212,6 @@ void AdvanceFelmystFogBreathTracker(Unit* felmyst, FogBreathState& tracker)
 void AdvanceFelmystFogTracker(Unit* felmyst, FelmystEncounterState& state)
 {
     uint32 const now = getMSTime();
-    constexpr uint32 fogWindupGraceMs = 7 * IN_MILLISECONDS;
-    constexpr uint32 fogRecoveryGraceMs = 2500;
 
     FogOfCorruptionState& tracker = state.fogOfCorruption;
 
@@ -227,7 +225,7 @@ void AdvanceFelmystFogTracker(Unit* felmyst, FelmystEncounterState& state)
         tracker.lane = lane;
         tracker.phase = FogPhase::Windup;
         tracker.phaseStartMs = now;
-        tracker.phaseGraceMs = fogWindupGraceMs;
+        tracker.phaseGraceMs = FOG_WINDUP_GRACE_MS;
         state.laneReadThisPhase = true;
     };
 
@@ -244,7 +242,7 @@ void AdvanceFelmystFogTracker(Unit* felmyst, FelmystEncounterState& state)
 
         tracker.phase = FogPhase::Breath;
         tracker.phaseStartMs = now;
-        tracker.phaseGraceMs = fogRecoveryGraceMs;
+        tracker.phaseGraceMs = FOG_RECOVERY_GRACE_MS;
         return;
     }
 

@@ -117,6 +117,10 @@ inline constexpr uint32 FELMYST_GROUND_PHASE_DURATION_MS = 60 * IN_MILLISECONDS;
 inline constexpr uint32 FELMYST_TAKEOFF_HOVER_END_MS = 28 * IN_MILLISECONDS;
 inline constexpr uint8 FOG_BREATHS_PER_AIR_PHASE = 3;
 inline constexpr uint32 FOG_THIRD_BREATH_WINDOW_MS = 10 * IN_MILLISECONDS;
+// The fog tracker keeps a lane this long after it was last read from Felmyst's position or flight
+// destination (windup), and after her breath ends (recovery).
+inline constexpr uint32 FOG_WINDUP_GRACE_MS = 7 * IN_MILLISECONDS;
+inline constexpr uint32 FOG_RECOVERY_GRACE_MS = 2500;
 // How close Felmyst or her flight destination must be to a script point to count as at it.
 inline constexpr float FELMYST_LOCATION_MATCH_DISTANCE = 2.0f;
 
