@@ -154,6 +154,16 @@ bool IsBlastNovaCasting(Unit* magtheridon)
     return magtheridon && magtheridon->FindCurrentSpellBySpellId(Id(MagSpells::SPELL_BLAST_NOVA));
 }
 
+bool IsBlastNovaInterimOver(uint32 instanceId)
+{
+    MagInstanceState const& state = MagState(instanceId);
+    if (!state.blastNovaTimer)
+        return false;
+
+    uint32 const elapsedMs = getMSTimeDiff(*state.blastNovaTimer, getMSTime());
+    return elapsedMs >= BLAST_NOVA_INTERIM_MS + state.blastNovaDelayMs;
+}
+
 bool IsCeilingCollapsed(Player* bot)
 {
     return MagState(bot->GetInstanceId()).ceilingCollapseApplied;
@@ -231,8 +241,9 @@ bool MagResetInstance(uint32 instanceId)
         return false;
 
     MagInstanceState const& state = it->second;
-    bool const wasSet = state.magDpsHoldTimer || state.blastNovaTimer || state.lastBlastNovaState ||
-        state.ceilingCollapseApplied || !state.botToCubeAssignments.empty();
+    bool const wasSet = state.magDpsHoldTimer || state.blastNovaTimer || state.blastNovaDelayMs ||
+        state.lastBlastNovaState || state.ceilingCollapseApplied ||
+        !state.botToCubeAssignments.empty();
 
     magStates.erase(it);
     return wasSet;

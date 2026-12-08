@@ -15,7 +15,6 @@
 #include "MovementActions.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
-#include <optional>
 
 using namespace MagHelpers;
 using namespace EncounterHelpers;
@@ -43,9 +42,7 @@ float MagtheridonUseManticronCubeMultiplier::GetValueInEncounter(Action* action)
     if (!magtheridon || !IsMagtheridonActive(magtheridon))
         return 1.0f;
 
-    std::optional<uint32> const& blastNovaTimer = MagState(bot->GetInstanceId()).blastNovaTimer;
-    return blastNovaTimer && getMSTimeDiff(*blastNovaTimer, getMSTime()) >= BLAST_NOVA_INTERIM_MS ?
-        0.0f : 1.0f;
+    return IsBlastNovaInterimOver(bot->GetInstanceId()) ? 0.0f : 1.0f;
 }
 
 float MagtheridonHoldDpsMultiplier::GetValueInEncounter(Action* action)

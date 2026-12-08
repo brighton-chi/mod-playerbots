@@ -81,7 +81,7 @@ inline constexpr uint32 NORTHEAST_CHANNELER_DB_GUID = 90981;
 // covers the whole room.
 inline constexpr float BURNING_ABYSSAL_SEARCH_RADIUS = 100.0f;
 // Hold DPS for this long after Magtheridon first becomes attackable.
-inline constexpr float MAG_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
+inline constexpr uint32 MAG_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
 // Blast Nova is cast 55.65s after Magtheridon joins the fight (marked by the Shadow Cage aura
 // coming off of him) and is repeated every 54.35-55.4s. This is the number of milliseconds since
 // the previous Blast Nova (or for the first Blast Nova, since Magtheridon joined the fight) that
@@ -95,7 +95,7 @@ inline constexpr float DEBRIS_HAZARD_RADIUS = 10.0f;
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 5.0f;
 // Quake is cast 28.3s after Magtheridon joins the fight and is repeated every 56.3-64.3s. Each
 // cast delays Blast Nova by ~7s.
-inline constexpr float QUAKE_DELAY_MS = 6999;
+inline constexpr uint32 QUAKE_DELAY_MS = 6999;
 // At 30% HP, Magtheridon brings the ceiling down on players, dealing 5,250+ damage and a 2s stun.
 inline constexpr float CEILING_COLLAPSE_HP_PCT = 30.0f;
 // The ceiling collapse delays Quake and Blast Nova by 18s.
@@ -122,6 +122,7 @@ bool IsMagtheridonReleasePending(Player* bot, Unit* magtheridon);
 bool IsMagtheridonDpsHoldActive(Player* bot, Unit* magtheridon);
 bool IsCubeClicker(Player* bot);
 bool IsBlastNovaCasting(Unit* magtheridon);
+bool IsBlastNovaInterimOver(uint32 instanceId);
 bool IsCeilingCollapsed(Player* bot);
 std::vector<Position> FindDebrisPositions(Player* bot);
 bool GetActiveDebrisPosition(PlayerbotAI* botAI, Position& debris);
@@ -137,6 +138,9 @@ struct MagInstanceState
 {
     std::optional<uint32> magDpsHoldTimer;
     std::optional<uint32> blastNovaTimer;
+    // Quake and ceiling collapse delays since blastNovaTimer. Kept apart because getMSTimeDiff
+    // reads a timestamp later than now as a wrap.
+    uint32 blastNovaDelayMs = 0;
     std::optional<bool> lastBlastNovaState;
     bool ceilingCollapseApplied = false;
     std::unordered_map<ObjectGuid, CubeInfo> botToCubeAssignments;

@@ -8,7 +8,6 @@
 #include "EncounterHelpers.h"
 #include "MagHelpers.h"
 #include "Playerbots.h"
-#include <optional>
 
 using namespace MagHelpers;
 using namespace EncounterHelpers;
@@ -100,12 +99,7 @@ bool MagtheridonRangedShouldSpreadTrigger::IsActiveInEncounter()
     if (!IsCubeClicker(bot))
         return true;
 
-    std::optional<uint32> const& blastNovaTimer =
-        MagState(magtheridon->GetInstanceId()).blastNovaTimer;
-    if (!blastNovaTimer)
-        return true;
-
-    return getMSTimeDiff(*blastNovaTimer, getMSTime()) < BLAST_NOVA_INTERIM_MS;
+    return !IsBlastNovaInterimOver(magtheridon->GetInstanceId());
 }
 
 bool MagtheridonStandingInDebrisTrigger::IsActiveInEncounter()

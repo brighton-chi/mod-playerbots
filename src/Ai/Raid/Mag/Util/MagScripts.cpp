@@ -9,7 +9,6 @@
 #include "DynamicObjectScript.h"
 #include "MagHelpers.h"
 #include "Playerbots.h"
-#include <optional>
 
 using namespace MagHelpers;
 
@@ -41,9 +40,9 @@ private:
     // To account for Blast Nova delay caused by Quake's DelayAll.
     void HandleQuake(Unit* caster)
     {
-        std::optional<uint32>& blastNovaTimer = MagState(caster->GetInstanceId()).blastNovaTimer;
-        if (blastNovaTimer)
-            *blastNovaTimer += QUAKE_DELAY_MS;
+        MagInstanceState& state = MagState(caster->GetInstanceId());
+        if (state.blastNovaTimer)
+            state.blastNovaDelayMs += QUAKE_DELAY_MS;
     }
 
     // Cube clickers are permitted to continue casting while in the waiting position, so a spell

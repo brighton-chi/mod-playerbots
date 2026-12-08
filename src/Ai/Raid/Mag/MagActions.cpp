@@ -13,7 +13,6 @@
 #include "RtiTargetValue.h"
 #include <cmath>
 #include <limits>
-#include <optional>
 #include <vector>
 
 using namespace MagHelpers;
@@ -390,11 +389,7 @@ bool MagtheridonUseManticronCubeAction::HandleCubeInteraction(GameObject* cube)
 
 bool MagtheridonUseManticronCubeAction::HandleWaitingPhase(CubeInfo const& cubeInfo)
 {
-    std::optional<uint32> const& blastNovaTimer = MagState(bot->GetInstanceId()).blastNovaTimer;
-    if (!blastNovaTimer)
-        return false;
-
-    if (getMSTimeDiff(*blastNovaTimer, getMSTime()) < BLAST_NOVA_INTERIM_MS)
+    if (!IsBlastNovaInterimOver(bot->GetInstanceId()))
         return false;
 
     // If a hazard appears at the waiting position, find a new waiting position at the same distance
@@ -525,7 +520,10 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::Execute(Event /*event*/)
     bool& lastState = state.lastBlastNovaState ?
         *state.lastBlastNovaState : state.lastBlastNovaState.emplace(false);
     if (isCasting && !lastState)
+    {
         state.blastNovaTimer = now;
+        state.blastNovaDelayMs = 0;
+    }
 
     lastState = isCasting;
 
@@ -535,7 +533,7 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::Execute(Event /*event*/)
 
     if (magtheridon->GetHealthPct() < CEILING_COLLAPSE_HP_PCT && !state.ceilingCollapseApplied)
     {
-        *state.blastNovaTimer += CEILING_COLLAPSE_DELAY_MS;
+        state.blastNovaDelayMs += CEILING_COLLAPSE_DELAY_MS;
         state.ceilingCollapseApplied = true;
         updated = true;
     }
