@@ -961,14 +961,14 @@ struct BtInstanceState
 {
     std::optional<std::vector<NajentusSpineAssignment>> najentusSpineAssignments;
     std::optional<ObjectGuid> najentusSpineThrower;
-    std::optional<uint32> najentusSpineThrowTime;
+    std::optional<uint32> najentusSpineThrowMs;
     EncounterHelpers::InstanceObjectList shadeOfAkamaAdds;
     EncounterHelpers::InstanceObjectList gorefiendConstructs;
-    std::optional<uint32> councilDpsWaitTimer;
+    std::optional<uint32> councilDpsWaitStartMs;
     std::optional<IllidanPhase> illidanLastPhase;
     std::optional<IllidanPhase> illidanPreviousPhase;
-    std::optional<uint32> illidanPhaseStartTime;
-    std::optional<uint32> illidanFlamePhaseStartTime;
+    std::optional<uint32> illidanPhaseStartMs;
+    std::optional<uint32> illidanFlamePhaseStartMs;
     std::optional<ObjectGuid> eastFlameGuid;
     std::optional<ObjectGuid> westFlameGuid;
     std::optional<IllidanPhase> illidanTankAggroPhase;

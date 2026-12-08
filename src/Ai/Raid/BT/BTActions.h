@@ -13,6 +13,7 @@
 #include "EncounterHelpers.h"
 #include "MovementActions.h"
 #include "Unit.h"
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -152,21 +153,21 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (_spineGuid.IsEmpty() && !_usedSpine && !_reactionStartTime && !_reactionDelay)
+        if (_spineGuid.IsEmpty() && !_usedSpine && !_reactionStartMs && !_reactionDelayMs)
             return false;
 
         _spineGuid.Clear();
         _usedSpine = false;
-        _reactionStartTime = 0;
-        _reactionDelay = 0;
+        _reactionStartMs.reset();
+        _reactionDelayMs = 0;
         return true;
     }
 
 private:
     ObjectGuid _spineGuid;
     bool _usedSpine = false;
-    uint32 _reactionStartTime = 0;
-    uint32 _reactionDelay = 0;
+    std::optional<uint32> _reactionStartMs;
+    uint32 _reactionDelayMs = 0;
 };
 
 class HighWarlordNajentusAssignSpineThrowerAction : public Action
@@ -208,11 +209,11 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (_lastAngle == 0.0f && !_lastStepTime)
+        if (_lastAngle == 0.0f && !_lastStepMs)
             return false;
 
         _lastAngle = 0.0f;
-        _lastStepTime = 0;
+        _lastStepMs.reset();
         return true;
     }
 
@@ -229,7 +230,7 @@ private:
     float SimulateChase(
         Unit& supremus, float timeRemaining, float catchDistance, float angle, float runDistance);
     float _lastAngle = 0.0f;
-    uint32 _lastStepTime = 0;
+    std::optional<uint32> _lastStepMs;
 };
 
 // Runs straight to the nearest point a yard clear of the fire. A bot not yet burning takes only a
@@ -243,11 +244,7 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (!_lastFailedSearchTime)
-            return false;
-
-        _lastFailedSearchTime = 0;
-        return true;
+        return EncounterHelpers::ResetIfSet(_lastFailedSearchMs);
     }
 
 private:
@@ -255,7 +252,7 @@ private:
         std::vector<BtHelpers::SupremusHazard> const& hazards, Position& destination);
     bool CanRunStraightTo(Position const& destination);
 
-    uint32 _lastFailedSearchTime = 0;
+    std::optional<uint32> _lastFailedSearchMs;
 };
 
 // Steps toward the target, turning as little as it must to keep each step clear of fire, so the
@@ -268,17 +265,17 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (_lastSide == 1 && !_lastStepTime)
+        if (_lastSide == 1 && !_lastStepMs)
             return false;
 
         _lastSide = 1;
-        _lastStepTime = 0;
+        _lastStepMs.reset();
         return true;
     }
 
 private:
     int8 _lastSide = 1;
-    uint32 _lastStepTime = 0;
+    std::optional<uint32> _lastStepMs;
 };
 
 // Shade of Akama

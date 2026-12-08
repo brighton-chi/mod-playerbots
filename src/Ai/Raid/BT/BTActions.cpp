@@ -389,11 +389,11 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
     {
         _spineGuid = spineGo->GetGUID();
         _usedSpine = false;
-        _reactionStartTime = getMSTime();
-        _reactionDelay = urand(minReactionMs, maxReactionMs);
+        _reactionStartMs = getMSTime();
+        _reactionDelayMs = urand(minReactionMs, maxReactionMs);
     }
 
-    if (_usedSpine || GetMSTimeDiffToNow(_reactionStartTime) < _reactionDelay)
+    if (_usedSpine || !_reactionStartMs || GetMSTimeDiffToNow(*_reactionStartMs) < _reactionDelayMs)
         return false;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
@@ -460,7 +460,7 @@ bool HighWarlordNajentusThrowImpalingSpineAction::Execute(Event /*event*/)
 
     bot->CastStop();
     botAI->ImbueItem(spine, najentus);
-    BtState(bot->GetInstanceId()).najentusSpineThrowTime = getMSTime();
+    BtState(bot->GetInstanceId()).najentusSpineThrowMs = getMSTime();
     _throwDelay = 0;
     return true;
 }
@@ -530,7 +530,7 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
     // Wait only for the kite's own last step. Any other move is cleared immediately.
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
     LastMovement& lastMove = AI_VALUE(LastMovement&, "last movement");
-    if (lastMove.msTime != _lastStepTime)
+    if (!_lastStepMs || lastMove.msTime != *_lastStepMs)
         lastMove.Set(nullptr);
     else if (IsWaitingForLastMove(priority))
         return false;
@@ -542,7 +542,8 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
 
     constexpr uint32 headingMemoryMs = 2 * IN_MILLISECONDS;
-    float const preferredAngle = GetMSTimeDiffToNow(_lastStepTime) < headingMemoryMs ?
+    float const preferredAngle =
+        _lastStepMs && GetMSTimeDiffToNow(*_lastStepMs) < headingMemoryMs ?
         _lastAngle : supremus->GetAngle(bot);
 
     std::array<float, SUPREMUS_KITE_HEADINGS> openDistances;
@@ -619,7 +620,7 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
         }
 
         _lastAngle = plan.angle;
-        _lastStepTime = lastMove.msTime;
+        _lastStepMs = lastMove.msTime;
         return true;
     }
 
@@ -690,7 +691,7 @@ bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
     }
 
     constexpr uint32 retryDelayMs = 500;
-    if (GetMSTimeDiffToNow(_lastFailedSearchTime) < retryDelayMs &&
+    if (_lastFailedSearchMs && GetMSTimeDiffToNow(*_lastFailedSearchMs) < retryDelayMs &&
         !IsInSupremusHazard(
             hazards, bot->GetPositionX(), bot->GetPositionY(), SupremusHazardZone::Damage))
     {
@@ -700,7 +701,7 @@ bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
     Position destination;
     if (!FindSafestNearbyPosition(hazards, destination))
     {
-        _lastFailedSearchTime = getMSTime();
+        _lastFailedSearchMs = getMSTime();
         return false;
     }
 
@@ -833,7 +834,7 @@ bool SupremusReachAroundFireAction::Execute(Event /*event*/)
         if (turns > 0)
         {
             _lastSide = side;
-            _lastStepTime = getMSTime();
+            _lastStepMs = getMSTime();
         }
 
         return MoveTo(
@@ -844,7 +845,7 @@ bool SupremusReachAroundFireAction::Execute(Event /*event*/)
     constexpr uint8 turnsToBehind = 16;
 
     constexpr uint32 sideMemoryMs = 2 * IN_MILLISECONDS;
-    if (GetMSTimeDiffToNow(_lastStepTime) < sideMemoryMs)
+    if (_lastStepMs && GetMSTimeDiffToNow(*_lastStepMs) < sideMemoryMs)
     {
         int8 const side = _lastSide;
         for (uint8 i = 0; i <= turnsToBehind; ++i)
@@ -1978,7 +1979,7 @@ bool IllidariCouncilManageDpsTimerAction::Execute(Event /*event*/)
         return false;
 
     return EmplaceIfUnset(
-        BtState(gathios->GetMap()->GetInstanceId()).councilDpsWaitTimer, getMSTime());
+        BtState(gathios->GetMap()->GetInstanceId()).councilDpsWaitStartMs, getMSTime());
 }
 
 bool IllidariCouncilAnnounceClassRolesAction::Execute(Event /*event*/)
@@ -2097,7 +2098,7 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
     }
 
     BtInstanceState const* state = FindBtState(illidan->GetInstanceId());
-    uint32 const phaseStartTime = state ? state->illidanPhaseStartTime.value_or(0) : 0;
+    uint32 const phaseStartTime = state ? state->illidanPhaseStartMs.value_or(0) : 0;
     if (phaseStartTime != _phaseStartTime)
     {
         _phaseStartTime = phaseStartTime;
@@ -3165,7 +3166,7 @@ bool IllidanStormrageManageDpsTimersAction::Execute(Event /*event*/)
                 auto& flameGuid = isEast ? state.eastFlameGuid : state.westFlameGuid;
                 if (EmplaceIfUnset(flameGuid, flame->GetGUID()))
                 {
-                    EmplaceIfUnset(state.illidanFlamePhaseStartTime, now);
+                    EmplaceIfUnset(state.illidanFlamePhaseStartMs, now);
                     updated = true;
                 }
             }

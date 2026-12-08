@@ -148,7 +148,7 @@ void FaceUnit(Player* bot, Unit* unit)
 namespace
 {
 
-std::unordered_map<uint32, std::unordered_map<ObjectGuid, uint32>> reaverAbsorptionStarts;
+std::unordered_map<uint32, std::unordered_map<ObjectGuid, uint32>> reaverAbsorptionStartMs;
 
 bool IsMagicDamageSpell(SpellInfo const* spellInfo)
 {
@@ -374,12 +374,12 @@ bool IsShadowmoonReaverUnsafeForMagic(Unit* unit)
     std::lock_guard lock(btStateMutex);
     if (Aura const* absorption = unit->GetAura(Id(BtSpells::SPELL_SPELL_ABSORPTION)))
     {
-        reaverAbsorptionStarts[instanceId][unitGuid] = getMSTime() - GetAuraElapsedMs(absorption);
+        reaverAbsorptionStartMs[instanceId][unitGuid] = getMSTime() - GetAuraElapsedMs(absorption);
         return true;
     }
 
-    auto const instanceIt = reaverAbsorptionStarts.find(instanceId);
-    if (instanceIt == reaverAbsorptionStarts.end())
+    auto const instanceIt = reaverAbsorptionStartMs.find(instanceId);
+    if (instanceIt == reaverAbsorptionStartMs.end())
         return true;
 
     auto const it = instanceIt->second.find(unitGuid);
@@ -408,8 +408,8 @@ bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI)
 bool PruneShadowmoonReaverAbsorptionStarts(Player* bot)
 {
     std::lock_guard lock(btStateMutex);
-    auto const reaversIt = reaverAbsorptionStarts.find(bot->GetInstanceId());
-    if (reaversIt == reaverAbsorptionStarts.end())
+    auto const reaversIt = reaverAbsorptionStartMs.find(bot->GetInstanceId());
+    if (reaversIt == reaverAbsorptionStartMs.end())
         return false;
 
     bool const pruned = std::erase_if(
@@ -421,7 +421,7 @@ bool PruneShadowmoonReaverAbsorptionStarts(Player* bot)
         }) > 0;
 
     if (reaversIt->second.empty())
-        reaverAbsorptionStarts.erase(reaversIt);
+        reaverAbsorptionStartMs.erase(reaversIt);
 
     return pruned;
 }
@@ -645,8 +645,8 @@ Player* FindNajentusSpineThrower(Player* bot, Unit* najentus)
 bool IsNajentusSpineInFlight(Player* bot)
 {
     BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    return state && state->najentusSpineThrowTime &&
-        GetMSTimeDiffToNow(*state->najentusSpineThrowTime) < NAJENTUS_HURL_SPINE_FLIGHT_MS;
+    return state && state->najentusSpineThrowMs &&
+        GetMSTimeDiffToNow(*state->najentusSpineThrowMs) < NAJENTUS_HURL_SPINE_FLIGHT_MS;
 }
 
 // Supremus
@@ -1330,8 +1330,8 @@ bool IsIllidariCouncilDpsHoldActive(Player* bot)
 bool IsIllidariCouncilPetHoldActive(Player* bot)
 {
     BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    return !state || !state->councilDpsWaitTimer ||
-        GetMSTimeDiffToNow(*state->councilDpsWaitTimer) < COUNCIL_DPS_WAIT_MS;
+    return !state || !state->councilDpsWaitStartMs ||
+        GetMSTimeDiffToNow(*state->councilDpsWaitStartMs) < COUNCIL_DPS_WAIT_MS;
 }
 
 bool HasDangerousCouncilAura(Player* bot)
@@ -1933,15 +1933,15 @@ bool RecordIllidanPhase(uint32 instanceId, IllidanPhase phase)
     if (phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
         phase == IllidanPhase::Demon || phase == IllidanPhase::Maiev)
     {
-        state.illidanPhaseStartTime = getMSTime();
+        state.illidanPhaseStartMs = getMSTime();
     }
     else if (phase == IllidanPhase::Flying)
     {
-        ResetIfSet(state.illidanPhaseStartTime);
+        ResetIfSet(state.illidanPhaseStartMs);
     }
 
     if (phase != IllidanPhase::Flying)
-        ResetIfSet(state.illidanFlamePhaseStartTime);
+        ResetIfSet(state.illidanFlamePhaseStartMs);
 
     ResetIfSet(state.illidanTankAggroPhase);
     return true;
@@ -1950,8 +1950,8 @@ bool RecordIllidanPhase(uint32 instanceId, IllidanPhase phase)
 bool IsIllidanPhaseStartWithin(Unit& illidan, IllidanPhase phase, uint32 durationMs)
 {
     BtInstanceState const* state = FindBtState(illidan.GetInstanceId());
-    return !state || state->illidanLastPhase != phase || !state->illidanPhaseStartTime ||
-        GetMSTimeDiffToNow(*state->illidanPhaseStartTime) < durationMs;
+    return !state || state->illidanLastPhase != phase || !state->illidanPhaseStartMs ||
+        GetMSTimeDiffToNow(*state->illidanPhaseStartMs) < durationMs;
 }
 
 IllidanPhase GetIllidanPhaseBefore(Unit* illidan, IllidanPhase phase)
@@ -1978,7 +1978,7 @@ bool IsIllidanDemonFormEnding(Unit* illidan, uint32 durationMs)
     if (!state || state->illidanLastPhase != IllidanPhase::Demon)
         return false;
 
-    return state->illidanPhaseStartTime && GetMSTimeDiffToNow(*state->illidanPhaseStartTime) >=
+    return state->illidanPhaseStartMs && GetMSTimeDiffToNow(*state->illidanPhaseStartMs) >=
         ILLIDAN_DEMON_FORM_DURATION_MS - durationMs;
 }
 
@@ -2037,8 +2037,8 @@ bool IsFlameOfAzzinothDpsHeld(Unit* illidan)
         return false;
 
     BtInstanceState const* state = FindBtState(illidan->GetInstanceId());
-    return state && state->illidanFlamePhaseStartTime &&
-        GetMSTimeDiffToNow(*state->illidanFlamePhaseStartTime) < ILLIDAN_FLAME_DPS_WAIT_MS;
+    return state && state->illidanFlamePhaseStartMs &&
+        GetMSTimeDiffToNow(*state->illidanFlamePhaseStartMs) < ILLIDAN_FLAME_DPS_WAIT_MS;
 }
 
 bool IsOnlineOnIllidanThreatList(Unit* illidan, Player* bot)
@@ -3056,9 +3056,9 @@ bool BtResetInstance(uint32 instanceId)
 
     BtInstanceState& state = it->second;
     bool const wasSet = state.najentusSpineAssignments || state.najentusSpineThrower ||
-        state.najentusSpineThrowTime || state.councilDpsWaitTimer || state.illidanLastPhase ||
-        state.illidanPreviousPhase || state.illidanPhaseStartTime ||
-        state.illidanFlamePhaseStartTime || state.eastFlameGuid || state.westFlameGuid ||
+        state.najentusSpineThrowMs || state.councilDpsWaitStartMs || state.illidanLastPhase ||
+        state.illidanPreviousPhase || state.illidanPhaseStartMs ||
+        state.illidanFlamePhaseStartMs || state.eastFlameGuid || state.westFlameGuid ||
         state.illidanTankAggroPhase || state.illidanInfections;
 
     // Not erased because the class roles outlive encounters. See ClassRoleAssignment.
