@@ -148,8 +148,6 @@ void FaceUnit(Player* bot, Unit* unit)
 namespace
 {
 
-std::unordered_map<uint32, std::unordered_map<ObjectGuid, uint32>> reaverAbsorptionStarts;
-
 bool IsMagicDamageSpell(SpellInfo const* spellInfo)
 {
     return (spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC) &&
@@ -371,19 +369,22 @@ bool IsShadowmoonReaverUnsafeForMagic(Unit* unit)
 
     ObjectGuid const unitGuid = unit->GetGUID();
     uint32 const instanceId = unit->GetInstanceId();
+    // Reads btStates directly: BtState and FindBtState take the non-recursive btStateMutex.
     std::lock_guard lock(btStateMutex);
     if (Aura const* absorption = unit->GetAura(Id(BtSpells::SPELL_SPELL_ABSORPTION)))
     {
-        reaverAbsorptionStarts[instanceId][unitGuid] = getMSTime() - GetAuraElapsedMs(absorption);
+        btStates[instanceId].reaverAbsorptionStartMs[unitGuid] =
+            getMSTime() - GetAuraElapsedMs(absorption);
         return true;
     }
 
-    auto const instanceIt = reaverAbsorptionStarts.find(instanceId);
-    if (instanceIt == reaverAbsorptionStarts.end())
+    auto const stateIt = btStates.find(instanceId);
+    if (stateIt == btStates.end())
         return true;
 
-    auto const it = instanceIt->second.find(unitGuid);
-    if (it == instanceIt->second.end())
+    auto const& starts = stateIt->second.reaverAbsorptionStartMs;
+    auto const it = starts.find(unitGuid);
+    if (it == starts.end())
         return true;
 
     uint32 const sinceStart = GetMSTimeDiffToNow(it->second);
@@ -408,22 +409,17 @@ bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI)
 bool PruneShadowmoonReaverAbsorptionStarts(Player* bot)
 {
     std::lock_guard lock(btStateMutex);
-    auto const reaversIt = reaverAbsorptionStarts.find(bot->GetInstanceId());
-    if (reaversIt == reaverAbsorptionStarts.end())
+    auto const stateIt = btStates.find(bot->GetInstanceId());
+    if (stateIt == btStates.end())
         return false;
 
-    bool const pruned = std::erase_if(
-        reaversIt->second,
+    return std::erase_if(
+        stateIt->second.reaverAbsorptionStartMs,
         [bot](auto const& entry)
         {
             Unit* reaver = ObjectAccessor::GetUnit(*bot, entry.first);
             return !reaver || !reaver->IsAlive();
         }) > 0;
-
-    if (reaversIt->second.empty())
-        reaverAbsorptionStarts.erase(reaversIt);
-
-    return pruned;
 }
 
 ChaoticChargeReach GetChaoticChargeReach(SpellInfo const* spellInfo)
@@ -3062,9 +3058,11 @@ bool BtResetInstance(uint32 instanceId)
         state.illidanTankAggroPhase || state.illidanInfections;
 
     // Not erased because the class roles outlive encounters. See ClassRoleAssignment.
+    // Reaver timings are kept because this runs between trash pulls; the prune removes them.
     BtInstanceState kept;
     kept.zerevorMageTank = state.zerevorMageTank;
     kept.illidanWarlockTank = state.illidanWarlockTank;
+    kept.reaverAbsorptionStartMs = std::move(state.reaverAbsorptionStartMs);
     state = std::move(kept);
     return wasSet;
 }

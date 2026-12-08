@@ -977,6 +977,7 @@ struct BtInstanceState
     ShadowDemonList illidanShadowDemons;
     EncounterHelpers::ClassRoleAssignment zerevorMageTank;
     EncounterHelpers::ClassRoleAssignment illidanWarlockTank;
+    std::unordered_map<ObjectGuid, uint32> reaverAbsorptionStartMs;
 };
 
 bool UpdateBtClassRoles(PlayerbotAI* botAI);
