@@ -374,7 +374,7 @@ std::vector<Position> GetActiveArcaneOrbs(uint32 instanceId)
     uint32 const now = getMSTime();
     for (ArcaneOrbData const& orb : TkState(instanceId).voidReaverArcaneOrbs)
     {
-        if (getMSTimeDiff(orb.castTime, now) <= ARCANE_ORB_DURATION_MS)
+        if (getMSTimeDiff(orb.castMs, now) <= ARCANE_ORB_DURATION_MS)
             activeOrbs.push_back(orb.destination);
     }
 
@@ -471,9 +471,9 @@ KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelt
     if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
         return KaelthasAdvisorDpsHold::None;
 
-    std::optional<uint32> const& holdStart = TkState(kaelthas->GetInstanceId()).advisorDpsHoldTimer;
-    if (holdStart && *holdStart != ADVISOR_DPS_HOLD_NOT_STARTED &&
-        getMSTimeDiff(*holdStart, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
+    std::optional<uint32> const& holdStart =
+        TkState(kaelthas->GetInstanceId()).advisorDpsHoldStartMs;
+    if (holdStart && getMSTimeDiff(*holdStart, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
     {
         return KaelthasAdvisorDpsHold::None;
     }
@@ -750,7 +750,8 @@ bool TkResetInstance(uint32 instanceId)
 
     TkInstanceState& state = it->second;
     bool const wasSet = state.lastRebirthState || state.isAlarInPhase2 ||
-        !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldTimer;
+        !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldArmed ||
+        state.advisorDpsHoldStartMs;
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     TkInstanceState kept;

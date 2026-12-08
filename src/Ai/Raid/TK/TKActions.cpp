@@ -1285,18 +1285,19 @@ bool KaelthasSunstriderManageAdvisorDpsTimerAction::Execute(Event /*event*/)
     if (!kaelthas)
         return false;
 
-    std::optional<uint32>& holdStart = TkState(kaelthas->GetInstanceId()).advisorDpsHoldTimer;
-
+    TkInstanceState& state = TkState(kaelthas->GetInstanceId());
     if (advisorAtFullHp)
     {
-        holdStart = ADVISOR_DPS_HOLD_NOT_STARTED;
+        state.advisorDpsHoldArmed = true;
+        state.advisorDpsHoldStartMs.reset();
         return false;
     }
 
-    if (!holdStart || *holdStart != ADVISOR_DPS_HOLD_NOT_STARTED)
+    if (!state.advisorDpsHoldArmed)
         return false;
 
-    holdStart = getMSTime();
+    state.advisorDpsHoldArmed = false;
+    state.advisorDpsHoldStartMs = getMSTime();
     return true;
 }
 

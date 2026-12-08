@@ -40,13 +40,13 @@ public:
 
         ArcaneOrbData orbData;
         orbData.destination = target->GetPosition();
-        orbData.castTime = now;
+        orbData.castMs = now;
 
         orbs.push_back(orbData);
 
         std::erase_if(orbs, [now](ArcaneOrbData const& orb)
         {
-            return getMSTimeDiff(orb.castTime, now) > ARCANE_ORB_DURATION_MS;
+            return getMSTimeDiff(orb.castMs, now) > ARCANE_ORB_DURATION_MS;
         });
     }
 };

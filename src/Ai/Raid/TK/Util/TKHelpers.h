@@ -245,7 +245,7 @@ std::vector<Unit*> GetFlamePatches(PlayerbotAI* botAI);
 struct ArcaneOrbData
 {
     Position destination;
-    uint32 castTime;
+    uint32 castMs;
 };
 
 inline constexpr uint32 ARCANE_ORB_DURATION_MS = 7000;
@@ -305,7 +305,6 @@ enum KTPhases
 // spawn position use it too.
 inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 125.0f;
 
-inline constexpr uint32 ADVISOR_DPS_HOLD_NOT_STARTED = 0;
 inline constexpr uint32 ADVISOR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
 // The active warlock tank uses Life Tap when below this percent mana and above this percent health.
 inline constexpr float CAPERNIAN_LIFE_TAP_MANA_PCT = 20.0f;
@@ -418,7 +417,9 @@ struct TkInstanceState
     EncounterHelpers::InstanceObjectList alarFlamePatches;
     std::vector<ArcaneOrbData> voidReaverArcaneOrbs;
     EncounterHelpers::InstanceObjectList solarianAdds;
-    std::optional<uint32> advisorDpsHoldTimer;
+    // Set while an advisor is at full health, so the hold starts when it first takes damage.
+    bool advisorDpsHoldArmed = false;
+    std::optional<uint32> advisorDpsHoldStartMs;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;
