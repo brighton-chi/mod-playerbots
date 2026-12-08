@@ -2098,10 +2098,10 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
     }
 
     BtInstanceState const* state = FindBtState(illidan->GetInstanceId());
-    uint32 const phaseStartTime = state ? state->illidanPhaseStartMs.value_or(0) : 0;
-    if (phaseStartTime != _phaseStartTime)
+    std::optional<uint32> const phaseStartMs = state ? state->illidanPhaseStartMs : std::nullopt;
+    if (phaseStartMs != _phaseStartMs)
     {
-        _phaseStartTime = phaseStartTime;
+        _phaseStartMs = phaseStartMs;
         // At a phase change, a step cut short by the Demon Form is kept, so the tank finishes it in
         // the next humanoid phase rather than settling on the Flame Crash that started it.
         IllidanPhase const before = GetIllidanPhaseBefore(illidan, phase);
@@ -2311,7 +2311,7 @@ void IllidanStormrageMainTankRepositionBossAction::StartRingLead(
         _lead = IllidanTankLead::Pickup;
     }
     else if (_lead == IllidanTankLead::None && phase == IllidanPhase::Initial &&
-        _phaseStartTime && !_isOpeningLeadDone && _lastFlameCrash.IsEmpty() &&
+        _phaseStartMs && !_isOpeningLeadDone && _lastFlameCrash.IsEmpty() &&
         IsIllidanPhaseStartWithin(*illidan, phase, ILLIDAN_OPENING_LEAD_MS))
     {
         _isOpeningLeadDone = true;

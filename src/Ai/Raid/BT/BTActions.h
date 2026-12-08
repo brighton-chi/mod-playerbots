@@ -625,13 +625,13 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (!_phaseStartTime && _lastFlameCrash.IsEmpty() && _leadPosition == Position() &&
+        if (!_phaseStartMs && _lastFlameCrash.IsEmpty() && _leadPosition == Position() &&
             _lead == BtHelpers::IllidanTankLead::None && !_isOpeningLeadDone)
         {
             return false;
         }
 
-        _phaseStartTime = 0;
+        _phaseStartMs.reset();
         _lastFlameCrash.Clear();
         _leadPosition = Position();
         _lead = BtHelpers::IllidanTankLead::None;
@@ -645,7 +645,7 @@ private:
     void StartRingLead(Unit* illidan, BtHelpers::IllidanPhase phase);
     void RouteRoundIllidan(Unit& illidan, Position& position);
 
-    uint32 _phaseStartTime = 0;
+    std::optional<uint32> _phaseStartMs;
     ObjectGuid _lastFlameCrash;
     Position _leadPosition;
     BtHelpers::IllidanTankLead _lead = BtHelpers::IllidanTankLead::None;
