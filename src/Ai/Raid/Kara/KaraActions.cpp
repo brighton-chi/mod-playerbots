@@ -554,7 +554,7 @@ bool BigBadWolfRedHoodRunAwayAction::Execute(Event /*event*/)
     if (!botAI->CanMove())
         return false;
 
-    if (GetMSTimeDiffToNow(_lastRunStepTime) > BIG_BAD_WOLF_RUN_RESTART_MS)
+    if (!_lastRunStepTime || GetMSTimeDiffToNow(*_lastRunStepTime) > BIG_BAD_WOLF_RUN_RESTART_MS)
     {
         _run = GetBigBadWolfRunPlan(
             bot, *wolf, hood->GetDuration() / static_cast<float>(IN_MILLISECONDS));

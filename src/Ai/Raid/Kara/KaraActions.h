@@ -180,15 +180,12 @@ public:
     bool ResetRun()
     {
         _run = {};
-        if (!_lastRunStepTime)
-            return false;
-        _lastRunStepTime = 0;
-        return true;
+        return EncounterHelpers::ResetIfSet(_lastRunStepTime);
     }
 
 private:
     KaraHelpers::BigBadWolfRunPlan _run;
-    uint32 _lastRunStepTime = 0;
+    std::optional<uint32> _lastRunStepTime;
 };
 
 class BigBadWolfProtectRedHoodAction : public Action
