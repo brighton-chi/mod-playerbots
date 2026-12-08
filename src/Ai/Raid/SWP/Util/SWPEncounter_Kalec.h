@@ -75,6 +75,10 @@ inline constexpr float KALECGOS_GAP_HOLD_HEALTH_PCT = 20.0f;
 // Realm. Thus, bots hold DPS on Kalecgos under this health until Sathrovarr is banished.
 inline constexpr float KALECGOS_END_HOLD_HEALTH_PCT = 5.0f;
 
+// Tanks not holding Kalecgos wait in melee range inside this arc in front of him, so a tank that
+// takes him over with a taunt does not turn him toward the raid.
+inline constexpr float KALECGOS_TANK_FRONT_ARC = static_cast<float>(M_PI) / 2.0f;
+
 inline Position const KALECGOS_SPAWN_POSITION =          { 1704.220f, 924.758f, 53.161f };
 inline Position const KALECGOS_TANK_POSITION =           { 1703.584f, 895.626f, 53.076f };
 inline Position const KALECGOS_INITIAL_RANGED_POSITION = { 1704.634f, 938.080f, 53.076f };
@@ -123,6 +127,9 @@ Player* GetKalecgosDesignatedTank(Player* player);
 ObjectGuid FindKalecgosSpectralRiftGuid(Player* bot);
 GuidVector FindKalecgosUnitGuids(Player* bot);
 Creature* GetKalecgosUnit(Player* player, SwpNpcs npc);
+bool IsInFrontOfKalecgos(Player* bot, Unit* kalecgos);
+Position GetKalecgosFrontPosition(Unit* kalecgos);
+bool CanDesignatedTankTauntKalecgos(Player* bot, Unit* kalecgos);
 bool ShouldEnterKalecgosRift(Player* bot);
 void RecordSpectralBlastTarget(Player* player, PlayerbotAI* announcerAI);
 void RecordSpectralRealmEnter(Player* player);
