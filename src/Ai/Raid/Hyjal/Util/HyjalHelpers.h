@@ -249,7 +249,7 @@ Unit* GetAzgalorPetTarget(PlayerbotAI* botAI, Creature* pet);
 struct AirBurstData
 {
     ObjectGuid targetGuid = ObjectGuid::Empty;
-    uint32 castTime = 0;
+    uint32 castStartMs = 0;
 };
 
 inline constexpr float AIR_BURST_CLEARANCE = 15.0f;

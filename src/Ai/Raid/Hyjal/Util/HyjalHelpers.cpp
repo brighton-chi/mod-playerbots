@@ -746,9 +746,9 @@ bool GetPendingAirBurstCast(uint32 instanceId, AirBurstData& airBurst)
     if (!pending)
         return false;
 
-    constexpr uint32 airBurstReactionWindow = 2000;
+    constexpr uint32 airBurstReactionWindowMs = 2000;
     uint32 const now = getMSTime();
-    if (getMSTimeDiff(pending->castTime, now) >= airBurstReactionWindow)
+    if (getMSTimeDiff(pending->castStartMs, now) >= airBurstReactionWindowMs)
     {
         pending.reset();
         return false;
