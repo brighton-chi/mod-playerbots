@@ -335,15 +335,24 @@ bool GroupHasEligibleEntrant(Player* player, KalecgosEncounterState const& state
     return false;
 }
 
-uint8 GetNextAvailableRiftGroup(Player* player, KalecgosEncounterState const& state)
+// The group that can enter and entered a rift longest ago. Groups that have not entered yet come
+// first, in group order.
+uint8 GetNextRiftGroupInRotation(Player* player, KalecgosEncounterState const& state)
 {
+    uint8 nextGroup = KALECGOS_INVALID_GROUP;
     for (uint8 groupIndex = 0; groupIndex < KALECGOS_GROUP_COUNT; ++groupIndex)
     {
+        if (nextGroup != KALECGOS_INVALID_GROUP &&
+            state.groupLastRiftCounts[groupIndex] >= state.groupLastRiftCounts[nextGroup])
+        {
+            continue;
+        }
+
         if (GroupHasEligibleEntrant(player, state, groupIndex))
-            return groupIndex;
+            nextGroup = groupIndex;
     }
 
-    return KALECGOS_INVALID_GROUP;
+    return nextGroup;
 }
 
 uint8 ResolveActiveRiftGroup(Player* player, KalecgosEncounterState const& state)
@@ -358,7 +367,7 @@ uint8 ResolveActiveRiftGroup(Player* player, KalecgosEncounterState const& state
         return blastedGroup;
     }
 
-    return GetNextAvailableRiftGroup(player, state);
+    return GetNextRiftGroupInRotation(player, state);
 }
 
 uint8 GetLeastFilledGroup(
@@ -610,6 +619,7 @@ void RecordSpectralBlastTarget(Player* player, PlayerbotAI* announcerAI)
 
     KalecgosEncounterState& state = GetPreparedEncounterState(player);
     state.activeRiftOpenedMs = getMSTime();
+    ++state.riftCount;
     state.blastedPlayerGuid = player->GetGUID();
     state.activeRiftGroup = ResolveActiveRiftGroup(player, state);
     AssignKalecgosTankTargetsForActiveRift(player, state);
@@ -657,6 +667,10 @@ void RecordSpectralRealmEnter(Player* player)
         state.activeRiftGroup = ResolveActiveRiftGroup(player, state);
 
     ObjectGuid const guid = player->GetGUID();
+    uint8 const group = GetAssignedGroup(state, guid);
+    if (group != KALECGOS_INVALID_GROUP && group == state.activeRiftGroup)
+        state.groupLastRiftCounts[group] = state.riftCount;
+
     if (!HasKalecgosTankAssignment(state.tankAssignmentGuids, guid))
         return;
 

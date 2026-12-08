@@ -154,6 +154,10 @@ struct KalecgosEncounterState
     KalecgosTankGuids tankAssignmentGuids{};
     KalecgosTankGuids tankRiftRotationGuids{};
     std::unordered_map<ObjectGuid, uint8> playerToGroup;
+    // Spectral Blasts so far. When a group enters a rift, it records the count, so 0 means the
+    // group has not entered yet.
+    uint32 riftCount = 0;
+    std::array<uint32, KALECGOS_GROUP_COUNT> groupLastRiftCounts{};
 };
 
 KalecgosEncounterState& KalecgosState(uint32 instanceId);
