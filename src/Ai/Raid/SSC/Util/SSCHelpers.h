@@ -532,8 +532,8 @@ bool FindVashjDaisStepAwayFromUnits(
     Player* bot, std::vector<Unit*> const& units, Unit* facing, float rockClearance,
     float& stepX, float& stepY, float& stepZ, bool& backwards,
     std::vector<Position> const* spores = nullptr, float sporeRadius = TOXIC_SPORES_AVOID_RADIUS);
-bool FindVashjTankBreakoutPosition(
-    Player* bot, std::vector<Position> const& spores, Position& position);
+std::optional<Position> FindVashjTankBreakoutPosition(
+    Player* bot, std::vector<Position> const& spores);
 bool IsVashjRingMelee(Player* bot, Unit* vashj);
 bool IsNearToxicSpores(PlayerbotAI* botAI, float radius);
 bool IsInMeleeRangeClearOfSpores(
@@ -788,10 +788,10 @@ struct VashjCoreCatcher
     Position position;
     ObjectGuid bot = ObjectGuid::Empty;
     // The first catcher is released when the plan is made, the second when the first starts moving,
-    // each later one when the one before reaches its position, delayed by readyDelay for realism.
+    // each later one when the one before reaches its position, delayed by readyDelayMs for realism.
     bool released = false;
-    uint32 releaseTime = 0;
-    uint32 readyDelay = 0;
+    uint32 releaseMs = 0;
+    uint32 readyDelayMs = 0;
     bool prepositions = false;
     bool arrived = false;
 };
@@ -813,13 +813,13 @@ struct VashjCorePassingChain
     uint8 replans = 0;
     // The last throw, kept through a replan so the next throw still waits for it.
     ObjectGuid throwTarget;
-    uint32 throwTime = 0;
+    std::optional<uint32> lastThrowMs;
     uint8 failedThrows = 0;
     // The catcher the holder is waiting on, when that wait started, and when the catcher started
     // standing in its position but out of throw range.
     ObjectGuid waitTarget;
-    uint32 waitStart = 0;
-    uint32 blockedStart = 0;
+    uint32 waitStartMs = 0;
+    std::optional<uint32> blockedStartMs;
 };
 
 // Throw Key's range is 40 yd + both combat reaches (so 43 yd minimum). To allow a bit of slack
@@ -887,19 +887,20 @@ float GetVashjCorePositionArrivalDistance(VashjCorePassingChain const& chain, in
 // Shared encounter state
 struct SscInstanceState
 {
-    std::optional<uint32> hydrossFrostPhaseStartTime;
-    std::optional<uint32> hydrossNaturePhaseStartTime;
-    std::optional<uint32> hydrossFrostMarkMaxedTime;
-    std::optional<uint32> hydrossNatureMarkMaxedTime;
+    std::optional<uint32> hydrossFrostPhaseStartMs;
+    std::optional<uint32> hydrossNaturePhaseStartMs;
+    std::optional<uint32> hydrossFrostMarkMaxedMs;
+    std::optional<uint32> hydrossNatureMarkMaxedMs;
     EncounterHelpers::InstanceObjectList lurkerGuardians;
     std::optional<LurkerGuardianTankAssignments> lurkerGuardianTankAssignments;
     EncounterHelpers::InstanceObjectList leotherasUnits;
-    std::optional<uint32> leotherasHumanoidPhaseStartTime;
-    std::optional<uint32> leotherasWhirlwindEndTime;
-    std::optional<uint32> leotherasDemonPhaseStartTime;
-    std::optional<uint32> leotherasFinalPhaseStartTime;
+    std::optional<uint32> leotherasHumanoidPhaseStartMs;
+    std::optional<uint32> leotherasWhirlwindEndMs;
+    bool leotherasWhirlwindActive = false;
+    std::optional<uint32> leotherasDemonPhaseStartMs;
+    std::optional<uint32> leotherasFinalPhaseStartMs;
     EncounterHelpers::InstanceObjectList karathressUnits;
-    std::optional<uint32> karathressDpsHoldTimer;
+    std::optional<uint32> karathressDpsHoldStartMs;
     EncounterHelpers::InstanceObjectList vashjAdds;
     std::optional<ObjectGuid> vashjGroundingShaman;
     std::optional<VashjStationHolders> vashjStationHolders;

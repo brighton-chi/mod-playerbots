@@ -184,18 +184,10 @@ public:
     TheLurkerBelowSpreadRangedInArcAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "the lurker below spread ranged in arc") {}
     bool Execute(Event event) override;
-    bool ResetRangedPosition()
-    {
-        if (!_hasRangedPosition)
-            return false;
-
-        _hasRangedPosition = false;
-        return true;
-    }
+    bool ResetRangedPosition() { return EncounterHelpers::ResetIfSet(_rangedPosition); }
 
 private:
-    Position _rangedPosition;
-    bool _hasRangedPosition = false;
+    std::optional<Position> _rangedPosition;
 };
 
 class TheLurkerBelowTanksPickUpGuardiansAction : public AttackAction
@@ -315,7 +307,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool TrackWhirlwindEnd(Unit* leotheras, std::optional<uint32>& whirlwindEnd, uint32 now);
+    bool TrackWhirlwindEnd(Unit* leotheras, SscHelpers::SscInstanceState& state, uint32 now);
 };
 
 class LeotherasTheBlindSetPetStanceAction : public Action
@@ -475,17 +467,12 @@ public:
     bool HasReachedRangedPosition() const { return _reachedRangedPosition; }
     bool ResetRangedPosition()
     {
-        if (!_hasRangedPosition)
-            return false;
-
-        _hasRangedPosition = false;
         _reachedRangedPosition = false;
-        return true;
+        return EncounterHelpers::ResetIfSet(_rangedPosition);
     }
 
 private:
-    Position _rangedPosition;
-    bool _hasRangedPosition = false;
+    std::optional<Position> _rangedPosition;
     bool _reachedRangedPosition = false;
 };
 
@@ -673,9 +660,8 @@ public:
 
 private:
     bool StepTowardBreakoutPosition(Unit* vashj);
-    Position _breakoutPosition;
-    bool _hasBreakoutPosition = false;
-    uint32 _breakoutStartTime = 0;
+    std::optional<Position> _breakoutPosition;
+    uint32 _breakoutStartMs = 0;
 };
 
 class LadyVashjMeleeMoveAroundToxicSporesAction : public LadyVashjAvoidToxicSporesAction

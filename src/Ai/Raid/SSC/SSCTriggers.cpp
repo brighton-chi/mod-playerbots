@@ -425,7 +425,7 @@ bool FathomLordKarathressDpsHoldIsActiveTrigger::IsActiveInEncounter()
 
 bool FathomLordKarathressShouldManageDpsTimerTrigger::IsActiveInEncounter()
 {
-    if (SscState(bot->GetInstanceId()).karathressDpsHoldTimer)
+    if (SscState(bot->GetInstanceId()).karathressDpsHoldStartMs)
         return false;
 
     return IsMechanicTrackerBot(bot, SSC_MAP_ID);

@@ -322,19 +322,19 @@ HydrossDpsHoldWindow GetHydrossDpsHoldWindow(Unit* hydross)
 
     bool const frostPhase = IsHydrossInFrostPhase(hydross);
     SscInstanceState const& state = SscState(hydross->GetInstanceId());
-    std::optional<uint32> const& phaseStartTime =
-        frostPhase ? state.hydrossFrostPhaseStartTime : state.hydrossNaturePhaseStartTime;
-    std::optional<uint32> const& markMaxedTime =
-        frostPhase ? state.hydrossFrostMarkMaxedTime : state.hydrossNatureMarkMaxedTime;
+    std::optional<uint32> const& phaseStartMs =
+        frostPhase ? state.hydrossFrostPhaseStartMs : state.hydrossNaturePhaseStartMs;
+    std::optional<uint32> const& markMaxedMs =
+        frostPhase ? state.hydrossFrostMarkMaxedMs : state.hydrossNatureMarkMaxedMs;
 
     uint32 const now = getMSTime();
     constexpr uint32 handOverHoldMs = 1 * IN_MILLISECONDS;
     constexpr uint32 phaseStartHoldMs = 5 * IN_MILLISECONDS;
 
-    if (markMaxedTime && getMSTimeDiff(*markMaxedTime, now) >= handOverHoldMs)
+    if (markMaxedMs && getMSTimeDiff(*markMaxedMs, now) >= handOverHoldMs)
         return HydrossDpsHoldWindow::BeforePhaseChange;
 
-    if (!phaseStartTime || getMSTimeDiff(*phaseStartTime, now) < phaseStartHoldMs)
+    if (!phaseStartMs || getMSTimeDiff(*phaseStartMs, now) < phaseStartHoldMs)
     {
         return HydrossDpsHoldWindow::AfterPhaseChange;
     }
@@ -386,12 +386,12 @@ bool CanHydrossMarkBeMaxed(Unit* hydross)
         return false;
 
     SscInstanceState const& state = SscState(hydross->GetInstanceId());
-    std::optional<uint32> const& phaseStartTime = IsHydrossInFrostPhase(hydross) ?
-        state.hydrossFrostPhaseStartTime : state.hydrossNaturePhaseStartTime;
+    std::optional<uint32> const& phaseStartMs = IsHydrossInFrostPhase(hydross) ?
+        state.hydrossFrostPhaseStartMs : state.hydrossNaturePhaseStartMs;
 
     // Don't count residual Marks from a bad transition for purposes of the DPS hold window.
     constexpr uint32 staleMarkWindowMs = 45 * IN_MILLISECONDS;
-    return phaseStartTime && getMSTimeDiff(*phaseStartTime, getMSTime()) >= staleMarkWindowMs;
+    return phaseStartMs && getMSTimeDiff(*phaseStartMs, getMSTime()) >= staleMarkWindowMs;
 }
 
 bool HasMarkOfHydrossAt100Percent(Player* player)
@@ -803,16 +803,13 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     auto const isJustAfterWhirlwind = [&state, now]()
     {
-        std::optional<uint32> const& whirlwindEnd = state.leotherasWhirlwindEndTime;
-        if (!whirlwindEnd || now < *whirlwindEnd)
-            return false;
-
-        return now - *whirlwindEnd < LEOTHERAS_WHIRLWIND_DPS_HOLD_MS;
+        std::optional<uint32> const& whirlwindEnd = state.leotherasWhirlwindEndMs;
+        return whirlwindEnd && getMSTimeDiff(*whirlwindEnd, now) < LEOTHERAS_WHIRLWIND_DPS_HOLD_MS;
     };
 
     if (IsLeotherasHumanoidPhase(botAI))
     {
-        std::optional<uint32> const& start = state.leotherasHumanoidPhaseStartTime;
+        std::optional<uint32> const& start = state.leotherasHumanoidPhaseStartMs;
         if (!start || getMSTimeDiff(*start, now) < LEOTHERAS_HUMANOID_DPS_HOLD_MS ||
             isJustAfterWhirlwind())
         {
@@ -824,7 +821,7 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     if (IsLeotherasDemonPhase(botAI))
     {
-        std::optional<uint32> const& start = state.leotherasDemonPhaseStartTime;
+        std::optional<uint32> const& start = state.leotherasDemonPhaseStartMs;
         if (!start || getMSTimeDiff(*start, now) < LEOTHERAS_DEMON_DPS_HOLD_MS)
             return LeotherasDpsHoldWindow::Demon;
 
@@ -833,7 +830,7 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     if (IsLeotherasFinalPhase(botAI))
     {
-        std::optional<uint32> const& start = state.leotherasFinalPhaseStartTime;
+        std::optional<uint32> const& start = state.leotherasFinalPhaseStartMs;
         if (!start || getMSTimeDiff(*start, now) < LEOTHERAS_FINAL_DPS_HOLD_MS ||
             isJustAfterWhirlwind())
         {
@@ -1148,7 +1145,7 @@ bool IsKarathressStartHoldWindowActive(Player* bot)
         return false;
 
     std::optional<uint32> const& holdStart =
-        SscState(karathress->GetInstanceId()).karathressDpsHoldTimer;
+        SscState(karathress->GetInstanceId()).karathressDpsHoldStartMs;
     return !holdStart || getMSTimeDiff(*holdStart, getMSTime()) < KARATHRESS_DPS_HOLD_MS;
 }
 
@@ -1712,10 +1709,10 @@ void SetVashjCoreCatcher(VashjCoreCatcher& catcher, Player* player)
 {
     catcher.bot = player ? player->GetGUID() : ObjectGuid::Empty;
     catcher.prepositions = !player || !GetTaintedElementalToKill(player);
-    catcher.releaseTime = getMSTime();
+    catcher.releaseMs = getMSTime();
     constexpr uint32 minDelayMs = 1000;
     constexpr uint32 maxDelayMs = 2000;
-    catcher.readyDelay = urand(minDelayMs, maxDelayMs);
+    catcher.readyDelayMs = urand(minDelayMs, maxDelayMs);
     catcher.arrived = false;
 }
 
@@ -1739,8 +1736,8 @@ void ResetVashjCoreThrows(VashjCorePassingChain& chain)
     chain.throwTarget.Clear();
     chain.failedThrows = 0;
     chain.waitTarget.Clear();
-    chain.waitStart = 0;
-    chain.blockedStart = 0;
+    chain.waitStartMs = 0;
+    chain.blockedStartMs.reset();
 }
 
 bool IsVashjCorePassingChainLive(Player* bot, VashjCorePassingChain const& chain)
@@ -1751,7 +1748,7 @@ bool IsVashjCorePassingChainLive(Player* bot, VashjCorePassingChain const& chain
     // The core lands in the catcher's bags at once; this covers the tick or so before its own
     // checks see it.
     constexpr uint32 throwGraceMs = 3 * IN_MILLISECONDS;
-    if (chain.throwTime && getMSTimeDiff(chain.throwTime, getMSTime()) < throwGraceMs)
+    if (chain.lastThrowMs && getMSTimeDiff(*chain.lastThrowMs, getMSTime()) < throwGraceMs)
         return true;
 
     Creature* tainted = ObjectAccessor::GetCreature(*bot, chain.tainted);
@@ -2034,8 +2031,8 @@ bool FindVashjDaisStepAwayFromUnits(
         sporeRadius);
 }
 
-bool FindVashjTankBreakoutPosition(
-    Player* bot, std::vector<Position> const& spores, Position& position)
+std::optional<Position> FindVashjTankBreakoutPosition(
+    Player* bot, std::vector<Position> const& spores)
 {
     constexpr uint8 directions = 24;
     constexpr uint8 rings = 7;
@@ -2045,7 +2042,7 @@ bool FindVashjTankBreakoutPosition(
 
     Position const from = bot->GetPosition();
     float bestCost = std::numeric_limits<float>::max();
-    bool found = false;
+    std::optional<Position> best;
 
     for (uint8 ring = 1; ring <= rings; ++ring)
     {
@@ -2081,13 +2078,12 @@ bool FindVashjTankBreakoutPosition(
             if (cost < bestCost)
             {
                 bestCost = cost;
-                position = candidate;
-                found = true;
+                best = candidate;
             }
         }
     }
 
-    return found;
+    return best;
 }
 
 bool IsVashjRingMelee(Player* bot, Unit* vashj)
@@ -2877,7 +2873,7 @@ bool ReassignVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t 
     Player* player = FindVashjCoreCatcher(bot, chain, catcher.position, false, catcher.bot);
 
     chain.waitTarget.Clear();
-    chain.blockedStart = 0;
+    chain.blockedStartMs.reset();
     if (!player)
         return false;
 
@@ -2920,7 +2916,7 @@ bool IsVashjCoreCatcherActive(Player* bot, VashjCorePassingChain const& chain, i
         return false;
 
     VashjCoreCatcher const& catcher = chain.catchers[index];
-    if (!catcher.released || getMSTimeDiff(catcher.releaseTime, getMSTime()) < catcher.readyDelay)
+    if (!catcher.released || getMSTimeDiff(catcher.releaseMs, getMSTime()) < catcher.readyDelayMs)
         return false;
 
     if (!catcher.prepositions)
@@ -2963,13 +2959,13 @@ bool SscResetInstance(uint32 instanceId)
 
     SscInstanceState& state = it->second;
     bool const wasSet =
-        state.hydrossFrostPhaseStartTime || state.hydrossNaturePhaseStartTime ||
-        state.hydrossFrostMarkMaxedTime || state.hydrossNatureMarkMaxedTime ||
-        state.lurkerGuardianTankAssignments || state.leotherasHumanoidPhaseStartTime ||
-        state.leotherasWhirlwindEndTime || state.leotherasDemonPhaseStartTime ||
-        state.leotherasFinalPhaseStartTime || state.karathressDpsHoldTimer ||
-        state.vashjGroundingShaman || state.vashjStationHolders || state.vashjTaintedCoreLooter ||
-        state.vashjCorePassingChain;
+        state.hydrossFrostPhaseStartMs || state.hydrossNaturePhaseStartMs ||
+        state.hydrossFrostMarkMaxedMs || state.hydrossNatureMarkMaxedMs ||
+        state.lurkerGuardianTankAssignments || state.leotherasHumanoidPhaseStartMs ||
+        state.leotherasWhirlwindEndMs || state.leotherasWhirlwindActive ||
+        state.leotherasDemonPhaseStartMs || state.leotherasFinalPhaseStartMs ||
+        state.karathressDpsHoldStartMs || state.vashjGroundingShaman || state.vashjStationHolders ||
+        state.vashjTaintedCoreLooter || state.vashjCorePassingChain;
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     SscInstanceState kept;

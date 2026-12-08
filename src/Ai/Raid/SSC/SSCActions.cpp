@@ -190,11 +190,11 @@ bool HydrossTheUnstablePositionAndSwapTanksAction::Execute(Event /*event*/)
     Position const& otherPosition = _frostTank ?
         HYDROSS_NATURE_TANK_POSITION : HYDROSS_FROST_TANK_POSITION;
     SscInstanceState const& state = SscState(hydross->GetInstanceId());
-    std::optional<uint32> const& markMaxedTime =
-        _frostTank ? state.hydrossFrostMarkMaxedTime : state.hydrossNatureMarkMaxedTime;
+    std::optional<uint32> const& markMaxedMs =
+        _frostTank ? state.hydrossFrostMarkMaxedMs : state.hydrossNatureMarkMaxedMs;
 
     constexpr uint32 phaseChangeDelayMs = 1 * IN_MILLISECONDS;
-    if (markMaxedTime && getMSTimeDiff(*markMaxedTime, getMSTime()) >= phaseChangeDelayMs)
+    if (markMaxedMs && getMSTimeDiff(*markMaxedMs, getMSTime()) >= phaseChangeDelayMs)
         return StepTo(otherPosition, hydross);
 
     StopAttackingAndChanneling(bot);
@@ -264,26 +264,26 @@ bool HydrossTheUnstableManagePhaseTimersAction::Execute(Event /*event*/)
 
     if (IsHydrossInFrostPhase(hydross))
     {
-        updated |= EmplaceIfUnset(state.hydrossFrostPhaseStartTime, now);
-        updated |= ResetIfSet(state.hydrossNaturePhaseStartTime);
-        updated |= ResetIfSet(state.hydrossNatureMarkMaxedTime);
+        updated |= EmplaceIfUnset(state.hydrossFrostPhaseStartMs, now);
+        updated |= ResetIfSet(state.hydrossNaturePhaseStartMs);
+        updated |= ResetIfSet(state.hydrossNatureMarkMaxedMs);
 
-        if (!state.hydrossFrostMarkMaxedTime && CanHydrossMarkBeMaxed(hydross) &&
+        if (!state.hydrossFrostMarkMaxedMs && CanHydrossMarkBeMaxed(hydross) &&
             HasMarkOfHydrossAt100Percent(marked))
         {
-            updated |= EmplaceIfUnset(state.hydrossFrostMarkMaxedTime, now);
+            updated |= EmplaceIfUnset(state.hydrossFrostMarkMaxedMs, now);
         }
     }
     else // Nature phase
     {
-        updated |= EmplaceIfUnset(state.hydrossNaturePhaseStartTime, now);
-        updated |= ResetIfSet(state.hydrossFrostPhaseStartTime);
-        updated |= ResetIfSet(state.hydrossFrostMarkMaxedTime);
+        updated |= EmplaceIfUnset(state.hydrossNaturePhaseStartMs, now);
+        updated |= ResetIfSet(state.hydrossFrostPhaseStartMs);
+        updated |= ResetIfSet(state.hydrossFrostMarkMaxedMs);
 
-        if (!state.hydrossNatureMarkMaxedTime && CanHydrossMarkBeMaxed(hydross) &&
+        if (!state.hydrossNatureMarkMaxedMs && CanHydrossMarkBeMaxed(hydross) &&
             HasMarkOfCorruptionAt100Percent(marked))
         {
-            updated |= EmplaceIfUnset(state.hydrossNatureMarkMaxedTime, now);
+            updated |= EmplaceIfUnset(state.hydrossNatureMarkMaxedMs, now);
         }
     }
 
@@ -483,7 +483,7 @@ bool TheLurkerBelowSpreadRangedInArcAction::Execute(Event /*event*/)
     if (!lurker)
         return false;
 
-    if (!_hasRangedPosition)
+    if (!_rangedPosition)
     {
         constexpr float arcSpan = 2.0f * M_PI / 3.0f;
         constexpr float arcCenter = 5.592f; // Measured in game to be across from the main tank.
@@ -497,10 +497,9 @@ bool TheLurkerBelowSpreadRangedInArcAction::Execute(Event /*event*/)
             lurker->GetPositionY() + LURKER_RANGED_CLEARANCE * std::sin(angle);
 
         _rangedPosition = Position(targetX, targetY, lurker->GetPositionZ());
-        _hasRangedPosition = true;
     }
 
-    Position const& position = _rangedPosition;
+    Position const& position = *_rangedPosition;
     float moveX;
     float moveY;
     bool backwards;
@@ -920,24 +919,29 @@ bool LeotherasTheBlindManageDpsHoldTimersAction::Execute(Event /*event*/)
 
     if (IsLeotherasHumanoidPhase(botAI))
     {
-        changed |= EmplaceIfUnset(state.leotherasHumanoidPhaseStartTime, now);
-        changed |= TrackWhirlwindEnd(leotheras, state.leotherasWhirlwindEndTime, now);
-        changed |= ResetIfSet(state.leotherasDemonPhaseStartTime);
-        changed |= ResetIfSet(state.leotherasFinalPhaseStartTime);
+        changed |= EmplaceIfUnset(state.leotherasHumanoidPhaseStartMs, now);
+        changed |= TrackWhirlwindEnd(leotheras, state, now);
+        changed |= ResetIfSet(state.leotherasDemonPhaseStartMs);
+        changed |= ResetIfSet(state.leotherasFinalPhaseStartMs);
     }
     else if (IsLeotherasDemonPhase(botAI))
     {
-        changed |= EmplaceIfUnset(state.leotherasDemonPhaseStartTime, now);
-        changed |= ResetIfSet(state.leotherasHumanoidPhaseStartTime);
-        changed |= ResetIfSet(state.leotherasWhirlwindEndTime);
-        changed |= ResetIfSet(state.leotherasFinalPhaseStartTime);
+        changed |= EmplaceIfUnset(state.leotherasDemonPhaseStartMs, now);
+        changed |= ResetIfSet(state.leotherasHumanoidPhaseStartMs);
+        changed |= ResetIfSet(state.leotherasWhirlwindEndMs);
+        if (state.leotherasWhirlwindActive)
+        {
+            state.leotherasWhirlwindActive = false;
+            changed = true;
+        }
+        changed |= ResetIfSet(state.leotherasFinalPhaseStartMs);
     }
     else if (IsLeotherasFinalPhase(botAI))
     {
-        changed |= EmplaceIfUnset(state.leotherasFinalPhaseStartTime, now);
-        changed |= TrackWhirlwindEnd(leotheras, state.leotherasWhirlwindEndTime, now);
-        changed |= ResetIfSet(state.leotherasHumanoidPhaseStartTime);
-        changed |= ResetIfSet(state.leotherasDemonPhaseStartTime);
+        changed |= EmplaceIfUnset(state.leotherasFinalPhaseStartMs, now);
+        changed |= TrackWhirlwindEnd(leotheras, state, now);
+        changed |= ResetIfSet(state.leotherasHumanoidPhaseStartMs);
+        changed |= ResetIfSet(state.leotherasDemonPhaseStartMs);
     }
 
     return changed;
@@ -946,21 +950,29 @@ bool LeotherasTheBlindManageDpsHoldTimersAction::Execute(Event /*event*/)
 // Whirlwind resets threat on every tick. Hold DPS for a moment after it ends. But do not hold
 // DPS while Whirlwind is active.
 bool LeotherasTheBlindManageDpsHoldTimersAction::TrackWhirlwindEnd(
-    Unit* leotheras, std::optional<uint32>& whirlwindEnd, uint32 now)
+    Unit* leotheras, SscInstanceState& state, uint32 now)
 {
-    if (Aura const* whirlwind = leotheras->GetAura(Id(SscSpells::SPELL_LEOTHERAS_WHIRLWIND)))
-        return EmplaceIfUnset(whirlwindEnd, now + whirlwind->GetDuration());
-
-    if (!whirlwindEnd)
-        return false;
-
-    if (now < *whirlwindEnd)
+    std::optional<uint32>& whirlwindEnd = state.leotherasWhirlwindEndMs;
+    if (IsLeotherasChannelingWhirlwind(leotheras))
     {
+        bool changed = ResetIfSet(whirlwindEnd);
+        if (!state.leotherasWhirlwindActive)
+        {
+            state.leotherasWhirlwindActive = true;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    if (state.leotherasWhirlwindActive)
+    {
+        state.leotherasWhirlwindActive = false;
         whirlwindEnd = now;
         return true;
     }
 
-    if (now - *whirlwindEnd >= LEOTHERAS_WHIRLWIND_DPS_HOLD_MS)
+    if (whirlwindEnd && getMSTimeDiff(*whirlwindEnd, now) >= LEOTHERAS_WHIRLWIND_DPS_HOLD_MS)
     {
         whirlwindEnd.reset();
         return true;
@@ -1235,7 +1247,7 @@ bool FathomLordKarathressManageDpsTimerAction::Execute(Event /*event*/)
         return false;
 
     return EmplaceIfUnset(
-        SscState(karathress->GetInstanceId()).karathressDpsHoldTimer, getMSTime());
+        SscState(karathress->GetInstanceId()).karathressDpsHoldStartMs, getMSTime());
 }
 
 bool FathomLordKarathressSetPetStanceAction::Execute(Event /*event*/)
@@ -1547,7 +1559,7 @@ bool LadyVashjMainTankPositionBossAction::MoveAwayFromElementalsAndStriders(Unit
 // Semicircle around center of the room (to allow escape paths by Static Charged bots).
 bool LadyVashjPhase1SpreadRangedInArcAction::Execute(Event /*event*/)
 {
-    if (!_hasRangedPosition)
+    if (!_rangedPosition)
     {
         constexpr float arcCenter = M_PI / 2.0f; // West
         constexpr float arcSpan = M_PI; // 180°
@@ -1565,10 +1577,9 @@ bool LadyVashjPhase1SpreadRangedInArcAction::Execute(Event /*event*/)
             targetZ = center.GetPositionZ();
 
         _rangedPosition = Position(targetX, targetY, targetZ);
-        _hasRangedPosition = true;
     }
 
-    if (bot->GetExactDist2d(_rangedPosition) <= SSC_ARRIVAL_DISTANCE)
+    if (bot->GetExactDist2d(*_rangedPosition) <= SSC_ARRIVAL_DISTANCE)
     {
         _reachedRangedPosition = true;
         return false;
@@ -1581,7 +1592,7 @@ bool LadyVashjPhase1SpreadRangedInArcAction::Execute(Event /*event*/)
     float stepX;
     float stepY;
     if (!GetPathStepTowardPoint(
-            bot, _rangedPosition, SSC_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, stepX, stepY))
+            bot, *_rangedPosition, SSC_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, stepX, stepY))
     {
         return false;
     }
@@ -2355,8 +2366,8 @@ bool LadyVashjPassTheTaintedCoreAction::ThrowCore(
     if (chain.waitTarget != player->GetGUID())
     {
         chain.waitTarget = player->GetGUID();
-        chain.waitStart = now;
-        chain.blockedStart = 0;
+        chain.waitStartMs = now;
+        chain.blockedStartMs.reset();
     }
 
     bool const last = next + 1 == chain.catchers.size();
@@ -2367,7 +2378,7 @@ bool LadyVashjPassTheTaintedCoreAction::ThrowCore(
     if (!atPosition)
     {
         constexpr uint32 lateMs = 10 * IN_MILLISECONDS;
-        if (getMSTimeDiff(chain.waitStart, now) > lateMs)
+        if (getMSTimeDiff(chain.waitStartMs, now) > lateMs)
             ReassignVashjCoreCatcher(bot, chain, next);
 
         return false;
@@ -2378,11 +2389,11 @@ bool LadyVashjPassTheTaintedCoreAction::ThrowCore(
         !bot->IsWithinLOSInMap(player))
     {
         constexpr uint32 blockedMs = 3 * IN_MILLISECONDS;
-        if (!chain.blockedStart)
+        if (!chain.blockedStartMs)
         {
-            chain.blockedStart = now;
+            chain.blockedStartMs = now;
         }
-        else if (getMSTimeDiff(chain.blockedStart, now) > blockedMs)
+        else if (getMSTimeDiff(*chain.blockedStartMs, now) > blockedMs)
         {
             ReplanVashjCorePassingChain(bot, chain, ObjectGuid::Empty);
             return true;
@@ -2391,11 +2402,11 @@ bool LadyVashjPassTheTaintedCoreAction::ThrowCore(
         return false;
     }
 
-    chain.blockedStart = 0;
+    chain.blockedStartMs.reset();
 
     // 2s delay between throws for realism.
     constexpr uint32 throwIntervalMs = 2 * IN_MILLISECONDS;
-    if (chain.throwTime && getMSTimeDiff(chain.throwTime, now) < throwIntervalMs)
+    if (chain.lastThrowMs && getMSTimeDiff(*chain.lastThrowMs, now) < throwIntervalMs)
         return false;
 
     constexpr uint8 maxThrows = 2;
@@ -2413,7 +2424,7 @@ bool LadyVashjPassTheTaintedCoreAction::ThrowCore(
     }
 
     chain.throwTarget = player->GetGUID();
-    chain.throwTime = now;
+    chain.lastThrowMs = now;
     botAI->ImbueItem(core, player);
     return true;
 }
@@ -2498,15 +2509,18 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
     bool const isTanking = vashj->GetVictim() == bot;
 
     // Breakout = the tank is pinned in and must run through Toxic Spores to reach a safe position.
-    if (_hasBreakoutPosition)
+    if (_breakoutPosition)
     {
         constexpr uint32 maxBreakoutMs = 12 * IN_MILLISECONDS;
-        _hasBreakoutPosition = isTanking &&
-            getMSTimeDiff(_breakoutStartTime, getMSTime()) < maxBreakoutMs &&
-            std::none_of(spores.begin(), spores.end(), [this](Position const& spore)
+        Position const breakout = *_breakoutPosition;
+        bool const isStillValid = isTanking &&
+            getMSTimeDiff(_breakoutStartMs, getMSTime()) < maxBreakoutMs &&
+            std::none_of(spores.begin(), spores.end(), [&breakout](Position const& spore)
             {
-                return spore.GetExactDist2d(_breakoutPosition) < TOXIC_SPORES_TANK_AVOID_RADIUS;
+                return spore.GetExactDist2d(breakout) < TOXIC_SPORES_TANK_AVOID_RADIUS;
             });
+        if (!isStillValid)
+            _breakoutPosition.reset();
     }
 
     // The breakout is tank-only and forced, so this matches every move below.
@@ -2515,7 +2529,7 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    if (_hasBreakoutPosition && StepTowardBreakoutPosition(vashj))
+    if (_breakoutPosition && StepTowardBreakoutPosition(vashj))
         return true;
 
     float stepX;
@@ -2543,11 +2557,15 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
         }
     }
 
-    if (!found && isTanking && FindVashjTankBreakoutPosition(bot, spores, _breakoutPosition))
+    if (!found && isTanking)
     {
-        _hasBreakoutPosition = true;
-        _breakoutStartTime = getMSTime();
-        return StepTowardBreakoutPosition(vashj);
+        std::optional<Position> const breakout = FindVashjTankBreakoutPosition(bot, spores);
+        if (breakout)
+        {
+            _breakoutPosition = breakout;
+            _breakoutStartMs = getMSTime();
+            return StepTowardBreakoutPosition(vashj);
+        }
     }
 
     if (!found)
@@ -2561,16 +2579,17 @@ bool LadyVashjAvoidToxicSporesAction::StepTowardBreakoutPosition(Unit* vashj)
 {
     float const botX = bot->GetPositionX();
     float const botY = bot->GetPositionY();
-    float const distance = bot->GetExactDist2d(_breakoutPosition);
+    Position const breakout = *_breakoutPosition;
+    float const distance = bot->GetExactDist2d(breakout);
 
     if (distance <= SSC_ARRIVAL_DISTANCE)
     {
-        _hasBreakoutPosition = false;
+        _breakoutPosition.reset();
         return false;
     }
 
-    float const dirX = (_breakoutPosition.GetPositionX() - botX) / distance;
-    float const dirY = (_breakoutPosition.GetPositionY() - botY) / distance;
+    float const dirX = (breakout.GetPositionX() - botX) / distance;
+    float const dirY = (breakout.GetPositionY() - botY) / distance;
     bool const backwards = dirX * (vashj->GetPositionX() - botX) +
         dirY * (vashj->GetPositionY() - botY) < 0.0f;
     float const moveDist = backwards ? PATH_BACKWARD_STEP_DISTANCE : PATH_STEP_DISTANCE;
@@ -2579,10 +2598,9 @@ bool LadyVashjAvoidToxicSporesAction::StepTowardBreakoutPosition(Unit* vashj)
     float stepY;
     float stepZ;
     if (!CanTakeStepTowards(
-            bot, _breakoutPosition.GetPositionX(), _breakoutPosition.GetPositionY(), moveDist,
-            stepX, stepY, stepZ))
+            bot, breakout.GetPositionX(), breakout.GetPositionY(), moveDist, stepX, stepY, stepZ))
     {
-        _hasBreakoutPosition = false;
+        _breakoutPosition.reset();
         return false;
     }
 
