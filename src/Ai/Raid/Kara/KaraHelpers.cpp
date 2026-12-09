@@ -267,14 +267,14 @@ void ClaimManaWarpForWarStomp(Unit* warp)
 {
     uint32 const now = getMSTime();
     std::lock_guard lock(karaStateMutex);
-    std::erase_if(manaWarpWarStompClaims, [now](auto& instanceClaims)
+    for (auto it = manaWarpWarStompClaims.begin(); it != manaWarpWarStompClaims.end();)
     {
-        std::erase_if(instanceClaims.second, [now](auto const& claim)
+        std::erase_if(it->second, [now](auto const& claim)
         {
             return getMSTimeDiff(claim.second, now) >= WAR_STOMP_CLAIM_MS;
         });
-        return instanceClaims.second.empty();
-    });
+        it = it->second.empty() ? manaWarpWarStompClaims.erase(it) : std::next(it);
+    }
 
     manaWarpWarStompClaims[warp->GetInstanceId()][warp->GetGUID()] = now;
 }
