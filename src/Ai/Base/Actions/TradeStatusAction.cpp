@@ -72,10 +72,6 @@ bool TradeStatusAction::Execute(Event event)
         (status == TRADE_STATUS_BACK_TO_TRADE &&
          trader->GetTradeData() && trader->GetTradeData()->IsAccepted()))
     {
-        WorldPacket p;
-        uint32 status = 0;
-        p << status;
-
         uint32 discount = sRandomPlayerbotMgr.GetTradeDiscount(bot, trader);
         if (CheckTrade())
         {
@@ -91,6 +87,9 @@ bool TradeStatusAction::Execute(Event event)
                     takenItemIds[item->GetTemplate()->ItemId] += item->GetCount();
             }
 
+            // The core rejects an accept that does not echo the partner's current offer version.
+            WorldPacket p(CMSG_ACCEPT_TRADE, 4);
+            p << trader->GetTradeData()->GetServerStateIndex();
             bot->GetSession()->HandleAcceptTradeOpcode(p);
             if (bot->GetTradeData())
             {

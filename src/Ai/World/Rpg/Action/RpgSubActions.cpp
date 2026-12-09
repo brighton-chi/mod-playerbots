@@ -446,9 +446,8 @@ bool RpgTradeUsefulAction::Execute(Event /*event*/)
             {
                 // bot->Say("End trade with" + chat->FormatWorldobject(player), (bot->GetTeamId() == TEAM_ALLIANCE ?
                 // LANG_COMMON : LANG_ORCISH));
-                WorldPacket p;
-                uint32 status = TRADE_STATUS_TRADE_ACCEPT;
-                p << status;
+                WorldPacket p(CMSG_ACCEPT_TRADE, 4);
+                p << bot->GetTradeData()->GetTraderData()->GetServerStateIndex();
                 bot->GetSession()->HandleAcceptTradeOpcode(p);
             }
         }
