@@ -963,6 +963,13 @@ bool IsDpsCooldownAction(Player* bot, Action* action)
     }
 }
 
+bool IsBlinkOrDisengage(Player* bot, Action* action)
+{
+    uint8 const botClass = bot->getClass();
+    return (botClass == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action)) ||
+        (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action));
+}
+
 bool IsTauntAction(Player* bot, Action* action)
 {
     switch (bot->getClass())

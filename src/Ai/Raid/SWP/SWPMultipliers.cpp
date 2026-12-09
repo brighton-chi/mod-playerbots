@@ -41,16 +41,15 @@ using namespace EncounterHelpers;
 namespace
 {
 
-bool IsRepositionAction(Player* bot, Action* action)
-{
-    uint8 const botClass = bot->getClass();
-    return (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
-        (botClass == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
-}
-
 bool IsKillingSpree(Player* bot, Action* action)
 {
     return bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action);
+}
+
+bool IsMisdirectToMainTank(Player* bot, Action* action)
+{
+    return bot->getClass() == CLASS_HUNTER &&
+        dynamic_cast<CastMisdirectionOnMainTankAction*>(action);
 }
 
 } // end anonymous namespace (Shared)
@@ -66,10 +65,7 @@ float SunwellNoDrinkingInEncounterMultiplier::GetValueInEncounter(Action* action
 // be held by other tanks.
 float SunwellControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return 1.0f;
-
-    if (!dynamic_cast<CastMisdirectionOnMainTankAction*>(action))
+    if (!IsMisdirectToMainTank(bot, action))
         return 1.0f;
 
     bool isHeldBoss = false;
@@ -257,12 +253,8 @@ float KalecgosControlMovementMultiplier::GetValueInEncounter(Action* action)
     return kalecgos && !kalecgos->IsFriendlyTo(bot) ? 0.0f : 1.0f;
 }
 
-// Avoid dueling taunts between tanks in both realms.
 float KalecgosRestrictTauntMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return 1.0f;
-
     if (!IsTauntAction(bot, action))
         return 1.0f;
 
@@ -343,7 +335,7 @@ float BrutallusControlMovementMultiplier::GetValueInEncounter(Action* action)
     }
 
     return dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
+        IsBlinkOrDisengage(bot, action) || dynamic_cast<FollowAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Killing Spree teleports the rogue 8 yd behind Brutallus, and its move back to its slot can pass
@@ -398,7 +390,7 @@ float FelmystControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
     return dynamic_cast<CombatFormationMoveAction*>(action) ||
         dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action) ? 0.0f : 1.0f;
+        IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
 }
 
 float FelmystWaitForLandingDpsMultiplier::GetValueInEncounter(Action* action)
@@ -573,7 +565,7 @@ float EredarTwinsControlMovementMultiplier::GetValueInEncounter(Action* action)
 
     if (dynamic_cast<CombatFormationMoveAction*>(action) ||
         dynamic_cast<AvoidAoeAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action))
+        IsBlinkOrDisengage(bot, action) || dynamic_cast<FollowAction*>(action))
     {
         return 0.0f;
     }
@@ -644,7 +636,7 @@ float MuruControlMovementMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     if (dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action) || dynamic_cast<FollowAction*>(action))
+        IsBlinkOrDisengage(bot, action) || dynamic_cast<FollowAction*>(action))
     {
         return 0.0f;
     }
@@ -788,8 +780,7 @@ float KiljaedenSingleTargetHandsMultiplier::GetValueInEncounter(Action* action)
 // onto the main tank.
 float KiljaedenHandsControlThreatMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isMainTankMisdirect = bot->getClass() == CLASS_HUNTER &&
-        dynamic_cast<CastMisdirectionOnMainTankAction*>(action);
+    bool const isMainTankMisdirect = IsMisdirectToMainTank(bot, action);
     if (!isMainTankMisdirect && !IsTauntAction(bot, action))
         return 1.0f;
 
@@ -849,7 +840,7 @@ float KiljaedenHoldDpsAtStartMultiplier::GetValueInEncounter(Action* action)
 float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
     bool const isReachSpell = dynamic_cast<CastReachTargetSpellAction*>(action);
-    bool const isTeleport = IsRepositionAction(bot, action) || IsKillingSpree(bot, action);
+    bool const isTeleport = IsBlinkOrDisengage(bot, action) || IsKillingSpree(bot, action);
     if (!isReachSpell && !isTeleport && !dynamic_cast<MovementAction*>(action))
         return 1.0f;
 
@@ -878,9 +869,6 @@ float KiljaedenControlMovementMultiplier::GetValueInEncounter(Action* action)
 // to its target, possibly through Kil'jaeden's Knockback or into Fire Bloom or Armageddon.
 bool KiljaedenControlMovementMultiplier::IsReachTargetHeld(Action* action)
 {
-    if (PlayerbotAI::IsTank(bot))
-        return false;
-
     // Demo Locks in Metamorphosis leave their positions to melee Reflections they can reach
     // without crossing Kil'jaeden's Knockback.
     if (bot->getClass() == CLASS_WARLOCK && bot->HasAura(Id(SwpSpells::SPELL_METAMORPHOSIS)) &&
@@ -891,7 +879,7 @@ bool KiljaedenControlMovementMultiplier::IsReachTargetHeld(Action* action)
             IsMeleeBlockedByKiljaedenKnockback(*bot, *target);
     }
 
-    return true;
+    return !PlayerbotAI::IsTank(bot);
 }
 
 float KiljaedenPrioritizeDarknessProtectionMultiplier::GetValueInEncounter(Action* action)

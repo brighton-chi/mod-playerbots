@@ -46,13 +46,6 @@ using namespace EncounterHelpers;
 namespace
 {
 
-bool IsRepositionAction(Player* bot, Action* action)
-{
-    uint8 const botClass = bot->getClass();
-    return (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
-        (botClass == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
-}
-
 bool IsKillingSpree(Player* bot, Action* action)
 {
     return bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action);
@@ -345,7 +338,7 @@ float TeronGorefiendControlMovementMultiplier::GetValueInEncounter(Action* actio
 
     if (!isRangedReach && !dynamic_cast<CombatFormationMoveAction*>(action) &&
         !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action) &&
-        !IsRepositionAction(bot, action))
+        !IsBlinkOrDisengage(bot, action))
     {
         return 1.0f;
     }
@@ -391,7 +384,7 @@ float GurtoggBloodboilControlMovementMultiplier::GetValueInEncounter(Action* act
 
     if (!dynamic_cast<CombatFormationMoveAction*>(action) &&
         !dynamic_cast<FollowAction*>(action) &&
-        !dynamic_cast<FleeAction*>(action) && !IsRepositionAction(bot, action))
+        !dynamic_cast<FleeAction*>(action) && !IsBlinkOrDisengage(bot, action))
     {
         return 1.0f;
     }
@@ -516,7 +509,7 @@ float MotherShahrazControlMovementMultiplier::GetValueInEncounter(Action* action
         return IsShahrazBeingPositioned(GetEncounterBoss()) ? 0.0f : 1.0f;
     }
 
-    if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsRepositionAction(bot, action))
+    if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action))
         return 1.0f;
 
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
@@ -648,7 +641,7 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetNonTankValue(Acti
             0.0f : 1.0f;
     }
 
-    if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsRepositionAction(bot, action) &&
+    if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action) &&
         !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action))
     {
         // Healers are subject to stricter rules.
@@ -733,6 +726,12 @@ float IllidariCouncilHoldMisdirectionAndDispelsMultiplier::GetValueInEncounter(A
             {
                 return 1.0f;
             }
+            break;
+        }
+        case CLASS_MAGE:
+        {
+            if (!dynamic_cast<CastSpellstealAction*>(action))
+                return 1.0f;
             break;
         }
         case CLASS_SHAMAN:
@@ -1142,7 +1141,7 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetNonTankMovementV
         (dynamic_cast<CombatFormationMoveAction*>(action) &&
          !dynamic_cast<SetBehindTargetAction*>(action)) ||
         dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsRepositionAction(bot, action);
+        IsBlinkOrDisengage(bot, action);
     bool const isPhaseMove = !isBlockedMove &&
         (dynamic_cast<ReachTargetAction*>(action) ||
          dynamic_cast<SetBehindTargetAction*>(action) ||
