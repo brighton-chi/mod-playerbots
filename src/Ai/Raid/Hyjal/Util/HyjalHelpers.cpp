@@ -535,10 +535,8 @@ bool IsKazrogalManaUser(PlayerbotAI* botAI)
         case CLASS_ROGUE:
         case CLASS_DEATH_KNIGHT:
             return false;
-
         case CLASS_DRUID:
             return PlayerbotAI::IsRanged(bot);
-
         default:
             return true;
     }

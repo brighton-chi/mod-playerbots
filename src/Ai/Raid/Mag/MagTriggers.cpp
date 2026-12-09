@@ -43,10 +43,7 @@ bool MagtheridonAssistTanksShouldTankChannelersTrigger::IsActiveInEncounter()
 
 bool MagtheridonHunterShouldMisdirectChannelersTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     return GetChanneler(bot, WEST_CHANNELER_DB_GUID) || GetChanneler(bot, EAST_CHANNELER_DB_GUID);

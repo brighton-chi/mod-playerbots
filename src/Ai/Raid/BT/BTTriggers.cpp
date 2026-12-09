@@ -33,10 +33,7 @@ bool BlackTempleClassRolesShouldBeAssignedTrigger::IsActive()
 // Gurtogg Bloodboil, Mother Shahraz, and the Illidari Council.
 bool BlackTempleHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     Unit* boss = GetEncounterBoss();
@@ -234,7 +231,8 @@ bool TeronGorefiendRangedShouldPositionOnBalconyTrigger::IsActiveInEncounter()
 // Shield to block the cast, but Shadow of Death pierces their invulnerability in AC.
 bool TeronGorefiendCastsShadowOfDeathTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER && bot->getClass() != CLASS_ROGUE)
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_HUNTER && botClass != CLASS_ROGUE)
         return false;
 
     Unit* gorefiend = GetEncounterBoss();
@@ -342,10 +340,7 @@ bool GurtoggBloodboilShouldStopAttackingTrigger::IsActiveInEncounter()
 
 bool ReliquaryOfSoulsHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     Unit* desire = GetReliquaryEssence(bot, "essence of desire");
@@ -619,10 +614,7 @@ bool IllidanStormrageShouldPositionForPullTrigger::IsActive()
 
 bool IllidanStormrageHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     Unit* illidan = GetEncounterBoss();
@@ -789,7 +781,8 @@ bool IllidanStormragePetShouldAttackShadowfiendTrigger::IsActiveInEncounter()
     {
         // During phase 2, pets clean up any residual Shadowfiends but otherwise remain passive to
         // not die to fire.
-        if ((bot->getClass() != CLASS_HUNTER && bot->getClass() != CLASS_WARLOCK) ||
+        uint8 const botClass = bot->getClass();
+        if ((botClass != CLASS_HUNTER && botClass != CLASS_WARLOCK) ||
             (phase != IllidanPhase::Flying && pet->HasReactState(REACT_PASSIVE)))
         {
             return false;
@@ -839,8 +832,9 @@ bool IllidanStormrageShouldPositionAboveGrateTrigger::IsActiveInEncounter()
 // Exclude the main tank and Flame tanks since immunity causes them to lose their tank targets.
 bool IllidanStormrageImmunityCanClearDebuffTrigger::IsActiveInEncounter()
 {
-    bool const isPaladin = bot->getClass() == CLASS_PALADIN;
-    if (!isPaladin && bot->getClass() != CLASS_MAGE && bot->getClass() != CLASS_ROGUE)
+    uint8 const botClass = bot->getClass();
+    bool const isPaladin = botClass == CLASS_PALADIN;
+    if (!isPaladin && botClass != CLASS_MAGE && botClass != CLASS_ROGUE)
         return false;
 
     Aura const* darkBarrage = bot->GetAura(Id(BtSpells::SPELL_DARK_BARRAGE));
@@ -860,11 +854,9 @@ bool IllidanStormrageImmunityCanClearDebuffTrigger::IsActiveInEncounter()
 
 bool IllidanStormrageImmunityNoLongerNeededTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_MAGE &&
-        (bot->getClass() != CLASS_PALADIN || PlayerbotAI::IsHeal(bot)))
-    {
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_MAGE && (botClass != CLASS_PALADIN || PlayerbotAI::IsHeal(bot)))
         return false;
-    }
 
     uint32 const spellId = GetSelfImmunitySpell(bot);
     if (!spellId || !bot->HasAura(spellId))

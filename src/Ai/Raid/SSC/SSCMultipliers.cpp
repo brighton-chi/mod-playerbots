@@ -45,8 +45,9 @@ bool IsEnchantedElemental(Unit* unit)
 
 bool IsRepositionAction(Player* bot, Action* action)
 {
-    return (bot->getClass() == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
-        (bot->getClass() == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
+    uint8 const botClass = bot->getClass();
+    return (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
+        (botClass == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
 }
 
 bool IsAoeTauntAction(Player* bot, Action* action)
@@ -460,24 +461,26 @@ float LeotherasTheBlindDisableTankActionsMultiplier::GetValueInEncounter(Action*
     if (HasInnerDemon(bot))
         return IsAoeThreatAction(bot, action) ? 0.0f : 1.0f;
 
+    uint8 const botClass = bot->getClass();
+
     // Disable all spells from tanks in demon phase if there is a Warlock tank, other than shifting
     // into bear form. Allow auto attacks to build rage in case the tank gets an Inner Demon.
     if (IsLeotherasDemonPhase(botAI) && GetLeotherasWarlockTank(bot))
     {
-        return bot->getClass() == CLASS_DRUID &&
+        return botClass == CLASS_DRUID &&
             (dynamic_cast<CastDireBearFormAction*>(action) ||
              dynamic_cast<CastBearFormAction*>(action)) ? 1.0f : 0.0f;
     }
 
     // In all phases, also do not cast Vigilance on the Warlock tank.
-    if (bot->getClass() == CLASS_WARRIOR && dynamic_cast<CastVigilanceAction*>(action))
+    if (botClass == CLASS_WARRIOR && dynamic_cast<CastVigilanceAction*>(action))
     {
         Player* warlockTank = GetLeotherasWarlockTank(bot);
         return warlockTank && action->GetTarget() == warlockTank ? 0.0f : 1.0f;
     }
 
     // If there is no Inner Demon, Berserk can be used in the final phase.
-    if (bot->getClass() == CLASS_DRUID && dynamic_cast<CastBerserkAction*>(action))
+    if (botClass == CLASS_DRUID && dynamic_cast<CastBerserkAction*>(action))
         return IsLeotherasFinalPhase(botAI) ? 1.0f : 0.0f;
 
     return 1.0f;

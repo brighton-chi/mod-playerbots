@@ -130,8 +130,9 @@ namespace
 
 bool NeedsComboPointsForManaWarpStun(Player* bot)
 {
-    return bot->getClass() == CLASS_ROGUE ||
-        (bot->getClass() == CLASS_DRUID && bot->GetShapeshiftForm() == FORM_CAT);
+    uint8 const botClass = bot->getClass();
+    return botClass == CLASS_ROGUE ||
+        (botClass == CLASS_DRUID && bot->GetShapeshiftForm() == FORM_CAT);
 }
 
 bool IsManaWarpClaimedForWarStomp(Unit* warp)

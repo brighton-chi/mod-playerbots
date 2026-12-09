@@ -49,10 +49,7 @@ bool CrimsonHandCenturionCastsArcaneFlurryTrigger::IsActive()
 
 bool AlarHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     Unit* alar = GetEncounterBoss();
@@ -125,13 +122,14 @@ bool VoidReaverShouldBeTankedTrigger::IsActiveInEncounter()
 
 bool VoidReaverKnockAwayPullsAggroToNonTanksTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() == CLASS_DEATH_KNIGHT || bot->getClass() == CLASS_DRUID ||
-        bot->getClass() == CLASS_SHAMAN || bot->getClass() == CLASS_WARRIOR)
+    uint8 const botClass = bot->getClass();
+    if (botClass == CLASS_DEATH_KNIGHT || botClass == CLASS_DRUID || botClass == CLASS_SHAMAN ||
+        botClass == CLASS_WARRIOR)
     {
         return false;
     }
 
-    if (PlayerbotAI::IsTank(bot))
+    if (botClass == CLASS_PALADIN && PlayerbotAI::IsTank(bot))
         return false;
 
     Unit* voidReaver = GetEncounterBoss();
@@ -220,10 +218,7 @@ bool KaelthasSunstriderChasedByThaladredTrigger::IsActiveInEncounter()
 
 bool KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     Unit* kaelthas = GetEncounterBoss();

@@ -48,8 +48,9 @@ namespace
 
 bool IsRepositionAction(Player* bot, Action* action)
 {
-    return (bot->getClass() == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
-        (bot->getClass() == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
+    uint8 const botClass = bot->getClass();
+    return (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
+        (botClass == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
 }
 
 bool IsKillingSpree(Player* bot, Action* action)
@@ -467,7 +468,8 @@ float ReliquaryOfSoulsControlMeleeMovementMultiplier::GetValueInEncounter(Action
 
 float ReliquaryOfSoulsLetMagesStealRuneShieldMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_HUNTER && bot->getClass() != CLASS_SHAMAN)
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_HUNTER && botClass != CLASS_SHAMAN)
         return 1.0f;
 
     if (!dynamic_cast<CastPurgeAction*>(action) &&

@@ -97,18 +97,24 @@ std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
     switch (npc)
     {
         case TkNpcs::NPC_EMBER_OF_ALAR:
+        {
             guids = &GetInstanceObjectList(
                 state.alarEmbers, TK_CACHE_INTERVAL_MS, bot, FindAlarEmberGuids);
             break;
+        }
         case TkNpcs::NPC_SOLARIUM_PRIEST:
         case TkNpcs::NPC_SOLARIUM_AGENT:
+        {
             guids = &GetInstanceObjectList(
                 state.solarianAdds, TK_CACHE_INTERVAL_MS, bot, FindSolarianAddGuids);
             break;
+        }
         case TkNpcs::NPC_PHOENIX:
+        {
             guids = &GetInstanceObjectList(
                 state.kaelthasPhoenixes, TK_CACHE_INTERVAL_MS, bot, FindPhoenixGuids);
             break;
+        }
         default:
             return {};
     }

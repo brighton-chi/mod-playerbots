@@ -41,8 +41,9 @@ namespace
 
 bool IsRepositionAction(Player* bot, Action* action)
 {
-    return (bot->getClass() == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
-        (bot->getClass() == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
+    uint8 const botClass = bot->getClass();
+    return (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
+        (botClass == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
 }
 
 bool IsKillingSpree(Player* bot, Action* action)

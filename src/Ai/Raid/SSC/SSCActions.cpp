@@ -730,10 +730,12 @@ bool LeotherasTheBlindDestroyInnerDemonAction::Execute(Event /*event*/)
         return Attack(innerDemon);
     }
 
-    if (bot->getClass() == CLASS_DRUID && PlayerbotAI::IsTank(bot))
+    uint8 const botClass = bot->getClass();
+
+    if (botClass == CLASS_DRUID && PlayerbotAI::IsTank(bot))
         return HandleFeralTankStrategy(innerDemon);
 
-    if (bot->getClass() == CLASS_HUNTER)
+    if (botClass == CLASS_HUNTER)
         return HandleHunterStrategy(innerDemon);
 
     if (PlayerbotAI::IsHeal(bot))

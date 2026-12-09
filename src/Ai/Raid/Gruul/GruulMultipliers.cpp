@@ -132,11 +132,14 @@ float HighKingMaulgarAvoidWhirlwindMultiplier::GetValueInEncounter(Action* actio
 
 float HighKingMaulgarLetMageTankStealSpellShieldMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_HUNTER && bot->getClass() != CLASS_SHAMAN)
+    // Include mages generally since the mage tank casts through the raid action.
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_HUNTER && botClass != CLASS_MAGE && botClass != CLASS_SHAMAN)
         return 1.0f;
 
     if (!dynamic_cast<CastPurgeAction*>(action) &&
-        !dynamic_cast<CastTranquilizingShotAction*>(action))
+        !dynamic_cast<CastTranquilizingShotAction*>(action) &&
+        !dynamic_cast<CastSpellstealAction*>(action))
     {
         return 1.0f;
     }

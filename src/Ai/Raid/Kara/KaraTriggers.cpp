@@ -26,10 +26,7 @@ bool KarazhanNoEncounterInProgressTrigger::IsActive()
 
 bool KarazhanShamanShouldProtectAgainstFearTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_SHAMAN)
-        return false;
-
-    return IsKarazhanFearCasterActive(bot);
+    return bot->getClass() == CLASS_SHAMAN && IsKarazhanFearCasterActive(bot);
 }
 
 // Trash (Mana Warps)

@@ -43,9 +43,6 @@ float HyjalDelayDpsCooldownsMultiplier::GetValue(Action* action)
 
 float HyjalDisableDisperseAndTankFaceMultiplier::GetValueInEncounter(Action* action)
 {
-    if (botAI->GetState() == BOT_STATE_NON_COMBAT)
-        return 1.0f;
-
     if (!dynamic_cast<CombatFormationMoveAction*>(action))
         return 1.0f;
 
@@ -181,10 +178,8 @@ float AnetheronControlMovementMultiplier::GetValueInEncounter(Action* action)
 
 float AnetheronControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return 1.0f;
-
-    return dynamic_cast<CastMisdirectionOnMainTankAction*>(action) ? 0.0f : 1.0f;
+    return bot->getClass() == CLASS_HUNTER &&
+        dynamic_cast<CastMisdirectionOnMainTankAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Kaz'rogal
@@ -332,9 +327,6 @@ float ArchimondeControlDoomfireAvoidanceMultiplier::GetValueInEncounter(Action* 
 
 float ArchimondeKeepTremorTotemMultiplier::GetValueInEncounter(Action* action)
 {
-    if (botAI->GetState() == BOT_STATE_NON_COMBAT)
-        return 1.0f;
-
     if (bot->getClass() != CLASS_SHAMAN)
         return 1.0f;
 

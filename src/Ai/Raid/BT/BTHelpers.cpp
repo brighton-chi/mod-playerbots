@@ -1420,7 +1420,8 @@ bool ShouldRangedInterruptCircleOfHealing(Unit* malande, Unit* gathios, Unit* ze
 bool IsCircleRangedInterrupter(Player* bot)
 {
     // Warlocks also interrupt but do so with Felhunters, so they do not need special positioning.
-    if (bot->getClass() != CLASS_MAGE && bot->getClass() != CLASS_SHAMAN)
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_MAGE && botClass != CLASS_SHAMAN)
         return false;
 
     return PlayerbotAI::IsRangedDps(bot) && !IsZerevorMageTank(bot);

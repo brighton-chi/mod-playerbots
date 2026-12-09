@@ -21,10 +21,7 @@ bool HyjalNoEncounterInProgressTrigger::IsActive()
 
 bool HyjalHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    if (!CanUseMisdirection(bot))
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
     Unit* boss = GetEncounterBoss();
@@ -77,10 +74,7 @@ bool RageWinterchillRangedInDeathAndDecayTrigger::IsActiveInEncounter()
 
 bool AnetheronHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    return CanUseMisdirection(bot);
+    return bot->getClass() == CLASS_HUNTER && CanUseMisdirection(bot);
 }
 
 bool AnetheronRangedShouldSpreadTrigger::IsActiveInEncounter()
@@ -177,7 +171,8 @@ bool KazrogalLowOnManaTrigger::IsActiveInEncounter()
 
     // Hunters and Warlocks never run away. They rely only on Aspect of the Viper and Life Tap/
     // Shadow Ward, respectively.
-    if (bot->getClass() == CLASS_HUNTER || bot->getClass() == CLASS_WARLOCK)
+    uint8 const botClass = bot->getClass();
+    if (botClass == CLASS_HUNTER || botClass == CLASS_WARLOCK)
         return false;
 
     Unit* kazrogal = GetEncounterBoss();
@@ -207,7 +202,8 @@ bool KazrogalHunterShouldPreserveManaTrigger::IsActiveInEncounter()
 
 bool KazrogalMarkOnMageOrPaladinTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_MAGE && bot->getClass() != CLASS_PALADIN)
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_MAGE && botClass != CLASS_PALADIN)
         return false;
 
     Unit* kazrogal = GetEncounterBoss();
@@ -245,8 +241,9 @@ bool KazrogalWarlockShouldManageManaTrigger::IsActiveInEncounter()
 
 bool KazrogalImmunityNoLongerNeededTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_MAGE &&
-        (bot->getClass() != CLASS_PALADIN || PlayerbotAI::IsHeal(bot)))
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_MAGE &&
+        (botClass != CLASS_PALADIN || PlayerbotAI::IsHeal(bot)))
     {
         return false;
     }
@@ -386,11 +383,9 @@ bool ArchimondeNearDoomfireTrigger::IsActiveInEncounter()
 
 bool ArchimondeStoodInDoomfireTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_MAGE && bot->getClass() != CLASS_ROGUE &&
-        bot->getClass() != CLASS_PALADIN)
-    {
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_MAGE && botClass != CLASS_ROGUE && botClass != CLASS_PALADIN)
         return false;
-    }
 
     if (HasProtectionOfElune(bot))
         return false;

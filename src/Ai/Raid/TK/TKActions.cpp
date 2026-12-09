@@ -1491,32 +1491,31 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::ShouldBotLootWeapon(TkNpcs we
     {
         case TkNpcs::NPC_NETHERSTRAND_LONGBOW: // Hunter
             return isHunter;
-
         case TkNpcs::NPC_COSMIC_INFUSER: // Healer
             return PlayerbotAI::IsHeal(bot);
-
         // Fury Warriors could use the axe, but their DPS is terrible at 70 so they're better off
         // looting the dagger to break MC (and DW 1H is better DPS than Titan Grip at 70 anyway!?)
         case TkNpcs::NPC_DEVASTATION: // Arms Warrior, Blood/Unholy DK, Ret Paladin
             return isArmsWarrior || (isDk && !isFrostDk) || (isPaladin && PlayerbotAI::IsDps(bot));
-
         case TkNpcs::NPC_INFINITY_BLADES: // Rogue, Hunter, Fury/Prot Warrior, Frost DK, Enh Shaman
+        {
             return isRogue || isHunter || (isWarrior && !isArmsWarrior) || isFrostDk ||
                 (isShaman && tab == SHAMAN_TAB_ENHANCEMENT);
-
+        }
         // Sublety will probably want to use the Sword, but the spec is currently unimplemented,
         // and what kind of madman is going to raid with Sub anyway?
         case TkNpcs::NPC_WARP_SLICER: // Prot Paladin, Frost DK, Combat Rogue
+        {
             return (isPaladin && PlayerbotAI::IsTank(bot)) || isFrostDk ||
                 (isRogue && tab == ROGUE_TAB_COMBAT);
-
+        }
         case TkNpcs::NPC_STAFF_OF_DISINTEGRATION: // Dps caster, Feral Druid
+        {
             return (!isHunter && PlayerbotAI::IsRangedDps(bot)) ||
                 (isDruid && tab == DRUID_TAB_FERAL);
-
+        }
         case TkNpcs::NPC_PHASESHIFT_BULWARK: // Prot Paladin/Warrior
             return (isWarrior || isPaladin) && PlayerbotAI::IsTank(bot);
-
         default:
             return false;
     }
@@ -1779,13 +1778,24 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
 
 bool KaelthasSunstriderUseLegendaryWeaponsAction::Execute(Event /*event*/)
 {
-    if (bot->getClass() == CLASS_HUNTER)
-        return UseNetherstrandLongbow();
-
-    if (bot->getClass() != CLASS_DRUID && PlayerbotAI::IsTank(bot))
-        return UsePhaseshiftBulwark();
-
-    return UseStaffOfDisintegration();
+    uint8 const botClass = bot->getClass();
+    switch (botClass)
+    {
+        case CLASS_HUNTER:
+            return UseNetherstrandLongbow();
+        case CLASS_PALADIN:
+        case CLASS_WARRIOR:
+            return PlayerbotAI::IsTank(bot) && UsePhaseshiftBulwark();
+        case CLASS_DRUID:
+        case CLASS_PRIEST:
+        case CLASS_SHAMAN:
+            return PlayerbotAI::IsDps(bot) && UseStaffOfDisintegration();
+        case CLASS_MAGE:
+        case CLASS_WARLOCK:
+            return UseStaffOfDisintegration();
+        default:
+            return false;
+    }
 }
 
 bool KaelthasSunstriderUseLegendaryWeaponsAction::UsePhaseshiftBulwark()
@@ -2036,24 +2046,21 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
         case CLASS_DEATH_KNIGHT:
             spellId = AI_VALUE2(uint32, "spell id", "blood strike");
             break;
-
         case CLASS_HUNTER:
             spellId = Id(TkSpells::SPELL_WING_CLIP);
             break;
-
         case CLASS_ROGUE:
+        {
             spellId = (AiFactory::GetPlayerSpecTab(bot) == ROGUE_TAB_COMBAT) ?
                 Id(TkSpells::SPELL_SHIV) : AI_VALUE2(uint32, "spell id", "sinister strike");
             break;
-
+        }
         case CLASS_SHAMAN:
             spellId = Id(TkSpells::SPELL_STORMSTRIKE);
             break;
-
         case CLASS_WARRIOR:
             spellId = Id(TkSpells::SPELL_HAMSTRING);
             break;
-
         default:
             return false;
     }

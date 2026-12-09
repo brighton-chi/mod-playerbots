@@ -44,31 +44,26 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     if (!boss)
         return 0.0f;
 
-    switch (bossInProgress)
+    if (bossInProgress == TkBosses::DATA_KAELTHAS_SUNSTRIDER)
     {
-        case TkBosses::DATA_KAELTHAS_SUNSTRIDER:
-        {
-            uint32 const phase = GetKaelthasTkPhase(boss);
-            if (phase == PHASE_NONE)
-                return 1.0f;
+        uint32 const phase = GetKaelthasTkPhase(boss);
+        if (phase == PHASE_NONE)
+            return 1.0f;
 
-            bool const isBloodlust = bot->getClass() == CLASS_SHAMAN &&
-                (dynamic_cast<CastBloodlustAction*>(action) ||
-                 dynamic_cast<CastHeroismAction*>(action));
+        bool const isBloodlust = bot->getClass() == CLASS_SHAMAN &&
+            (dynamic_cast<CastBloodlustAction*>(action) ||
+             dynamic_cast<CastHeroismAction*>(action));
 
-            // Cooldowns other than Bloodlust become available during phase 2.
-            if (isBloodlust && phase == PHASE_WEAPONS)
-                return 0.0f;
+        // Cooldowns other than Bloodlust become available during phase 2.
+        if (isBloodlust && phase == PHASE_WEAPONS)
+            return 0.0f;
 
-            // Bloodlust is not available until phase 3. Other cooldowns are suppressed during the
-            // phase 2->3 transition.
-            return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_TRANSITION ? 0.0f : 1.0f;
-        }
-        // For bosses other than Kael'thas, hold cooldowns until 95%.
-        default:
-            break;
+        // Bloodlust is not available until phase 3. Other cooldowns are suppressed during the
+        // phase 2->3 transition.
+        return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_TRANSITION ? 0.0f : 1.0f;
     }
 
+    // For bosses other than Kael'thas, hold cooldowns until 95%.
     return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
@@ -363,7 +358,7 @@ float KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier::GetValueInEncou
         return 1.0f;
 
     Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    if (!IsAdvisorActive(capernian))
+    if (!capernian || !IsAdvisorActive(capernian))
         return 1.0f;
 
     return IsCapernianTank(bot) ? 0.0f : 1.0f;
@@ -391,10 +386,7 @@ float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter
         return 1.0f;
 
     Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    if (!capernian)
-        return 1.0f;
-
-    return IsAdvisorActive(capernian) ? 0.0f : 1.0f;
+    return capernian && IsAdvisorActive(capernian) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Action* action)
@@ -403,14 +395,11 @@ float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Actio
     if (!IsTauntAction(bot, action) && !IsAoeThreatAction(bot, action))
         return 1.0f;
 
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsMainTank(bot))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return 1.0f;
-
-    return GetKaelthasTkPhase(kaelthas) == PHASE_WEAPONS ? 0.0f : 1.0f;
+    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_WEAPONS ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderSuppressEquipUpgradeMultiplier::GetValueInEncounter(Action* action)
