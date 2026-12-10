@@ -36,16 +36,6 @@ using namespace EncounterHelpers;
 
 // Shared
 
-namespace
-{
-
-bool IsKillingSpree(Player* bot, Action* action)
-{
-    return bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action);
-}
-
-}
-
 float KarazhanKeepTremorTotemMultiplier::GetValue(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)

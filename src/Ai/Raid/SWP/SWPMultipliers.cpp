@@ -38,22 +38,6 @@ using namespace EncounterHelpers;
 
 // Shared
 
-namespace
-{
-
-bool IsKillingSpree(Player* bot, Action* action)
-{
-    return bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action);
-}
-
-bool IsMisdirectToMainTank(Player* bot, Action* action)
-{
-    return bot->getClass() == CLASS_HUNTER &&
-        dynamic_cast<CastMisdirectionOnMainTankAction*>(action);
-}
-
-} // end anonymous namespace (Shared)
-
 // Without this, bots are able to drink after Kil'jaeden's Hands go down. I assume it's due to the
 // issue reported here: https://github.com/azerothcore/azerothcore-wotlk/issues/22122.
 float SunwellNoDrinkingInEncounterMultiplier::GetValueInEncounter(Action* action)
@@ -65,7 +49,7 @@ float SunwellNoDrinkingInEncounterMultiplier::GetValueInEncounter(Action* action
 // be held by other tanks.
 float SunwellControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!IsMisdirectToMainTank(bot, action))
+    if (bot->getClass() != CLASS_HUNTER || !dynamic_cast<CastMisdirectionOnMainTankAction*>(action))
         return 1.0f;
 
     bool isHeldBoss = false;
@@ -780,7 +764,8 @@ float KiljaedenSingleTargetHandsMultiplier::GetValueInEncounter(Action* action)
 // onto the main tank.
 float KiljaedenHandsControlThreatMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isMainTankMisdirect = IsMisdirectToMainTank(bot, action);
+    bool const isMainTankMisdirect =
+        bot->getClass() == CLASS_HUNTER && dynamic_cast<CastMisdirectionOnMainTankAction*>(action);
     if (!isMainTankMisdirect && !IsTauntAction(bot, action))
         return 1.0f;
 

@@ -970,6 +970,11 @@ bool IsBlinkOrDisengage(Player* bot, Action* action)
         (botClass == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action));
 }
 
+bool IsKillingSpree(Player* bot, Action* action)
+{
+    return bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action);
+}
+
 bool IsTauntAction(Player* bot, Action* action)
 {
     switch (bot->getClass())

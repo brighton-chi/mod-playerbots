@@ -43,16 +43,6 @@ using namespace EncounterHelpers;
 
 // Shared
 
-namespace
-{
-
-bool IsKillingSpree(Player* bot, Action* action)
-{
-    return bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action);
-}
-
-} // end anonymous namespace (Shared)
-
 float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsDpsCooldownAction(bot, action))
