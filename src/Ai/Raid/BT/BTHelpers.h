@@ -682,6 +682,9 @@ inline constexpr float ILLIDAN_DPS_COOLDOWN_RELEASE_HEALTH_PCT = 62.0f;
 // Measured from the grate center, except the Frost Trap search, which is around the bot.
 inline constexpr float ILLIDAN_ADD_SEARCH_RADIUS = ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE;
 inline constexpr float ILLIDAN_SPEECH_SEARCH_RADIUS = ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE;
+// If a non-tank bot is below this health, assume that an immunity move is being used to survive an
+// imminent danger and thus do not cancel it.
+inline constexpr float ILLIDAN_KEEP_SELF_IMMUNITY_HEALTH_PCT = 50.0f;
 // The main tank stands only 6 yd out from Illidan, so its sideways error turns his facing (4.8° at
 // most here). An infected bot that stopped short would stop nearer the raid.
 inline constexpr float ILLIDAN_POSITION_TOLERANCE = 0.5f;

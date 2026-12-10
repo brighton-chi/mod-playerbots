@@ -324,9 +324,6 @@ float HexLordMalacrassUnstableAfflictionMultiplier::GetValueInEncounter(Action* 
 
 float HexLordMalacrassSpellReflectionMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!PlayerbotAI::IsCaster(bot))
-        return 1.0f;
-
     if (dynamic_cast<CastHealingSpellAction*>(action))
         return 1.0f;
 
@@ -340,10 +337,7 @@ float HexLordMalacrassSpellReflectionMultiplier::GetValueInEncounter(Action* act
 
 float HexLordMalacrassStayAwayFromFreezingTrapMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!IsApproachMovement(action))
-        return 1.0f;
-
-    return GetNearbyFreezingTrap(botAI) ? 0.0f : 1.0f;
+    return IsApproachMovement(action) && GetNearbyFreezingTrap(botAI) ? 0.0f : 1.0f;
 }
 
 // Zul'jin
@@ -359,12 +353,11 @@ float ZuljinNoAttackingDuringPhaseChangeMultiplier::GetValueInEncounter(Action* 
     if (dynamic_cast<CastHealingSpellAction*>(action))
         return 1.0f;
 
-    // Above 80% is Phase 1.
     Unit* zuljin = GetEncounterBoss();
-    if (!zuljin || zuljin->GetHealthPct() > 80.0f)
+    if (!zuljin || zuljin->GetHealthPct() > PHASE_1_HEALTH_PCT)
         return 1.0f;
 
-    // After 80%, Zul'jin drops into troll form only during transformation sequences.
+    // After phase 1, Zul'jin drops into troll form only during transformation sequences.
     bool const isZuljinTransformed =
         zuljin->HasAura(Id(ZaSpells::SPELL_SHAPE_OF_THE_BEAR)) ||
         zuljin->HasAura(Id(ZaSpells::SPELL_SHAPE_OF_THE_EAGLE)) ||

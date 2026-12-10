@@ -63,9 +63,6 @@ float HighKingMaulgarControlTankActionsMultiplier::GetValueInEncounter(Action* a
 
 float HighKingMaulgarRestrictTauntingMultiplier::GetValueInEncounter(Action* action)
 {
-    if (botAI->GetState() == BOT_STATE_NON_COMBAT)
-        return 1.0f;
-
     if (!PlayerbotAI::IsTank(bot))
         return 1.0f;
 
@@ -97,13 +94,8 @@ float HighKingMaulgarRestrictTauntingMultiplier::GetValueInEncounter(Action* act
 
 float HighKingMaulgarDisableDpsAssistMultiplier::GetValueInEncounter(Action* action)
 {
-    if (botAI->GetState() == BOT_STATE_NON_COMBAT)
-        return 1.0f;
-
-    if (PlayerbotAI::IsTank(bot))
-        return 1.0f;
-
-    return dynamic_cast<DpsAssistAction*>(action) ? 0.0f : 1.0f;
+    return botAI->GetState() == BOT_STATE_COMBAT &&
+        dynamic_cast<DpsAssistAction*>(action) ? 0.0f : 1.0f;
 }
 
 float HighKingMaulgarAvoidWhirlwindMultiplier::GetValueInEncounter(Action* action)
@@ -243,8 +235,5 @@ float GruulTheDragonkillerControlAvoidanceMultiplier::GetValueInEncounter(Action
 // case and clamps to MaxWaitForMove (5s), blocking all movements for that duration.
 float GruulTheDragonkillerHoldWhileSnaredMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->GetSpeed(MOVE_RUN) > 0.0f)
-        return 1.0f;
-
-    return dynamic_cast<MovementAction*>(action) ? 0.0f : 1.0f;
+    return bot->GetSpeed(MOVE_RUN) <= 0.0f && dynamic_cast<MovementAction*>(action) ? 0.0f : 1.0f;
 }

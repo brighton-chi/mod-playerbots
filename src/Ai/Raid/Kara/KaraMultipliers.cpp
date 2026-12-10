@@ -308,10 +308,8 @@ float BigBadWolfRedHoodHunterStayDownMultiplier::GetValueInEncounter(Action* act
 
 float TheCuratorDisableTankAssistMultiplier::GetValueInEncounter(Action* action)
 {
-    if (botAI->GetState() == BOT_STATE_NON_COMBAT)
-        return 1.0f;
-
-    return dynamic_cast<TankAssistAction*>(action) ? 0.0f : 1.0f;
+    return botAI->GetState() == BOT_STATE_COMBAT &&
+        dynamic_cast<TankAssistAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Terestian Illhoof
@@ -348,15 +346,9 @@ float ShadeOfAranArcaneExplosionDisableMovementMultiplier::GetValueInEncounter(A
 
 float ShadeOfAranDisableReactiveMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<MovementAction*>(action))
-        return 1.0f;
-
     // Don't add the typical carve-out for set behind. Aran faces a random player with each cast.
-    bool const isReactiveMovement =
-        dynamic_cast<AvoidAoeAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        dynamic_cast<CombatFormationMoveAction*>(action);
-
-    return isReactiveMovement ? 0.0f : 1.0f;
+    return dynamic_cast<CombatFormationMoveAction*>(action) ||
+        dynamic_cast<AvoidAoeAction*>(action) || dynamic_cast<FleeAction*>(action) ? 0.0f : 1.0f;
 }
 
 // I will not move when Flame Wreath is cast or the raid blows up.

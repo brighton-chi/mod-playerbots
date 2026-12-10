@@ -862,10 +862,7 @@ bool IllidanStormrageImmunityNoLongerNeededTrigger::IsActiveInEncounter()
     if (!spellId || !bot->HasAura(spellId))
         return false;
 
-    // Below half health is a proxy for a scenario in which the immunity is keeping the bot from
-    // dying, so do not remove it.
-    constexpr float keepImmunityHealthPct = 50.0f;
-    return bot->GetHealthPct() > keepImmunityHealthPct;
+    return bot->GetHealthPct() > ILLIDAN_KEEP_SELF_IMMUNITY_HEALTH_PCT;
 }
 
 bool IllidanStormrageShamanHasTotemsBeforeTanksHaveAggroTrigger::IsActiveInEncounter()

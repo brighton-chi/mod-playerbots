@@ -248,6 +248,7 @@ GuidVector FindHexLordAddGuids(Player* bot);
 
 // Zul'jin
 
+inline constexpr float PHASE_1_HEALTH_PCT = 80.0f;
 // 4 Cyclones (NPC_FEATHER_VORTEX) chase random raid members at 7 yd/s (player run speed) and have
 // a 4 yd radius. They're not really dodgeable as a result, so the approach is just to spread ranged
 // out for the Cyclones to have to travel farther and not be able to hit as many targets at once.
