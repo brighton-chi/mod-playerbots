@@ -112,7 +112,7 @@ float LoathebGenericMultiplier::GetValue(Action* action)
 
     // Necrotic Aura blocks healing but not absorbs.
     if (dynamic_cast<CastPowerWordShieldOnPartyAction*>(action) ||
-        dynamic_cast<CastPowerWordShieldBelowHealthAction*>(action))
+        dynamic_cast<CastPowerWordShieldOnNotFullAction*>(action))
     {
         return 1.0f;
     }

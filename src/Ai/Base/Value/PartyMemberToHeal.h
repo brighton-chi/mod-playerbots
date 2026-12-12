@@ -35,6 +35,7 @@ public:
     PartyMemberToShield(PlayerbotAI* botAI) : PartyMemberToHeal(botAI, "party member to shield") {}
 
 protected:
+    bool Check(Unit* player) override;
     bool IsLastResort(Unit* unit) override;
 };
 

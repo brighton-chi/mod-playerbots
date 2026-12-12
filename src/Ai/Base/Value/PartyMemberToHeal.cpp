@@ -10,11 +10,13 @@
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
-// For example Darkness, Aura of Suffering, Necrotic Aura, Enfeeble, and 10 stacks of Mortal Wound.
+namespace
+{
 bool CannotBeHealed(Unit* unit)
 {
     return unit && unit->GetMaxNegativeAuraModifier(SPELL_AURA_MOD_HEALING_PCT) <= -100;
 }
+}  // namespace
 
 class IsTargetOfHealingSpell : public SpellEntryPredicate
 {
@@ -48,14 +50,20 @@ Unit* PartyMemberToHeal::Calculate()
 
     bool isRaid = group->isRaidGroup();
     MinValueCalculator calc(100);
-    // Taken only when no one else qualifies, so the health triggers still fire for shields.
+    // When there is no qualified target to heal, then heal the unhealable target anyway. This allows application of
+    // shields. To prevent actual heals on the target, use a multiplier in the raid strategy.
     MinValueCalculator lastResort(100);
     auto const probe = [&](float probeValue, Unit* unit)
     {
-        MinValueCalculator& pick = IsLastResort(unit) ? lastResort : calc;
-        // delay Check to here for better performance
-        if (probeValue < pick.minValue && Check(unit))
-            pick.probe(probeValue, unit);
+        if (probeValue >= calc.minValue || !unit->IsInMap(bot))
+            return;
+
+        bool const isLastResort = IsLastResort(unit);
+        if (isLastResort && (calc.param || probeValue >= lastResort.minValue))
+            return;
+
+        if (Check(unit))
+            (isLastResort ? lastResort : calc).probe(probeValue, unit);
     };
 
     // If focus heal targets strategy is active, only heal those targets
@@ -125,16 +133,6 @@ Unit* PartyMemberToHeal::Calculate()
                 probeValue = health + 30.0f;
             probe(probeValue, pet);
         }
-
-        Unit* charm = player->GetCharm();
-        if (charm && charm->IsAlive())
-        {
-            float health = charm->GetHealthPct();
-            float probeValue = 100.0f;
-            if (isRaid || health < sPlayerbotAIConfig.MediumHealth)
-                probeValue = health + 30.0f;
-            probe(probeValue, charm);
-        }
     }
     return static_cast<Unit*>(calc.param ? calc.param : lastResort.param);
 }
@@ -148,6 +146,12 @@ bool PartyMemberToHeal::Check(Unit* player)
     //     : 40.0f);
     return player->GetMapId() == bot->GetMapId() && !player->IsCharmed() &&
            bot->GetDistance2d(player) < sPlayerbotAIConfig.HealDistance * 2 && bot->IsWithinLOSInMap(player);
+}
+
+bool PartyMemberToShield::Check(Unit* player)
+{
+    return PartyMemberToHeal::Check(player) &&
+           !botAI->HasAnyAuraOf(player, "weakened soul", "power word: shield", nullptr);
 }
 
 bool PartyMemberToShield::IsLastResort(Unit* /*unit*/) { return false; }

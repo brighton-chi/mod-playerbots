@@ -22,13 +22,12 @@ bool CastFadeAction::isUseful()
 
 bool CastRemoveShadowformAction::isUseful() { return botAI->HasAura("shadowform", AI_VALUE(Unit*, "self target")); }
 
-Unit* CastPowerWordShieldBelowHealthAction::GetTarget()
+Unit* CastPowerWordShieldOnNotFullAction::GetTarget()
 {
     Group* group = bot->GetGroup();
     if (!group)
         return nullptr;
 
-    float const maxHealthPct = GetMaxHealthPct();
     MinValueCalculator calc(100);
     for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
     {
@@ -36,25 +35,16 @@ Unit* CastPowerWordShieldBelowHealthAction::GetTarget()
         if (!player || player->isDead() || player->IsFullHealth())
             continue;
 
-        float const healthPct = player->GetHealthPct();
-        if (healthPct > maxHealthPct ||
-            player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
+        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
             continue;
 
         if (botAI->HasAnyAuraOf(player, "weakened soul", "power word: shield", nullptr))
             continue;
 
-        calc.probe(healthPct, player);
+        calc.probe(player->GetHealthPct(), player);
     }
 
     return static_cast<Unit*>(calc.param);
 }
 
-bool CastPowerWordShieldBelowHealthAction::isUseful() { return GetTarget(); }
-
-float CastPowerWordShieldOnAlmostFullHealthBelowAction::GetMaxHealthPct() const
-{
-    return sPlayerbotAIConfig.AlmostFullHealth;
-}
-
-float CastPowerWordShieldOnNotFullAction::GetMaxHealthPct() const { return 100.0f; }
+bool CastPowerWordShieldOnNotFullAction::isUseful() { return GetTarget(); }
