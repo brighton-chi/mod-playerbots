@@ -630,11 +630,8 @@ float PrinceMalchezaarDisableHealingOnEnfeebledMultiplier::GetValueInEncounter(A
     if (!dynamic_cast<CastHealingSpellAction*>(action))
         return 1.0f;
 
-    if (dynamic_cast<CastPowerWordShieldOnPartyAction*>(action) ||
-        dynamic_cast<CastPowerWordShieldBelowHealthAction*>(action))
-    {
+    if (dynamic_cast<CastPowerWordShieldOnPartyAction*>(action))
         return 1.0f;
-    }
 
     Unit* target = action->GetTarget();
     return target && target->HasAura(Id(KaraSpells::SPELL_ENFEEBLE)) ? 0.0f : 1.0f;
@@ -642,7 +639,7 @@ float PrinceMalchezaarDisableHealingOnEnfeebledMultiplier::GetValueInEncounter(A
 
 // Nightbane
 
-// A unique multiplier to manage pet issues with Nightbane (see NightbaneSetPetStanceAction).
+// A bespoke multiplier to manage pet issues with Nightbane (see NightbaneSetPetStanceAction).
 float NightbaneDelaySummonsAndPetAttacksMultiplier::GetValueInEncounter(Action* action)
 {
     bool isFireElementalTotem = false;

@@ -13,8 +13,6 @@ class Pet;
 class PlayerbotAI;
 class Unit;
 
-bool CannotBeHealed(Unit* unit);
-
 class PartyMemberToHeal : public PartyMemberValue
 {
 public:

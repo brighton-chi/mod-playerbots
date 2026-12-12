@@ -235,16 +235,16 @@ public:
     std::string const GetTargetName() override { return "party member to shield"; }
 };
 
-class CastPowerWordShieldOnNotFullAction : public CastPowerWordShieldBelowHealthAction
+class CastPowerWordShieldOnNotFullAction : public HealPartyMemberAction
 {
 public:
     CastPowerWordShieldOnNotFullAction(PlayerbotAI* botAI)
-        : CastPowerWordShieldBelowHealthAction(botAI, 5.0f)
+        : HealPartyMemberAction(botAI, "power word: shield", 5.0f, HealingManaEfficiency::HIGH)
     {
     }
 
-protected:
-    float GetMaxHealthPct() const override;
+    bool isUseful() override;
+    Unit* GetTarget() override;
 };
 
 class CastFearWardOnMainTankAction : public BuffOnMainTankAction
