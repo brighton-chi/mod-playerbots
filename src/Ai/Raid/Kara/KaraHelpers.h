@@ -127,7 +127,7 @@ enum class KaraNpcs : uint32
     // Attumen the Huntsman
     NPC_ATTUMEN_THE_HUNTSMAN_MOUNTED = 16152,
 
-    // Moroes
+    // Moroes <Tower Steward>
     NPC_LADY_KEIRA_BERRYBUCK         = 17007,
     NPC_LADY_CATRIONA_VON_INDI       = 19872,
     NPC_LORD_CRISPIN_FERENCE         = 19873,
@@ -186,27 +186,29 @@ struct ManaWarpStun
     float approachDistance = 0.0f;
 };
 
-// A Mana Warp casts Warp Breach at 10% HP. A stun that is on then and lasts past the cast's first
-// retry (1.2s later) stops it for good, and so does a stun during its 1s cast. Interrupts do
-// nothing. So warps are stunned from 20%, and during the cast if that stun misses or ends too soon.
+// At 10% HP, a Mana Warp casts Warp Breach (1s cast), which deals 5,000+ damage to everybody within
+// 45 yd. It dies 2.5s after it reaches 10%, even if the cast is stopped. Interrupts don't work, but
+// stuns do. If it is stunned at 10%, it retries the cast every 1.2s, so a stun that lasts through
+// the first retry doesn't leave enough time to finish the cast. A stun during the cast also stops
+// it for good. Bots start stunning at 20% so that the stun is already on at 10%.
 inline constexpr float MANA_WARP_WARP_BREACH_HEALTH_PCT = 10.0f;
 inline constexpr float MANA_WARP_STUN_HEALTH_PCT = 20.0f;
 // At or below this, a DPS bot with a stun casts nothing else while targeting a Mana Warp, so its
-// global cooldown is free at 20%. Rogues and cat druids first build combo points.
+// global cooldown is free at 20%. Rogues and cat druids build combo points first.
 inline constexpr float MANA_WARP_STAND_BY_HEALTH_PCT = 30.0f;
-// War Stomp has a 0.5s cast; other stunners leave its warp alone until it lands.
+// War Stomp has a 0.5s cast, so other stunners leave its target alone until it lands.
 inline constexpr uint32 WAR_STOMP_CAST_MS = 500;
 inline constexpr uint32 WAR_STOMP_CLAIM_MS = WAR_STOMP_CAST_MS + 200;
-// A stunner out of reach moves to MANA_WARP_STUN_APPROACH_MARGIN inside the applicable distance
-// below, center to center. Each is inside its stun's base reach. MELEE_STUN_REACH covers Kidney
-// Shot, Bash, Maim, Concussion Blow, and Shockwave.
+// A bot too far away to stun moves to MANA_WARP_STUN_APPROACH_MARGIN inside these distances, center
+// to center. The stuns actually reach a little farther because their ranges also add combat reach.
+// MELEE_STUN_REACH is for Kidney Shot, Bash, Maim, Concussion Blow, and Shockwave.
 inline constexpr float MELEE_STUN_REACH = 5.0f;
 inline constexpr float HAMMER_OF_JUSTICE_REACH = 10.0f;
 inline constexpr float SHADOWFURY_REACH = 30.0f;
 inline constexpr float WAR_STOMP_RADIUS = 8.0f;
 inline constexpr float MANA_WARP_STUN_APPROACH_MARGIN = 1.0f;
-// The nine Mana Warps spawn in four packs within 30 yd of MANA_WARP_PACKS_CENTER. Using 60 yd
-// provides enough distance to cover a plausible area in which the raid would fight them.
+// The nine Mana Warps spawn in four packs within 30 yd of MANA_WARP_PACKS_CENTER, so 60 yd covers
+// anywhere the raid is likely to fight them.
 inline constexpr float MANA_WARP_PACKS_RADIUS = 60.0f;
 
 inline Position const MANA_WARP_PACKS_CENTER = { -11326.0f, -1781.0f, 179.8f };
@@ -219,16 +221,17 @@ Unit* GetManaWarpToStunNext(PlayerbotAI* botAI);
 
 // Attumen the Huntsman
 
-// Shadow Cleave jumps from the tank to two more players within 10 yd in front of Attumen.
+// Shadow Cleave hits the tank and up to two more players within 10 yd of the tank who are in front
+// of Attumen. Cleaves add the player's 1.5 yd combat reach (1.95 yd with Bloodlust) to that.
 inline constexpr float SHADOW_CLEAVE_JUMP_RADIUS = 10.0f;
-// Intangible Presence curses every player within 10 yd of Attumen.
+// Intangible Presence curses everybody within 10 yd of Attumen, center to center.
 inline constexpr float INTANGIBLE_PRESENCE_RADIUS = 10.0f;
 inline constexpr float ATTUMEN_HAZARD_CLEARANCE = 1.0f;
 inline constexpr uint32 ATTUMEN_MOUNTED_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
-// Behind mounted Attumen, center to center. His CombatReach is 2.25 yd; a player's is 1.5, or 1.95
-// with Bloodlust. Charge skips a player within 8 yd edge to edge (both reaches added): 11.75 yd
-// center to center, 12.2 with Bloodlust. Hunter shots have no stored minimum range, so a shot
-// fails only within melee range: 5.08 yd, 5.53 with Bloodlust. Hunters stand between the two.
+// How far behind mounted Attumen bots stack, center to center. He doesn't Charge players within
+// 8 yd of him, edge to edge, which is 11.75 yd center to center (12.2 yd with Bloodlust) because
+// his combat reach is 2.25 yd. Hunters can't shoot within melee range, which is 5.08 yd (5.53 yd
+// with Bloodlust), so they stand between the two.
 inline constexpr float ATTUMEN_STACK_DISTANCE = 3.0f;
 inline constexpr float ATTUMEN_HUNTER_STACK_DISTANCE = 8.5f;
 inline constexpr float ATTUMEN_STACK_TOLERANCE = 0.3f;
@@ -239,9 +242,10 @@ Unit* GetMountedAttumen(Player* bot);
 std::optional<Position> GetAttumenStackPosition(Player* bot, Unit* attumen);
 bool IsAttumenDpsHeld(Player* bot);
 
-// Moroes
+// Moroes <Tower Steward>
 
-// Around Moroes's spawn. Guests can't leave his room; he evades if one does.
+// Measured from Moroes's spawn. He evades if a guest goes through either door of his room, and both
+// are well within 100 yd.
 inline constexpr float MOROES_GUEST_SEARCH_RADIUS = 100.0f;
 inline constexpr uint32 MOROES_GUEST_CACHE_INTERVAL_MS = 1000;
 
@@ -261,13 +265,16 @@ GuidVector FindMoroesGuestGuids(Player* bot);
 
 // Maiden of Virtue
 
-// While the tank is moving and still within Maiden's melee range, Maiden chases to her reach minus
-// half the tank's speed, not to the tank's lead distance, so she can stop up to 4 yd past her
-// position. At 5 yd, the nearest ranged position is still 14.5 yd from her, outside Holy Ground.
+// The tank stops moving once Maiden is within this distance of her position. She follows a moving
+// tank more closely than a standing one, so she can end up to 4 yd past her position. If this were
+// any smaller than that, the tank could keep dragging her back and forth across it. At 5 yd, the
+// nearest ranged position is still 14.5 yd from her, outside of Holy Ground.
 inline constexpr float MAIDEN_OF_VIRTUE_BOSS_ARRIVAL_DISTANCE = 5.0f;
-// Maiden stops 6.8 yd from a tank she follows, so the tank aims this far past her position.
+// Maiden stops 6.8 yd from the tank (her combat reach is 4.8 yd), so the tank moves this far past
+// her position to put her on it.
 inline constexpr float MAIDEN_OF_VIRTUE_TANK_LEAD_DISTANCE = 7.0f;
-// Holy Ground hits a player within 12 yd of Maiden's center and breaks Repentance.
+// Holy Ground hits everybody within 12 yd of Maiden, center to center, every 2s. The damage breaks
+// Repentance, so the tank moves her close enough to a stunned healer to hit them with it.
 inline constexpr float HOLY_GROUND_RADIUS = 12.0f;
 inline constexpr float MAIDEN_REPENTANCE_BREAK_DISTANCE = HOLY_GROUND_RADIUS - 1.0f;
 
@@ -294,14 +301,16 @@ struct BigBadWolfRunPlan
     int32 direction = 1;
 };
 
-// The run turns for the next point when this close to the current one: one step.
+// The bot turns toward the next point once it is this close to the current one, which is one step.
 inline constexpr float BIG_BAD_WOLF_RUN_TURN_DISTANCE = 3.5f;
-// No step for this long means a new Hood or the end of a fear or stun, so the run is replanned.
+// If it's been this long since the bot's last step, it either just became Red Riding Hood or was
+// feared or stunned, so it plans a new run.
 inline constexpr uint32 BIG_BAD_WOLF_RUN_RESTART_MS = 1000;
 inline constexpr int32 BIG_BAD_WOLF_PROTECT_REACTION_MS = 500;
 inline constexpr float INTERVENE_MIN_RANGE = 8.0f;
-// Hand of Protection (rank 3) lasts 10s, so it waits for the end of Hood or a target in trouble.
-// One hit does 6.8-9.6k damage (Hood reduces armor to 0).
+// Paladins save Hand of Protection for the last 10s of Red Riding Hood because that's how long it
+// lasts (rank 3). They use it sooner if the target is below 50% HP because each hit does 6.8-9.6k
+// damage (Red Riding Hood reduces armor to 0).
 inline constexpr int32 HAND_OF_PROTECTION_DURATION_MS = 10 * IN_MILLISECONDS;
 inline constexpr float BIG_BAD_WOLF_PROTECT_HEALTH_PCT = 50.0f;
 // The front-left corner of the stage, to allow a better starting position for the run.
@@ -332,17 +341,21 @@ Player* GetBigBadWolfTargetToProtect(Unit* wolf);
 
 // Romulo and Julianne
 
-// Once one boss is down, the other must die within 10s, or both revive. When one gets more than
-// this much health below the other, the skull target is swapped to the higher health boss.
+// In the last phase, once one of them goes down, the other must also be down 10s later, or the
+// first one revives at full health. To keep their health close, the skull moves to whichever one is
+// ahead by more than this.
 inline constexpr uint32 ROMULO_AND_JULIANNE_HEALTH_GAP = 25000;
 
 bool IsJulianneDrinkingPoison(Unit* unit);
 
-// Wizard of Oz
+// The Wizard of Oz
 
+// Every fire spell that hits Strawman has a 10% chance to disorient him for 6s (Burning Straw), so
+// mages cast Scorch on him.
 inline constexpr float SCORCH_RANGE = 30.0f;
-// A mage out of Scorch range moves to this far inside it to cast.
+// A mage that is out of range moves this far inside of it.
 inline constexpr float SCORCH_APPROACH_MARGIN = 2.0f;
+// Listed in kill order.
 inline std::array const OZ_TARGETS = {
     "dorothee",
     "tito",
@@ -353,15 +366,17 @@ inline std::array const OZ_TARGETS = {
 
 // The Curator
 
-// Arcing Sear jumps 13 yd center-to-center between players. Requiring that great of a spread is
-// impractical, so we enforce a smaller spread to at least reduce the jumps.
+// Arcing Sear jumps up to 13 yd between players, center to center (13.9 yd with Bloodlust).
+// Requiring that great of a spread is impractical, so we enforce a smaller spread to at least
+// reduce the jumps.
 inline constexpr float CURATOR_RANGED_SPREAD_DISTANCE = 7.0f;
 // Toward the far end of the Menagerie, near the Library entrance, in the middle of the corridor.
 inline Position const CURATOR_TANK_POSITION = { -11139.463f, -1884.645f, 165.765f };
 
 // Terestian Illhoof
 
-// Around Terestian's spawn. Demon Chains appear under him, and Kil'rek is summoned beside him.
+// Measured from Terestian's spawn. Kil'rek is summoned right next to him, and Demon Chains appear
+// within 10 yd of his spawn, so 100 yd is more than enough.
 inline constexpr float TERESTIAN_ADD_SEARCH_RADIUS = 100.0f;
 inline constexpr uint32 TERESTIAN_ADDS_CACHE_INTERVAL_MS = 200;
 

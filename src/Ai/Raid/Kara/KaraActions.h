@@ -149,6 +149,7 @@ class MaidenOfVirtueSetGroundingTotemAction : public Action
 public:
     MaidenOfVirtueSetGroundingTotemAction(PlayerbotAI* botAI)
         : Action(botAI, "maiden of virtue set grounding totem") {}
+    bool isUseful() override;
     bool Execute(Event event) override;
 };
 

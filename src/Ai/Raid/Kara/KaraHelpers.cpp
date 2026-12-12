@@ -38,8 +38,8 @@ namespace
 
 std::mutex karaStateMutex;
 std::unordered_map<uint32, KaraInstanceState> karaStates;
-// Per instance: Mana Warp -> War Stomp claim time. Kept out of KaraInstanceState, which the reset
-// erases during trash; claims expire on their own.
+// When each Mana Warp was last claimed for a War Stomp, per instance. This isn't in
+// KaraInstanceState because the reset erases that during trash. Claims expire on their own.
 std::unordered_map<uint32, std::unordered_map<ObjectGuid, uint32>> manaWarpWarStompClaims;
 
 float GetDistanceToSegment2d(Position const& point, Position const& start, Position const& end)
@@ -97,8 +97,8 @@ Unit* GetKaraBoss(Player* bot, KaraBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-// Barnes spawns the Opera cast non-attackable, and the play's release clears the flag, so an
-// actor counts only once released, as the script itself tests.
+// Barnes spawns the Opera actors non-attackable, and the flag is removed when each one joins the
+// fight. This returns null until then.
 Unit* GetOperaActor(Player* bot, std::string_view name)
 {
     if (!IsBossInProgress(bot, KARA_MAP_ID, Id(KaraBosses::DATA_OPERA_PERFORMANCE)))
@@ -192,20 +192,23 @@ ManaWarpStun GetManaWarpStun(PlayerbotAI* botAI)
             ManaWarpStun{};
     };
 
+    ShapeshiftForm const form = bot->GetShapeshiftForm();
+    bool const isCat = form == FORM_CAT;
+    bool const isBear = form == FORM_BEAR || form == FORM_DIREBEAR;
+
+    // War Stomp can't be cast in cat or bear form.
     constexpr uint32 warStomp = Id(KaraSpells::SPELL_WAR_STOMP);
-    if (bot->getRace() == RACE_TAUREN && isReady(warStomp))
+    if (bot->getRace() == RACE_TAUREN && !isCat && !isBear && isReady(warStomp))
         return getStun(warStomp, WAR_STOMP_RADIUS);
 
     switch (bot->getClass())
     {
         case CLASS_DRUID:
         {
-            ShapeshiftForm const form = bot->GetShapeshiftForm();
-            if (form == FORM_BEAR || form == FORM_DIREBEAR)
+            if (isBear)
                 return getStun(getReadySpell("bash"), MELEE_STUN_REACH);
 
-            return form == FORM_CAT ? getStun(getReadySpell("maim"), MELEE_STUN_REACH) :
-                ManaWarpStun{};
+            return isCat ? getStun(getReadySpell("maim"), MELEE_STUN_REACH) : ManaWarpStun{};
         }
         case CLASS_PALADIN:
             return getStun(getReadySpell("hammer of justice"), HAMMER_OF_JUSTICE_REACH);
@@ -227,9 +230,8 @@ ManaWarpStun GetManaWarpStun(PlayerbotAI* botAI)
     }
 }
 
-// Picks a Mana Warp for this bot to stun: its current target, else any other warp in reach. A warp
-// qualifies at 10-15% health or while casting Warp Breach, unless it is stunned or a War Stomp on
-// it is still casting. Rogues and cat druids stun only their current target, with combo points.
+// Bots stun their current target if it needs it, or else any other Mana Warp in reach. Rogues and
+// cat druids stun only their current target, and only if they have combo points on it.
 Unit* GetManaWarpToStun(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
@@ -251,9 +253,9 @@ Unit* GetManaWarpToStun(PlayerbotAI* botAI)
 
     if (!needsComboPoints)
     {
-        for (auto const& attackers : context->GetValue<GuidVector>("attackers")->RefGet())
+        for (ObjectGuid const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
         {
-            Unit* attacker = botAI->GetUnit(attackers);
+            Unit* attacker = botAI->GetUnit(guid);
             if (IsManaWarpToStun(bot, attacker, reach))
                 return attacker;
         }
@@ -357,7 +359,7 @@ bool IsAttumenDpsHeld(Player* bot)
     return !(PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot));
 }
 
-// Moroes
+// Moroes <Tower Steward>
 
 GuidVector FindMoroesGuestGuids(Player* bot)
 {
@@ -454,9 +456,9 @@ uint8 GetNextBigBadWolfRunIndex(uint8 index, int32 direction)
     return static_cast<uint8>((index + direction + count) % count);
 }
 
-// BBW runs straight at the bot, cutting inside any route, so a poor start runs into him. This
-// forecasts the chase for every point and direction and returns the one that keeps BBW farthest
-// away from the bot at his closest approach.
+// BBW always runs straight at the bot, so he cuts the corners of any route, and starting the run
+// from the wrong point takes the bot right into him. This simulates the chase from every point in
+// both directions and picks the one in which BBW's closest approach is the farthest away.
 BigBadWolfRunPlan GetBigBadWolfRunPlan(Player* bot, Unit& wolf, float seconds)
 {
     constexpr float forecastStepSeconds = 0.1f;
@@ -503,8 +505,8 @@ Player* GetBigBadWolfRedHood(Unit* wolf)
     return target;
 }
 
-// Human non-tank Hoods only, near the end of Hood or below half health. Bots get the +70% rocket
-// boots buff, and tanks have enough HP to survive, provided they are quickly healed.
+// Paladins use Hand of Protection only on human players who aren't tanks. Bots have the speed
+// cheat, and tanks have enough HP to survive, provided they are quickly healed.
 Player* GetBigBadWolfTargetToProtect(Unit* wolf)
 {
     if (!wolf)

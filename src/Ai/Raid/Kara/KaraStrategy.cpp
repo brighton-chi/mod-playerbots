@@ -47,7 +47,7 @@ void RaidKarazhanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("attumen the huntsman should manage dps timer",
         { NextAction("attumen the huntsman manage dps timer", ACTION_EMERGENCY + 10) }));
 
-    // Moroes
+    // Moroes <Tower Steward>
     triggers.push_back(new TriggerNode("moroes should prioritize guests",
         { NextAction("moroes mark target", ACTION_RAID) }));
 

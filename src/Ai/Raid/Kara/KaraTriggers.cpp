@@ -102,7 +102,7 @@ bool AttumenTheHuntsmanShouldManageDpsTimerTrigger::IsActiveInEncounter()
     return midnight && IsAttumenMounted(midnight);
 }
 
-// Moroes
+// Moroes <Tower Steward>
 
 bool MoroesShouldPrioritizeGuestsTrigger::IsActiveInEncounter()
 {
@@ -132,7 +132,7 @@ bool MaidenOfVirtueRangedShouldSpreadTrigger::IsActiveInEncounter()
 
 bool MaidenOfVirtueShamanShouldGroundHolyFireTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_SHAMAN && !AI_VALUE2(bool, "has totem", "grounding totem");
+    return bot->getClass() == CLASS_SHAMAN;
 }
 
 // The Big Bad Wolf

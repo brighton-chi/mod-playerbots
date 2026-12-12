@@ -48,7 +48,7 @@ public:
         creators["attumen the huntsman should manage dps timer"] =
             &RaidKarazhanTriggerContext::attumen_the_huntsman_should_manage_dps_timer;
 
-        // Moroes
+        // Moroes <Tower Steward>
         creators["moroes should prioritize guests"] =
             &RaidKarazhanTriggerContext::moroes_should_prioritize_guests;
 
@@ -227,7 +227,7 @@ private:
         return new AttumenTheHuntsmanShouldManageDpsTimerTrigger(botAI);
     }
 
-    // Moroes
+    // Moroes <Tower Steward>
     static Trigger* moroes_should_prioritize_guests(PlayerbotAI* botAI)
     {
         return new MoroesShouldPrioritizeGuestsTrigger(botAI);

@@ -25,7 +25,6 @@ using namespace EncounterHelpers;
 
 bool KarazhanResetEncounterStatesAction::Execute(Event /*event*/)
 {
-    uint32 const instanceId = bot->GetInstanceId();
     bool reset = false;
 
     Action* redAction = context->GetAction("netherspite block red beam");
@@ -106,7 +105,7 @@ bool KarazhanResetEncounterStatesAction::Execute(Event /*event*/)
         Id(KaraNpcs::NPC_TERESTIAN_ILLHOOF),
     });
 
-    reset |= KaraResetInstance(instanceId);
+    reset |= KaraResetInstance(bot->GetInstanceId());
 
     return reset;
 }
@@ -207,8 +206,8 @@ bool ManaWarpStandByToStunAction::Execute(Event /*event*/)
 
 // Attumen the Huntsman
 
-// Steps the tank away from every player in reach of Shadow Cleave (from the tank) or Intangible
-// Presence (from Attumen), until each is clear.
+// The first assist tank pulls unmounted Attumen away from the group until nobody else is close
+// enough to be hit by Shadow Cleave or Intangible Presence.
 bool AttumenTheHuntsmanAssistTankPositionUnmountedAction::Execute(Event /*event*/)
 {
     Unit* midnight = FindThreatTarget(bot, "midnight");
@@ -236,7 +235,6 @@ bool AttumenTheHuntsmanAssistTankPositionUnmountedAction::Execute(Event /*event*
         if (!member || member == bot || !member->IsAlive() || !bot->IsInMap(member))
             continue;
 
-        // A cleave's jump adds the member's reach; Intangible Presence doesn't.
         float const cleaveJump = SHADOW_CLEAVE_JUMP_RADIUS + member->GetCombatReach();
         float const memberShortfall = ATTUMEN_HAZARD_CLEARANCE + std::max(
             cleaveJump - bot->GetExactDist2d(member),
@@ -354,11 +352,12 @@ bool AttumenTheHuntsmanManageDpsTimerAction::Execute(Event /*event*/)
     return EmplaceIfUnset(KaraState(bot->GetInstanceId()).attumenDpsHoldStartMs, now);
 }
 
-// Moroes
+// Moroes <Tower Steward>
 
 bool MoroesMarkTargetAction::Execute(Event /*event*/)
 {
-    // A guest zones in only on its own aggro, so it can be late onto threat lists.
+    // The guests aren't found from threat lists because each one gets on them only after it aggros,
+    // which can be late.
     GuidVector const& guests = GetInstanceObjectList(
         KaraState(bot->GetInstanceId()).moroesGuests, MOROES_GUEST_CACHE_INTERVAL_MS, bot,
         FindMoroesGuestGuids);
@@ -457,9 +456,7 @@ bool MaidenOfVirtuePositionRangedBetweenPillarsAction::Execute(Event /*event*/)
     if (!group)
         return false;
 
-    constexpr uint8 maxIndex = 7;
-    uint8 index = 0;
-
+    size_t index = 0;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
@@ -469,12 +466,7 @@ bool MaidenOfVirtuePositionRangedBetweenPillarsAction::Execute(Event /*event*/)
         if (member == bot)
             break;
 
-        if (index >= maxIndex)
-        {
-            index = 0;
-            continue;
-        }
-        index++;
+        index = (index + 1) % MAIDEN_OF_VIRTUE_RANGED_POSITIONS.size();
     }
 
     Position const& position = MAIDEN_OF_VIRTUE_RANGED_POSITIONS[index];
@@ -483,10 +475,15 @@ bool MaidenOfVirtuePositionRangedBetweenPillarsAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+bool MaidenOfVirtueSetGroundingTotemAction::isUseful()
+{
+    return !AI_VALUE2(bool, "has totem", "grounding totem");
+}
+
 bool MaidenOfVirtueSetGroundingTotemAction::Execute(Event /*event*/)
 {
-    return botAI->CanCastSpell(Id(KaraSpells::SPELL_GROUNDING_TOTEM), bot) &&
-        botAI->CastSpell(Id(KaraSpells::SPELL_GROUNDING_TOTEM), bot);
+    constexpr uint32 groundingTotem = Id(KaraSpells::SPELL_GROUNDING_TOTEM);
+    return botAI->CanCastSpell(groundingTotem, bot) && botAI->CastSpell(groundingTotem, bot);
 }
 
 // The Big Bad Wolf
@@ -513,8 +510,8 @@ bool BigBadWolfTankPositionBossAction::Execute(Event /*event*/)
     }
 
     return MoveTo(
-        KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false,
-        false, false, MovementPriority::MOVEMENT_COMBAT, true, backwards);
+        KARA_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
 bool BigBadWolfRedHoodUseEscapeAbilityAction::isUseful()
@@ -550,7 +547,7 @@ bool BigBadWolfRedHoodRunAwayAction::Execute(Event /*event*/)
         return false;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
-    // Feared or stunned: the first step after it replans from where both are then.
+    // A feared or stunned bot waits here and plans a new run once it can move again.
     if (!botAI->CanMove())
         return false;
 
@@ -602,14 +599,14 @@ bool BigBadWolfProtectRedHoodAction::Execute(Event /*event*/)
                 AI_VALUE2(uint32, "spell id", "hand of protection"),
                 GetBigBadWolfTargetToProtect(wolf));
         }
-        // Weakened Soul fails CanCastSpell, so only one priest shields at a time.
+        // CanCastSpell fails while the target has Weakened Soul, so priests don't overlap shields.
         case CLASS_PRIEST:
         {
             return CastOnTarget(
                 AI_VALUE2(uint32, "spell id", "power word: shield"), GetBigBadWolfRedHood(wolf));
         }
-        // The next swing at the target hits the warrior instead. Defensive Stance only, which
-        // CanCastSpell tests.
+        // Intervene makes BBW's next swing hit the warrior instead. It requires Defensive Stance,
+        // which CanCastSpell checks.
         case CLASS_WARRIOR:
         {
             Player* target = GetBigBadWolfRedHood(wolf);
@@ -704,6 +701,8 @@ bool TheCuratorMarkAstralFlareAction::Execute(Event /*event*/)
     return flare && MarkTargetWithSkull(bot, flare);
 }
 
+// All tanks stay on the Curator, so his Hateful Bolt, which hits whoever is second on threat,
+// usually goes to another tank.
 bool TheCuratorTankPositionBossAction::Execute(Event /*event*/)
 {
     Unit* curator = GetKaraBoss(bot, KaraBosses::DATA_CURATOR);
@@ -739,11 +738,12 @@ bool TheCuratorSpreadRangedAction::Execute(Event /*event*/)
 
 // Terestian Illhoof
 
+// Kill order: (1) Demon Chains, (2) Kil'rek, and (3) Terestian
 bool TerestianIllhoofMarkTargetAction::Execute(Event /*event*/)
 {
-    // Chains do not attack and are not zoned in, and neither is Kil'rek after being resummoned.
-    // Thus, we need the creature list, but chains only during a Sacrifice, and Kil'rek only when
-    // Illhoof does not have Broken Pact.
+    // Demon Chains and a resummoned Kil'rek don't enter combat with the raid on their own, so they
+    // may not be on any threat list and need a search. Demon Chains exist only during a Sacrifice,
+    // and Kil'rek is dead while Terestian has Broken Pact.
     Unit* terestian = GetKaraBoss(bot, KaraBosses::DATA_TERESTIAN);
     bool const markChains = IsTerestianSacrificeActive(bot);
     bool const markKilrek = !terestian || !terestian->HasAura(Id(KaraSpells::SPELL_BROKEN_PACT));

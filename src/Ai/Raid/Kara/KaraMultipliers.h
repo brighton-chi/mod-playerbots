@@ -67,7 +67,7 @@ class KarazhanDisableCombatFormationMoveMultiplier : public KarazhanEncounterMul
 {
 public:
     KarazhanDisableCombatFormationMoveMultiplier(
-        PlayerbotAI* botAI, std::string const name, KaraHelpers::KaraBosses boss)
+        PlayerbotAI* botAI, std::string const& name, KaraHelpers::KaraBosses boss)
         : KarazhanEncounterMultiplier(botAI, name, boss) {}
 
 protected:

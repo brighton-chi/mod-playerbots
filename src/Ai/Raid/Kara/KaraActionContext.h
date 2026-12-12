@@ -51,7 +51,7 @@ public:
         creators["attumen the huntsman manage dps timer"] =
             &RaidKarazhanActionContext::attumen_the_huntsman_manage_dps_timer;
 
-        // Moroes
+        // Moroes <Tower Steward>
         creators["moroes mark target"] = &RaidKarazhanActionContext::moroes_mark_target;
 
         // Maiden of Virtue
@@ -240,7 +240,7 @@ private:
         return new AttumenTheHuntsmanManageDpsTimerAction(botAI);
     }
 
-    // Moroes
+    // Moroes <Tower Steward>
     static Action* moroes_mark_target(PlayerbotAI* botAI)
     {
         return new MoroesMarkTargetAction(botAI);

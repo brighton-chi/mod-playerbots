@@ -115,7 +115,8 @@ float KarazhanDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
                     break;
             }
 
-            // For Wizard of Oz, Dorothee's HP is used for the initial cooldown hold.
+            // In the Wizard of Oz, only Dorothee's HP is used for the hold. After she dies, there's
+            // no hold for the other actors or the Crone.
             static constexpr std::array ozActors = { "roar", "strawman", "tinhead", "the crone" };
             for (char const* name : ozActors)
             {
@@ -141,7 +142,7 @@ float KarazhanDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
             return 1.0f;
     }
 
-    // For all bosses, hold cooldowns until 95%. Also hold if the boss is not on the bot's threat
+    // Hold cooldowns until the boss is at 95% HP. Also hold if the boss is not on the bot's threat
     // list, which likely means the bot was just resurrected.
     return !boss || boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
@@ -306,7 +307,7 @@ float TheCuratorDisableTankAssistMultiplier::GetValueInEncounter(Action* action)
 
 float TerestianIllhoofDisableDotsOnFiendishImpsMultiplier::GetValueInEncounter(Action* action)
 {
-    // Also the on-attacker DoTs, which pick their own target.
+    // This includes the DoTs that bots put on attackers other than their current target.
     if (!dynamic_cast<CastDebuffSpellAction*>(action))
         return 1.0f;
 
