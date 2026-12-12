@@ -50,15 +50,22 @@ bool HighKingMaulgarKigglerNeedsMoonkinTankTrigger::IsActiveInEncounter()
 
 bool HighKingMaulgarShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
 {
-    if (IsMaulgarTank(bot))
-        return false;
+    if (PlayerbotAI::IsTank(bot))
+    {
+        if (IsMaulgarTank(bot))
+            return false;
 
-    if (IsOlmTank(bot))
-        return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER);
+        if (IsOlmTank(bot))
+            return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER);
 
-    if (IsBlindeyeTank(bot))
-        return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
+        if (IsBlindeyeTank(bot))
+            return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
 
+        return true;
+    }
+
+    // IsTank without its second parameter returns true for STRATEGY_TYPE_TANK (i.e., standard
+    // spec-based tank strategies). So non-conventional tanks do not pass IsTank.
     if (IsKroshMageTank(botAI))
         return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
 
@@ -121,17 +128,11 @@ bool GruulTheDragonkillerRangedShouldSpreadTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsRanged(bot);
 }
 
+// The tank holding Gruul eats Cave Ins. Moving Gruul messes up the spread and endangers other bots.
 bool GruulTheDragonkillerBotInCaveInTrigger::IsActiveInEncounter()
 {
     Unit* gruul = GetEncounterBoss();
-    if (!gruul)
-        return false;
-
-    // The tank holding Gruul eats it. Moving him messes up the spread and endangers other bots.
-    if (gruul->GetVictim() == bot)
-        return false;
-
-    return IsInCaveIn(botAI);
+    return gruul && gruul->GetVictim() != bot && IsInCaveIn(botAI);
 }
 
 bool GruulTheDragonkillerIncomingShatterTrigger::IsActiveInEncounter()

@@ -261,8 +261,8 @@ bool HasGroundSlam(Player* bot)
         bot->HasAura(Id(GruulSpells::SPELL_GROUND_SLAM_2));
 }
 
-// The navmesh is built without gameobjects, so a MoveTo path can run straight through the closed
-// portcullis. The core's collision check does include gameobjects and rejects a step through it.
+// The navmesh is built without gameobjects, such as the portcullis to Gruul's room. A bot's MoveTo
+// can go through it, so this applies the core's collision check, which includes gameobjects.
 bool CanMoveStraightTo(Player* bot, Position const& destination)
 {
     float x = destination.GetPositionX();
@@ -295,7 +295,6 @@ GruulInstanceState* FindGruulState(uint32 instanceId)
     return it != gruulStates.end() ? &it->second : nullptr;
 }
 
-// Keeps the class roles (see ClassRoleAssignment).
 void GruulResetInstance(uint32 instanceId)
 {
     GruulInstanceState* state = FindGruulState(instanceId);

@@ -198,7 +198,7 @@ float GruulTheDragonkillerStaySpreadForShatterMultiplier::GetValueInEncounter(Ac
         dynamic_cast<GruulTheDragonkillerGetOutOfCaveInAction*>(action) ? 1.0f : 0.0f;
 }
 
-// When near a cave in, ignore the ranged spread, as well as standard movement actions like reaching
+// When near a Cave In, ignore the ranged spread, as well as standard movement actions like reaching
 // the target, with some exceptions for tanks (and full exception for the active tank on Gruul).
 float GruulTheDragonkillerControlAvoidanceMultiplier::GetValueInEncounter(Action* action)
 {

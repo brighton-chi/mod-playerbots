@@ -466,7 +466,7 @@ bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
     return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), minSpreadDistance);
 }
 
-// This method attempts to have more preemptive avoidance and post-avoidance awareness for Cave-ins
+// This method attempts to have more preemptive avoidance and post-avoidance awareness for Cave Ins
 // as compared to avoid aoe (which recognizes the dynobj only once the bot actually has a damaging
 // aura applied to it and immediately forgets the dynobj once the bot is out of danger).
 bool GruulTheDragonkillerGetOutOfCaveInAction::Execute(Event /*event*/)
@@ -480,8 +480,7 @@ bool GruulTheDragonkillerGetOutOfCaveInAction::Execute(Event /*event*/)
 }
 
 // Every group member inside the clearance pushes the bot directly away from them, harder the closer
-// they are. Moving away from the group's average position instead would send bots standing together
-// off in the same direction.
+// they are.
 bool GruulTheDragonkillerShatterSpreadAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
