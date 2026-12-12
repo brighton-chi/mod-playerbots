@@ -92,6 +92,8 @@ inline constexpr uint32 BLAST_NOVA_INTERIM_MS = 48 * IN_MILLISECONDS;
 // action occurs first.
 inline constexpr uint32 ONE_WORLD_UPDATE_MS = 50;
 inline constexpr float DEBRIS_HAZARD_RADIUS = 10.0f;
+// A higher radius for the multiplier.
+inline constexpr float DEBRIS_SUPPRESSION_RADIUS = DEBRIS_HAZARD_RADIUS + 5.0f;
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 5.0f;
 // Quake is cast 28.3s after Magtheridon joins the fight and is repeated every 56.3-64.3s. Each
 // cast delays Blast Nova by ~7s.
@@ -102,9 +104,9 @@ inline constexpr float CEILING_COLLAPSE_HP_PCT = 30.0f;
 inline constexpr uint32 CEILING_COLLAPSE_DELAY_MS = 18 * IN_MILLISECONDS;
 
 inline Position const MAGTHERIDON_SPAWN_POSITION =       { -18.701f,   2.241f, -0.321f,   0.0f };
-// The waiting position is SE-ish of Magtheridon.
+// The waiting position is southeast-ish of Magtheridon.
 inline Position const WAITING_FOR_MAGTHERIDON_POSITION = { -31.962f,  -8.514f, -0.304f, 0.657f };
-// The tank position is up against the Eastern wall.
+// The tank position is up against the eastern wall.
 inline Position const MAGTHERIDON_TANK_POSITION =        {  -6.147f, -37.812f, -0.411f,   0.0f };
 inline Position const NW_CHANNELER_TANK_POSITION =       { -11.764f,  30.818f, -0.411f,   0.0f };
 inline Position const NE_CHANNELER_TANK_POSITION =       { -12.490f, -26.211f, -0.411f,   0.0f };

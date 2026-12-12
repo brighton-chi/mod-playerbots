@@ -78,7 +78,7 @@ bool MagtheridonAssistTanksAttackLastTwoChannelersAction::Execute(Event /*event*
     if (channeler->GetVictim() != bot)
         return false;
 
-    // Movement is intentionally forwards only, so no facing is passed.
+    // Movement is intentionally forwards only.
     float moveX;
     float moveY;
     bool backwards;
@@ -165,8 +165,8 @@ bool MagtheridonSelectTargetForHoldAction::Execute(Event /*event*/)
     return SelectTarget(botAI, magtheridon);
 }
 
-// Establish a Banish rotation for Burning Abyssals and a Fear rotation with respect to any Burning
-// Abyssals that exceed the number of Warlocks in the raid.
+// Establish (1) a Banish rotation for Burning Abyssals and (2) a Fear rotation with respect to any
+// Burning Abyssals that exceed the number of Warlocks in the raid.
 bool MagtheridonWarlockCcBurningAbyssalAction::Execute(Event /*event*/)
 {
     Group* group = bot->GetGroup();
@@ -269,7 +269,7 @@ bool MagtheridonSpreadRangedAction::Execute(Event /*event*/)
     if (!magtheridon)
         return false;
 
-    // This 20 yd flee is sort of a cheap way to stay out of Magtheridon's Cleave.
+    // This 20 yd flee is a rough, cheap way to stay out of Magtheridon's Cleave.
     constexpr float safeDistFromBoss = 20.0f;
     constexpr uint32 minInterval = 0;
     if (bot->GetExactDist(magtheridon) < safeDistFromBoss &&
@@ -324,7 +324,7 @@ bool MagtheridonUseManticronCubeAction::HandleCubeRelease(Unit* magtheridon)
         return false;
     }
 
-    // Stagger releasing cube so the clickers do not do it on the same tick, which looks stupid.
+    // Stagger releasing cubes so the clickers do not do it on the same tick, which looks stupid.
     constexpr uint32 minReleaseDelayMs = 400;
     constexpr uint32 maxReleaseDelayMs = 1500;
     uint32 const releaseDelayMs = urand(minReleaseDelayMs, maxReleaseDelayMs);
@@ -358,8 +358,8 @@ bool MagtheridonUseManticronCubeAction::HandleCubeInteraction(GameObject* cube)
         return true;
 
     ObjectGuid const cubeGuid = cube->GetGUID();
-    // Stagger the run from the waiting position so the clickers do not all move on the same
-    // tick, which looks stupid.
+    // Stagger the run from the waiting position so the clickers do not all move on the same tick,
+    // which looks stupid.
     constexpr uint32 minRunDelayMs = 200;
     constexpr uint32 maxRunDelayMs = 1000;
     uint32 const runDelayMs = urand(minRunDelayMs, maxRunDelayMs);
@@ -556,7 +556,6 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::AssignCubeClickers(
         return true;
     }
 
-    // Prune dead or absent players from the existing assignment.
     for (auto it = assignment.begin(); it != assignment.end(); )
     {
         Player* player = ObjectAccessor::GetPlayer(*bot, it->first);
@@ -569,7 +568,6 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::AssignCubeClickers(
     // Get Magtheridon's victim outside of the assignment loops to exclude them from assignments.
     Player* victim = magtheridon->GetVictim() ? magtheridon->GetVictim()->ToPlayer() : nullptr;
 
-    // Fill unassigned cubes.
     for (CubeInfo const& cube : cubes)
     {
         bool alreadyAssigned = false;

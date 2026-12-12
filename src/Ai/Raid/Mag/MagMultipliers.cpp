@@ -73,8 +73,7 @@ float MagtheridonKeepInCombatBeforeReleaseMultiplier::GetValueInEncounter(Action
     if (!isDropTarget)
     {
         Unit* target = action->GetTarget();
-        if (!target || target->IsAlive())
-            return 1.0f;
+        return target && !target->IsAlive() ? 0.0f : 1.0f;
     }
 
     Unit* magtheridon = GetMagtheridon(bot);
@@ -89,29 +88,26 @@ float MagtheridonControlTankActionsMultiplier::GetValueInEncounter(Action* actio
     if (!PlayerbotAI::IsTank(bot))
         return 1.0f;
 
-    bool const isAvoidAoe = dynamic_cast<AvoidAoeAction*>(action);
-    bool const isReachTargetSpell = dynamic_cast<CastReachTargetSpellAction*>(action);
-
-    if (!isAvoidAoe && !isReachTargetSpell && !IsTauntAction(bot, action) &&
-        !dynamic_cast<TankAssistAction*>(action) &&
-        !dynamic_cast<CombatFormationMoveAction*>(action))
+    if (dynamic_cast<CombatFormationMoveAction*>(action) || IsTauntAction(bot, action) ||
+        dynamic_cast<TankAssistAction*>(action))
     {
-        return 1.0f;
+        return 0.0f;
     }
+
+    bool const isAvoidAoe = dynamic_cast<AvoidAoeAction*>(action);
+    if (!isAvoidAoe && !dynamic_cast<CastReachTargetSpellAction*>(action))
+        return 1.0f;
 
     Unit* magtheridon = GetMagtheridon(bot);
     if (!magtheridon)
         return 1.0f;
 
-    if (isAvoidAoe && magtheridon->GetVictim() != bot)
-        return 1.0f;
+    if (isAvoidAoe)
+        return magtheridon->GetVictim() == bot ? 0.0f : 1.0f;
 
-    // The purpose is to block the main tank from charging the assist tanks' Channelers while moving
-    // to the waiting position.
-    if (isReachTargetSpell && PlayerbotAI::IsMainTank(bot))
-        return IsMagtheridonActive(magtheridon) ? 1.0f : 0.0f;
-
-    return 0.0f;
+    // Block the main tank from charging the assist tanks' Channelers while moving to the waiting
+    // position.
+    return PlayerbotAI::IsMainTank(bot) && !IsMagtheridonActive(magtheridon) ? 0.0f : 1.0f;
 }
 
 float MagtheridonAvoidDebrisDangerMultiplier::GetValueInEncounter(Action* action)
@@ -136,7 +132,6 @@ float MagtheridonAvoidDebrisDangerMultiplier::GetValueInEncounter(Action* action
     if (!magtheridon || !IsMagtheridonActive(magtheridon))
         return 1.0f;
 
-    constexpr float debrisSuppressionZone = 15.0f;
     return IsPositionInActiveDebris(
-        botAI, bot->GetPositionX(), bot->GetPositionY(), debrisSuppressionZone) ? 0.0f : 1.0f;
+        botAI, bot->GetPositionX(), bot->GetPositionY(), DEBRIS_SUPPRESSION_RADIUS) ? 0.0f : 1.0f;
 }
