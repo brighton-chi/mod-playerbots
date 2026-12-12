@@ -262,7 +262,6 @@ Unit* GetManaWarpToStun(PlayerbotAI* botAI)
     return nullptr;
 }
 
-// Expired claims, in every instance, are purged here.
 void ClaimManaWarpForWarStomp(Unit* warp)
 {
     uint32 const now = getMSTime();
@@ -273,7 +272,11 @@ void ClaimManaWarpForWarStomp(Unit* warp)
         {
             return getMSTimeDiff(claim.second, now) >= WAR_STOMP_CLAIM_MS;
         });
-        it = it->second.empty() ? manaWarpWarStompClaims.erase(it) : std::next(it);
+
+        if (it->second.empty())
+            it = manaWarpWarStompClaims.erase(it);
+        else
+            ++it;
     }
 
     manaWarpWarStompClaims[warp->GetInstanceId()][warp->GetGUID()] = now;
