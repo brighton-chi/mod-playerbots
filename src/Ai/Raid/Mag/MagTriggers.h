@@ -33,7 +33,7 @@ class MagtheridonNoEncounterInProgressTrigger : public Trigger
 {
 public:
     MagtheridonNoEncounterInProgressTrigger(PlayerbotAI* botAI)
-        : Trigger(botAI, "magtheridon no encounter in progress", 1000) {};
+        : Trigger(botAI, "magtheridon no encounter in progress", 1000) {}
     bool IsActive() override;
 };
 
@@ -116,11 +116,12 @@ public:
 protected:
     bool IsActiveInEncounter() override;
 };
+
 class MagtheridonStandingInDebrisTrigger : public MagtheridonEncounterTrigger
 {
 public:
     MagtheridonStandingInDebrisTrigger(PlayerbotAI* botAI)
-        : MagtheridonEncounterTrigger(botAI, "magtheridon standing in debris") {};
+        : MagtheridonEncounterTrigger(botAI, "magtheridon standing in debris") {}
 
 protected:
     bool IsActiveInEncounter() override;

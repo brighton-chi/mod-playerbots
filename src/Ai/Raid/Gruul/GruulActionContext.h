@@ -73,13 +73,12 @@ private:
     {
         return new GruulsLairResetEncounterStatesAction(botAI);
     }
-
     static Action* gruuls_lair_assign_class_roles(PlayerbotAI* botAI)
     {
         return new GruulsLairAssignClassRolesAction(botAI);
     }
 
-    // High King Maulgar
+    // High King Maulgar <Lord of the Ogres>
     static Action* high_king_maulgar_melee_tanks_position_bosses(PlayerbotAI* botAI)
     {
         return new HighKingMaulgarMeleeTanksPositionBossesAction(botAI);

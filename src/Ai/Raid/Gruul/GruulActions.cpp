@@ -127,8 +127,8 @@ bool HighKingMaulgarMageTankAttackKroshAction::AttackAndCast(Unit* krosh)
     return botAI->CanCastSpell("fire ward", bot) && botAI->CastSpell("fire ward", bot);
 }
 
-// The Mage tank moves to a designated position only if Krosh is far enough from that position to
-// be tanked from it without standing in Blast Wave, and close enough to still be tanked at all.
+// The mage tank uses its tank position only while Krosh is close enough to be tanked from there
+// but not so close that Blast Wave would hit it. Otherwise, the mage just stays out of Blast Wave.
 bool HighKingMaulgarMageTankAttackKroshAction::MoveToDesiredDistance(Unit* krosh)
 {
     Position const& position = KROSH_TANK_POSITION;
@@ -152,7 +152,7 @@ bool HighKingMaulgarMageTankAttackKroshAction::MoveToDesiredDistance(Unit* krosh
     return MoveAway(krosh, KROSH_BLAST_WAVE_CLEARANCE - currentDistance);
 }
 
-// The moonkin tank has no tank position, but usually Kiggler remains close to where he starts.
+// The moonkin tank has no tank position, but Kiggler usually stays close to where he starts.
 bool HighKingMaulgarMoonkinTankAttackKigglerAction::Execute(Event /*event*/)
 {
     Unit* kiggler = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED);
@@ -172,7 +172,7 @@ bool HighKingMaulgarMoonkinTankAttackKigglerAction::Execute(Event /*event*/)
     return MoveAway(kiggler, KIGGLER_ARCANE_EXPLOSION_CLEARANCE - currentDistance);
 }
 
-// Priority: (1) Blindeye, (2) Olm, (3) Krosh (ranged only), (4) Kiggler, and (5) Maulgar
+// Kill order: (1) Blindeye, (2) Olm, (3) Krosh (ranged only), (4) Kiggler, and (5) Maulgar
 bool HighKingMaulgarAssignDpsPriorityAction::Execute(Event /*event*/)
 {
     Unit* target = nullptr;
@@ -249,7 +249,6 @@ bool HighKingMaulgarBanishFelStalkerAction::Execute(Event /*event*/)
     if (!group)
         return false;
 
-    // Ordered by GUID so that every bot warlock indexes the same list.
     std::vector<Unit*> const felStalkers = GetWildFelStalkers(bot);
     std::vector<Player*> warlocks;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
@@ -280,7 +279,7 @@ bool HighKingMaulgarBanishFelStalkerAction::Execute(Event /*event*/)
         botAI->CastSpell(banish, assignedFelStalker);
 }
 
-// Misdirect order: Blindeye, Olm, Kiggler, Krosh
+// Each hunter gets one ogre to misdirect, in this order: Blindeye, Olm, Kiggler, and Krosh.
 bool HighKingMaulgarMisdirectOgresToTanksAction::Execute(Event /*event*/)
 {
     Group* group = bot->GetGroup();
@@ -354,7 +353,12 @@ bool HighKingMaulgarCommandPetTargetAction::Execute(Event /*event*/)
 
 bool HighKingMaulgarAnnounceClassRolesAction::Execute(Event /*event*/)
 {
-    return IsMechanicTrackerBot(bot, GRUUL_MAP_ID) && UpdateMaulgarClassRoleAnnouncement(botAI);
+    return UpdateMaulgarClassRoleAnnouncement(botAI);
+}
+
+bool HighKingMaulgarAnnounceClassRolesAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, GRUUL_MAP_ID);
 }
 
 // Gruul the Dragonkiller
@@ -376,8 +380,8 @@ bool GruulTheDragonkillerTanksPositionBossAction::Execute(Event /*event*/)
     if (distToPosition <= GRUUL_BOSS_ARRIVAL_DISTANCE)
         return false;
 
-    // The tank stands this far past the center so Gruul, following at this distance, stops on it.
-    // Each Growth stack adds 1 yd to his reach.
+    // Gruul stops this far from the tank, so the tank moves this far past the center to put him on
+    // it. Each Growth stack adds 1 yd to his reach.
     float const leadDistance = CONTACT_DISTANCE + gruul->GetCombatReach() + bot->GetCombatReach();
     float const ratio = leadDistance / distToPosition;
     Position const destination(
@@ -407,7 +411,7 @@ bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
 
     Position const& position = GRUUL_TANKING_POSITION;
 
-    if (!_hasInitialPosition)
+    if (!_initialPosition)
     {
         std::vector<Player*> members;
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
@@ -436,29 +440,23 @@ bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
         float const targetY = position.GetPositionY() + radius * std::sin(angle);
 
         _initialPosition = Position(targetX, targetY, position.GetPositionZ());
-        _hasInitialPosition = true;
     }
 
     if (!_hasReachedInitialPosition)
     {
-        float const distToTarget = bot->GetExactDist2d(_initialPosition);
-        if (distToTarget <= GRUUL_ARRIVAL_DISTANCE)
+        float moveX;
+        float moveY;
+        bool backwards;
+        if (!GetStepToPosition(
+                bot, *_initialPosition, GRUUL_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
         {
-             _hasReachedInitialPosition = true;
+            _hasReachedInitialPosition = true;
             return false;
         }
 
-        float const moveDist = std::min(3.5f, distToTarget);
-        float const botX = bot->GetPositionX();
-        float const botY = bot->GetPositionY();
-        float const moveX =
-            botX + ((_initialPosition.GetPositionX() - botX) / distToTarget) * moveDist;
-        float const moveY =
-            botY + ((_initialPosition.GetPositionY() - botY) / distToTarget) * moveDist;
-
         return MoveTo(
             GRUUL_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-            MovementPriority::MOVEMENT_COMBAT, true, false);
+            MovementPriority::MOVEMENT_COMBAT, true, backwards);
     }
 
     constexpr float minSpreadDistance = 10.0f;
@@ -466,9 +464,8 @@ bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
     return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), minSpreadDistance);
 }
 
-// This method attempts to have more preemptive avoidance and post-avoidance awareness for Cave Ins
-// as compared to avoid aoe (which recognizes the dynobj only once the bot actually has a damaging
-// aura applied to it and immediately forgets the dynobj once the bot is out of danger).
+// Bots have their own Cave In avoidance because avoid aoe reacts only once a bot is already taking
+// damage, and it forgets about the Cave In as soon as the bot is out of it.
 bool GruulTheDragonkillerGetOutOfCaveInAction::Execute(Event /*event*/)
 {
     Position pool;
@@ -479,8 +476,8 @@ bool GruulTheDragonkillerGetOutOfCaveInAction::Execute(Event /*event*/)
     return FleePosition(pool, CAVE_IN_RADIUS, minInterval);
 }
 
-// Every group member inside the clearance pushes the bot directly away from them, harder the closer
-// they are.
+// The bot moves away from all group members within the clearance at once, not just the nearest one.
+// Closer members have more effect on the direction it picks.
 bool GruulTheDragonkillerShatterSpreadAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;

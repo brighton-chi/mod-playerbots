@@ -38,7 +38,7 @@ float GruulsLairDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
         }
         case GruulBosses::DATA_HIGH_KING_MAULGAR:
         {
-            // Measure the cooldown threshold from Blindeye, the first ogre in the kill order.
+            // Go by Blindeye's health because he is first in the kill order.
             Unit* blindeye = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
             return blindeye && blindeye->GetHealthPct() > BLINDEYE_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
         }
@@ -70,18 +70,17 @@ float HighKingMaulgarRestrictTauntingMultiplier::GetValueInEncounter(Action* act
     if (!isAoeThreat && !IsTauntAction(bot, action))
         return 1.0f;
 
-    // The main tank stays on Maulgar the whole time so it can do whatever.
+    // The main tank stays on Maulgar the whole time, so it can do whatever.
     if (PlayerbotAI::IsMainTank(bot))
         return 1.0f;
 
-    // Blindeye and Olm are tanked next to each other by separate tanks; until Blindeye is dead,
-    // don't use AoE threat abilities.
+    // Blindeye and Olm are tanked next to each other by separate tanks, so don't use AoE threat
+    // abilities until Blindeye is dead.
     if (isAoeThreat && GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER))
         return 0.0f;
 
-    // Kiggler is the only ogre for which taunting is a problem because he is the only one that is
-    // both (1) tanked by a non-traditional-tank and (2) directed to be attacked by traditional
-    // tanks (the Blindeye and Olm tanks after both are down).
+    // Single-target taunts are a problem only on Kiggler. A moonkin tanks him, and the Blindeye and
+    // Olm tanks attack him once their own ogres are dead.
     Unit* kiggler = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED);
     if (!kiggler)
         return 1.0f;
@@ -124,7 +123,7 @@ float HighKingMaulgarAvoidWhirlwindMultiplier::GetValueInEncounter(Action* actio
 
 float HighKingMaulgarLetMageTankStealSpellShieldMultiplier::GetValueInEncounter(Action* action)
 {
-    // Include mages generally since the mage tank casts through the raid action.
+    // This includes the mage tank because it steals Spell Shield through its own raid action.
     uint8 const botClass = bot->getClass();
     if (botClass != CLASS_HUNTER && botClass != CLASS_MAGE && botClass != CLASS_SHAMAN)
         return 1.0f;
@@ -148,8 +147,8 @@ float HighKingMaulgarControlMisdirectionMultiplier::GetValueInEncounter(Action* 
     if (!dynamic_cast<CastMisdirectionOnMainTankAction*>(action))
         return 1.0f;
 
-    // Krosh/Kiggler will be the last to die before Maulgar.
-    // When only Maulgar is left, the standard Misdirection strategy is fine.
+    // Krosh and Kiggler are the last to die before Maulgar. Once only Maulgar is left, the standard
+    // Misdirection strategy is fine.
     return GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND) ||
         GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED) ? 0.0f : 1.0f;
 }
@@ -198,8 +197,8 @@ float GruulTheDragonkillerStaySpreadForShatterMultiplier::GetValueInEncounter(Ac
         dynamic_cast<GruulTheDragonkillerGetOutOfCaveInAction*>(action) ? 1.0f : 0.0f;
 }
 
-// When near a Cave In, ignore the ranged spread, as well as standard movement actions like reaching
-// the target, with some exceptions for tanks (and full exception for the active tank on Gruul).
+// Near a Cave In, bots ignore the ranged spread and standard movement so they don't run back in.
+// Tanks can still move to their target, and the tank holding Gruul isn't restricted at all.
 float GruulTheDragonkillerControlAvoidanceMultiplier::GetValueInEncounter(Action* action)
 {
     if (dynamic_cast<AttackAction*>(action))
@@ -230,9 +229,10 @@ float GruulTheDragonkillerControlAvoidanceMultiplier::GetValueInEncounter(Action
     return IsNearCaveIn(botAI, CAVE_IN_CONTROL_RADIUS) ? 0.0f : 1.0f;
 }
 
-// MoveTo does not check speed, and thus even with a snare of -100% or more, it starts a spline
-// and MoveDelay calculates distance / speed for IsWaitingForLastMove, which is infinite in that
-// case and clamps to MaxWaitForMove (5s), blocking all movements for that duration.
+// MoveTo doesn't check speed, so it starts a spline even if the bot is snared by 100%. MoveDelay
+// then calculates distance / speed, which is infinite and gets clamped to MaxWaitForMove (5s by
+// default). IsWaitingForLastMove blocks any move that isn't a higher priority for that long, even
+// after the snare ends.
 float GruulTheDragonkillerHoldWhileSnaredMultiplier::GetValueInEncounter(Action* action)
 {
     return bot->GetSpeed(MOVE_RUN) <= 0.0f && dynamic_cast<MovementAction*>(action) ? 0.0f : 1.0f;

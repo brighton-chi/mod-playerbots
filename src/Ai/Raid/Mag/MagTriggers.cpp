@@ -54,8 +54,8 @@ bool MagtheridonShouldFocusAttacksOnChannelersTrigger::IsActiveInEncounter()
     if (!IsAnyChannelerAlive(bot))
         return false;
 
-    // Tanks run this action only to mark the Channelers if one is the mechanic tracker. Which
-    // channeler they attack is controlled by their own actions.
+    // A tank runs this action only to mark the Channelers, and only if it is the mechanic tracker.
+    // Tanks have their own actions for attacking the Channelers.
     return !PlayerbotAI::IsTank(bot) || IsMechanicTrackerBot(bot, MAG_MAP_ID);
 }
 
@@ -80,7 +80,7 @@ bool MagtheridonShouldBeTankedTrigger::IsActiveInEncounter()
     if (!magtheridon || !IsMagtheridonActive(magtheridon))
         return false;
 
-    // Include an assist tank that pulls aggro
+    // This includes an assist tank that pulls aggro.
     return magtheridon->GetVictim() == bot || PlayerbotAI::IsMainTank(bot);
 }
 

@@ -9,8 +9,10 @@
 
 #include "Action.h"
 #include "AttackAction.h"
+#include "EncounterHelpers.h"
 #include "MovementActions.h"
 #include "Position.h"
+#include <optional>
 
 // Shared
 
@@ -114,6 +116,7 @@ public:
     HighKingMaulgarAnnounceClassRolesAction(PlayerbotAI* botAI)
         : Action(botAI, "high king maulgar announce class roles") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 // Gruul the Dragonkiller
@@ -134,17 +137,12 @@ public:
     bool Execute(Event event) override;
     bool ResetInitialPosition()
     {
-        if (!_hasReachedInitialPosition && !_hasInitialPosition)
-            return false;
-
         _hasReachedInitialPosition = false;
-        _hasInitialPosition = false;
-        return true;
+        return EncounterHelpers::ResetIfSet(_initialPosition);
     }
 
 private:
-    Position _initialPosition;
-    bool _hasInitialPosition = false;
+    std::optional<Position> _initialPosition;
     bool _hasReachedInitialPosition = false;
 };
 

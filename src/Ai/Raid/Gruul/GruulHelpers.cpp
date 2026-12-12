@@ -45,16 +45,15 @@ Unit* GetGruulsLairBoss(Player* bot, GruulBosses boss)
 
 bool IsMaulgarTank(Player* bot)
 {
-    // Note: IsMainTank() is not necessarily a tank (by either strategy or spec). It can be anybody
-    // with the main tank flag. Raid strategies will have problems with non-tank main tanks so this
-    // assumes you are using a real tank for your main tank.
+    // IsMainTank() is true for anybody with the main tank flag, even a non-tank. Raid strategies
+    // will have problems with that, so this assumes you are using a real tank for your main tank.
     return PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot);
 }
 
 bool IsOlmTank(Player* bot)
 {
-    // Although passing true for indexLivingOnly means a death will swap the Blindeye tank to Olm,
-    // this is intended since Blindeye dies first and Olm is more important to control.
+    // If the Olm tank dies, the Blindeye tank takes over Olm. This is intended because Blindeye
+    // dies first and Olm is more important to control.
     return PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
 }
 
@@ -117,6 +116,7 @@ bool IsKigglerMoonkinTank(PlayerbotAI* botAI)
     return state && IsClassRolePlayer(bot, state->kigglerMoonkinTank);
 }
 
+// Sorted by GUID so every warlock indexes the same Fel Stalker.
 GuidVector FindWildFelStalkerGuids(Player* bot)
 {
     if (bot->GetMapId() != GRUUL_MAP_ID)
@@ -126,11 +126,7 @@ GuidVector FindWildFelStalkerGuids(Player* bot)
         bot, MAULGAR_SPAWN_POSITION, WILD_FEL_STALKER_SEARCH_RADIUS,
         { Id(GruulNpcs::NPC_WILD_FEL_STALKER) });
 
-    std::sort(guids.begin(), guids.end(), [](ObjectGuid const& lhs, ObjectGuid const& rhs)
-    {
-        return lhs.GetCounter() < rhs.GetCounter();
-    });
-
+    std::sort(guids.begin(), guids.end());
     return guids;
 }
 
@@ -186,8 +182,8 @@ Unit* GetMaulgarCouncilMember(Player* bot, GruulNpcs npc)
     return nullptr;
 }
 
-// Pets follow the ranged kill order, Krosh included: he casts Blast Wave only when a player is
-// within 15 yd, so a pet next to him is safe.
+// Pets follow the ranged kill order, which includes Krosh. He casts Blast Wave only when a player
+// is close to him, so pets are usually safe.
 Unit* GetMaulgarPetTarget(Player* bot, Creature* pet)
 {
     if (!pet)
@@ -261,8 +257,8 @@ bool HasGroundSlam(Player* bot)
         bot->HasAura(Id(GruulSpells::SPELL_GROUND_SLAM_2));
 }
 
-// The navmesh is built without gameobjects, such as the portcullis to Gruul's room. A bot's MoveTo
-// can go through it, so this applies the core's collision check, which includes gameobjects.
+// Bots can path through gameobjects, such as the portcullis to Gruul's room, because the navmesh
+// doesn't include them. The core's collision check does, so it is used here.
 bool CanMoveStraightTo(Player* bot, Position const& destination)
 {
     float x = destination.GetPositionX();
@@ -274,8 +270,8 @@ bool CanMoveStraightTo(Player* bot, Position const& destination)
     if (!bot->GetMap()->CanReachPositionAndGetValidCoords(bot, x, y, z, true, false))
         return false;
 
-    // On an incomplete path, the check moves the point short of the destination without failing, so
-    // also make sure it stayed close.
+    // If the path is incomplete, the check still passes but moves the point short of the
+    // destination, so make sure it stayed close.
     return std::hypot(x - destination.GetPositionX(), y - destination.GetPositionY()) <=
         GRUUL_SHATTER_STEP_TOLERANCE;
 }

@@ -64,8 +64,9 @@ bool HighKingMaulgarShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
         return true;
     }
 
-    // IsTank without its second parameter returns true for STRATEGY_TYPE_TANK (i.e., standard
-    // spec-based tank strategies). So non-conventional tanks do not pass IsTank.
+    // Without its second parameter (bySpec), IsTank is true for a bot only if it has a strategy of
+    // STRATEGY_TYPE_TANK (i.e., the standard tank strategies). The mage and moonkin tanks don't, so
+    // they need their own checks.
     if (IsKroshMageTank(botAI))
         return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
 

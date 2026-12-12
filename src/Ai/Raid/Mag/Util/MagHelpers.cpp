@@ -29,8 +29,6 @@ std::unordered_map<uint32, MagInstanceState> magStates;
 
 }
 
-std::vector<uint32> const MANTICRON_CUBE_DB_GUIDS = { 43157, 43158, 43159, 43160, 43161 };
-
 Unit* GetMagtheridon(Player* bot)
 {
     if (!IsBossInProgress(bot, MAG_MAP_ID, Id(MagBosses::DATA_MAGTHERIDON)))
@@ -39,34 +37,24 @@ Unit* GetMagtheridon(Player* bot)
     return FindThreatTarget(bot, "magtheridon");
 }
 
-std::vector<CubeInfo> GetAllCubeInfosByDbGuids(Map* map, std::vector<uint32> const& cubeDbGuids)
+std::vector<CubeInfo> GetManticronCubes(Player* bot)
 {
+    GuidVector const guids = FindGameObjectGuidsAround(
+        bot, MAGTHERIDON_SPAWN_POSITION, MAG_ROOM_SEARCH_RADIUS,
+        { Id(MagObjects::GO_MANTICRON_CUBE) });
+
     std::vector<CubeInfo> cubes;
-    if (!map)
-        return cubes;
-
-    for (uint32 dbGuid : cubeDbGuids)
+    cubes.reserve(guids.size());
+    for (ObjectGuid const& guid : guids)
     {
-        auto bounds = map->GetGameObjectBySpawnIdStore().equal_range(dbGuid);
-        if (bounds.first == bounds.second)
-            continue;
-
-        GameObject* go = bounds.first->second;
-        if (!go)
-            continue;
-
-        CubeInfo info;
-        info.guid = go->GetGUID();
-        info.x = go->GetPositionX();
-        info.y = go->GetPositionY();
-        info.z = go->GetPositionZ();
-        cubes.push_back(info);
+        if (GameObject* cube = ObjectAccessor::GetGameObject(*bot, guid))
+            cubes.push_back({ guid, cube->GetPositionX(), cube->GetPositionY() });
     }
 
     return cubes;
 }
 
-// Identify Channelers by their database GUIDs.
+// The Channelers all have the same entry, so the DB GUIDs are needed to tell them apart.
 Creature* GetChanneler(Player* bot, uint32 dbGuid)
 {
     Map* map = bot->GetMap();
@@ -84,11 +72,11 @@ Creature* GetChanneler(Player* bot, uint32 dbGuid)
     return channeler;
 }
 
-// Sorted by GUID so every warlock indexes the same abyssal.
+// Sorted by GUID so every warlock indexes the same Burning Abyssal.
 GuidVector FindBurningAbyssalGuids(Player* bot)
 {
     GuidVector guids = FindCreatureGuidsAround(
-        bot, MAGTHERIDON_SPAWN_POSITION, BURNING_ABYSSAL_SEARCH_RADIUS,
+        bot, MAGTHERIDON_SPAWN_POSITION, MAG_ROOM_SEARCH_RADIUS,
         { Id(MagNpcs::NPC_BURNING_ABYSSAL) });
 
     std::sort(guids.begin(), guids.end());
@@ -130,6 +118,7 @@ bool IsAnyChannelerAlive(Player* bot)
     return false;
 }
 
+// Magtheridon is released when the last Channeler dies, but he stays caged and unselectable for 3s.
 bool IsMagtheridonReleasePending(Player* bot, Unit* magtheridon)
 {
     return magtheridon && !IsMagtheridonActive(magtheridon) && !IsAnyChannelerAlive(bot);
@@ -173,7 +162,7 @@ bool IsCeilingCollapsed(Player* bot)
 std::vector<Position> FindDebrisPositions(Player* bot)
 {
     constexpr float searchRadius = 150.0f;
-    return GetDynamicObjectPositions(bot, searchRadius, Id(MagSpells::SPELL_DEBRIS_SPAWN));
+    return GetDynamicObjectPositions(bot, searchRadius, Id(MagSpells::SPELL_DEBRIS_VISUAL));
 }
 
 bool GetActiveDebrisPosition(PlayerbotAI* botAI, Position& debris)
@@ -243,7 +232,7 @@ bool MagResetInstance(uint32 instanceId)
 
     MagInstanceState const& state = it->second;
     bool const wasSet = state.magDpsHoldStartMs || state.blastNovaStartMs ||
-        state.blastNovaDelayMs || state.lastBlastNovaState || state.ceilingCollapseApplied ||
+        state.blastNovaDelayMs || state.wasCastingBlastNova || state.ceilingCollapseApplied ||
         !state.botToCubeAssignments.empty();
 
     magStates.erase(it);
