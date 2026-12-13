@@ -620,25 +620,33 @@ std::optional<Position> GetStepAroundVoidZones(
 
 // Prince Malchezaar
 
-// Hellfire and Shadow Nova do not add player reach.
+// Starting 5s after it lands, an Infernal's Hellfire hits everybody within 20 yd every second.
+// Shadow Nova hits everybody within 30 yd of Malchezaar. Both are measured center to center.
 inline constexpr float MALC_HELLFIRE_HAZARD_RADIUS = 20.0f;
 inline constexpr float MALC_HELLFIRE_CLEARANCE = MALC_HELLFIRE_HAZARD_RADIUS + 1.0f;
 inline constexpr float MALC_SHADOW_NOVA_HAZARD_RADIUS = 30.0f;
 inline constexpr float MALC_SHADOW_NOVA_CLEARANCE = MALC_SHADOW_NOVA_HAZARD_RADIUS + 1.0f;
+// Ranged bots move when they're within the clearance and stand a little farther out than that so
+// they don't have to move again every time Malchezaar takes a step toward them.
+inline constexpr float MALC_SHADOW_NOVA_RANGED_DISTANCE = MALC_SHADOW_NOVA_CLEARANCE + 1.0f;
 inline constexpr int32 MALC_SHADOW_NOVA_CAST_TIME_MS = 2 * IN_MILLISECONDS;
-// Malchezaar's melee range for a player: 4 yd (his reach) + a player's 1.5 yd (1.95 yd with
-// Bloodlust) + 4/3 yd.
+// Malchezaar's melee range, center to center: his 4 yd combat reach + a player's 1.5 yd (1.95 yd
+// with Bloodlust) + 4/3 yd.
 inline constexpr float MALCHEZAAR_MELEE_RANGE = 6.83f;
-// Malchezaar being this far from an active Infernal means it is safe to stand in melee range.
+// When Malchezaar is at least this far from every landed Infernal, it's safe to stand anywhere in
+// his melee range.
 inline constexpr float MALCHEZAAR_MELEE_CLEARANCE =
     MALC_HELLFIRE_CLEARANCE + MALCHEZAAR_MELEE_RANGE;
-// Malchezaar ends about this far behind a tank moving him.
+// How far behind a moving tank Malchezaar can end up: 0.5 yd + both combat reaches.
 inline constexpr float MALCHEZAAR_TRAIL_DISTANCE = 6.0f;
-// The model an Infernal has until Infernal Rain lands on it.
+// An Infernal is summoned 5-13s before it lands and has this invisible model until then. Bots react
+// only to Infernals that have landed.
 inline constexpr uint32 INFERNAL_MODEL_INVISIBLE = 11686;
-// Around Malchezaar's spawn. Infernals land on targets within 69 yd of it.
+// Measured from Malchezaar's spawn. Infernals land only on 12 fixed points, all within 69 yd of it,
+// so 100 yd covers them wherever he is tanked.
 inline constexpr float INFERNAL_SEARCH_RADIUS = 100.0f;
-// Distance for finding safe positions.
+// How far from itself a bot looks for a safe position. An enfeebled bot can run only about 52 yd in
+// the 7.5s before Shadow Nova lands, so looking farther than this wouldn't help it.
 inline constexpr float MALCHEZAAR_SEARCH_RADIUS = 60.0f;
 // Bounds the pathfinding cost of each position search.
 inline constexpr uint8 MALCHEZAAR_MAX_WALK_CHECKS = 64;
@@ -656,8 +664,8 @@ bool IsClearOfInfernals(
 bool IsLineClearOfInfernals(
     Position const& from, Position const& to, std::vector<Position> const& infernals);
 std::optional<Position> FindNearestMalchezaarSafePosition(
-    Player* bot, Position const& origin, std::vector<Position> const& infernals,
-    float maxDistance, bool mayCross, float infernalClearance, Unit* novaSource);
+    Player* bot, std::vector<Position> const& infernals, bool mayCross, float infernalClearance,
+    Unit* novaSource);
 std::optional<Position> FindMalchezaarClearPosition(
     PlayerbotAI* botAI, Unit* malchezaar, std::vector<Position> const& infernals);
 bool IsClearOfMalchezaarHazards(

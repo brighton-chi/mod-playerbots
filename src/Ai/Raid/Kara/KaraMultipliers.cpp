@@ -567,14 +567,16 @@ float PrinceMalchezaarEnfeebledBotFocusOnEscapeMultiplier::GetValueInEncounter(A
         return 1.0f;
     }
 
-    // Disable movement other than escaping Shadow Nova range.
+    // Hold all movement other than the run to safety.
     if (dynamic_cast<MovementAction*>(action) ||
-        dynamic_cast<CastReachTargetSpellAction*>(action) || IsBlinkOrDisengage(bot, action))
+        dynamic_cast<CastReachTargetSpellAction*>(action) || IsBlinkOrDisengage(bot, action) ||
+        IsKillingSpree(bot, action))
     {
         return 0.0f;
     }
 
-    // Hold cooldowns used at low or critical health.
+    // Hold cooldowns meant for low health survival because Malchezaar restores the bot's health
+    // after Enfeeble ends.
     bool isHeld = false;
     switch (bot->getClass())
     {
@@ -587,6 +589,7 @@ float PrinceMalchezaarEnfeebledBotFocusOnEscapeMultiplier::GetValueInEncounter(A
         case CLASS_PALADIN:
         {
             isHeld = dynamic_cast<CastDivineShieldAction*>(action) ||
+                dynamic_cast<CastDivineProtectionAction*>(action) ||
                 dynamic_cast<CastLayOnHandsAction*>(action);
             break;
         }
@@ -618,7 +621,8 @@ float PrinceMalchezaarEnfeebledBotFocusOnEscapeMultiplier::GetValueInEncounter(A
         }
         case CLASS_DRUID:
         {
-            isHeld = dynamic_cast<CastSurvivalInstinctsAction*>(action);
+            isHeld = dynamic_cast<CastSurvivalInstinctsAction*>(action) ||
+                dynamic_cast<CastFrenziedRegenerationAction*>(action);
             break;
         }
         case CLASS_HUNTER:
@@ -647,8 +651,12 @@ float PrinceMalchezaarDisableHealingOnEnfeebledMultiplier::GetValueInEncounter(A
     if (!dynamic_cast<CastHealingSpellAction*>(action))
         return 1.0f;
 
-    if (dynamic_cast<CastPowerWordShieldOnPartyAction*>(action))
+    // Enfeeble makes healing useless but not absorbs.
+    if (dynamic_cast<CastPowerWordShieldOnPartyAction*>(action) ||
+        dynamic_cast<CastPowerWordShieldOnNotFullAction*>(action))
+    {
         return 1.0f;
+    }
 
     Unit* target = action->GetTarget();
     return target && target->HasAura(Id(KaraSpells::SPELL_ENFEEBLE)) ? 0.0f : 1.0f;

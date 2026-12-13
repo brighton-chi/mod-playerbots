@@ -447,11 +447,9 @@ public:
     }
     bool ResetDestination()
     {
-        bool const wasSet = _destination.has_value();
-        _destination.reset();
         _enfeebleApplyTime = 0;
         _forShadowNova = false;
-        return wasSet;
+        return EncounterHelpers::ResetIfSet(_destination);
     }
 
 private:
@@ -469,9 +467,7 @@ public:
     bool HasDestination() const { return _destination.has_value(); }
     bool ResetDestination()
     {
-        bool const wasSet = _destination.has_value();
-        _destination.reset();
-        return wasSet;
+        return EncounterHelpers::ResetIfSet(_destination);
     }
 
 private:

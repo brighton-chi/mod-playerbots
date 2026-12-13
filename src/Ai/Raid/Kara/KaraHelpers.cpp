@@ -1272,10 +1272,14 @@ std::optional<Position> GetStepAroundVoidZones(
 
 // Prince Malchezaar
 
-// Enfeeble lasts a little bit longer than the next Shadow Nova cast, and there is only one cast
-// per Enfeeble.
+// Malchezaar starts casting Shadow Nova 5.5s after Enfeeble, and it lands 2s later, with 1.5s left
+// on Enfeeble. So once he isn't casting it and Enfeeble has less time left than the cast takes, it
+// can't hit an enfeebled bot anymore.
 bool CanShadowNovaHitEnfeebled(Unit* malchezaar, Aura const& enfeeble)
 {
+    if (!malchezaar)
+        return false;
+
     return enfeeble.GetDuration() >= MALC_SHADOW_NOVA_CAST_TIME_MS ||
         malchezaar->FindCurrentSpellBySpellId(Id(KaraSpells::SPELL_SHADOW_NOVA));
 }
@@ -1316,6 +1320,8 @@ bool IsClearOfInfernals(
     });
 }
 
+// True if the straight line doesn't pass through any landed Infernal's Hellfire. If the line starts
+// inside one, that one doesn't count, so a bot can always leave it.
 bool IsLineClearOfInfernals(
     Position const& from, Position const& to, std::vector<Position> const& infernals)
 {
@@ -1348,13 +1354,10 @@ bool CanWalkStraightTo(Player* bot, Position const& destination)
 
 // The nearest position clear of Hellfire from which the bot can keep fighting or healing. Ranged:
 // just out of Shadow Nova from Malchezaar, and in range of their target. Melee: just inside melee
-// range of their target. A line that passes no infernal comes first, then any straight line.
+// range of their target. Positions the bot can reach without crossing Hellfire come first.
 std::optional<Position> FindPositionInRangeOfTarget(
     PlayerbotAI* botAI, Unit* malchezaar, std::vector<Position> const& infernals)
 {
-    if (!malchezaar)
-        return std::nullopt;
-
     Player* bot = botAI->GetBot();
     bool const isRanged = PlayerbotAI::IsRanged(bot);
     bool const isHealer = PlayerbotAI::IsHeal(bot);
@@ -1364,7 +1367,7 @@ std::optional<Position> FindPositionInRangeOfTarget(
         target = malchezaar;
 
     // How far from the target's center the bot can stand and still reach it. Spell range is edge to
-    // edge, so both reaches are added.
+    // edge, so both combat reaches are added.
     float reach;
     if (isRanged)
     {
@@ -1377,10 +1380,8 @@ std::optional<Position> FindPositionInRangeOfTarget(
     constexpr float rangeInset = 1.0f;
     reach -= rangeInset;
 
-    // Candidates lie on a ring: around Malchezaar just out of Shadow Nova for ranged, around the
-    // target at reach for melee.
     Unit* ringCenter = isRanged ? malchezaar : target;
-    float const ringRadius = isRanged ? MALC_SHADOW_NOVA_CLEARANCE : reach;
+    float const ringRadius = isRanged ? MALC_SHADOW_NOVA_RANGED_DISTANCE : reach;
     Position const origin = bot->GetPosition();
 
     constexpr uint8 angleCount = 72;
@@ -1424,17 +1425,18 @@ std::optional<Position> FindPositionInRangeOfTarget(
 
 } // end anonymous namespace (Prince Malchezaar)
 
-// The nearest position to origin, searching outward up to maxDistance, that is infernalClearance
-// from every landed infernal, out of Shadow Nova from novaSource if one is given, and reachable in
-// a straight line. Lines that pass no infernal come first; with mayCross, any line after that.
+// The nearest position that is at least infernalClearance from every landed Infernal, out of Shadow
+// Nova from novaSource (if one is given), and reachable in a straight line. Positions the bot can
+// reach without crossing Hellfire come first. The rest are tried only with mayCross.
 std::optional<Position> FindNearestMalchezaarSafePosition(
-    Player* bot, Position const& origin, std::vector<Position> const& infernals,
-    float maxDistance, bool mayCross, float infernalClearance, Unit* novaSource)
+    Player* bot, std::vector<Position> const& infernals, bool mayCross, float infernalClearance,
+    Unit* novaSource)
 {
     constexpr float ringStep = 2.0f;
     constexpr uint8 angleCount = 32;
 
-    int const ringCount = static_cast<int>(maxDistance / ringStep);
+    Position const origin = bot->GetPosition();
+    constexpr int ringCount = static_cast<int>(MALCHEZAAR_SEARCH_RADIUS / ringStep);
     uint8 walkChecks = 0;
     for (bool const clearLine : { true, false })
     {
@@ -1455,7 +1457,7 @@ std::optional<Position> FindNearestMalchezaarSafePosition(
                     (!novaSource ||
                      novaSource->GetExactDist2d(candidate) >= MALC_SHADOW_NOVA_CLEARANCE);
 
-                if (!isGood || (clearLine && !IsLineClearOfInfernals(origin, candidate, infernals)))
+                if (!isGood || IsLineClearOfInfernals(origin, candidate, infernals) != clearLine)
                     continue;
 
                 if (walkChecks >= MALCHEZAAR_MAX_WALK_CHECKS)
@@ -1485,8 +1487,7 @@ std::optional<Position> FindMalchezaarClearPosition(
     Player* bot = botAI->GetBot();
     bool const isRanged = PlayerbotAI::IsRanged(bot);
     return FindNearestMalchezaarSafePosition(
-        bot, bot->GetPosition(), infernals, MALCHEZAAR_SEARCH_RADIUS, true, MALC_HELLFIRE_CLEARANCE,
-        isRanged ? malchezaar : nullptr);
+        bot, infernals, true, MALC_HELLFIRE_CLEARANCE, isRanged ? malchezaar : nullptr);
 }
 
 bool IsClearOfMalchezaarHazards(
@@ -1514,8 +1515,7 @@ std::optional<Position> FindMalchezaarTankPosition(
     for (float const candidateClearance : clearances)
     {
         std::optional<Position> const position = FindNearestMalchezaarSafePosition(
-            bot, bot->GetPosition(), infernals, MALCHEZAAR_SEARCH_RADIUS, true, candidateClearance,
-            nullptr);
+            bot, infernals, true, candidateClearance, nullptr);
 
         if (position)
         {

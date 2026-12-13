@@ -1632,10 +1632,8 @@ bool PrinceMalchezaarEnfeebledBotRunToSafetyAction::Execute(Event /*event*/)
 
     if (!_destination)
     {
-        // How far a bot can run (7 yd/s) in the 7.5s from Enfeeble to Shadow Nova landing.
         _destination = FindNearestMalchezaarSafePosition(
-            bot, bot->GetPosition(), infernals, MALCHEZAAR_SEARCH_RADIUS, false,
-            MALC_HELLFIRE_CLEARANCE, canNovaHit ? malchezaar : nullptr);
+            bot, infernals, false, MALC_HELLFIRE_CLEARANCE, canNovaHit ? malchezaar : nullptr);
 
         if (!_destination)
             return false;
@@ -1643,8 +1641,8 @@ bool PrinceMalchezaarEnfeebledBotRunToSafetyAction::Execute(Event /*event*/)
         _enfeebleApplyTime = enfeeble->GetApplyTime();
         _forShadowNova = canNovaHit;
 
-        // An in-progress move cut short by Enfeeble would otherwise resume after Enfeeble, even
-        // though it would no longer make sense to execute.
+        // Otherwise, a move out of a hazard that was cut short by Enfeeble would resume after
+        // Enfeeble ends, even though the bot isn't there anymore.
         Action* hazardAction = context->GetAction("prince malchezaar move clear of hazards");
         if (hazardAction)
         {
