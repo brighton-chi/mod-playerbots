@@ -7,7 +7,6 @@
 #include "BTActions.h"
 #include "BTHelpers.h"
 #include "EncounterHelpers.h"
-#include "PetDefines.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
 #include <algorithm>

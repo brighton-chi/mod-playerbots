@@ -2657,8 +2657,8 @@ Unit* GetVashjPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* vashj)
 
     int8 const phase = GetLadyVashjPhase(vashj);
     uint32 const petEntry = pet->GetEntry();
-    bool const petStaysAtRange = petEntry == Id(SscNpcs::NPC_IMP) ||
-        petEntry == Id(SscNpcs::NPC_WATER_ELEMENTAL) ||
+    bool const isRangedPet = petEntry == Id(SscNpcs::NPC_IMP) ||
+        petEntry == Id(SscNpcs::NPC_WATER_ELEMENTAL_TEMP) ||
         petEntry == Id(SscNpcs::NPC_WATER_ELEMENTAL_PERM);
 
     AiObjectContext* context = botAI->GetAiObjectContext();
@@ -2667,7 +2667,7 @@ Unit* GetVashjPetTarget(PlayerbotAI* botAI, Creature* pet, Unit* vashj)
     {
         uint32 const entry = target->GetEntry();
         bool const useless = (target == vashj && phase == 2) ||
-            (entry == Id(SscNpcs::NPC_COILFANG_STRIDER) && !petStaysAtRange) ||
+            (entry == Id(SscNpcs::NPC_COILFANG_STRIDER) && !isRangedPet) ||
             entry == Id(SscNpcs::NPC_TOXIC_SPOREBAT);
         if (!useless)
             return target;

@@ -13,7 +13,6 @@
 #include "GameTime.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
-#include "PetDefines.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
 #include "Spell.h"
@@ -2940,11 +2939,8 @@ Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Pet* pet)
         return nullptr;
 
     uint32 const entry = pet->GetEntry();
-    if (entry == NPC_IMP || entry == NPC_WATER_ELEMENTAL_TEMP ||
-        entry == NPC_WATER_ELEMENTAL_PERM)
-    {
+    if (entry == NPC_IMP || entry == NPC_WATER_ELEMENTAL_TEMP || entry == NPC_WATER_ELEMENTAL_PERM)
         return GetShadowDemonForRangedToAttack(botAI, pet);
-    }
 
     return GetShadowDemonForMeleeToAttack(botAI, pet);
 }

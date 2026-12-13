@@ -155,7 +155,7 @@ enum class SscNpcs : uint32
 
     // Pets that PetAI keeps at spell range while they have mana to cast
     NPC_IMP                      = 416,
-    NPC_WATER_ELEMENTAL          = 510,
+    NPC_WATER_ELEMENTAL_TEMP     = 510,
     NPC_WATER_ELEMENTAL_PERM     = 37994,
 };
 

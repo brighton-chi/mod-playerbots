@@ -203,6 +203,11 @@ enum class BtNpcs : uint32
     NPC_FLAME_CRASH               = 23336,
     NPC_SHADOW_DEMON              = 23375,
     NPC_PARASITIC_SHADOWFIEND     = 23498,
+
+    // Pets that PetAI keeps at spell range while they have mana to cast
+    NPC_IMP                       = 416,
+    NPC_WATER_ELEMENTAL_TEMP      = 510,
+    NPC_WATER_ELEMENTAL_PERM      = 37994,
 };
 
 enum class BtItems : uint32
