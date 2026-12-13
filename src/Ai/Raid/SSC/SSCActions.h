@@ -534,6 +534,16 @@ public:
     LadyVashjAssignTargetPriorityAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "lady vashj assign target priority") {}
     bool Execute(Event event) override;
+
+private:
+    bool IsTargetAllowed(
+        SscHelpers::VashjTargetFacts const& facts, SscHelpers::VashjTargetTier const& tier,
+        Unit* unit);
+    bool IsBetterTarget(Unit* vashj, SscHelpers::VashjTarget target, Unit* a, Unit* b);
+    Unit* GetBestTarget(
+        SscHelpers::VashjTargetFacts const& facts, GuidVector const& adds,
+        SscHelpers::VashjTargetTier const& tier);
+    bool IsOwnAdd(Unit* target);
 };
 
 class LadyVashjTankApplyFearWardAction : public Action

@@ -1429,14 +1429,14 @@ Position const& GetVashjStationPosition(VashjStationSlot const& slot)
 std::vector<Player*> GetVashjStationRanged(Player* bot, int8 station)
 {
     std::vector<Player*> ranged;
-    std::optional<VashjStationHolders> const& holders =
-        SscState(bot->GetInstanceId()).vashjStationHolders;
-    if (!holders || station < 0)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjStationHolders || station < 0)
         return ranged;
 
+    VashjStationHolders const& holders = *state->vashjStationHolders;
     for (size_t slot = 0; slot < VASHJ_STATION_RANGED_SLOTS; ++slot)
     {
-        Player* holder = ObjectAccessor::GetPlayer(*bot, (*holders)[station][slot]);
+        Player* holder = ObjectAccessor::GetPlayer(*bot, holders[station][slot]);
         if (holder && holder->IsAlive())
             ranged.push_back(holder);
     }
@@ -1446,13 +1446,12 @@ std::vector<Player*> GetVashjStationRanged(Player* bot, int8 station)
 
 Player* GetVashjStationHealer(Player* bot, int8 station)
 {
-    std::optional<VashjStationHolders> const& holders =
-        SscState(bot->GetInstanceId()).vashjStationHolders;
-    if (!holders || station < 0)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjStationHolders || station < 0)
         return nullptr;
 
-    Player* holder =
-        ObjectAccessor::GetPlayer(*bot, (*holders)[station][VASHJ_STATION_HEALER_SLOT]);
+    Player* holder = ObjectAccessor::GetPlayer(
+        *bot, (*state->vashjStationHolders)[station][VASHJ_STATION_HEALER_SLOT]);
     return holder && holder->IsAlive() ? holder : nullptr;
 }
 
@@ -2396,18 +2395,18 @@ bool IsLiveVashjStationHolder(Player* bot, ObjectGuid guid)
     return holder && holder->IsAlive();
 }
 
+// Empty slots count, so a bot that was dead when phase 2 started gets one after a resurrection.
 bool HasVashjStationVacancy(Player* bot)
 {
-    std::optional<VashjStationHolders> const& holders =
-        SscState(bot->GetInstanceId()).vashjStationHolders;
-    if (!holders)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjStationHolders)
         return true;
 
-    for (auto const& station : *holders)
+    for (auto const& station : *state->vashjStationHolders)
     {
         for (ObjectGuid const& guid : station)
         {
-            if (!guid.IsEmpty() && !IsLiveVashjStationHolder(bot, guid))
+            if (!IsLiveVashjStationHolder(bot, guid))
                 return true;
         }
     }
@@ -2418,17 +2417,17 @@ bool HasVashjStationVacancy(Player* bot)
 VashjStationSlot GetVashjStationSlot(Player* bot)
 {
     VashjStationSlot result;
-    std::optional<VashjStationHolders> const& holders =
-        SscState(bot->GetInstanceId()).vashjStationHolders;
-    if (!holders)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjStationHolders)
         return result;
 
+    VashjStationHolders const& holders = *state->vashjStationHolders;
     ObjectGuid const guid = bot->GetGUID();
     for (size_t station = 0; station < VASHJ_STATION_COUNT; ++station)
     {
         for (size_t slot = 0; slot <= VASHJ_STATION_RANGED_SLOTS; ++slot)
         {
-            if ((*holders)[station][slot] == guid)
+            if (holders[station][slot] == guid)
             {
                 result.station = static_cast<int8>(station);
                 result.slot = static_cast<int8>(slot);
@@ -2587,6 +2586,9 @@ bool IsNearestFreeVashjTank(Player* bot, Unit* add, Unit* vashj, int8 phase)
     bool const eliteHolderIsFree =
         phase == 3 && add->GetEntry() == Id(SscNpcs::NPC_COILFANG_STRIDER);
     Unit* vashjTank = phase == 3 ? vashj->GetVictim() : nullptr;
+    if (bot == vashjTank)
+        return false;
+
     float const botDistance = bot->GetExactDist2d(add);
 
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())

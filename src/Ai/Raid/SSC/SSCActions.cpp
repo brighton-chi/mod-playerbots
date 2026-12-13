@@ -1541,7 +1541,8 @@ bool LadyVashjPhase1SpreadRangedInArcAction::Execute(Event /*event*/)
         priority, true, false);
 }
 
-// Fills the slots in group order initially. Also fill vacated slots (mainly due to deaths).
+// Fills the slots in group order at the start of phase 2. After that, spare bots take any slot that
+// is empty or whose holder died or left.
 bool LadyVashjAssignStationSlotsAction::Execute(Event /*event*/)
 {
     Group* group = bot->GetGroup();
@@ -1744,11 +1745,77 @@ bool LadyVashjStaticChargeMoveAwayFromGroupAction::Execute(Event /*event*/)
         SSC_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, backwards);
 }
 
-namespace
+bool LadyVashjAssignTargetPriorityAction::Execute(Event /*event*/)
 {
+    VashjTargetFacts facts;
+    facts.vashj = GetSscBoss(bot, SscBosses::DATA_LADY_VASHJ);
+    if (!facts.vashj)
+        return false;
 
-bool IsVashjTargetAllowed(
-    Player* bot, VashjTargetFacts const& facts, VashjTargetTier const& tier, Unit* unit)
+    facts.phase = GetLadyVashjPhase(facts.vashj);
+    if (facts.phase != 2 && facts.phase != 3)
+        return false;
+
+    bool const isTank = PlayerbotAI::IsTank(bot);
+    facts.maxSearchRange = PlayerbotAI::IsRanged(bot) ? 60.0f : 55.0f;
+    facts.maxPursueRange = facts.maxSearchRange - 5.0f;
+    facts.standardSpellRange = GetStandardSpellRange(botAI);
+    facts.holdsStationSlot = facts.phase == 2 && PlayerbotAI::IsRangedDps(bot);
+    facts.waitForTank = facts.phase == 2 && !isTank;
+    facts.oneTankEach = isTank;
+
+    if (facts.holdsStationSlot)
+        facts.tainted = GetTaintedElementalToKill(bot);
+
+    GuidVector const& adds = GetVashjAdds(bot);
+    if (PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot))
+    {
+        for (ObjectGuid const& guid : adds)
+        {
+            if (guid.GetEntry() != Id(SscNpcs::NPC_COILFANG_STRIDER))
+                continue;
+
+            Unit* strider = botAI->GetUnit(guid);
+            if (strider && strider->IsAlive())
+                facts.panicStriders.push_back(strider);
+        }
+    }
+
+    std::vector<VashjTargetTier> const& tiers =
+        GetVashjTargetTiers(bot, facts.phase, facts.tainted);
+
+    // In phase 2, a tank keeps its own Elite even over a Strider, which the next free tank takes.
+    // In phase 3, a Strider always comes first.
+    Unit* currentTarget = AI_VALUE(Unit*, "current target");
+    if (facts.phase == 2 && facts.oneTankEach && IsOwnAdd(currentTarget))
+        return false;
+
+    size_t currentTier = tiers.size();
+    for (size_t i = 0; currentTarget && i < tiers.size(); ++i)
+    {
+        if (IsTargetAllowed(facts, tiers[i], currentTarget))
+        {
+            currentTier = i;
+            break;
+        }
+    }
+
+    for (size_t i = 0; i < currentTier; ++i)
+    {
+        Unit* candidate = GetBestTarget(facts, adds, tiers[i]);
+        if (candidate && Attack(candidate))
+            return true;
+    }
+
+    if (currentTier < tiers.size() || !currentTarget)
+        return false;
+
+    StandDown(botAI);
+    return false;
+}
+
+bool LadyVashjAssignTargetPriorityAction::IsTargetAllowed(
+    VashjTargetFacts const& facts, VashjTargetTier const& tier, Unit* unit)
 {
     if (!unit || !unit->IsAlive())
         return false;
@@ -1822,11 +1889,9 @@ bool IsVashjTargetAllowed(
     }
 }
 
-bool IsBetterVashjTarget(Player* bot, Unit* vashj, VashjTarget target, Unit* a, Unit* b)
+bool LadyVashjAssignTargetPriorityAction::IsBetterTarget(
+    Unit* vashj, VashjTarget target, Unit* a, Unit* b)
 {
-    if (!vashj || !a || !b)
-        return false;
-
     switch (target)
     {
         case VashjTarget::EnchantedElemental:
@@ -1841,18 +1906,16 @@ bool IsBetterVashjTarget(Player* bot, Unit* vashj, VashjTarget target, Unit* a, 
     }
 }
 
-Unit* GetBestVashjTarget(
-    PlayerbotAI* botAI, VashjTargetFacts const& facts, GuidVector const& adds,
-    VashjTargetTier const& tier)
+Unit* LadyVashjAssignTargetPriorityAction::GetBestTarget(
+    VashjTargetFacts const& facts, GuidVector const& adds, VashjTargetTier const& tier)
 {
-    Player* bot = botAI->GetBot();
     SscNpcs npc;
     switch (tier.target)
     {
         case VashjTarget::TaintedElemental:
-            return IsVashjTargetAllowed(bot, facts, tier, facts.tainted) ? facts.tainted : nullptr;
+            return IsTargetAllowed(facts, tier, facts.tainted) ? facts.tainted : nullptr;
         case VashjTarget::LadyVashj:
-            return IsVashjTargetAllowed(bot, facts, tier, facts.vashj) ? facts.vashj : nullptr;
+            return IsTargetAllowed(facts, tier, facts.vashj) ? facts.vashj : nullptr;
         case VashjTarget::EnchantedElemental:
             npc = SscNpcs::NPC_ENCHANTED_ELEMENTAL;
             break;
@@ -1876,8 +1939,8 @@ Unit* GetBestVashjTarget(
             continue;
 
         Unit* unit = botAI->GetUnit(guid);
-        if (IsVashjTargetAllowed(bot, facts, tier, unit) &&
-            (!best || IsBetterVashjTarget(bot, facts.vashj, tier.target, unit, best)))
+        if (IsTargetAllowed(facts, tier, unit) &&
+            (!best || IsBetterTarget(facts.vashj, tier.target, unit, best)))
         {
             best = unit;
         }
@@ -1886,7 +1949,7 @@ Unit* GetBestVashjTarget(
     return best;
 }
 
-bool IsOwnVashjAdd(Player* bot, Unit* target)
+bool LadyVashjAssignTargetPriorityAction::IsOwnAdd(Unit* target)
 {
     if (!target || !target->IsAlive())
         return false;
@@ -1898,77 +1961,6 @@ bool IsOwnVashjAdd(Player* bot, Unit* target)
     }
 
     return GetVashjAddOwningTank(bot, target) == bot;
-}
-
-} // end anonymous namespace (Vashj targeting)
-
-bool LadyVashjAssignTargetPriorityAction::Execute(Event /*event*/)
-{
-    VashjTargetFacts facts;
-    facts.vashj = GetSscBoss(bot, SscBosses::DATA_LADY_VASHJ);
-    if (!facts.vashj)
-        return false;
-
-    facts.phase = GetLadyVashjPhase(facts.vashj);
-    if (facts.phase != 2 && facts.phase != 3)
-        return false;
-
-    bool const isTank = PlayerbotAI::IsTank(bot);
-    facts.maxSearchRange = PlayerbotAI::IsRanged(bot) ? 60.0f : 55.0f;
-    facts.maxPursueRange = facts.maxSearchRange - 5.0f;
-    facts.standardSpellRange = GetStandardSpellRange(botAI);
-    facts.holdsStationSlot = facts.phase == 2 && PlayerbotAI::IsRangedDps(bot);
-    facts.waitForTank = facts.phase == 2 && !isTank;
-    facts.oneTankEach = isTank;
-
-    if (facts.holdsStationSlot)
-        facts.tainted = GetTaintedElementalToKill(bot);
-
-    GuidVector const& adds = GetVashjAdds(bot);
-    if (PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot))
-    {
-        for (ObjectGuid const& guid : adds)
-        {
-            if (guid.GetEntry() != Id(SscNpcs::NPC_COILFANG_STRIDER))
-                continue;
-
-            Unit* strider = botAI->GetUnit(guid);
-            if (strider && strider->IsAlive())
-                facts.panicStriders.push_back(strider);
-        }
-    }
-
-    std::vector<VashjTargetTier> const& tiers =
-        GetVashjTargetTiers(bot, facts.phase, facts.tainted);
-
-    // In phase 2, a tank keeps its own Elite even over a Strider, which the next free tank takes.
-    // In phase 3, a Strider always comes first.
-    Unit* currentTarget = AI_VALUE(Unit*, "current target");
-    if (facts.phase == 2 && facts.oneTankEach && IsOwnVashjAdd(bot, currentTarget))
-        return false;
-
-    size_t currentTier = tiers.size();
-    for (size_t i = 0; currentTarget && i < tiers.size(); ++i)
-    {
-        if (IsVashjTargetAllowed(bot, facts, tiers[i], currentTarget))
-        {
-            currentTier = i;
-            break;
-        }
-    }
-
-    for (size_t i = 0; i < currentTier; ++i)
-    {
-        Unit* candidate = GetBestVashjTarget(botAI, facts, adds, tiers[i]);
-        if (candidate && Attack(candidate))
-            return true;
-    }
-
-    if (currentTier < tiers.size() || !currentTarget)
-        return false;
-
-    StandDown(botAI);
-    return false;
 }
 
 // Fear Ward makes Striders tankable. This simulates the real-life strategy of meleeing a Strider

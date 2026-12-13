@@ -680,13 +680,14 @@ struct VashjTargetFacts
     Unit* vashj = nullptr;
     Unit* tainted = nullptr;
     int8 phase = -1;
-    // Measured from the bot, and in phase 2 also from the platform center, so bots don't chase
-    // adds down the stairs.
+    // How far an add can be from the bot.
     float maxPursueRange = 0.0f;
+    // Phase 2: how far an add can be from the platform center, so bots don't chase it down the
+    // stairs.
     float maxSearchRange = 0.0f;
     float standardSpellRange = 0.0f;
-    // Phase 2 ranged DPS at stations shoot only what's in range of their slot, except the station
-    // sent after a Tainted Elemental.
+    // Phase 2 ranged DPS attack only what's in range from where they stand, other than a Tainted
+    // Elemental they're sent after or a tanked Strider that's close enough to step in to.
     bool holdsStationSlot = false;
     // Phase 2: everyone but tanks leaves an Elite or Strider alone until a tank has it, so nobody
     // pulls one onto a station.
@@ -694,12 +695,14 @@ struct VashjTargetFacts
     // Tanks: one per Elite or Strider, so the others stay free for the next ones. A new one goes
     // to the nearest free tank.
     bool oneTankEach = false;
-    // The living Striders. Melee DPS attack targets only outside their Panic radius.
+    // The living Striders, filled in for melee DPS only. They skip any target that they can't
+    // attack from every side without entering Panic.
     std::vector<Unit*> panicStriders;
 };
 
 inline constexpr uint32 VASHJ_ADDS_CACHE_INTERVAL_MS = 200;
-// Measured from the platform center. Enchanted Elementals spawn up to 93 yd from it.
+// Measured from the platform center. Enchanted Elementals spawn up to 96 yd from it: their spawn
+// triggers are up to 91 yd out, and each one lands up to 5 yd from its trigger.
 inline constexpr float VASHJ_ADD_SEARCH_RADIUS = 100.0f;
 // Pets are sent only to Enchanted Elementals within this distance of their owner.
 inline constexpr float VASHJ_PET_ENCHANTED_MAX_DISTANCE = 100.0f;
@@ -709,7 +712,10 @@ inline constexpr float VASHJ_STRIDER_STEP_IN_DISTANCE = 50.0f;
 inline constexpr float VASHJ_ENCHANTED_NEAR_HER_DISTANCE = 20.0f;
 inline constexpr float VASHJ_IDLE_TANK_DISTANCE = 10.0f;
 inline constexpr float VASHJ_ADD_TANK_ARRIVAL_DISTANCE = 3.0f;
-inline constexpr float VASHJ_PHASE_3_STRIDER_DISTANCE_FROM_VASHJ = 28.0f;
+// In phase 3, a Strider's tank moves this far from Vashj. The Strider can trail up to 11.8 yd
+// behind its tank (melee range), so that leaves it at least 18 yd from her. That keeps Panic just
+// short of melee DPS on Vashj, who are up to 6.3 yd from her (0.35 yd more per stack of Surge).
+inline constexpr float VASHJ_PHASE_3_STRIDER_DISTANCE_FROM_VASHJ = 30.0f;
 
 // Target tiers by phase and role, best first (GetVashjTargetTiers)
 inline std::vector<VashjTargetTier> const VASHJ_PHASE_2_STATION_RANGED_TIERS = {
@@ -772,8 +778,8 @@ inline std::array const VASHJ_STRIDER_HOLD_POSITIONS = {
     Position{  9.5f, -963.5f, 41.5f },
     Position{ 33.5f, -889.5f, 41.9f },
 };
-// Each position is in range of all three ranged DPS slots of one ranged station and at least 18 yd
-// from every Strider holding position.
+// Each position is in range of all three ranged DPS slots of one ranged station and at least 23 yd
+// from every Strider holding position, so melee DPS on the Elite are outside of Panic.
 inline std::array const VASHJ_ELITE_TANK_POSITIONS = {
     Position{ 57.0f, -913.0f, 42.0f },
     Position{  5.5f, -934.0f, 42.1f },

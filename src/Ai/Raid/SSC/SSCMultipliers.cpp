@@ -982,11 +982,12 @@ float LadyVashjPhase2ControlTargetingAndMovementMultiplier::GetValueInEncounter(
         dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action) ||
         dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action);
     bool const isReachAction = dynamic_cast<ReachTargetAction*>(action);
-    bool const isHealSpell = dynamic_cast<CastHealingSpellAction*>(action);
+    bool const isNonCombatHeal = botAI->GetState() == BOT_STATE_NON_COMBAT &&
+        dynamic_cast<CastHealingSpellAction*>(action);
     bool const isCombatFormationAction = dynamic_cast<CombatFormationMoveAction*>(action);
     bool const isDropTarget = dynamic_cast<DropTargetAction*>(action);
 
-    if (!isAlwaysBlocked && !isReachAction && !isHealSpell && !isCombatFormationAction &&
+    if (!isAlwaysBlocked && !isReachAction && !isNonCombatHeal && !isCombatFormationAction &&
         !isDropTarget && !IsBlinkOrDisengage(bot, action))
     {
         return 1.0f;
@@ -1004,7 +1005,7 @@ float LadyVashjPhase2ControlTargetingAndMovementMultiplier::GetValueInEncounter(
         return 0.0f;
 
     // Tanks and DPS should not waste mana on healing in their non-combat engines.
-    if (isHealSpell)
+    if (isNonCombatHeal)
         return PlayerbotAI::IsHeal(bot) ? 1.0f : 0.0f;
 
     // Disable disperse and tank face and, if the target is an Enchanted Elemental, set behind.
@@ -1014,8 +1015,8 @@ float LadyVashjPhase2ControlTargetingAndMovementMultiplier::GetValueInEncounter(
             !IsEnchantedElemental(AI_VALUE(Unit*, "current target")) ? 1.0f : 0.0f;
     }
 
-    // Ranged DPS with a station slot attack from their assigned positions only, unless pursuing a
-    // Tainted Elemental or stepping in to cast range of a Strider.
+    // Ranged DPS attack only from where they stand (their station slot, if they have one), unless
+    // they're sent after a Tainted Elemental or stepping in to cast range of a tanked Strider.
     if (PlayerbotAI::IsRangedDps(bot))
     {
         if (isReachAction && IsTankedStriderInStepInReach(bot, AI_VALUE(Unit*, "current target")))
@@ -1024,7 +1025,7 @@ float LadyVashjPhase2ControlTargetingAndMovementMultiplier::GetValueInEncounter(
         return GetTaintedElementalToKill(bot) ? 1.0f : 0.0f;
     }
 
-    // Healers with a station slot don't move in range attack or heal. Unassigned healers move in
+    // Healers with a station slot don't move in range to attack or heal. Unassigned healers move in
     // range to heal but not to attack.
     if (isReachAction && PlayerbotAI::IsHeal(bot))
     {
