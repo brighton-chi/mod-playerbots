@@ -14,10 +14,7 @@ using namespace EncounterHelpers;
 
 bool MagtheridonNoEncounterInProgressTrigger::IsActive()
 {
-    if (IsEncounterInProgress(bot, MAG_MAP_ID))
-        return false;
-
-    return IsMechanicTrackerBot(bot, MAG_MAP_ID);
+    return !IsEncounterInProgress(bot, MAG_MAP_ID) && IsMechanicTrackerBot(bot, MAG_MAP_ID);
 }
 
 bool MagtheridonMainTankShouldTankChannelersTrigger::IsActiveInEncounter()
