@@ -83,7 +83,7 @@ inline constexpr float MAG_ROOM_SEARCH_RADIUS = 100.0f;
 inline constexpr uint32 MAG_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
 // Magtheridon casts Blast Nova 55.65s after he breaks free (when the Shadow Cage aura is removed)
 // and then every 54.35-55.4s. Cube clickers go wait by their cubes once this much time has passed
-// since the last Blast Nova (or for the first Blast Nova, since he broke free).
+// since the last Blast Nova. For the first Blast Nova, the time counts from when he broke free.
 inline constexpr uint32 BLAST_NOVA_INTERIM_MS = 48 * IN_MILLISECONDS;
 // When a bot queues an action and pauses its AI for the same amount of time, either one can go
 // first. Pausing for one extra world update (50ms) makes sure it's the queued action.

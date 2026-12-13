@@ -127,8 +127,8 @@ bool HighKingMaulgarMageTankAttackKroshAction::AttackAndCast(Unit* krosh)
     return botAI->CanCastSpell("fire ward", bot) && botAI->CastSpell("fire ward", bot);
 }
 
-// The mage tank uses its tank position only while Krosh is close enough to be tanked from there
-// but not so close that Blast Wave would hit it. Otherwise, the mage just stays out of Blast Wave.
+// The mage tank uses its tank position only if Krosh can be tanked from there without Blast Wave
+// hitting the mage. Otherwise, the mage just stays out of Blast Wave.
 bool HighKingMaulgarMageTankAttackKroshAction::MoveToDesiredDistance(Unit* krosh)
 {
     Position const& position = KROSH_TANK_POSITION;
@@ -465,7 +465,7 @@ bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
 }
 
 // Bots have their own Cave In avoidance because avoid aoe reacts only once a bot is already taking
-// damage, and it forgets about the Cave In as soon as the bot is out of it.
+// damage. Further, avoid aoe forgets about hazards as soon as the bot is out of them.
 bool GruulTheDragonkillerGetOutOfCaveInAction::Execute(Event /*event*/)
 {
     Position pool;

@@ -78,8 +78,8 @@ bool MagtheridonAssistTanksAttackLastTwoChannelersAction::Execute(Event /*event*
     if (channeler->GetVictim() != bot)
         return false;
 
-    // Movement is intentionally forward only for this tanking action as the objective is to get the
-    // tanks to their positions as soon as possible, and the Channelers don't hit hard.
+    // Tanks intentionally move only forward to get to their positions as soon as possible. The
+    // Channelers don't hit hard.
     float moveX;
     float moveY;
     bool backwards;

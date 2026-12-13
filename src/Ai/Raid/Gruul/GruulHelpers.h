@@ -89,14 +89,14 @@ inline constexpr float MAULGAR_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 // Hold DPS cooldowns until Blindeye drops to this health. Hunters stop misdirecting then too.
 inline constexpr float BLINDEYE_ENGAGED_HEALTH_PCT = 75.0f;
 inline constexpr float KIGGLER_ARCANE_EXPLOSION_HAZARD_RADIUS = 30.0f;
-// This keeps the boomie out of Arcane Explosion but still within standard spell range, which is
-// about 34 yd from Kiggler's center (his combat reach is 3.3 yd), so Nature's Reach isn't needed.
+// This keeps the boomie out of Arcane Explosion but still within standard spell range, so Nature's
+// Reach isn't needed. That range is about 34 yd from Kiggler's center (his combat reach is 3.3 yd).
 inline constexpr float KIGGLER_ARCANE_EXPLOSION_CLEARANCE =
     KIGGLER_ARCANE_EXPLOSION_HAZARD_RADIUS + 2.0f;
 inline constexpr float KROSH_BLAST_WAVE_HAZARD_RADIUS = 15.0f;
 inline constexpr float KROSH_BLAST_WAVE_CLEARANCE = KROSH_BLAST_WAVE_HAZARD_RADIUS + 2.0f;
 // Whirlwind's padding is greater than usual because melee DPS often end up between Maulgar and a
-// wall. When a bot can't run straight away from him, MoveAway() has it run the same distance at an
+// wall. When a bot can't run straight away from him, MoveAway has it run the same distance at an
 // angle, so it doesn't get as far from him.
 inline constexpr float MAULGAR_WHIRLWIND_HAZARD_RADIUS = 8.0f;
 inline constexpr float MAULGAR_WHIRLWIND_CLEARANCE = MAULGAR_WHIRLWIND_HAZARD_RADIUS + 4.0f;
@@ -142,8 +142,8 @@ inline constexpr float CAVE_IN_SEARCH_RADIUS = CAVE_IN_CONTROL_RADIUS + 2.0f;
 // Shatter hits everybody within 20 yd of a stoned player, center to center. The closer they are,
 // the more damage they take.
 inline constexpr float GRUUL_SHATTER_HAZARD_RADIUS = 20.0f;
-// Other players are still landing from Ground Slam and moving when a bot starts to spread, so bots
-// try to get well past the hazard radius.
+// Other players are still landing from Ground Slam and moving when a bot starts to spread. That's
+// why bots try to get well past the hazard radius.
 inline constexpr float GRUUL_SHATTER_CLEARANCE = GRUUL_SHATTER_HAZARD_RADIUS + 8.0f;
 inline constexpr float GRUUL_SHATTER_STEP_DISTANCE = 3.5f;
 inline constexpr float GRUUL_SHATTER_STEP_TOLERANCE = 0.5f;
