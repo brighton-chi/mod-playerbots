@@ -684,9 +684,9 @@ enum class NightbaneFlightStage : uint8
 };
 enum class NightbaneRangedTier : uint8
 {
-    Parapet,
-    Band,
-    Forward,
+    Parapet, // Only up against the parapet, to start each ground phase
+    Band,    // Anywhere from NIGHTBANE_RANGED_MIN_DIST to NIGHTBANE_RANGED_MAX_DIST
+    Forward, // As close as Nightbane's melee range, if Charred Earth covers the rest
 };
 enum class NightbaneMeleePosition : uint8
 {
@@ -700,20 +700,28 @@ enum class NightbaneMeleePosition : uint8
 inline constexpr float NIGHTBANE_FLIGHT_Z = 95.000f;
 inline constexpr float NIGHTBANE_GROUND_Z = 91.473f;
 inline constexpr uint32 NIGHTBANE_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
-// 10 yd patch + a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Charred Earth's radius is 10 yd, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Patches last 30s, and Nightbane casts one every 20s, so up to 2 can be down at once.
 inline constexpr float CHARRED_EARTH_HAZARD_RADIUS = 11.5f;
 inline constexpr float CHARRED_EARTH_CLEARANCE = CHARRED_EARTH_HAZARD_RADIUS + 0.5f;
+// Measured from the tracker bot. Ranged and melee bots stand no more than about 33 yd from
+// Nightbane, so even if the tracker is on the opposite side of him from a position, 80 yd covers
+// any patch that could reach that position.
 inline constexpr float CHARRED_EARTH_SEARCH_RADIUS = 80.0f;
 inline constexpr uint32 CHARRED_EARTH_CACHE_INTERVAL_MS = 200;
-// A bot can stop this far short of its position, so it must stay below the clearance's margin.
+// Bots can stop this far short of their positions, so it has to be less than the 0.5 yd that
+// CHARRED_EARTH_CLEARANCE adds to the hazard radius.
 inline constexpr float NIGHTBANE_HAZARD_ARRIVAL_DISTANCE = 0.1f;
-// The tank's sideways error turns Nightbane's facing off straight, 2.7° at most at this distance.
-// Also for the flight position stack.
+// The tank has to get this close to its position because Nightbane turns to face it. Being 0.5 yd
+// off to the side turns him by about 3° if he is 10 yd away and 7° if he is 3.9 yd away. Bots also
+// use this distance for the flight stack.
 inline constexpr float NIGHTBANE_ARRIVAL_DISTANCE = 0.5f;
-// Each Rain of Bones tick hits everyone within 6 yd of a random point up to 8 yd from its center
-// (no combat reach added), so the rain reaches 14 yd.
+// Each Rain of Bones tick hits everybody within 6 yd, center to center, of a random point up to
+// 8 yd from the center of the rain, so the rain reaches 14 yd.
 inline constexpr float RAIN_OF_BONES_HAZARD_RADIUS = 14.0f;
 inline constexpr float RAIN_OF_BONES_CLEARANCE = RAIN_OF_BONES_HAZARD_RADIUS + 1.0f;
+// Bots react to Rain of Bones this long after Nightbane starts channeling it. The first bones don't
+// launch until 0.4s into the channel, so reacting much sooner would be unrealistic.
 inline constexpr int32 RAIN_OF_BONES_REACTION_MS = 1000;
 // Nightbane's final flight phase starts when his HP drops below 25%. In AC, he is out of LoS in
 // flight, so his HP is similar at landing for the final (ground) phase. Using 20% covers variance.
@@ -721,7 +729,7 @@ inline constexpr float NIGHTBANE_FINAL_PHASE_HEALTH_PCT = 20.0f;
 // The terrace is a ring around the dome. Terrace angles are measured around the dome, running
 // counterclockwise from the northwest end to the northeast end.
 inline constexpr float TERRACE_OUTER_RADIUS = 51.0f;
-inline constexpr float TERRACE_ARC_RADIUS = 47.856f;
+inline constexpr float TERRACE_ARC_RADIUS = 47.856f; // the tank's arc, just inside the parapet
 inline constexpr float TERRACE_ARC_START = 0.2418f;
 inline constexpr float TERRACE_ARC_END = 4.9241f;
 // The floor runs from 35.8 to 49.4 yd from the dome center at every terrace angle (navmesh).
@@ -744,8 +752,8 @@ inline constexpr float NIGHTBANE_MELEE_FLANK_ANGLE = 1.8850f; // 108°
 inline constexpr float NIGHTBANE_MELEE_FLANK_DIST = 10.5f;
 inline constexpr float NIGHTBANE_MELEE_HOLD_ANGLE = 1.7453f; // 100°
 inline constexpr float NIGHTBANE_MELEE_HOLD_DIST = 23.0f;
-// Ranged distances are calculated to keep melee safe from a Charred Earth that lands on ranged
-// positions, while allowing heals (43 yd range) to reach melee on Nightbane's far flank.
+// Ranged stand far enough from Nightbane that a Charred Earth on them doesn't reach melee, but
+// close enough to heal melee on his far flank (a 40 yd heal reaches 43 yd, center to center).
 inline constexpr float NIGHTBANE_RANGED_MIN_DIST =
     NIGHTBANE_MELEE_FLANK_DIST + CHARRED_EARTH_CLEARANCE;
 inline constexpr float NIGHTBANE_RANGED_MAX_DIST = 43.0f - NIGHTBANE_MELEE_FLANK_DIST;
@@ -760,9 +768,9 @@ std::optional<Position> FindNightbaneStackPosition(
 std::vector<Position> const& GetCharredEarths(PlayerbotAI* botAI);
 bool IsClearOfCharredEarth(Position const& position, std::vector<Position> const& charredEarths);
 bool IsOnNightbaneRangedSide(Position const& position, Unit& nightbane);
-bool IsInNightbaneRangedSight(Player& bot, Position const& from, Position const& to);
+bool IsInNightbaneRangedSight(Player* bot, Position const& from, Position const& to);
 std::optional<Position> FindNightbaneRangedPosition(
-    Player& bot, Unit& nightbane, Position const& from, std::vector<Position> const& charredEarths,
+    Player* bot, Unit& nightbane, Position const& from, std::vector<Position> const& charredEarths,
     NightbaneRangedTier tier);
 Position GetNightbaneMeleePosition(Unit& nightbane, NightbaneMeleePosition position);
 bool HoldsNightbaneGroundPosition(PlayerbotAI* botAI, Unit& nightbane);

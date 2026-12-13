@@ -1538,9 +1538,10 @@ float GetTerraceAngle(Position const& position)
     return angle < TERRACE_ARC_START ? angle + 2.0f * static_cast<float>(M_PI) : angle;
 }
 
-// The destination, unless the straight line to it would pass through the dome, in which case this
-// is a step along an arc around the dome. The last step goes straight to the destination, because
-// one on the floor's inner edge can measure as inside the dome and would never be reached.
+// Where a bot should move next to get to the destination. This is the destination itself unless the
+// straight line to it passes through the dome, in which case it's a step along an arc around the
+// dome. The last step always goes straight to the destination because one on the inner edge of the
+// floor can measure as inside the dome, and the bot would never get to it along the arc.
 Position GetTerraceWalkPosition(Position const& from, Position const& destination)
 {
     if (GetDistanceToSegment2d(TERRACE_DOME_CENTER, from, destination) >=
@@ -1624,17 +1625,17 @@ bool IsOnNightbaneRangedSide(Position const& position, Unit& nightbane)
     return GetTerraceAngle(position) < GetTerraceAngle(nightbane);
 }
 
-bool IsInNightbaneRangedSight(Player& bot, Position const& from, Position const& to)
+bool IsInNightbaneRangedSight(Player* bot, Position const& from, Position const& to)
 {
-    float const eyeHeight = bot.GetCollisionHeight();
-    return bot.GetMap()->isInLineOfSight(
+    float const eyeHeight = bot->GetCollisionHeight();
+    return bot->GetMap()->isInLineOfSight(
         from.GetPositionX(), from.GetPositionY(), from.GetPositionZ() + eyeHeight,
         to.GetPositionX(), to.GetPositionY(), to.GetPositionZ() + eyeHeight,
-        bot.GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing);
+        bot->GetPhaseMask(), LINEOFSIGHT_ALL_CHECKS, VMAP::ModelIgnoreFlags::Nothing);
 }
 
 std::optional<Position> FindNightbaneRangedPosition(
-    Player& bot, Unit& nightbane, Position const& from, std::vector<Position> const& charredEarths,
+    Player* bot, Unit& nightbane, Position const& from, std::vector<Position> const& charredEarths,
     NightbaneRangedTier tier)
 {
     constexpr float angleStep = 0.0436f; // 2.5°
@@ -1644,7 +1645,7 @@ std::optional<Position> FindNightbaneRangedPosition(
         (TERRACE_FLOOR_OUTER_RADIUS - TERRACE_FLOOR_INNER_RADIUS) / (ringCount - 1);
 
     float const minBossDist = tier == NightbaneRangedTier::Forward ?
-        nightbane.GetMeleeRange(&bot) : NIGHTBANE_RANGED_MIN_DIST;
+        nightbane.GetMeleeRange(bot) : NIGHTBANE_RANGED_MIN_DIST;
     uint8 const firstRing = tier == NightbaneRangedTier::Parapet ? ringCount - 1 : 0;
 
     float const bossAngle = GetTerraceAngle(nightbane);
@@ -1727,6 +1728,8 @@ bool IsOutsideNightbaneTerrace(Unit* unit)
     if (unit->GetPositionZ() < NIGHTBANE_GROUND_Z - belowTerraceLeeway)
         return true;
 
+    // Past the end of the arc, the floor runs as far as 67 yd from the dome center, so the distance
+    // doesn't show whether a unit there is out of bounds.
     return unit->GetExactDist2d(TERRACE_DOME_CENTER) > TERRACE_OUTER_RADIUS &&
         GetTerraceAngle(*unit) <= TERRACE_ARC_END;
 }
@@ -1763,15 +1766,20 @@ bool IsNightbaneDpsHeld(Player* bot, Unit* nightbane)
     return !PlayerbotAI::IsMainTank(bot);
 }
 
-// Where the current Rain of Bones channel is aimed, read after RAIN_OF_BONES_REACTION_MS has passed
-// (or bots unrealistically react before the visual lands). Rain of Bones doesn't follow its target.
+// The center of the current Rain of Bones, once its channel has lasted RAIN_OF_BONES_REACTION_MS.
+// Rain of Bones stays where it was cast and doesn't follow its target.
 Position const* GetRainOfBonesCenter(Unit* nightbane)
 {
     if (!nightbane)
         return nullptr;
 
     Spell* channel = nightbane->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-    if (!channel || channel->m_spellInfo->Id != Id(KaraSpells::SPELL_RAIN_OF_BONES) ||
+    if (!channel || channel->m_spellInfo->Id != Id(KaraSpells::SPELL_RAIN_OF_BONES))
+        return nullptr;
+
+    // The channel doesn't start until Nightbane's next update after the cast. Until then, the time
+    // remaining is 0, which would look like the end of the channel.
+    if (channel->getState() != SPELL_STATE_CASTING ||
         channel->m_spellInfo->GetDuration() - channel->GetCastTimeRemaining() <
             RAIN_OF_BONES_REACTION_MS)
     {

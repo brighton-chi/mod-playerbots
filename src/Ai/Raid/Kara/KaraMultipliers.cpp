@@ -75,7 +75,7 @@ float KarazhanDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
         case KaraBosses::DATA_NIGHTBANE:
         {
             boss = GetKaraBoss(bot, KaraBosses::DATA_NIGHTBANE);
-            if (IsNightbaneFlying(boss))
+            if (IsNightbaneDpsHeld(bot, boss))
                 return 0.0f;
             break;
         }
@@ -704,8 +704,8 @@ float NightbaneDelaySummonsAndPetAttacksMultiplier::GetValueInEncounter(Action* 
     if (IsNightbaneDpsHeld(bot, nightbane))
         return 0.0f;
 
-    // The Fire Elemental is the only summon that cannot be called back to the summoner, so it is
-    // held until the final ground phase.
+    // Unlike the other summons, the Fire Elemental is controlled by its totem, so the shaman can't
+    // call it back. It has to wait for the final ground phase.
     return (!isFireElementalTotem ||
         nightbane->GetHealthPct() <= NIGHTBANE_FINAL_PHASE_HEALTH_PCT) ? 1.0f : 0.0f;
 }
@@ -726,14 +726,16 @@ float NightbaneHoldDpsMultiplier::GetValueInEncounter(Action* action)
     if (dynamic_cast<CastHealingSpellAction*>(action) || !IsNightbaneDpsHeld(bot, nightbane))
         return 1.0f;
 
-    return action && action->GetTarget() == nightbane ? GetDpsHoldValue(bot, action) : 1.0f;
+    return action->GetTarget() == nightbane ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
 // Movement is highly controlled on Nightbane. The most important note is that during the ground
 // phase, melee targeting Nightbane (other than the tank) and ranged move only via raid actions.
 float NightbaneDisableMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isReposition = IsBlinkOrDisengage(bot, action);
+    // Killing Spree puts a rogue right behind Nightbane, which can cause a Charred Earth to drop
+    // in between both melee positions, forcing all melee out.
+    bool const isReposition = IsBlinkOrDisengage(bot, action) || IsKillingSpree(bot, action);
     bool const isReachTargetSpell = dynamic_cast<CastReachTargetSpellAction*>(action);
     if (!dynamic_cast<MovementAction*>(action) && !isReachTargetSpell && !isReposition)
         return 1.0f;

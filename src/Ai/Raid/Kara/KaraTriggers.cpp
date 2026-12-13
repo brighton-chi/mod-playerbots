@@ -508,7 +508,7 @@ bool NightbaneShouldManagePetAggressionTrigger::IsActiveInEncounter()
 bool NightbaneShouldHoldDpsTrigger::IsActiveInEncounter()
 {
     Unit* nightbane = GetEncounterBoss();
-    return nightbane && IsNightbaneDpsHeld(bot, nightbane);
+    return nightbane && !IsNightbaneFlying(nightbane) && IsNightbaneDpsHeld(bot, nightbane);
 }
 
 bool NightbaneInFlightPhaseTrigger::IsActiveInEncounter()

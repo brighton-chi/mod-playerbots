@@ -1762,10 +1762,10 @@ bool PrinceMalchezaarTankPositionBossAction::Execute(Event /*event*/)
 
 // Nightbane
 
-// The tank backs up to the parapet until it stands between Nightbane and the parapet. This mirrors
-// the retail strategy of keeping Nightbane perpendicular to the walkway, which largely keeps his
+// The tank backs straight up from Nightbane to the parapet, so he faces out from the dome. This
+// mirrors the retail strategy of keeping him perpendicular to the walkway, which largely keeps his
 // Smoldering Breath, Cleave, and Tail Sweep off the playing field and allows melee to attack his
-// flanks safely. The tank does not move out of Charred Earth so this positioning can be maintained.
+// flanks safely. The tank stays in Charred Earth because moving out would turn him.
 bool NightbaneTankPositionBossAction::Execute(Event /*event*/)
 {
     Unit* nightbane = GetKaraBoss(bot, KaraBosses::DATA_NIGHTBANE);
@@ -1845,7 +1845,7 @@ bool NightbaneMeleeMoveFromCharredEarthAction::Execute(Event /*event*/)
     bool backwards;
     if (!GetStepToPosition(
             bot, GetTerraceWalkPosition(*bot, position), NIGHTBANE_HAZARD_ARRIVAL_DISTANCE,
-            nightbane, moveX, moveY, backwards))
+            nullptr, moveX, moveY, backwards))
     {
         return false;
     }
@@ -1875,10 +1875,7 @@ bool NightbaneSetPetStanceAction::ResetPetStance()
 bool NightbaneStopAttackingAction::Execute(Event /*event*/)
 {
     Unit* nightbane = GetKaraBoss(bot, KaraBosses::DATA_NIGHTBANE);
-    if (!nightbane || IsNightbaneFlying(nightbane))
-        return false;
-
-    return StopAttackingTarget(bot, nightbane);
+    return nightbane && StopAttackingTarget(bot, nightbane);
 }
 
 bool NightbaneSelectTargetForHoldAction::isUseful()
@@ -1888,10 +1885,6 @@ bool NightbaneSelectTargetForHoldAction::isUseful()
 
 bool NightbaneSelectTargetForHoldAction::Execute(Event /*event*/)
 {
-    Unit* nightbane = GetKaraBoss(bot, KaraBosses::DATA_NIGHTBANE);
-    if (!nightbane || IsNightbaneFlying(nightbane))
-        return false;
-
     return SelectTarget(
         botAI, AI_VALUE(Unit*, PlayerbotAI::IsTank(bot) ? "tank target" : "dps target"));
 }
@@ -2067,7 +2060,7 @@ bool NightbaneManageTimersAndTrackersAction::UpdateRangedPosition(
 {
     std::optional<Position>& position = state.nightbaneRangedPosition;
     bool const isUsable = position && IsClearOfCharredEarth(*position, charredEarths) &&
-        IsInNightbaneRangedSight(*bot, *position, nightbane.GetPosition());
+        IsInNightbaneRangedSight(bot, *position, nightbane.GetPosition());
     if (isUsable && IsOnNightbaneRangedSide(*position, nightbane))
     {
         constexpr float tolerance = 0.5f;
@@ -2084,19 +2077,19 @@ bool NightbaneManageTimersAndTrackersAction::UpdateRangedPosition(
     if (!position)
     {
         next = FindNightbaneRangedPosition(
-            *bot, nightbane, from, charredEarths, NightbaneRangedTier::Parapet);
+            bot, nightbane, from, charredEarths, NightbaneRangedTier::Parapet);
     }
 
     if (!next)
     {
         next = FindNightbaneRangedPosition(
-            *bot, nightbane, from, charredEarths, NightbaneRangedTier::Band);
+            bot, nightbane, from, charredEarths, NightbaneRangedTier::Band);
     }
 
     if (!next && position && !isUsable)
     {
         next = FindNightbaneRangedPosition(
-            *bot, nightbane, from, charredEarths, NightbaneRangedTier::Forward);
+            bot, nightbane, from, charredEarths, NightbaneRangedTier::Forward);
     }
 
     if (!next)
