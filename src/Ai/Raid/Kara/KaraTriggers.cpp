@@ -240,7 +240,7 @@ bool ShadeOfAranCastingArcaneExplosionTrigger::IsActiveInEncounter()
     return aran && IsAranCastingArcaneExplosion(aran) && botAI->CanMove();
 }
 
-// Ranged only. Blizzard moves around Aran in a band, and melee range is inside the minimum radius.
+// Ranged only. Blizzard circles around Aran, and its patches don't reach bots meleeing him.
 bool ShadeOfAranRangedInBlizzardTrigger::IsActiveInEncounter()
 {
     if (!bot->HasAura(Id(KaraSpells::SPELL_ARAN_BLIZZARD)))
@@ -258,11 +258,17 @@ bool ShadeOfAranFlameWreathActiveTrigger::IsActiveInEncounter()
     if (!IsFlameWreathInProgress(botAI, aran))
         return false;
 
-    // The Flame Wreath stop cannot be permitted to stop sheeped bots from wandering.
-    return botAI->CanMove() && !CanReachTargetDuringFlameWreath(botAI, aran);
+    // Bots sheeped by Mass Polymorph have to keep wandering, just like a player would.
+    if (!botAI->CanMove())
+        return false;
+
+    Unit* target = PlayerbotAI::IsHeal(bot) ?
+        AI_VALUE(Unit*, "party member to heal") : AI_VALUE(Unit*, "current target");
+    return !CanReachTargetDuringFlameWreath(botAI, aran, target);
 }
 
-// The elementals never refresh zone combat, so a resurrected tracker cannot find them by threat.
+// The elementals aren't found from threat lists because they enter combat with the raid only once,
+// when they're summoned. A tracker that is resurrected after that wouldn't be on their lists.
 bool ShadeOfAranShouldPrioritizeElementalsTrigger::IsActiveInEncounter()
 {
     if (!IsMechanicTrackerBot(bot, KARA_MAP_ID))

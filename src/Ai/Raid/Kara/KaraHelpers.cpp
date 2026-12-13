@@ -613,7 +613,8 @@ bool IsFlameWreathInProgress(PlayerbotAI* botAI, Unit* aran)
     if (botAI->GetBot()->HasAura(Id(KaraSpells::SPELL_FLAME_WREATH_AURA)))
         return true;
 
-    // A resurrected bot can't find Aran until zone combat refreshes, but it can see the rings.
+    // A bot that was just resurrected can't find Aran until his next zone combat pulse, but it can
+    // still see the rings.
     if (!aran)
     {
         return !botAI->GetAiObjectContext()
@@ -624,18 +625,13 @@ bool IsFlameWreathInProgress(PlayerbotAI* botAI, Unit* aran)
         aran->GetDynObject(Id(KaraSpells::SPELL_FLAME_WREATH_AURA));
 }
 
-// The only movement allowed during Flame Wreath is a stuck bot moving to its target (for a healer,
-// the party member to heal), and only if the movement does not come close to crossing any ring.
-bool CanReachTargetDuringFlameWreath(PlayerbotAI* botAI, Unit* aran)
+// The only movement allowed during Flame Wreath is a stuck bot moving to its target, and only if it
+// has time to stop before the cast ends or, once the rings are down, the movement does not come
+// close to crossing any of them.
+bool CanReachTargetDuringFlameWreath(PlayerbotAI* botAI, Unit* aran, Unit* target)
 {
     Player* bot = botAI->GetBot();
-    if (!aran || bot->HasAura(Id(KaraSpells::SPELL_FLAME_WREATH_AURA)))
-        return false;
-
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    Unit* target = context->GetValue<Unit*>(
-        PlayerbotAI::IsHeal(bot) ? "party member to heal" : "current target")->Get();
-    if (!target)
+    if (!aran || !target || bot->HasAura(Id(KaraSpells::SPELL_FLAME_WREATH_AURA)))
         return false;
 
     if (Spell* cast = aran->FindCurrentSpellBySpellId(Id(KaraSpells::SPELL_FLAME_WREATH_CAST)))
@@ -648,8 +644,8 @@ bool CanReachTargetDuringFlameWreath(PlayerbotAI* botAI, Unit* aran)
     if (ring->GetDuration() > ARAN_FLAME_WREATH_RING_DURATION_MS - ARAN_FLAME_WREATH_SETTLE_MS)
         return false;
 
-    std::vector<Position> const& rings =
-        context->GetValue<std::vector<Position>>("shade of aran flame wreath rings")->RefGet();
+    std::vector<Position> const& rings = botAI->GetAiObjectContext()
+        ->GetValue<std::vector<Position>>("shade of aran flame wreath rings")->RefGet();
     if (rings.empty())
         return false;
 
@@ -668,7 +664,8 @@ GuidVector FindConjuredElementalGuids(Player* bot)
         bot, ARAN_ROOM_CENTER, ARAN_ROOM_SEARCH_RADIUS, { Id(KaraNpcs::NPC_CONJURED_ELEMENTAL) });
 }
 
-// There is no raid action to banish the Elementals. This condition exists in case a player does it.
+// There is no raid action to banish the elementals. This condition exists in case a player does it
+// or has a warlock bot do it.
 GuidVector GetUnbanishedConjuredElementals(Player* bot)
 {
     GuidVector const& guids = GetInstanceObjectList(

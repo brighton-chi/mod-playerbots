@@ -366,13 +366,15 @@ float ShadeOfAranFlameWreathDisableMovementMultiplier::GetValueInEncounter(Actio
     if (!dynamic_cast<ReachTargetAction*>(action))
         return 0.0f;
 
-    return CanReachTargetDuringFlameWreath(botAI, aran) ? 1.0f : 0.0f;
+    // Check the action's own target because the bot could be moving to somebody else, such as a
+    // druid moving to a dead player to cast Rebirth.
+    return CanReachTargetDuringFlameWreath(botAI, aran, action->GetTarget()) ? 1.0f : 0.0f;
 }
 
 namespace
 {
 
-// Hammer of Justice and Bash are left out: they interrupt by stunning, and Aran is immune to stuns.
+// Hammer of Justice and Bash are left out because they're stuns, and Aran is immune to stuns.
 bool IsAranInterruptAction(Player* bot, Action* action)
 {
     switch (bot->getClass())
@@ -409,7 +411,10 @@ bool IsAranInterruptAction(Player* bot, Action* action)
 
 } // end anonymous namespace (Shade of Aran)
 
-// Arcane Missiles is never interrupted. Fireball and Frostbolt are, near the end of the cast.
+// Fireball and Frostbolt are interrupted late in the cast to waste as much of Aran's time as
+// possible. This also saves his mana because he doesn't spend it until the cast finishes. If he
+// runs low, he casts Mass Polymorph and then Pyroblasts the whole raid. Arcane Missiles is never
+// interrupted because it spends his mana and starts doing damage as soon as he starts channeling.
 float ShadeOfAranDelayInterruptsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsAranInterruptAction(bot, action))

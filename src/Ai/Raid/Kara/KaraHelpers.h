@@ -387,38 +387,49 @@ GuidVector FindTerestianAddGuids(Player* bot);
 
 // Shade of Aran
 
-// No reach added.
+// Arcane Explosion hits everybody within 21 yd of Aran, center to center.
 inline constexpr float ARAN_ARCANE_EXPLOSION_HAZARD_RADIUS = 21.0f;
 inline constexpr float ARAN_ARCANE_EXPLOSION_CLEARANCE = ARAN_ARCANE_EXPLOSION_HAZARD_RADIUS + 1.0f;
-// The pull lands everyone at his position, so each bot takes its own way out.
+// Right before Arcane Explosion, Aran pulls everybody on top of him with Attract Magic. MoveAway
+// would then send all of the bots in the same direction, so each bot within this distance of him
+// instead runs in one of 16 directions based on its GUID.
 inline constexpr float ARAN_PULLED_ONTO_BOSS_DISTANCE = 1.0f;
 inline constexpr uint32 ARAN_ARCANE_EXPLOSION_EXIT_DIRECTIONS = 16;
-// No reach added.
+// Counterspell interrupts everybody within 9 yd of Aran, center to center, and locks them out of
+// that school for 10s.
 inline constexpr float ARAN_COUNTERSPELL_HAZARD_RADIUS = 9.0f;
-// Ranged distance from Aran, center to center, outside Counterspell and inside most Blizzards.
+// How far ranged bots stand from Aran, center to center. They stay just outside of Counterspell
+// because Blizzard covers more of the floor farther out.
 inline constexpr float ARAN_RANGED_MIN_DISTANCE = ARAN_COUNTERSPELL_HAZARD_RADIUS + 1.0f;
 inline constexpr float ARAN_RANGED_MAX_DISTANCE = 13.0f;
 inline constexpr float ARAN_RANGED_BAND_TOLERANCE = 0.5f;
 inline constexpr uint32 ARAN_ELEMENTALS_CACHE_INTERVAL_MS = 1000;
-// 13 yd plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Blizzard's radius is 13 yd, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
 inline constexpr float ARAN_BLIZZARD_HAZARD_RADIUS = 14.5f;
 inline constexpr float ARAN_BLIZZARD_CLEARANCE = ARAN_BLIZZARD_HAZARD_RADIUS + 0.5f;
+// Measured from the room center for the elementals, and from the bot for Blizzard and Flame Wreath.
+// The room's radius is about 29 yd, so 60 yd covers all of it either way.
 inline constexpr float ARAN_ROOM_SEARCH_RADIUS = 60.0f;
 // Ranged run here from a patch, measured from the room center. A single Blizzard is actually a
-// "train" of connected patches that are added onto the train's head and move clockwise. Blizzard
-// stop short of a full lap, so behind its oldest patch is always safe.
+// "train" of patches that goes clockwise around the room. A new patch is added onto the train's
+// head every 2s, and each one lasts 10s. The train stops short of a full lap, so it's safe to run
+// behind its oldest patch.
 inline constexpr float ARAN_BLIZZARD_ESCAPE_DISTANCE = ARAN_RANGED_MIN_DISTANCE + 0.5f;
 inline constexpr float ARAN_BLIZZARD_ESCAPE_ANGLE = static_cast<float>(M_PI) * 40.0f / 180.0f;
-// 3 yd + player reach. Crossing the ring blows the raid up, and the unfortunate idiot who did it
-// is also subjected to a vertical knockback so everybody knows who is at fault.
+// Each ring's radius is 3 yd, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Crossing the ring blows the raid up, and the unfortunate idiot who did it is also subjected to a
+// vertical knockback so everybody knows who is at fault.
 inline constexpr float ARAN_FLAME_WREATH_RING_HAZARD_RADIUS = 4.5f;
-// How close a move can pass by a Flame Wreath ring and be permitted. Intentionally a big buffer.
+// A bot can move to its target during Flame Wreath only if it stays farther than this from the
+// center of every ring. Intentionally a big buffer.
 inline constexpr float ARAN_FLAME_WREATH_REACH_CLEARANCE =
     ARAN_FLAME_WREATH_RING_HAZARD_RADIUS + 5.0f;
-// Targets are picked when the cast ends, so everyone has to be standing still by then.
+// Bots stop moving when this much of the 5s cast is left. Flame Wreath's targets are picked when
+// the cast ends, so everybody has to be standing still by then.
 inline constexpr int32 ARAN_FLAME_WREATH_STOP_LEAD_MS = 1500;
 inline constexpr int32 ARAN_FLAME_WREATH_RING_DURATION_MS = 20 * IN_MILLISECONDS;
-// No one moves this soon after the rings land, which also outlasts the ring value's cache.
+// Bots don't move for this long after the rings land. It has to be longer than the cache interval
+// below so that they know where the rings are before they can move again.
 inline constexpr int32 ARAN_FLAME_WREATH_SETTLE_MS = 1000;
 inline constexpr uint32 ARAN_FLAME_WREATH_RING_CACHE_INTERVAL_MS = 500;
 // Fireball and Frostbolt (2s casts) are interrupted only once this much of the cast is left.
@@ -431,7 +442,7 @@ inline Position const ARAN_ROOM_CENTER = { -11164.8f, -1912.0f, 232.1f };
 bool IsAranCastingArcaneExplosion(Unit* aran);
 std::optional<Position> GetBlizzardEscapePosition(Player* bot);
 bool IsFlameWreathInProgress(PlayerbotAI* botAI, Unit* aran);
-bool CanReachTargetDuringFlameWreath(PlayerbotAI* botAI, Unit* aran);
+bool CanReachTargetDuringFlameWreath(PlayerbotAI* botAI, Unit* aran, Unit* target);
 GuidVector FindConjuredElementalGuids(Player* bot);
 GuidVector GetUnbanishedConjuredElementals(Player* bot);
 
