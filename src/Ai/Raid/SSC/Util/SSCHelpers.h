@@ -289,6 +289,14 @@ bool ShouldGoToLurkerWalkway(Player* bot, Unit* lurker, Unit* target);
 
 // Leotheras the Blind
 
+enum class LeotherasDpsHoldWindow : uint8
+{
+    None,
+    Humanoid,
+    Demon,
+    Final,
+};
+
 inline constexpr EncounterHelpers::ClassRole LEOTHERAS_WARLOCK_TANK_ROLE = {
     .playerClass = CLASS_WARLOCK,
     .preferredSpec = WARLOCK_TAB_DEMONOLOGY,
@@ -302,9 +310,14 @@ inline constexpr float LEOTHERAS_CLASS_ROLE_ANNOUNCE_DISTANCE = 100.0f;
 // Karathress's spawn point.
 inline constexpr float LEOTHERAS_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 
+// Measured from Leotheras's spawn. On the Spellbinder pull, bots also have to be within this
+// distance of it to spread and to hold DPS cooldowns.
 inline constexpr float LEOTHERAS_SEARCH_DISTANCE = LEOTHERAS_CLASS_ROLE_REARM_DISTANCE;
 inline constexpr uint32 LEOTHERAS_CACHE_INTERVAL_MS = 200;
 
+// Leotheras's threat resets whenever he changes phases and on every tick of Whirlwind, so DPS hold
+// at the start of each phase and after each Whirlwind. The final phase's hold starts when the
+// Shadow appears, 2s before Leotheras gets up.
 inline constexpr uint32 LEOTHERAS_HUMANOID_DPS_HOLD_MS = 3 * IN_MILLISECONDS;
 inline constexpr uint32 LEOTHERAS_DEMON_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
 inline constexpr uint32 LEOTHERAS_FINAL_DPS_HOLD_MS = 5 * IN_MILLISECONDS;
@@ -316,24 +329,25 @@ inline constexpr float LEOTHERAS_RANGED_CLEARANCE = LEOTHERAS_WHIRLWIND_HAZARD_R
 // While Whirlwind is channeling, all non-tanks move to this distance from Leo as he is very fast.
 inline constexpr float LEOTHERAS_WHIRLWIND_CLEARANCE =
     LEOTHERAS_WHIRLWIND_HAZARD_RADIUS + 15.0f;
+// Ranged spread this far apart on the Spellbinder pull, so they aren't bunched up for Leotheras's
+// first Whirlwind.
 inline constexpr float LEOTHERAS_RANGED_SPREAD_DISTANCE = 4.0f;
+// Chaos Blast hits everybody within 8 yd of its target, center to center. Each hit leaves a 45s
+// debuff that stacks and adds to the fire damage they take.
 inline constexpr float LEOTHERAS_CHAOS_BLAST_HAZARD_RADIUS = 8.0f;
 inline constexpr float LEOTHERAS_CHAOS_BLAST_CLEARANCE =
     LEOTHERAS_CHAOS_BLAST_HAZARD_RADIUS + 2.0f;
+// In the final phase, Leotheras's tank keeps this far from the Shadow's target, so that Chaos Blast
+// doesn't hit everybody who is fighting Leotheras.
 inline constexpr float LEOTHERAS_SHADOW_SEPARATION_DISTANCE = 20.0f;
+// If there is a warlock tank, the other tanks don't use AoE threat abilities with the Shadow this
+// close to them or their target. None of them reach farther than 10 yd.
+inline constexpr float LEOTHERAS_SHADOW_AOE_THREAT_CLEARANCE = 15.0f;
 // The active warlock tank uses Life Tap when below this percent mana and above this percent health.
 inline constexpr float LEOTHERAS_LIFE_TAP_MANA_PCT = 20.0f;
 inline constexpr float LEOTHERAS_LIFE_TAP_HEALTH_PCT = 90.0f;
 
 inline Position const LEOTHERAS_SPAWN_POSITION = { 376.543f, -438.631f, 29.608f };
-
-enum class LeotherasDpsHoldWindow : uint8
-{
-    None,
-    Humanoid,
-    Demon,
-    Final,
-};
 
 GuidVector FindLeotherasUnitGuids(Player* bot);
 Creature* GetLeotheras(PlayerbotAI* botAI);
@@ -384,12 +398,17 @@ inline constexpr uint32 KARATHRESS_UNIT_CACHE_INTERVAL_MS = 200;
 // Karathress gains Blessing of the Tides if he hits 75% HP with any Fathom-Guard still alive, so if
 // ranged fail to kill Caribdis before he gets to this percent health, melee needs to stop DPS.
 inline constexpr float KARATHRESS_BLESSING_HOLD_HEALTH_PCT = 85.0f;
-// The widest tank AoE is Death and Decay at 10 yd.
+// Tanks don't use AoE threat abilities or AoE taunts if a council member they aren't assigned to is
+// this close to them or their target. None of them reach farther than 10 yd, including Death and
+// Decay and each jump of Avenger's Shield.
 inline constexpr float KARATHRESS_AOE_THREAT_CLEARANCE = 15.0f;
+// Non-tanks hold DPS for this long at the start of the fight.
 inline constexpr uint32 KARATHRESS_DPS_HOLD_MS = 12 * IN_MILLISECONDS;
 
 inline constexpr float SPITFIRE_TOTEM_SEARCH_DISTANCE = 75.0f;
 
+// The first assist healer follows Caribdis to keep her tank healed. Once it's 35 yd from her, it
+// moves back to 32 yd.
 inline constexpr float CARIBDIS_HEALER_DISTANCE = 32.0f;
 inline constexpr float CARIBDIS_HEALER_MAX_DISTANCE = 35.0f;
 inline constexpr float CARIBDIS_TIDAL_SURGE_HAZARD_RADIUS = 10.0f;
@@ -400,8 +419,9 @@ inline constexpr float CARIBDIS_APPROACH_STOP_DISTANCE = 5.0f;
 // Cyclones spawn on random players within 45 yd of Caribdis and pick up all players within 4 yd.
 inline constexpr float CARIBDIS_CYCLONE_SUMMON_RANGE = 45.0f;
 inline constexpr float CARIBDIS_RANGED_SPREAD_DISTANCE = 4.0f;
-// A bot more than 1 yd above the ground is treated as being in a Cyclone. One toss lifts players
-// about 1.5 yd, and a bot standing on the ground is well under 1 yd from the navmesh.
+// A bot more than 1 yd above the ground is treated as being in a Cyclone. Cyclones toss players
+// every second, and a bot is still about 1.5 yd up when the next toss comes. A bot standing on the
+// ground is well under 1 yd from the navmesh.
 inline constexpr float CARIBDIS_CYCLONE_DROP_HEIGHT = 1.0f;
 
 // A Cyclone can leave a bot on the ledge of either lower-floor pillar's base. The navmesh doesn't
@@ -410,7 +430,7 @@ inline std::array const KARATHRESS_LEDGE_PILLARS = {
     Position{ 478.9f, -487.4f, -13.0f },
     Position{ 521.6f, -487.4f, -13.0f },
 };
-// The floor's navmesh starts within 8.3 yd of a pillar's centre on every bearing.
+// The floor's navmesh starts within 8.3 yd of a pillar's center on every bearing.
 inline constexpr float KARATHRESS_PILLAR_BASE_RADIUS = 8.5f;
 inline constexpr float KARATHRESS_PILLAR_STEP_OFF_DISTANCE = KARATHRESS_PILLAR_BASE_RADIUS + 1.0f;
 // A bot this far above the floor near a pillar is on the ledge, 3 to 4 yd up, or in the air.
@@ -424,8 +444,6 @@ inline Position const TIDALVESS_TANK_POSITION =  { 521.833f, -503.329f, -13.158f
 GuidVector FindKarathressUnitGuids(Player* bot);
 Unit* GetKarathressCouncilMember(Player* bot, SscNpcs npc);
 Creature* GetSpitfireTotem(PlayerbotAI* botAI);
-// Ranged attack a Spitfire Totem only from where they stand. This will exclude some ranged bots on
-// Caribdis, which is the point, as ranged needs to maintain their spread due to Cyclones.
 bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem);
 Unit* GetSharkkisTankTarget(PlayerbotAI* botAI);
 Unit* GetSharkkisPet(Player* bot);
@@ -435,7 +453,7 @@ bool IsKarathressStartHoldWindowActive(Player* bot);
 bool IsKarathressStartDpsHoldActive(Player* bot);
 bool IsKarathressPetHoldActive(Player* bot);
 bool IsHoldingAnotherTanksCouncilMember(PlayerbotAI* botAI, Unit* ownTarget);
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, float range);
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
 Unit* GetKarathressPetTarget(PlayerbotAI* botAI, Creature* pet);
 Position const* GetKarathressLedgePillar(Player* bot);
 

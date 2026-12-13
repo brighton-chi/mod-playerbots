@@ -158,6 +158,13 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
         // hold would go by Karathress's health, and he is the last to be attacked.
         case SscBosses::DATA_FATHOM_LORD_KARATHRESS:
         {
+            if (IsKarathressStartDpsHoldActive(bot))
+                return 0.0f;
+
+            // Melee with only Karathress left to attack are idle during the Blessing hold.
+            if (IsKarathressBlessingHoldActive(bot) && AI_VALUE(Unit*, "current target") == boss)
+                return 0.0f;
+
             Unit* tidalvess = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_TIDALVESS);
             return tidalvess && tidalvess->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
         }
@@ -175,7 +182,19 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
                 return 0.0f;
             break;
         }
-        // Leotheras
+        // Leotheras: No DPS cooldowns during DPS holds or while he kneels before the final phase.
+        case SscBosses::DATA_LEOTHERAS_THE_BLIND:
+        {
+            if (HasInnerDemon(bot))
+                break;
+
+            if (boss->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
+                IsLeotherasDpsHoldActive(botAI, boss))
+            {
+                return 0.0f;
+            }
+            break;
+        }
         default:
             break;
     }
@@ -405,11 +424,8 @@ float LeotherasTheBlindAvoidWhirlwindMultiplier::GetValueInEncounter(Action* act
     if (PlayerbotAI::IsTank(bot) || HasInnerDemon(bot))
         return 1.0f;
 
-    if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
-    {
+    if (!dynamic_cast<MovementAction*>(action) && !IsMeleeReachSpell(bot, action))
         return 1.0f;
-    }
 
     if (dynamic_cast<AttackAction*>(action) ||
         dynamic_cast<LeotherasTheBlindRunAwayFromWhirlwindAction*>(action))
@@ -452,22 +468,23 @@ float LeotherasTheBlindDisableTankActionsMultiplier::GetValueInEncounter(Action*
     if (!isTankAssist && !isTaunt && !dynamic_cast<CastSpellAction*>(action))
         return 1.0f;
 
-    // The Shadow of Leotheras can be taunted, and it must stay on the Warlock tank if there is one.
+    // Leotheras is immune to taunts, but the Shadow isn't. It has to stay on the warlock tank if
+    // there is one.
     if (isTaunt)
         return IsLeotherasFinalPhase(botAI) && !GetLeotherasWarlockTank(bot) ? 1.0f : 0.0f;
 
-    // Tanks stay on their Inner Demons and, in the final phase, on the boss, so they do not target
-    // Demon Leo or Shadow Leo.
+    // Tanks stay on their Inner Demons and, in the final phase, on Leotheras. Tank assist could
+    // switch them to Demon Leo or Shadow Leo instead.
     if (isTankAssist)
         return HasInnerDemon(bot) || IsLeotherasFinalPhase(botAI) ? 0.0f : 1.0f;
 
-    // AoE threat spells can also hit Demon Leo and pull threat from the Warlock tank.
+    // AoE threat spells can also hit Demon Leo and pull threat from the warlock tank.
     if (HasInnerDemon(bot))
         return IsAoeThreatAction(bot, action) ? 0.0f : 1.0f;
 
     uint8 const botClass = bot->getClass();
 
-    // Disable all spells from tanks in demon phase if there is a Warlock tank, other than shifting
+    // Disable all spells from tanks in demon phase if there is a warlock tank, other than shifting
     // into bear form. Allow auto attacks to build rage in case the tank gets an Inner Demon.
     if (IsLeotherasDemonPhase(botAI) && GetLeotherasWarlockTank(bot))
     {
@@ -476,14 +493,28 @@ float LeotherasTheBlindDisableTankActionsMultiplier::GetValueInEncounter(Action*
              dynamic_cast<CastBearFormAction*>(action)) ? 1.0f : 0.0f;
     }
 
-    // In all phases, also do not cast Vigilance on the Warlock tank.
+    // In the final phase, AoE threat spells can also pull the Shadow off the warlock tank because
+    // it spawns right on top of Leotheras.
+    if (IsAoeThreatAction(bot, action) && GetLeotherasWarlockTank(bot))
+    {
+        Creature* shadow = GetShadowOfLeotheras(botAI);
+        Unit* target = action->GetTarget();
+        if (shadow && (bot->GetDistance(shadow) < LEOTHERAS_SHADOW_AOE_THREAT_CLEARANCE ||
+            (target && target->GetDistance(shadow) < LEOTHERAS_SHADOW_AOE_THREAT_CLEARANCE)))
+        {
+            return 0.0f;
+        }
+    }
+
+    // Don't put Vigilance on the warlock tank in any phase because it would transfer some of the
+    // warlock's threat to the warrior.
     if (botClass == CLASS_WARRIOR && dynamic_cast<CastVigilanceAction*>(action))
     {
         Player* warlockTank = GetLeotherasWarlockTank(bot);
         return warlockTank && action->GetTarget() == warlockTank ? 0.0f : 1.0f;
     }
 
-    // If there is no Inner Demon, Berserk can be used in the final phase.
+    // Save Berserk for an Inner Demon or the final phase.
     if (botClass == CLASS_DRUID && dynamic_cast<CastBerserkAction*>(action))
         return IsLeotherasFinalPhase(botAI) ? 1.0f : 0.0f;
 
@@ -644,7 +675,7 @@ float LeotherasTheBlindHoldDpsMultiplier::GetValueInEncounter(Action* action)
 }
 
 // Soulshatter is eligible to be cast when there are at least two attackers, which is the case in
-// the final phase. This is needed to keep the Warlock tank from dropping threat on the Shadow.
+// the final phase. This is needed to keep the warlock tank from dropping threat on the Shadow.
 float LeotherasTheBlindDisableTankSoulshatterMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_WARLOCK)
@@ -671,7 +702,8 @@ float FathomLordKarathressDisableTankActionsMultiplier::GetValueInEncounter(Acti
     if (isCombatMove)
         return 0.0f;
 
-    return IsAnotherCouncilMemberWithin(botAI, KARATHRESS_AOE_THREAT_CLEARANCE) ? 0.0f : 1.0f;
+    return IsAnotherCouncilMemberWithin(
+        botAI, action->GetTarget(), KARATHRESS_AOE_THREAT_CLEARANCE) ? 0.0f : 1.0f;
 }
 
 float FathomLordKarathressDisableAssistTargetingMultiplier::GetValueInEncounter(Action* action)
@@ -736,7 +768,7 @@ float FathomLordKarathressMaintainPositionMultiplier::GetValueInEncounter(Action
     return PlayerbotAI::IsAssistHealOfIndex(bot, 0, true) ? 0.0f : 1.0f;
 }
 
-// Casts are blocked during the Cyclone and the fall, both for accuracy and so the bot doesn't get
+// Casts are blocked during the Cyclone and the fall, both for realism and so the bot doesn't get
 // stuck in midair (point moves fail mid-cast).
 float FathomLordKarathressNoCastingWhileLiftedMultiplier::GetValueInEncounter(Action* action)
 {

@@ -736,7 +736,8 @@ bool UpdateLeotherasClassRoleAnnouncement(PlayerbotAI* botAI)
         });
 }
 
-// Demonology spec is preferred for the Leotheras Warlock tank.
+// The warlock tank tanks Leotheras's demon form and then the Shadow. The job goes to an assistant
+// warlock first, then to a Demonology bot, and then to any other warlock bot.
 Player* GetLeotherasWarlockTank(Player* bot)
 {
     SscInstanceState const* state = FindSscState(bot->GetInstanceId());
@@ -890,7 +891,7 @@ bool IsLeotherasDpsHoldActive(PlayerbotAI* botAI, Unit* leotheras)
             if (IsLeotherasWarlockTank(bot))
                 return false;
 
-            return !PlayerbotAI::IsTank(bot) || GetLeotherasWarlockTank(bot) != nullptr;
+            return !PlayerbotAI::IsTank(bot) || GetLeotherasWarlockTank(bot);
         case LeotherasDpsHoldWindow::Final:
             return !PlayerbotAI::IsTank(bot) && !IsLeotherasWarlockTank(bot);
         case LeotherasDpsHoldWindow::None:
@@ -900,13 +901,14 @@ bool IsLeotherasDpsHoldActive(PlayerbotAI* botAI, Unit* leotheras)
     return false;
 }
 
-// Pets hit through his threat resets, so every pet is held in every window, the Warlock tank's too.
+// Pets would keep attacking through Leotheras's threat resets, so every pet is held in every
+// window, even the warlock tank's.
 bool IsLeotherasPetHoldActive(PlayerbotAI* botAI, Unit* leotheras)
 {
     return GetLeotherasDpsHoldWindow(botAI, leotheras) != LeotherasDpsHoldWindow::None;
 }
 
-// Leotheras in the final phase outside a hold, so no pet is left on the Shadow.
+// In the final phase, pets are sent to Leotheras after the hold so that none stay on the Shadow.
 Unit* GetLeotherasPetTarget(PlayerbotAI* botAI, Creature* pet)
 {
     if (!pet || !IsLeotherasFinalPhase(botAI))
@@ -974,10 +976,11 @@ GuidVector const* GetKarathressUnitGuids(PlayerbotAI* botAI)
 Creature* GetLivingKarathressUnit(PlayerbotAI* botAI, ObjectGuid guid)
 {
     Creature* unit = botAI->GetCreature(guid);
-    return unit && unit->IsAlive() && unit->IsInWorld() ? unit : nullptr;
+    return unit && unit->IsAlive() ? unit : nullptr;
 }
 
-// GetGroupAssistTank does not allow dead tanks to be indexed, so this helper serves that purpose.
+// GetGroupAssistTank counts only living tanks, so when one dies, the tanks after it move up.
+// Council tanks keep their assignments for the whole fight, so this counts dead tanks too.
 Player* GetCouncilTank(Player* bot, int8 assistTankIndex)
 {
     if (assistTankIndex < 0)
@@ -1052,7 +1055,7 @@ Unit* GetKarathressCouncilMember(Player* bot, SscNpcs npc)
     return nullptr;
 }
 
-// The nearest to the bot within SPITFIRE_TOTEM_SEARCH_DISTANCE.
+// The nearest Spitfire Totem to the bot within SPITFIRE_TOTEM_SEARCH_DISTANCE.
 Creature* GetSpitfireTotem(PlayerbotAI* botAI)
 {
     GuidVector const* guids = GetKarathressUnitGuids(botAI);
@@ -1082,6 +1085,8 @@ Creature* GetSpitfireTotem(PlayerbotAI* botAI)
     return nearest;
 }
 
+// Ranged attack a Spitfire Totem only from where they stand. This will exclude some ranged bots on
+// Caribdis, which is the point, as ranged needs to maintain their spread due to Cyclones.
 bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem)
 {
     return totem &&
@@ -1105,14 +1110,19 @@ bool IsHoldingAnotherTanksCouncilMember(PlayerbotAI* botAI, Unit* ownTarget)
     return false;
 }
 
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, float range)
+// Whether a council member the bot isn't assigned to is within range of the bot or its target.
+// Avenger's Shield and Death and Decay are centered on the target, which can be 30 yd from the bot.
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range)
 {
     Player* bot = botAI->GetBot();
     Unit* ownMember = GetAssignedCouncilMember(botAI);
     for (KarathressCouncilAssignment const& assignment : KARATHRESS_COUNCIL)
     {
         Unit* member = GetKarathressCouncilMember(bot, assignment.npc);
-        if (member && member != ownMember && bot->GetDistance(member) < range)
+        if (!member || member == ownMember)
+            continue;
+
+        if (bot->GetDistance(member) < range || (target && target->GetDistance(member) < range))
             return true;
     }
 
@@ -1153,7 +1163,7 @@ Unit* GetSharkkisTankTarget(PlayerbotAI* botAI)
     return heldPet;
 }
 
-// From KARATHRESS_BLESSING_HOLD_HEALTH_PCT until Caribdis dies, whatever the bot's role.
+// Active from KARATHRESS_BLESSING_HOLD_HEALTH_PCT until Caribdis dies, whatever the bot's role.
 bool IsKarathressBlessingHoldWindowActive(Player* bot)
 {
     Unit* karathress = GetSscBoss(bot, SscBosses::DATA_FATHOM_LORD_KARATHRESS);
@@ -1228,9 +1238,9 @@ Unit* GetSharkkisPet(Player* bot)
     return lurker;
 }
 
-// Pets don't follow their owner's switches while their own target lives (AttackAction doesn't send
-// them), so they are sent to the owner's target. Nothing during the start hold, and not Karathress
-// while Caribdis lives with him under KARATHRESS_BLESSING_HOLD_HEALTH_PCT.
+// Pets don't follow their owner's target switches while their own target is alive because
+// AttackAction doesn't send them, so this sends them to the owner's target. They aren't sent to
+// anything during the start hold, or to Karathress during the Blessing hold.
 Unit* GetKarathressPetTarget(PlayerbotAI* botAI, Creature* pet)
 {
     Player* bot = botAI->GetBot();
@@ -1243,8 +1253,7 @@ Unit* GetKarathressPetTarget(PlayerbotAI* botAI, Creature* pet)
         return nullptr;
 
     if (target->GetEntry() == Id(SscNpcs::NPC_FATHOM_LORD_KARATHRESS) &&
-        target->GetHealthPct() <= KARATHRESS_BLESSING_HOLD_HEALTH_PCT &&
-        GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_CARIBDIS))
+        IsKarathressBlessingHoldWindowActive(bot))
     {
         return nullptr;
     }

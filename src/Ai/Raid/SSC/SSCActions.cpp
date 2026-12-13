@@ -904,8 +904,8 @@ bool LeotherasTheBlindManageDpsHoldTimersAction::Execute(Event /*event*/)
     return changed;
 }
 
-// Whirlwind resets threat on every tick. Hold DPS for a moment after it ends. But do not hold
-// DPS while Whirlwind is active.
+// Whirlwind resets Leotheras's threat on every tick, so there's no need to hold DPS during it, just
+// for a moment after it ends.
 bool LeotherasTheBlindManageDpsHoldTimersAction::TrackWhirlwindEnd(
     Unit* leotheras, SscInstanceState& state, uint32 now)
 {
@@ -983,19 +983,19 @@ bool FathomLordKarathressTanksPositionTargetsAction::Execute(Event /*event*/)
     }
     else if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, false))
     {
-        // Caribdis is pulled far to the West in the corner by the first assist tank.
+        // Caribdis is pulled far to the west in the corner by the first assist tank.
         target = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_CARIBDIS);
         position = CARIBDIS_TANK_POSITION;
     }
     else if (PlayerbotAI::IsAssistTankOfIndex(bot, 1, false))
     {
-        // Sharkkis is pulled North to the other side of the ramp by the second assist tank.
+        // Sharkkis is pulled north to the other side of the ramp by the second assist tank.
         target = GetSharkkisTankTarget(botAI);
         position = SHARKKIS_TANK_POSITION;
     }
     else if (PlayerbotAI::IsAssistTankOfIndex(bot, 2, false))
     {
-        // Tidalvess is pulled Northwest near the pillar by the third assist tank.
+        // Tidalvess is pulled northwest near the pillar by the third assist tank.
         target = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_TIDALVESS);
         position = TIDALVESS_TANK_POSITION;
     }
