@@ -44,7 +44,8 @@ private:
     std::optional<SscHelpers::SscBosses> const _boss;
 };
 
-// For Lady Vashj, Fathom-Lord Karathress, Hydross, and Leotheras (to Warlock tank).
+// Used for Hydross the Unstable, Leotheras the Blind (for the warlock tank), Fathom-Lord
+// Karathress, and Lady Vashj.
 class SscControlMisdirectionMultiplier : public SscEncounterMultiplier
 {
 public:
@@ -55,7 +56,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-// Not encounter gated because of Leotheras. See IsSpellbinderPhase.
 class SscDelayDpsCooldownsMultiplier : public Multiplier
 {
 public:
@@ -137,7 +137,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-// Formation, flee, reposition and follow moves can take a bot into the water.
 class TheLurkerBelowMaintainPositionsMultiplier : public SscEncounterMultiplier
 {
 public:
@@ -174,8 +173,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-// Until his tank has him in position he may still be turning, and behind him can be in the
-// water. On an islet melee don't move behind anything.
 class TheLurkerBelowMeleeWaitToSetBehindMultiplier : public SscEncounterMultiplier
 {
 public:
@@ -188,7 +185,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-// Reach melee's path took melee off an islet into the water; the direct move does it instead.
 class TheLurkerBelowMeleeDisableReachMultiplier : public SscEncounterMultiplier
 {
 public:

@@ -103,7 +103,7 @@ bool HydrossTheUnstableDpsHoldIsActiveTrigger::IsActiveInEncounter()
     if (!hydross)
         return false;
 
-    // Each phase tank holds attacking for its entire offphase and never in its assigned phase.
+    // Each phase tank holds attacking for its entire off-phase and never in its assigned phase.
     bool const isFrostPhase = IsHydrossInFrostPhase(hydross);
     if (IsHydrossFrostTank(bot))
         return !isFrostPhase;
@@ -118,12 +118,8 @@ bool HydrossTheUnstableDpsHoldIsActiveTrigger::IsActiveInEncounter()
     if (IsHydrossAddTank(bot))
         return true;
 
-    // The after phase change window excludes hunters (for Misdirection).
-    if (window == HydrossDpsHoldWindow::AfterPhaseChange)
-        return bot->getClass() != CLASS_HUNTER;
-
-    // The before change window stops everybody other than the active phase tank.
-    return window == HydrossDpsHoldWindow::BeforePhaseChange;
+    // Hunters aren't stopped after a phase change so they can use Misdirection.
+    return window == HydrossDpsHoldWindow::BeforePhaseChange || bot->getClass() != CLASS_HUNTER;
 }
 
 bool HydrossTheUnstableShouldManagePhaseTimersTrigger::IsActiveInEncounter()
@@ -492,7 +488,7 @@ bool MorogrimTidewalkerRangedShouldStackTrigger::IsActiveInEncounter()
     if (!tidewalker || tidewalker->GetHealthPct() > TIDEWALKER_PHASE_2_MOVE_HEALTH_PCT)
         return false;
 
-    return bot->GetExactDist(GetTidewalkerStackPoint(*bot, *tidewalker)) >
+    return bot->GetExactDist(GetTidewalkerStackPoint(bot, *tidewalker)) >
         TIDEWALKER_RANGED_STACK_RADIUS;
 }
 

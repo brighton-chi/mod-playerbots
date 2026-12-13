@@ -312,9 +312,9 @@ void RaidSscStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 namespace
 {
 
-void AppendMorogrimTidewalkerMurlocExclusions(
-    PlayerbotAI* botAI, AiObjectContext* context, GuidSet& exclusions)
+void AppendMorogrimTidewalkerMurlocExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
 {
+    AiObjectContext* context = botAI->GetAiObjectContext();
     Unit* tidewalker = nullptr;
     for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
@@ -367,10 +367,7 @@ void RaidSscStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExc
 {
     Player* bot = botAI->GetBot();
     if (IsBossInProgress(bot, SSC_MAP_ID, Id(SscBosses::DATA_MOROGRIM_TIDEWALKER)))
-    {
-        AppendMorogrimTidewalkerMurlocExclusions(
-            botAI, botAI->GetAiObjectContext(), exclusions);
-    }
+        AppendMorogrimTidewalkerMurlocExclusions(botAI, exclusions);
 
     if (IsBossInProgress(bot, SSC_MAP_ID, Id(SscBosses::DATA_LADY_VASHJ)))
     {

@@ -9,6 +9,7 @@
 
 #include "Common.h"
 #include "EncounterHelpers.h"
+#include "LastMovementValue.h"
 #include "ObjectDefines.h"
 #include "ObjectGuid.h"
 #include "PlayerbotAI.h"
@@ -121,21 +122,13 @@ enum class SscNpcs : uint32
     // Trash
     NPC_WATER_ELEMENTAL_TOTEM    = 22236,
 
-    // Hydross the Unstable <Duke of Currents>
-    NPC_HYDROSS_THE_UNSTABLE     = 21216,
-
     // The Lurker Below
-    NPC_THE_LURKER_BELOW         = 21217,
     NPC_COILFANG_GUARDIAN        = 21873,
 
     // Leotheras the Blind
     NPC_LEOTHERAS_THE_BLIND      = 21215,
     NPC_INNER_DEMON              = 21857,
     NPC_SHADOW_OF_LEOTHERAS      = 21875,
-
-    // Morogrim Tidewalker
-    NPC_MOROGRIM_TIDEWALKER      = 21213,
-    NPC_TIDEWALKER_LURKER        = 21920,
 
     // Fathom-Lord Karathress
     NPC_FATHOM_LORD_KARATHRESS   = 21214,
@@ -146,8 +139,10 @@ enum class SscNpcs : uint32
     NPC_FATHOM_LURKER            = 22119,
     NPC_FATHOM_SPOREBAT          = 22120,
 
+    // Morogrim Tidewalker
+    NPC_TIDEWALKER_LURKER        = 21920,
+
     // Lady Vashj <Coilfang Matron>
-    NPC_LADY_VASHJ               = 21212,
     NPC_ENCHANTED_ELEMENTAL      = 21958,
     NPC_COILFANG_ELITE           = 22055,
     NPC_COILFANG_STRIDER         = 22056,
@@ -177,8 +172,6 @@ Unit* GetSscBoss(Player* bot, SscBosses boss);
 bool CastTankTaunt(PlayerbotAI* botAI, Unit* target);
 bool FindHazardEscapeStep(
     Player* bot, Position const& hazard, float moveDist, float& stepX, float& stepY, float& stepZ);
-// A path step that keeps tankedUnit in front of a tank holding it, moving backwards when the step
-// leads away from it. Pass the bot's Z to MoveTo().
 bool GetTankPathStep(
     Player* bot, Position const& position, float arrivalDist, Unit* tankedUnit, float& stepX,
     float& stepY, bool& backwards);
@@ -188,17 +181,17 @@ std::vector<Unit*> GetOtherLivingGroupMembers(Player* bot);
 
 // Trash
 
-// 25 yd radius plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust), rounded up.
+// Toxic Pool's 25 yd radius plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust), rounded
+// up to the nearest yard.
 inline constexpr float TOXIC_POOL_HAZARD_RADIUS = 27.0f;
+// Distance for the multiplier, which is wider than the avoidance so bots don't run back in.
 inline constexpr float TOXIC_POOL_HOLDING_RADIUS = TOXIC_POOL_HAZARD_RADIUS + 5.0f;
 inline constexpr float TOXIC_POOL_SEARCH_RADIUS = TOXIC_POOL_HOLDING_RADIUS + 2.0f;
-
-bool GetToxicPoolPosition(PlayerbotAI* botAI, Position& toxicPool);
-bool IsNearToxicPool(PlayerbotAI* botAI, float radius);
-
 inline constexpr float WATER_ELEMENTAL_TOTEM_SEARCH_DISTANCE = 20.0f;
 inline constexpr uint32 WATER_ELEMENTAL_TOTEM_CACHE_INTERVAL_MS = 1000;
 
+bool GetToxicPoolPosition(PlayerbotAI* botAI, Position& toxicPool);
+bool IsNearToxicPool(PlayerbotAI* botAI, float radius);
 ObjectGuid FindWaterElementalTotemGuid(Player* bot);
 Creature* GetWaterElementalTotem(PlayerbotAI* botAI);
 bool IsSkullOnWaterElementalTotem(PlayerbotAI* botAI);
@@ -212,12 +205,14 @@ enum class HydrossDpsHoldWindow : uint8
     AfterPhaseChange,
 };
 
-// Ranged spread this far apart in frost phase to mitigate Water Tomb.
+// Water Tomb hits everybody within 5 yd of its target, center to center, so ranged bots spread this
+// far apart in frost phase.
 inline constexpr float HYDROSS_FROST_RANGED_SPREAD_DISTANCE = 5.0f;
-// Cleansing Field (37935) is a 20 yd aura on the Hydross Cleansing Field Helper (21934). Both
-// combat reaches count (3 for the helper, 5 for Hydross), so the phase change occurs at 28 yd.
+// Hydross is in frost phase inside the Cleansing Field and in nature phase outside of it. The field
+// (37935) is a 20 yd aura on a helper NPC (21934), and both combat reaches count (3 yd for the
+// helper and 5 yd for Hydross), so he changes phase 28 yd from the helper, center to center.
 inline constexpr float HYDROSS_CLEANSING_FIELD_RADIUS = 28.0f;
-// The incoming phase's tank waits this far short of the field's edge, on its own side.
+// During a handoff, the next phase's tank waits this far from the field's edge, on its own side.
 inline constexpr float HYDROSS_HANDOFF_SHORT_DISTANCE = 8.0f;
 // After the current tank's Mark of Hydross or Corruption reaches 100%, it waits 1s before moving to
 // change Hydross's phase and hand him off to the other tank. DPS hold from then until 5s after the
@@ -246,9 +241,10 @@ bool HasNoMarkOfCorruption(Player* bot);
 
 // The Lurker Below
 
-inline constexpr float LURKER_WHIRL_RADIUS = 25.0f;
-inline constexpr float LURKER_RANGED_CLEARANCE = LURKER_WHIRL_RADIUS + 2.0f;
-// Below the clearance's 2 yd margin past Whirl, since a stepping bot stops up to this far short.
+inline constexpr float LURKER_WHIRL_HAZARD_RADIUS = 25.0f;
+inline constexpr float LURKER_RANGED_CLEARANCE = LURKER_WHIRL_HAZARD_RADIUS + 2.0f;
+// Bots can stop this far short of their positions, so it has to be less than the 2 yd that
+// LURKER_RANGED_CLEARANCE adds to Whirl's radius.
 inline constexpr float LURKER_RANGED_ARRIVAL_DISTANCE = 0.5f;
 // Melee returning to Lurker from an islet stop this far from Lurker, on the walkway.
 inline constexpr float LURKER_WALKWAY_RADIUS = 21.0f;
@@ -272,6 +268,7 @@ inline constexpr size_t LURKER_GUARDIAN_TANK_COUNT = 3;
 using LurkerGuardianTankAssignments = std::array<ObjectGuid, LURKER_GUARDIAN_TANK_COUNT>;
 inline constexpr uint32 LURKER_GUARDIAN_CACHE_INTERVAL_MS = 200;
 inline constexpr uint32 LURKER_GUARDIAN_TANK_CACHE_INTERVAL_MS = 1000;
+// Measured from Lurker's spawn. Guardians spawn 25-30 yd from it, so 100 yd is more than enough.
 inline constexpr float LURKER_GUARDIAN_SEARCH_RADIUS = 100.0f;
 
 // In front of a pillar to limit the distance that the main tank gets knocked back by Whirl.
@@ -283,6 +280,7 @@ bool IsLurkerSurfacedAndCalm(Unit* lurker);
 int8 GetLurkerSpoutSpin(Unit* lurker);
 bool DoesPathRoundLurker(Player* bot, Unit* lurker, float x, float y, float z, int8 direction);
 float GetArrivingPathLength(Player* bot, float x, float y, float z, float tolerance);
+bool MoveStraightTo(PlayerbotAI* botAI, float x, float y, float z, MovementPriority priority);
 GuidVector FindLurkerGuardianGuids(Player* bot);
 std::vector<Unit*> GetLurkerGuardians(PlayerbotAI* botAI);
 GuidVector FindLurkerGuardianTankGuids(Player* bot);
@@ -447,21 +445,24 @@ inline constexpr float TIDEWALKER_PHASE_2_HEALTH_PCT = 25.0f;
 // The move to the corner starts a little early so it is done before the first Globules arrive.
 inline constexpr float TIDEWALKER_PHASE_2_MOVE_HEALTH_PCT = TIDEWALKER_PHASE_2_HEALTH_PCT + 2.0f;
 
-// Non-tanks farther than this range in phase 1, such as one sent out by Watery Grave, are brought
-// back. Every grave is inside this range, so a healer going to a grave victim isn't pulled back.
+// In phase 1, non-tanks farther than this from Tidewalker, such as those sent out by Watery Grave,
+// are brought back. The farthest grave is about 66 yd from where he is tanked, so healers can still
+// get close enough to heal everybody without getting pulled back.
 inline constexpr float TIDEWALKER_MAX_DISTANCE_FROM_BOSS = 45.0f;
 inline constexpr float TIDEWALKER_RANGED_BEHIND_DISTANCE = 5.0f;
-// Hunters can't shoot inside Tidewalker's melee range (about 8.8 yd center to center), so they get
-// a farther stack distance than everybody else.
+// Hunters can't shoot inside Tidewalker's melee range, which is about 8.8 yd center to center
+// (9.3 yd with Bloodlust), so they stack farther behind him than everybody else.
 inline constexpr float TIDEWALKER_HUNTER_BEHIND_DISTANCE = 13.0f;
-// The stack point follows him, so the radius absorbs his drift.
+// The stack point moves with Tidewalker, so bots adjust only once they're this far from it.
 inline constexpr float TIDEWALKER_RANGED_STACK_RADIUS = 3.0f;
 inline constexpr float TIDEWALKER_MURLOC_MAX_TARGET_DISTANCE = 50.0f;
 
+// Up against the northeast pillar.
 inline Position const TIDEWALKER_PHASE_1_TANK_POSITION = { 410.925f, -741.916f, -7.146f };
+// Around the pillar and in the northeast corner, to get max distance from the Water Globules.
 inline Position const TIDEWALKER_PHASE_2_TANK_POSITION = { 446.571f, -767.155f, -7.144f };
 
-Position GetTidewalkerStackPoint(Player& bot, Unit& tidewalker);
+Position GetTidewalkerStackPoint(Player* bot, Unit& tidewalker);
 
 // Lady Vashj <Coilfang Matron>
 
@@ -890,6 +891,7 @@ bool IsVashjCoreCatcherActive(Player* bot, VashjCorePassingChain const& chain, i
 float GetVashjCorePositionArrivalDistance(VashjCorePassingChain const& chain, int8 index);
 
 // Shared encounter state
+
 struct SscInstanceState
 {
     std::optional<uint32> hydrossFrostPhaseStartMs;

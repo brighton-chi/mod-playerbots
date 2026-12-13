@@ -105,14 +105,14 @@ bool SscStopAttackingAction::Execute(Event /*event*/)
     return StopAttackingAndChanneling(bot);
 }
 
-bool SscSelectTargetForHoldAction::isUseful()
-{
-    return botAI->GetState() == BOT_STATE_NON_COMBAT;
-}
-
 bool SscSelectTargetForHoldAction::Execute(Event /*event*/)
 {
     return SelectTarget(botAI, AI_VALUE(Unit*, "dps target"));
+}
+
+bool SscSelectTargetForHoldAction::isUseful()
+{
+    return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
 bool SscSpreadRangedAction::Execute(Event /*event*/)
@@ -253,8 +253,8 @@ bool HydrossTheUnstableManagePhaseTimersAction::Execute(Event /*event*/)
     uint32 const instanceId = hydross->GetInstanceId();
     uint32 const now = getMSTime();
 
-    // Measure the phase based on the Hydross tank (measuring on the bot itself, who is the mechanic
-    // tracker, may be unreliable if the bot died and was resurrected).
+    // Check Hydross's tank for the 100% Mark instead of the bot itself, which is the mechanic
+    // tracker, because the bot won't have the Mark if it died and was resurrected.
     Unit* victim = hydross->GetVictim();
     Player* marked = victim && victim->IsPlayer() ? victim->ToPlayer() : bot;
 
@@ -304,49 +304,6 @@ bool HydrossTheUnstableSetPetStanceAction::ResetPetStance()
 }
 
 // The Lurker Below
-
-namespace
-{
-
-// Fun fact: bool exact_waypoint, the 8th parameter of MovementAction::MoveTo(), does not actually
-// issue a straight-line movement to the point. It skips the module's SearchForBestPath (which
-// determines the destination's height) but not the core's pathfinding via MotionMaster::MovePoint.
-bool MoveStraightTo(PlayerbotAI* botAI, float x, float y, float z, MovementPriority priority)
-{
-    if (!botAI->CanMove())
-        return false;
-
-    Player* bot = botAI->GetBot();
-    float const distance = bot->GetExactDist(x, y, z);
-    if (distance <= 0.01f)
-        return false;
-
-    // MovePoint and a 2-point escort path both pathfind (PointMovementGenerator hands the spline
-    // generatePath true). A path of three points is followed as given.
-    float const startX = bot->GetPositionX();
-    float const startY = bot->GetPositionY();
-    float const startZ = bot->GetPositionZ();
-    Movement::PointsArray path = {
-        G3D::Vector3(startX, startY, startZ),
-        G3D::Vector3((startX + x) / 2.0f, (startY + y) / 2.0f, (startZ + z) / 2.0f),
-        G3D::Vector3(x, y, z),
-    };
-
-    MotionMaster* motionMaster = bot->GetMotionMaster();
-    motionMaster->Clear();
-    motionMaster->MoveSplinePath(&path);
-
-    float const delay = std::clamp(
-        IN_MILLISECONDS * distance / bot->GetSpeed(MOVE_RUN) -
-            static_cast<float>(botAI->GetReactDelay()),
-        0.0f, static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
-
-    botAI->GetAiObjectContext()->GetValue<LastMovement&>("last movement")->Get().Set(
-        SSC_MAP_ID, x, y, z, bot->GetOrientation(), delay, priority);
-    return true;
-}
-
-} // end anonymous namespace (Lurker)
 
 // Runnin', runnin', runnin', I'm runnin' over here, run, run, run-run, run.
 bool TheLurkerBelowRunAroundBehindBossAction::Execute(Event /*event*/)
@@ -399,7 +356,7 @@ bool TheLurkerBelowRunAroundBehindBossAction::Execute(Event /*event*/)
             lurkerY + moveRadius * std::sin(moveAngle), lurkerZ, spinPriority);
     }
 
-    // Lurker is winding-up, and the bot is behind the boss: Get to the right radius and wait for
+    // Lurker is winding up, and the bot is behind the boss: Get to the right radius and wait for
     // the direction of the spin to be determined.
     if (inArc)
     {
@@ -412,7 +369,7 @@ bool TheLurkerBelowRunAroundBehindBossAction::Execute(Event /*event*/)
             MovementPriority::MOVEMENT_FORCED, true, false);
     }
 
-    // Lurker is winding-up, and the bot is in front of it: make one far move to the nearer arc
+    // Lurker is winding up, and the bot is in front of him: Make one far move to the nearer arc
     // edge, at a lower movement priority than the run during the spin so this can be overridden.
     int8 const direction = relative < pi ? 1 : -1;
     float const edgeAngle =
@@ -508,8 +465,8 @@ bool TheLurkerBelowSpreadRangedInArcAction::Execute(Event /*event*/)
         return false;
     }
 
-    // Incremental movement does not work if the bot is in the water (there is no walkable height
-    // and MoveTo returns false). Therefore, this block calls a path directly to the final position.
+    // MoveTo returns false if a step ends in the water because there is no walkable height there.
+    // In that case, the bot moves all the way to its final position at once.
     if (!IsDryGround(bot, moveX, moveY))
     {
         return MoveTo(
@@ -522,8 +479,8 @@ bool TheLurkerBelowSpreadRangedInArcAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-// The method that divides up Guardians by tank runs only if there are at least 3 living tanks,
-// including human tanks. Otherwise, just rely on tank assist.
+// The main tank and the first two assist tanks each pick up one Guardian, but only if all three are
+// alive (human tanks count). Otherwise, bots just rely on tank assist.
 bool TheLurkerBelowTanksPickUpGuardiansAction::Execute(Event /*event*/)
 {
     std::vector<Unit*> const guardians = GetLurkerGuardians(botAI);
@@ -590,7 +547,6 @@ bool TheLurkerBelowMeleeMoveDirectlyToTargetAction::Execute(Event /*event*/)
     if (!lurker)
         return false;
 
-    uint32 const entry = target->GetEntry();
     bool const toWalkway = ShouldGoToLurkerWalkway(bot, lurker, target);
 
     if (!toWalkway && !IsDryGround(bot, target->GetPositionX(), target->GetPositionY()))
@@ -604,7 +560,7 @@ bool TheLurkerBelowMeleeMoveDirectlyToTargetAction::Execute(Event /*event*/)
     float const destZ = anchor->GetPositionZ();
 
     // FORCED stops TheLurkerBelowMeleeCannotReachTargetTrigger from firing again during this move.
-    MovementPriority const priority = entry == Id(SscNpcs::NPC_THE_LURKER_BELOW) ?
+    MovementPriority const priority = target == lurker ?
         MovementPriority::MOVEMENT_FORCED : MovementPriority::MOVEMENT_COMBAT;
     return MoveTo(
         SSC_MAP_ID, destX, destY, destZ, false, false, false, false, priority, true, false);
@@ -1348,48 +1304,18 @@ bool MorogrimTidewalkerPositionMainTankAction::Execute(Event /*event*/)
     if (tidewalker->GetVictim() != bot || !bot->IsWithinMeleeRange(tidewalker))
         return false;
 
-    if (tidewalker->GetHealthPct() > TIDEWALKER_PHASE_2_MOVE_HEALTH_PCT)
-        return MoveToPhase1TankPosition(tidewalker);
-
-    return MoveToPhase2TankPosition(tidewalker);
-}
-
-// Phase 1: Position up against the northeast pillar.
-bool MorogrimTidewalkerPositionMainTankAction::MoveToPhase1TankPosition(Unit* tidewalker)
-{
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
     if (IsWaitingForLastMove(priority))
         return false;
+
+    Position const& position = tidewalker->GetHealthPct() > TIDEWALKER_PHASE_2_MOVE_HEALTH_PCT ?
+        TIDEWALKER_PHASE_1_TANK_POSITION : TIDEWALKER_PHASE_2_TANK_POSITION;
 
     float stepX;
     float stepY;
     bool backwards;
     if (!GetTankPathStep(
-            bot, TIDEWALKER_PHASE_1_TANK_POSITION, SSC_ARRIVAL_DISTANCE, tidewalker, stepX, stepY,
-            backwards))
-    {
-        return false;
-    }
-
-    return MoveTo(
-        SSC_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority, true,
-        backwards);
-}
-
-// Phase 2: Move around the pillar and back up into the northeast corner to get max distance from
-// the Water Globules.
-bool MorogrimTidewalkerPositionMainTankAction::MoveToPhase2TankPosition(Unit* tidewalker)
-{
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
-    float stepX;
-    float stepY;
-    bool backwards;
-    if (!GetTankPathStep(
-            bot, TIDEWALKER_PHASE_2_TANK_POSITION, SSC_ARRIVAL_DISTANCE, tidewalker, stepX, stepY,
-            backwards))
+            bot, position, SSC_ARRIVAL_DISTANCE, tidewalker, stepX, stepY, backwards))
     {
         return false;
     }
@@ -1410,7 +1336,7 @@ bool MorogrimTidewalkerStackRangedBehindBossAction::Execute(Event /*event*/)
     if (!tidewalker)
         return false;
 
-    Position const behind = GetTidewalkerStackPoint(*bot, *tidewalker);
+    Position const behind = GetTidewalkerStackPoint(bot, *tidewalker);
 
     float stepX;
     float stepY;

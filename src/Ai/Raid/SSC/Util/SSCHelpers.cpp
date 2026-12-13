@@ -7,6 +7,7 @@
 #include "SSCHelpers.h"
 #include "EncounterHelpers.h"
 #include "Map.h"
+#include "MotionMaster.h"
 #include "PathGenerator.h"
 #include "Random.h"
 #include "RtiTargetValue.h"
@@ -144,6 +145,8 @@ bool FindHazardEscapeStep(
     return false;
 }
 
+// One step along the path to the position. If the bot is tanking tankedUnit, it moves backwards
+// when the step leads away from tankedUnit, so it keeps facing it. Pass the bot's Z to MoveTo.
 bool GetTankPathStep(
     Player* bot, Position const& position, float arrivalDist, Unit* tankedUnit, float& stepX,
     float& stepY, bool& backwards)
@@ -283,8 +286,8 @@ bool IsSkullOnWaterElementalTotem(PlayerbotAI* botAI)
 
 // Hydross the Unstable <Duke of Currents>
 
-// The main tank holds Hydross in frost phase, the first assist tank in nature phase. Every other
-// tank is an add tank and picks up the Elementals that spawn upon phase changes.
+// The main tank holds Hydross in frost phase, and the first assist tank holds him in nature phase.
+// All other tanks are add tanks and pick up the elementals that spawn when he changes phases.
 bool IsHydrossFrostTank(Player* bot)
 {
     return PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot);
@@ -332,16 +335,14 @@ HydrossDpsHoldWindow GetHydrossDpsHoldWindow(Unit* hydross)
         return HydrossDpsHoldWindow::BeforePhaseChange;
 
     if (!phaseStartMs || getMSTimeDiff(*phaseStartMs, now) < HYDROSS_PHASE_START_DPS_HOLD_MS)
-    {
         return HydrossDpsHoldWindow::AfterPhaseChange;
-    }
 
     return HydrossDpsHoldWindow::None;
 }
 
 bool IsHydrossPetHoldActive(Unit* hydross)
 {
-    return hydross && GetHydrossDpsHoldWindow(hydross) != HydrossDpsHoldWindow::None;
+    return GetHydrossDpsHoldWindow(hydross) != HydrossDpsHoldWindow::None;
 }
 
 Position GetHydrossHandoffPosition(bool frostTank)
@@ -386,7 +387,8 @@ bool CanHydrossMarkBeMaxed(Unit* hydross)
     std::optional<uint32> const& phaseStartMs = IsHydrossInFrostPhase(hydross) ?
         state.hydrossFrostPhaseStartMs : state.hydrossNaturePhaseStartMs;
 
-    // Don't count residual Marks from a bad transition for purposes of the DPS hold window.
+    // The 100% Mark doesn't come until 60s into a phase, and Marks last 30s, so one that is up any
+    // sooner than this is left over from a bad transition.
     constexpr uint32 staleMarkWindowMs = 45 * IN_MILLISECONDS;
     return phaseStartMs && getMSTimeDiff(*phaseStartMs, getMSTime()) >= staleMarkWindowMs;
 }
@@ -487,6 +489,44 @@ float GetArrivingPathLength(Player* bot, float x, float y, float z, float tolera
         length += std::hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
 
     return length;
+}
+
+// Fun fact: bool exact_waypoint, the 8th parameter of MovementAction::MoveTo, does not actually
+// issue a straight-line movement to the point. It skips the module's SearchForBestPath (which
+// determines the destination's height) but not the core's pathfinding via MotionMaster::MovePoint.
+bool MoveStraightTo(PlayerbotAI* botAI, float x, float y, float z, MovementPriority priority)
+{
+    if (!botAI->CanMove())
+        return false;
+
+    Player* bot = botAI->GetBot();
+    float const distance = bot->GetExactDist(x, y, z);
+    if (distance <= 0.01f)
+        return false;
+
+    // MovePoint and a 2-point escort path both pathfind (PointMovementGenerator hands the spline
+    // generatePath true). A path of three points is followed as given.
+    float const startX = bot->GetPositionX();
+    float const startY = bot->GetPositionY();
+    float const startZ = bot->GetPositionZ();
+    Movement::PointsArray path = {
+        G3D::Vector3(startX, startY, startZ),
+        G3D::Vector3((startX + x) / 2.0f, (startY + y) / 2.0f, (startZ + z) / 2.0f),
+        G3D::Vector3(x, y, z),
+    };
+
+    MotionMaster* motionMaster = bot->GetMotionMaster();
+    motionMaster->Clear();
+    motionMaster->MoveSplinePath(&path);
+
+    float const delay = std::clamp(
+        IN_MILLISECONDS * distance / bot->GetSpeed(MOVE_RUN) -
+            static_cast<float>(botAI->GetReactDelay()),
+        0.0f, static_cast<float>(sPlayerbotAIConfig.MaxWaitForMove));
+
+    botAI->GetAiObjectContext()->GetValue<LastMovement&>("last movement")->Get().Set(
+        SSC_MAP_ID, x, y, z, bot->GetOrientation(), delay, priority);
+    return true;
 }
 
 int8 GetLurkerSpoutSpin(Unit* lurker)
@@ -1230,12 +1270,12 @@ Position const* GetKarathressLedgePillar(Player* bot)
 // Morogrim Tidewalker
 
 // The stack point is directly across Tidewalker from his tank to keep it stable.
-Position GetTidewalkerStackPoint(Player& bot, Unit& tidewalker)
+Position GetTidewalkerStackPoint(Player* bot, Unit& tidewalker)
 {
     Unit* victim = tidewalker.GetVictim();
     float const behindAngle = (victim ? tidewalker.GetAngle(victim) :
         tidewalker.GetOrientation()) + static_cast<float>(M_PI);
-    float const behindDistance = bot.getClass() == CLASS_HUNTER ?
+    float const behindDistance = bot->getClass() == CLASS_HUNTER ?
         TIDEWALKER_HUNTER_BEHIND_DISTANCE : TIDEWALKER_RANGED_BEHIND_DISTANCE;
 
     return Position(
@@ -2965,7 +3005,7 @@ bool SscResetInstance(uint32 instanceId)
         state.karathressDpsHoldStartMs || state.vashjGroundingShaman || state.vashjStationHolders ||
         state.vashjTaintedCoreLooter || state.vashjCorePassingChain;
 
-    // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
+    // Not erased because the class roles outlive encounters. See ClassRoleAssignment.
     SscInstanceState kept;
     kept.leotherasWarlockTank = state.leotherasWarlockTank;
     state = std::move(kept);

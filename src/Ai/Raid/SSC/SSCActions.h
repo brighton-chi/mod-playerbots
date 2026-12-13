@@ -67,8 +67,8 @@ class SscSelectTargetForHoldAction : public Action
 public:
     SscSelectTargetForHoldAction(PlayerbotAI* botAI, std::string const& name)
         : Action(botAI, name) {}
-    bool isUseful() override;
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 // Used for Hydross the Unstable, Leotheras the Blind, and Fathom-Lord Karathress.
@@ -422,10 +422,6 @@ public:
     MorogrimTidewalkerPositionMainTankAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "morogrim tidewalker position main tank") {}
     bool Execute(Event event) override;
-
-private:
-    bool MoveToPhase1TankPosition(Unit* tidewalker);
-    bool MoveToPhase2TankPosition(Unit* tidewalker);
 };
 
 class MorogrimTidewalkerStackRangedBehindBossAction : public MovementAction

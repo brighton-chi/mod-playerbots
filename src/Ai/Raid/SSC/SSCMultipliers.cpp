@@ -60,8 +60,7 @@ bool IsAoeTauntAction(Player* bot, Action* action)
 
 bool IsMeleeReachSpell(Player* bot, Action* action)
 {
-    return dynamic_cast<CastReachTargetSpellAction*>(action) ||
-        (bot->getClass() == CLASS_ROGUE && dynamic_cast<CastKillingSpreeAction*>(action));
+    return dynamic_cast<CastReachTargetSpellAction*>(action) || IsKillingSpree(bot, action);
 }
 
 } // end anonymous namespace
@@ -107,8 +106,8 @@ float SscControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
 
 float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
 {
-    // The map and engine are checked because this multiplier is not an SscEncounterMultiplier, and
-    // it cannot be because it needs to apply to Leotheras before he is IN_PROGRESS.
+    // This can't be an SscEncounterMultiplier because it has to apply to Leotheras before he is
+    // IN_PROGRESS (see IsSpellbinderPhase), so it checks the map itself.
     if (botAI->GetState() == BOT_STATE_NON_COMBAT || bot->GetMapId() != SSC_MAP_ID)
         return 1.0f;
 
@@ -155,7 +154,8 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
                 return boss->GetHealthPct() <= TIDEWALKER_PHASE_2_HEALTH_PCT ? 1.0f : 0.0f;
             break;
         }
-        // Karathress: Hold until Tidalvess, first in the kill order, is under 95%. Do not break.
+        // Karathress: Hold until Tidalvess, first in the kill order, is under 95%. The standard
+        // hold would go by Karathress's health, and he is the last to be attacked.
         case SscBosses::DATA_FATHOM_LORD_KARATHRESS:
         {
             Unit* tidalvess = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_TIDALVESS);
@@ -168,12 +168,19 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
                 return 0.0f;
             break;
         }
-        // Hydross and Leotheras
+        // Hydross: No DPS cooldowns during the DPS hold around a phase change.
+        case SscBosses::DATA_HYDROSS_THE_UNSTABLE:
+        {
+            if (GetHydrossDpsHoldWindow(boss) != HydrossDpsHoldWindow::None)
+                return 0.0f;
+            break;
+        }
+        // Leotheras
         default:
             break;
     }
 
-    // Everybody but Karathress: standard hold on pull until 95%.
+    // Everybody but Karathress and Vashj: standard hold on pull until 95%.
     return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
@@ -195,11 +202,12 @@ float UnderbogColossusHoldNearToxicPoolMultiplier::GetValue(Action* action)
     if (bot->GetMapId() != SSC_MAP_ID || IsEncounterInProgress(bot, SSC_MAP_ID))
         return 1.0f;
 
-    if (dynamic_cast<DrinkAction*>(action) || dynamic_cast<EatAction*>(action))
-        return IsNearToxicPool(botAI, TOXIC_POOL_HOLDING_RADIUS) ? 0.0f : 1.0f;
-
-    if (!dynamic_cast<MovementAction*>(action))
+    if (!dynamic_cast<MovementAction*>(action) && !IsMeleeReachSpell(bot, action) &&
+        !IsBlinkOrDisengage(bot, action) && !dynamic_cast<DrinkAction*>(action) &&
+        !dynamic_cast<EatAction*>(action))
+    {
         return 1.0f;
+    }
 
     if (dynamic_cast<AttackAction*>(action) ||
         dynamic_cast<UnderbogColossusEscapeToxicPoolAction*>(action))
@@ -252,7 +260,8 @@ float HydrossTheUnstableDisablePhaseTankAssistMultiplier::GetValueInEncounter(Ac
     return IsHydrossPhaseTank(bot) ? 0.0f : 1.0f;
 }
 
-// Phase changes reset threat. Hold DPS from 1s after Marks hit 100% until 5s post-phase change.
+// Hydross's threat resets when he changes phases, so DPS hold from 1s after the current tank's Mark
+// reaches 100% until 5s after the phase change. They also hold for the first 5s of the fight.
 float HydrossTheUnstableHoldDpsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsDpsHoldCandidate(bot, action))
@@ -265,7 +274,7 @@ float HydrossTheUnstableHoldDpsMultiplier::GetValueInEncounter(Action* action)
     if (!hydross)
         return 1.0f;
 
-    // Each phase tank holds attacking for its entire offphase.
+    // Each phase tank holds attacking for its entire off-phase.
     bool const isOffPhaseTank =
         IsHydrossInFrostPhase(hydross) ? IsHydrossNatureTank(bot) : IsHydrossFrostTank(bot);
     if (isOffPhaseTank)
@@ -276,7 +285,7 @@ float HydrossTheUnstableHoldDpsMultiplier::GetValueInEncounter(Action* action)
 
     // Add tanks stay off Hydross but keep tanking adds.
     if (IsHydrossAddTank(bot))
-        return action && action->GetTarget() == hydross ? GetDpsHoldValue(bot, action) : 1.0f;
+        return action->GetTarget() == hydross ? GetDpsHoldValue(bot, action) : 1.0f;
 
     return PlayerbotAI::IsTank(bot) ? 1.0f : GetDpsHoldValue(bot, action);
 }
@@ -294,7 +303,7 @@ float TheLurkerBelowStayAwayFromSpoutMultiplier::GetValueInEncounter(Action* act
         return 1.0f;
     }
 
-    if (dynamic_cast<AttackAction*>(action)||
+    if (dynamic_cast<AttackAction*>(action) ||
         dynamic_cast<TheLurkerBelowRunAroundBehindBossAction*>(action))
     {
         return 1.0f;
@@ -304,6 +313,7 @@ float TheLurkerBelowStayAwayFromSpoutMultiplier::GetValueInEncounter(Action* act
     return lurker && IsLurkerSpouting(lurker) ? 0.0f : 1.0f;
 }
 
+// Formation, flee, and follow moves, as well as Blink and Disengage, can take a bot into the water.
 float TheLurkerBelowMaintainPositionsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CombatFormationMoveAction*>(action) && !dynamic_cast<FleeAction*>(action) &&
@@ -345,16 +355,15 @@ float TheLurkerBelowTanksFocusAssignedGuardianMultiplier::GetValueInEncounter(Ac
 // Killing Spree puts bots right at the center of Lurker, and then they don't move back.
 float TheLurkerBelowDisableKillingSpreeMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_ROGUE)
-        return 1.0f;
-
-    if (!dynamic_cast<CastKillingSpreeAction*>(action))
+    if (!IsKillingSpree(bot, action))
         return 1.0f;
 
     Unit* lurker = GetEncounterBoss();
     return lurker && action->GetTarget() == lurker ? 0.0f : 1.0f;
 }
 
+// Lurker may still be turning until his tank is in position, so the area behind him can be in the
+// water. On an islet, melee don't move behind anything because that can put them in the water too.
 float TheLurkerBelowMeleeWaitToSetBehindMultiplier::GetValueInEncounter(Action* action)
 {
     if (!PlayerbotAI::IsMelee(bot))
@@ -379,6 +388,8 @@ float TheLurkerBelowMeleeWaitToSetBehindMultiplier::GetValueInEncounter(Action* 
         1.0f : 0.0f;
 }
 
+// The standard reach melee path takes bots off the islets and into the water, so they use
+// TheLurkerBelowMeleeMoveDirectlyToTargetAction instead.
 float TheLurkerBelowMeleeDisableReachMultiplier::GetValueInEncounter(Action* action)
 {
     if (!PlayerbotAI::IsMelee(bot))
@@ -818,7 +829,7 @@ float MorogrimTidewalkerStayStackedMultiplier::GetValueInEncounter(Action* actio
     if (!tidewalker || tidewalker->GetHealthPct() > TIDEWALKER_PHASE_2_MOVE_HEALTH_PCT)
         return 1.0f;
 
-    return bot->GetExactDist(GetTidewalkerStackPoint(*bot, *tidewalker)) <=
+    return bot->GetExactDist(GetTidewalkerStackPoint(bot, *tidewalker)) <=
         TIDEWALKER_RANGED_STACK_RADIUS ? 0.0f : 1.0f;
 }
 
