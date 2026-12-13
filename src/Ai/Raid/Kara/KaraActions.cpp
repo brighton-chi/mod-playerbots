@@ -894,8 +894,9 @@ bool ShadeOfAranRangedMaintainDistanceAction::Execute(Event /*event*/)
 
 // Netherspite
 
-// The red beam dance (5s in, 5s out). This allows a single tank to block the beam for
-// an entire phase by reducing the number of stacks accumulated.
+// The red beam dance (5s in, 5s out). Each stack lowers the tank's max health by 1000, so the dance
+// allows a single tank to block the beam for an entire phase by reducing the number of stacks
+// accumulated. The buff lasts 20s, so it doesn't fall off while the tank is out.
 bool NetherspiteBlockRedBeamAction::Execute(Event /*event*/)
 {
     Unit* netherspite = GetKaraBoss(bot, KaraBosses::DATA_NETHERSPITE);
@@ -1148,8 +1149,8 @@ bool NetherspiteManageTimersAndTrackersAction::Execute(Event /*event*/)
 // Red: tanks only. No stack limit.
 // Blue: mana DPS, then non-mana DPS.
 // Green: non-mana DPS (no stack limit), then healers, then mana DPS.
-// The current blocker stays a candidate until it surpasses the stack limit. Any other bot cannot be
-// a candidate unless it is under the stack limit.
+// The current blocker stays a candidate until it reaches the stack limit of 25. Any other bot must
+// have fewer than 24 stacks, or it would be due to swap out as soon as it got on the beam.
 std::vector<Player*> NetherspiteManageTimersAndTrackersAction::GetBeamCandidates(
     NetherspiteBeamData const& data, NetherspiteBeamState const& beamState,
     std::vector<ObjectGuid> const& taken)
@@ -1224,10 +1225,11 @@ std::vector<Player*> NetherspiteManageTimersAndTrackersAction::GetBeamCandidates
     return candidates;
 }
 
-// Whether the waiting position is still usable: (1) in the band FindNextPosition picks from, within
-// 0.5 yd, or moved up to 4 yd along the line by ShiftNextPositionAlongLine (hunters only away from
-// Netherspite because 4 yd toward him would take them to the edge of his melee range, 20.8 yd or
-// 21.3 with Bloodlust, where Auto Shot fails), and (2) clear of void zones and beams.
+// True if the next blocker can keep its waiting position, which must be clear of void zones and
+// beams and within 0.5 yd of the band that FindNextPosition picks from. ShiftNextPositionAlongLine
+// can move it up to 4 yd past either end of that band, except that a hunter is moved only away from
+// Netherspite because 4 yd toward him would be at the edge of his melee range (20.8 yd, 21.3 yd
+// with Bloodlust), where Auto Shot fails.
 bool NetherspiteManageTimersAndTrackersAction::IsNextPositionGood(
     Unit* netherspite, Position const& portal, KaraInstanceState const& state, float side,
     Position const& position, float low, bool isHunter)
@@ -1256,7 +1258,7 @@ bool NetherspiteManageTimersAndTrackersAction::IsNextPositionGood(
             *netherspite, state, position.GetPositionX(), position.GetPositionY());
 }
 
-// Where the next blocker waits: a random point 3.5-6 yd off the line on its inner side (toward
+// Where the next blocker waits: a random point 3.5-7 yd off the line on its inner side (toward
 // the other beam), 17-19.5 yd from Netherspite along it (hunters 25-27.5), and clear of void zones
 // and beams.
 std::optional<Position> NetherspiteManageTimersAndTrackersAction::FindNextPosition(
@@ -1382,13 +1384,15 @@ void NetherspiteManageTimersAndTrackersAction::UpdateBeamBlockers(
     if (newBlocker != blocker)
     {
         YellNetherspiteBeamHandover(blocker, newBlocker, data.beam);
+        Player* oldBlocker = blocker;
         blocker = newBlocker;
         next = nullptr;
         if (data.beam != NetherspiteBeam::Red)
         {
+            // The old blocker is still a candidate this tick if it swapped out at 24 stacks.
             for (Player* candidate : candidates)
             {
-                if (candidate != blocker)
+                if (candidate != blocker && candidate != oldBlocker)
                 {
                     next = candidate;
                     break;

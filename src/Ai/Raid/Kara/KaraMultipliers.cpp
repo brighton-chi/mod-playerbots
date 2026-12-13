@@ -30,6 +30,7 @@
 #include "WarriorActions.h"
 #include "WipeAction.h"
 #include <array>
+#include <cmath>
 
 using namespace KaraHelpers;
 using namespace EncounterHelpers;
@@ -442,20 +443,38 @@ float ShadeOfAranDelayInterruptsMultiplier::GetValueInEncounter(Action* action)
 namespace
 {
 
-// Where a standard reach toward the target stops, worked out the way ReachCombatTo does it: range
-// plus both combat reaches from the target. The reach action doesn't expose that position, and the
-// void zone hold needs it before the reach runs.
-Position GetNetherspiteReachEndPosition(Unit& bot, Unit& target, float range)
+// Where a standard reach or charge toward the target ends. The actions don't expose that position,
+// and the void zone hold needs it before they run.
+Position GetNetherspiteReachEndPosition(PlayerbotAI* botAI, Action* action, Unit& target)
 {
-    float const distance = bot.GetExactDist2d(target);
-    float const end = range + bot.GetCombatReach() + target.GetCombatReach();
-    if (distance <= end)
-        return bot.GetPosition();
+    Player* bot = botAI->GetBot();
+    if (bot->getClass() == CLASS_DRUID && dynamic_cast<CastFeralChargeCatAction*>(action))
+    {
+        float const landingDistance =
+            FERAL_CHARGE_CAT_LANDING_DISTANCE + target.GetFloatValue(UNIT_FIELD_BOUNDINGRADIUS);
+        return Position(
+            target.GetPositionX() - std::cos(target.GetOrientation()) * landingDistance,
+            target.GetPositionY() - std::sin(target.GetOrientation()) * landingDistance);
+    }
 
-    float const fraction = end / distance;
+    // Other charges stop at the target's combat reach. Reaches stop farther out, at the action's
+    // range plus both combat reaches.
+    float stopDistance = target.GetCombatReach();
+    if (dynamic_cast<ReachMeleeAction*>(action))
+        stopDistance += bot->GetCombatReach() + sPlayerbotAIConfig.MeleeDistance;
+    else if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
+        stopDistance += bot->GetCombatReach() + botAI->GetRange("heal");
+    else if (dynamic_cast<ReachTargetAction*>(action))
+        stopDistance += bot->GetCombatReach() + botAI->GetRange("spell");
+
+    float const distance = bot->GetExactDist2d(target);
+    if (distance <= stopDistance)
+        return bot->GetPosition();
+
+    float const fraction = stopDistance / distance;
     return Position(
-        target.GetPositionX() + (bot.GetPositionX() - target.GetPositionX()) * fraction,
-        target.GetPositionY() + (bot.GetPositionY() - target.GetPositionY()) * fraction);
+        target.GetPositionX() + (bot->GetPositionX() - target.GetPositionX()) * fraction,
+        target.GetPositionY() + (bot->GetPositionY() - target.GetPositionY()) * fraction);
 }
 
 } // end anonymous namespace (Netherspite)
@@ -495,15 +514,7 @@ float NetherspiteDisableReactiveMovementMultiplier::GetValueInEncounter(Action* 
         return 1.0f;
 
     // A void zone past where the move stops, between that point and the target, doesn't count.
-    float range = 0.0f; // Charges go all the way to the target.
-    if (dynamic_cast<ReachMeleeAction*>(action))
-        range = sPlayerbotAIConfig.MeleeDistance;
-    else if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
-        range = botAI->GetRange("heal");
-    else if (dynamic_cast<ReachTargetAction*>(action))
-        range = botAI->GetRange("spell");
-
-    Position const end = GetNetherspiteReachEndPosition(*bot, *target, range);
+    Position const end = GetNetherspiteReachEndPosition(botAI, action, *target);
     return CrossesVoidZone(*state, bot->GetPosition(), end) ? 0.0f : 1.0f;
 }
 

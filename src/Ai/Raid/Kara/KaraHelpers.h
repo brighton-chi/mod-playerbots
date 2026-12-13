@@ -83,7 +83,7 @@ enum class KaraSpells : uint32
     SPELL_ARAN_ARCANE_MISSILES    = 29955,
 
     // Netherspite
-    SPELL_RED_BEAM_DEBUFF         = 30421, // "Nether Portal - Perseverance" (player aura)
+    SPELL_RED_BEAM_DEBUFF         = 30421, // "Nether Portal - Perseverence" (player aura)
     SPELL_GREEN_BEAM_DEBUFF       = 30422, // "Nether Portal - Serenity" (player aura)
     SPELL_BLUE_BEAM_DEBUFF        = 30423, // "Nether Portal - Dominance" (player aura)
     SPELL_NETHER_EXHAUSTION_RED   = 38637,
@@ -159,7 +159,7 @@ enum class KaraNpcs : uint32
     NPC_VOID_ZONE                    = 16697,
     NPC_GREEN_PORTAL                 = 17367, // "Nether Portal - Serenity <Healing Portal>"
     NPC_BLUE_PORTAL                  = 17368, // "Nether Portal - Dominance <Damage Portal>"
-    NPC_RED_PORTAL                   = 17369, // "Nether Portal - Perseverance <Tanking Portal>"
+    NPC_RED_PORTAL                   = 17369, // "Nether Portal - Perseverence <Tanking Portal>"
 
     // Prince Malchezaar
     NPC_NETHERSPITE_INFERNAL         = 17646,
@@ -484,8 +484,8 @@ struct NetherspiteBanishSlot
     Position position;
 };
 
-// The tracker assigns blockers in this order. An unblocked green beam heals Netherspite 4000 a
-// second per stack, so if there is a tie, the green beam gets priority.
+// The tracker assigns blockers in this order. Green picks before blue because an unblocked green
+// beam is worse: it heals Netherspite for 4000/s per stack.
 inline constexpr std::array NETHERSPITE_BEAMS = {
     NetherspiteBeamData{
         NetherspiteBeam::Red, KaraNpcs::NPC_RED_PORTAL, KaraSpells::SPELL_RED_BEAM_DEBUFF,
@@ -501,13 +501,13 @@ inline constexpr std::array NETHERSPITE_BEAMS = {
     },
 };
 
-// Search radius for portals and void zones. The search is run from the tracker, so the distance is
-// large enough to generally capture the room.
+// Measured from the tracker bot, for portals and void zones. Every portal is within about 115 yd of
+// Netherspite's whole patrol path, so 150 yd should be enough, wherever he is pulled.
 inline constexpr float NETHERSPITE_BEAM_SEARCH_RADIUS = 150.0f;
-// A player blocks a beam within 1.5 yd of the beam and more than 16.5 yd from Netherspite's center.
-// The script compares distances to the portal with combat reach subtracted, so Netherspite's reach
-// of 18 yd minus a player's 1.5 yd (1.95 yd with Bloodlust) means the first 16.5 yd (16.05 yd) of
-// the beam can't be blocked.
+// A player blocks a beam by standing within 1.5 yd of its center line and more than 16.5 yd from
+// Netherspite's center. The script compares distances to the portal with combat reach subtracted,
+// so Netherspite's combat reach of 18 yd minus a player's 1.5 yd (1.95 yd with Bloodlust) means the
+// first 16.5 yd (16.05 yd) of the beam can't be blocked.
 inline constexpr float NETHERSPITE_BEAM_WIDTH = 1.5f;
 inline constexpr float NETHERSPITE_BEAM_START = 16.5f;
 inline constexpr float NETHERSPITE_BEAM_CLEARANCE = NETHERSPITE_BEAM_WIDTH + 1.5f;
@@ -523,14 +523,17 @@ inline constexpr uint32 NETHERSPITE_BEAMS_START_MS = 10 * IN_MILLISECONDS;
 // swap proceeds flawlessly. In that case, the second blocker holds out instead of forcing a late
 // swap that would waste exhaustion on another bot that may be needed for the next portal phase.
 inline constexpr uint32 NETHERSPITE_LAST_SWAP_MS = 55 * IN_MILLISECONDS;
-// The active blue or mana-user green blocker leaves a beam at 25 stacks, while the next blocker
-// moves onto the beam at 24 stacks to give it a second to arrive (and finish a cast).
+// When the active blue or mana-user green blocker has 24 stacks, the next blocker moves onto the
+// beam, and the active blocker leaves once the next one is on it. If there is nobody to take over,
+// the active blocker leaves at 25 stacks.
 inline constexpr uint8 NETHERSPITE_BEAM_STACK_LIMIT = 25;
 inline constexpr uint8 NETHERSPITE_NEXT_STEPS_ON_AT_STACKS = 24;
 // Random positions a search tries per tick before giving up until the next tick.
 inline constexpr uint8 NETHERSPITE_POSITION_TRIES = 12;
-// Blue and green blockers stand 18 yd from Netherspite (hunters 25), moving along the beam if in
-// a void zone, but never closer than 17 yd. The red blocker always stands at 18 yd.
+// The red blocker always stands 18 yd from Netherspite. So do the blue and green blockers (except
+// hunters, who stand at 25 yd to be outside his melee range), but they move along the beam to get
+// clear of void zones. They never go closer than 17 yd because they can stop up to 0.5 yd short,
+// and the beam can't be blocked within 16.5 yd.
 inline constexpr float NETHERSPITE_BLOCKER_DISTANCE = 18.0f;
 inline constexpr float NETHERSPITE_BLOCKER_MIN_DISTANCE = 17.0f;
 inline constexpr float NETHERSPITE_HUNTER_BLOCKER_DISTANCE = 25.0f;
@@ -555,16 +558,18 @@ inline constexpr float NETHERSPITE_HEALER_TANK_RANGE = 38.0f;
 // at the beginning of a portal phase before the beam spawns (CrossesBeamAfterStart).
 inline constexpr float NETHERSPITE_BOT_SPEED = 7.0f;
 
-// No reach added.
+// Consumption hits everybody within 2 yd of a void zone, center to center, every 2.5s.
 inline constexpr float NETHERSPITE_VZ_HAZARD_RADIUS = 2.0f;
 inline constexpr float NETHERSPITE_VZ_CLEARANCE = NETHERSPITE_VZ_HAZARD_RADIUS + 1.0f;
-// This clearance is 0.5 yd short of the ordinary 3 yd void zone clearance because the standard
-// blocking position is 18 yd from Netherspite, and 21 yd would be out of melee range (20.8 yd,
-// 21.3 yd with Bloodlust).
+// Blockers use 2.5 yd instead of the ordinary 3 yd clearance. If a void zone drops on a blocker at
+// 18 yd from Netherspite, moving 3 yd out would put it at 21 yd, which is out of melee range
+// (20.8 yd, 21.3 yd with Bloodlust).
 inline constexpr float VOID_ZONE_BEAM_POSITION_CLEARANCE = NETHERSPITE_VZ_HAZARD_RADIUS + 0.5f;
 inline constexpr float VOID_ZONE_STEP_AROUND_DISTANCE = NETHERSPITE_VZ_CLEARANCE + 0.5f;
 // Tried when neither side of the void zone is clear at the normal step-around distance.
 inline constexpr float VOID_ZONE_WIDE_STEP_AROUND_DISTANCE = VOID_ZONE_STEP_AROUND_DISTANCE + 2.0f;
+// Feral Charge (Cat) lands this far behind the target's center, plus the target's bounding radius.
+inline constexpr float FERAL_CHARGE_CAT_LANDING_DISTANCE = 3.0f;
 
 // Banish slots: every group member gets a bearing from Netherspite, spread evenly so each
 // Netherbreath (a 45° cone) hits only one bot. Slots are 20 yd out (inside his melee range of

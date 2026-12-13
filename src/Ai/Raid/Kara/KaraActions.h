@@ -323,10 +323,8 @@ public:
     bool Execute(Event event) override;
     bool ResetRedBeamState()
     {
-        bool const wasSet = _lastBeamMoveMs || _lastBeamMoveSideways;
-        _lastBeamMoveMs.reset();
         _lastBeamMoveSideways = false;
-        return wasSet;
+        return EncounterHelpers::ResetIfSet(_lastBeamMoveMs);
     }
 
 private:
@@ -358,9 +356,7 @@ public:
     bool Execute(Event event) override;
     bool ResetDestination()
     {
-        bool const wasSet = _destination.has_value();
-        _destination.reset();
-        return wasSet;
+        return EncounterHelpers::ResetIfSet(_destination);
     }
 
 private:

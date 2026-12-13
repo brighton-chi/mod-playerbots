@@ -363,7 +363,7 @@ bool NetherspiteShouldSpreadForNetherbreathTrigger::IsActiveInEncounter()
 
     // Slots last until the tracker's next update, which can come after the banish phase ends.
     Unit* netherspite = GetEncounterBoss();
-    if (netherspite && !IsBanishPhase(netherspite))
+    if (!netherspite || !IsBanishPhase(netherspite))
         return false;
 
     if (!IsClearOfVoidZones(
@@ -371,9 +371,6 @@ bool NetherspiteShouldSpreadForNetherbreathTrigger::IsActiveInEncounter()
     {
         return true;
     }
-
-    if (!netherspite)
-        return false;
 
     if (netherspite->GetExactDist2d(bot) > netherspite->GetExactDist2d(slot->position) +
             NETHERSPITE_BANISH_SLOT_RADIUS_TOLERANCE)

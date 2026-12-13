@@ -710,7 +710,7 @@ float GetBeamAngle(Unit& netherspite, KaraInstanceState const& state, Netherspit
     return netherspite.GetAngle(portal.GetPositionX(), portal.GetPositionY());
 }
 
-// The arc between the blue and green beams.
+// The arc between the blue and green beams that doesn't contain the red beam.
 NetherspiteArc GetSideWithoutRed(Unit& netherspite, KaraInstanceState const& state)
 {
     float const red = GetBeamAngle(netherspite, state, NetherspiteBeam::Red);
@@ -842,13 +842,14 @@ bool IsManaUser(Player* player)
     return player->getPowerType() == POWER_MANA;
 }
 
-// Threat resets at the beginning of each portal phase.
+// Netherspite's threat resets when the banish phase ends, so there is a hold at the beginning of
+// every portal phase, not just at the pull.
 bool IsNetherspiteDpsHeld(Player* bot, Unit* netherspite)
 {
     if (!netherspite)
         return false;
 
-    if (PlayerbotAI::IsTank(bot) || netherspite->HasAura(Id(KaraSpells::SPELL_VERTEX_SHADE_BLACK)))
+    if (PlayerbotAI::IsTank(bot) || IsBanishPhase(netherspite))
         return false;
 
     KaraInstanceState const* state = FindKaraState(netherspite->GetInstanceId());
@@ -1054,16 +1055,18 @@ bool IsClearOfVoidZones(KaraInstanceState const& state, float x, float y, float 
         [x, y, clearance](Position const& zone) { return zone.GetExactDist2d(x, y) < clearance; });
 }
 
-// True if the straight line passes within 3 yd of a void zone. The actual hazard radius is 2 yd,
-// and a bot already between 2 and 3 yd of a void zone may pass it but not enter it.
+// True if the straight line passes within 3 yd of a void zone. The actual hazard radius is 2 yd, so
+// a bot already between 2 and 3 yd of a void zone may pass it but not enter it. A bot already in a
+// void zone may leave it in any direction.
 bool CrossesVoidZone(KaraInstanceState const& state, Position const& from, Position const& to)
 {
     return FindFirstVoidZoneOnPath(state, from, to);
 }
 
-// How far from Netherspite's center the blocker stands on the line: the point closest to 18 yd
-// (hunters 25) that is 2.5 yd clear of void zones. If every point searched is in a zone, it's 18
-// (25) anyway (possible only when the portal is too close to Netherspite).
+// How far from Netherspite's center a blue or green blocker stands on its beam: the point closest
+// to 18 yd (hunters 25) that is 2.5 yd clear of void zones. A hunter goes closer than 25 yd only if
+// no point farther out is clear, since blocking matters more than staying outside his melee range.
+// If no point is clear, it's 18 (25) anyway (possible only when the portal is too close to him).
 float FindNetherspiteBeamPositionDistance(
     Unit& netherspite, Position const& portal, KaraInstanceState const& state, Player* blocker)
 {
@@ -1164,8 +1167,8 @@ bool CanMoveBetweenNetherspiteBeams(
         !CrossesBeamAfterStart(bot, *netherspite, state, x, y);
 }
 
-// A random position the bot may stand in, or, failing that, the nearest safe position if the bot is
-// in danger. None if it's safe where the bot is.
+// A random position the bot may stand in. If none of the tries work and the bot is in danger, the
+// nearest safe position instead. None if the bot is safe where it is or nothing nearby is safe.
 std::optional<Position> FindPositionBetweenNetherspiteBeams(
     Player* bot, Unit* netherspite, KaraInstanceState const& state)
 {
