@@ -5,7 +5,14 @@
  */
 
 #include "ZAStrategy.h"
+#include "EncounterHelpers.h"
+#include "Playerbots.h"
+#include "ZAHelpers.h"
 #include "ZAMultipliers.h"
+#include <cmath>
+
+using namespace ZaHelpers;
+using namespace EncounterHelpers;
 
 void RaidZulAmanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
@@ -35,7 +42,7 @@ void RaidZulAmanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // Nalorakk <Bear Avatar>
     triggers.push_back(new TriggerNode("nalorakk hunter should misdirect",
-        { NextAction("nalorakk misdirect boss to main tank", ACTION_RAID + 1) }));
+        { NextAction("nalorakk misdirect boss to first assist tank", ACTION_RAID + 1) }));
 
     triggers.push_back(new TriggerNode("nalorakk both forms should be tanked",
         { NextAction("nalorakk tanks position boss", ACTION_EMERGENCY + 1) }));
@@ -95,7 +102,7 @@ void RaidZulAmanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("zul'jin channeling whirlwind in troll form",
         { NextAction("zul'jin run away from whirlwind", ACTION_EMERGENCY + 1) }));
 
-    // Priority is below ACTION_CRITICAL_HEAL (30), which would be outranked by ACTION_RAID (60).
+    // This is ACTION_MEDIUM_HEAL because the usual ACTION_RAID would outrank ACTION_CRITICAL_HEAL.
     triggers.push_back(new TriggerNode("zul'jin grievous throw on group member",
         { NextAction("zul'jin heal grievous throw target to full", ACTION_MEDIUM_HEAL + 1) }));
 
@@ -139,4 +146,36 @@ void RaidZulAmanStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     // Zul'jin
     multipliers.push_back(new ZuljinNoAttackingDuringPhaseChangeMultiplier(botAI));
     multipliers.push_back(new ZuljinEagleDisableAvoidAoeMultiplier(botAI));
+}
+
+namespace
+{
+
+// The standard tank assist goes after any add that isn't on a tank, no matter how far away it is.
+// Hatchers are excluded the whole time because they never attack, so the tank could chase one all
+// the way to the eggs.
+void AppendJanalaiTankExclusions(Player* bot, GuidSet& exclusions)
+{
+    for (Unit* hatcher : GetJanalaiAdds(bot, ZaNpcs::NPC_AMANISHI_HATCHER))
+        exclusions.insert(hatcher->GetGUID());
+
+    for (Unit* hatchling : GetJanalaiAdds(bot, ZaNpcs::NPC_AMANI_DRAGONHAWK_HATCHLING))
+    {
+        float const distance =
+            std::fabs(hatchling->GetPositionY() - JANALAI_TANK_POSITION.GetPositionY());
+        if (distance > JANALAI_HATCHLING_PICKUP_DISTANCE)
+            exclusions.insert(hatchling->GetGUID());
+    }
+}
+
+} // end anonymous namespace
+
+void RaidZulAmanStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
+{
+    Player* bot = botAI->GetBot();
+    if (type == TargetValueExclusionType::TankTarget &&
+        IsBossInProgress(bot, ZA_MAP_ID, Id(ZaBosses::DATA_JANALAI)))
+    {
+        AppendJanalaiTankExclusions(bot, exclusions);
+    }
 }

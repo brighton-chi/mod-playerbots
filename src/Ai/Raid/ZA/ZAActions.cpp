@@ -34,7 +34,6 @@ bool ZulAmanResetEncounterStatesAction::Execute(Event /*event*/)
         Id(ZaNpcs::NPC_GAZAKROTH),
         Id(ZaNpcs::NPC_THURG),
         Id(ZaNpcs::NPC_SLITHER),
-        Id(ZaNpcs::NPC_HEX_LORD_MALACRASS),
     });
 
     return reset;
@@ -134,6 +133,20 @@ bool AkilzonStartElectricalStormTimerAction::Execute(Event /*event*/)
 
 // Nalorakk <Bear Avatar>
 
+// Nalorakk is in troll form on the pull, so the first assist tank has him.
+bool NalorakkMisdirectBossToFirstAssistTankAction::Execute(Event /*event*/)
+{
+    Unit* nalorakk = GetZaBoss(bot, ZaBosses::DATA_NALORAKK);
+    if (!nalorakk || IsNalorakkInBearForm(nalorakk))
+        return false;
+
+    Player* firstAssistTank = GetGroupAssistTank(bot, 0);
+    return firstAssistTank && MisdirectToTank(botAI, nalorakk, firstAssistTank);
+}
+
+// The first assist tank takes Nalorakk in troll form, and the main tank takes him in bear form.
+// They swap because Mangle (troll form) doubles bleed damage taken, and his bleeds are in bear
+// form. They stay together the whole fight to split Brutal Swipe (troll form).
 bool NalorakkTanksPositionBossAction::Execute(Event event)
 {
     Unit* nalorakk = GetZaBoss(bot, ZaBosses::DATA_NALORAKK);
@@ -143,13 +156,10 @@ bool NalorakkTanksPositionBossAction::Execute(Event event)
     if (AI_VALUE(Unit*, "current target") != nalorakk)
         return Attack(nalorakk);
 
-    Player* nalorakkTank = nullptr;
-    if (IsNalorakkInBearForm(nalorakk))
-        nalorakkTank = GetGroupMainTank(bot);
-    else
-        nalorakkTank = GetGroupAssistTank(bot, 0);
+    Player* nalorakkTank = IsNalorakkInBearForm(nalorakk) ?
+        GetGroupMainTank(bot) : GetGroupAssistTank(bot, 0);
 
-    if (nalorakkTank && nalorakkTank == bot)
+    if (nalorakkTank == bot)
     {
         if (nalorakk->GetVictim() != bot)
             return botAI->DoSpecificAction("taunt spell", event, true);
@@ -220,43 +230,26 @@ bool JanalaiAvoidFireBombsAction::Execute(Event /*event*/)
         return false;
 
     std::vector<Unit*> const bombs = GetFireBombs(bot);
-
-    if (bombs.empty())
-        return false;
-
-    bool inDanger = false;
-    for (Unit* bomb : bombs)
-    {
-        if (bot->GetExactDist2d(bomb) < JANALAI_FIRE_BOMB_CLEARANCE)
-        {
-            inDanger = true;
-            break;
-        }
-    }
-
-    if (!inDanger)
+    if (IsClearOfFireBombs(bombs, bot->GetPositionX(), bot->GetPositionY()))
         return false;
 
     constexpr float maxFloorDeviation = 5.0f;
     if (std::fabs(bot->GetPositionZ() - JANALAI_PLATFORM_Z) > maxFloorDeviation)
         return false;
 
-    constexpr float moveDist = 3.5f;
     float stepX;
     float stepY;
     float stepZ;
-    if (!FindSafeStepInJanalaiZone(
-            bot, bombs, JANALAI_SAFE_ZONE, JANALAI_FIRE_BOMB_SAFE_POSITION_SEARCH_RADIUS,
-            JANALAI_FIRE_BOMB_CLEARANCE, moveDist, stepX, stepY, stepZ))
-    {
+    if (!FindSafeStepInJanalaiZone(bot, bombs, stepX, stepY, stepZ))
         return false;
-    }
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         ZA_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
 }
 
+// Bots kill the Hatcher marked with skull and leave the one marked with moon alone, so eggs do not
+// hatch on both sides at once.
 bool JanalaiMarkAmanishiHatchersAction::Execute(Event /*event*/)
 {
     auto [hatcherLow, hatcherHigh] = GetAmanishiHatcherPair(bot);
@@ -268,6 +261,8 @@ bool JanalaiMarkAmanishiHatchersAction::Execute(Event /*event*/)
 
 // Halazzi <Lynx Avatar>
 
+// The first assist tank takes the Spirit of the Lynx. It stays with the main tank the whole fight
+// to split Halazzi's Saber Lash.
 bool HalazziFirstAssistTankAttackSpiritLynxAction::Execute(Event event)
 {
     if (Unit* lynx = FindThreatTarget(bot, "spirit of the lynx"))

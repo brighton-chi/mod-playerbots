@@ -35,14 +35,24 @@ private:
     ZaHelpers::ZaBosses const _boss;
 };
 
-// Shared
-
 class ZulAmanNoEncounterInProgressTrigger : public Trigger
 {
 public:
     ZulAmanNoEncounterInProgressTrigger(PlayerbotAI* botAI)
         : Trigger(botAI, "zul'aman no encounter in progress", 1000) {}
     bool IsActive() override;
+};
+
+// Used by every boss.
+class ZulAmanHunterShouldMisdirectTrigger : public ZulAmanEncounterTrigger
+{
+public:
+    ZulAmanHunterShouldMisdirectTrigger(
+        PlayerbotAI* botAI, std::string const& name, ZaHelpers::ZaBosses boss)
+        : ZulAmanEncounterTrigger(botAI, name, boss) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
 // Trash
@@ -53,18 +63,6 @@ public:
     AmanishiMedicineManSummonedWardTrigger(PlayerbotAI* botAI)
         : Trigger(botAI, "amani'shi medicine man summoned ward") {}
     bool IsActive() override;
-};
-
-// For Misdirection to the boss after the pull. Used by every boss.
-class ZulAmanHunterShouldMisdirectTrigger : public ZulAmanEncounterTrigger
-{
-public:
-    ZulAmanHunterShouldMisdirectTrigger(
-        PlayerbotAI* botAI, std::string const& name, ZaHelpers::ZaBosses boss)
-        : ZulAmanEncounterTrigger(botAI, name, boss) {}
-
-protected:
-    bool IsActiveInEncounter() override;
 };
 
 // Akil'zon <Eagle Avatar>

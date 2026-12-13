@@ -22,51 +22,6 @@ using namespace EncounterHelpers;
 namespace ZaHelpers
 {
 
-namespace
-{
-
-bool IsInsideSafeZone(std::vector<Position> const& corners, float x, float y)
-{
-    // The safe zone's shape is pentagonal, sort of like a rectangle with one of the corners cut
-    // out (to exclude a fenced-off broken corner of the stage).
-    size_t const count = corners.size();
-    int8 insideSign = 0;
-    for (size_t i = 0; i < count; ++i)
-    {
-        Position const& edgeStart = corners[i];
-        Position const& edgeEnd = corners[(i + 1) % count];
-
-        float cross =
-            (edgeEnd.GetPositionX() - edgeStart.GetPositionX()) * (y - edgeStart.GetPositionY()) -
-            (edgeEnd.GetPositionY() - edgeStart.GetPositionY()) * (x - edgeStart.GetPositionX());
-
-        if (cross == 0.0f)
-            continue;
-
-        int8 const sign = cross > 0.0f ? 1 : -1;
-        if (insideSign == 0)
-            insideSign = sign;
-        else if (insideSign != sign)
-            return false;
-    }
-
-    return true;
-}
-
-bool IsPositionSafeFromHazards(
-    float x, float y, std::vector<Unit*> const& hazards, float hazardRadius)
-{
-    for (Unit* hazard : hazards)
-    {
-        if (hazard->GetExactDist2d(x, y) < hazardRadius)
-            return false;
-    }
-
-    return true;
-}
-
-}  // end anonymous namespace
-
 // Shared
 
 namespace
@@ -96,7 +51,7 @@ constexpr std::string_view BossName(ZaBosses boss)
     }
 }
 
-}
+} // end anonymous namespace (Shared)
 
 Unit* GetZaBoss(Player* bot, ZaBosses boss)
 {
@@ -142,6 +97,39 @@ bool IsNalorakkInBearForm(Unit* nalorakk)
 }
 
 // Jan'alai <Dragonhawk Avatar>
+
+namespace
+{
+
+bool IsInJanalaiSafeZone(float x, float y)
+{
+    // The safe zone's shape is pentagonal, sort of like a rectangle with one of the corners cut
+    // out (to exclude a fenced-off broken corner of the stage).
+    size_t const count = JANALAI_SAFE_ZONE.size();
+    int8 insideSign = 0;
+    for (size_t i = 0; i < count; ++i)
+    {
+        Position const& edgeStart = JANALAI_SAFE_ZONE[i];
+        Position const& edgeEnd = JANALAI_SAFE_ZONE[(i + 1) % count];
+
+        float const cross =
+            (edgeEnd.GetPositionX() - edgeStart.GetPositionX()) * (y - edgeStart.GetPositionY()) -
+            (edgeEnd.GetPositionY() - edgeStart.GetPositionY()) * (x - edgeStart.GetPositionX());
+
+        if (cross == 0.0f)
+            continue;
+
+        int8 const sign = cross > 0.0f ? 1 : -1;
+        if (insideSign == 0)
+            insideSign = sign;
+        else if (insideSign != sign)
+            return false;
+    }
+
+    return true;
+}
+
+} // end anonymous namespace (Jan'alai)
 
 GuidVector FindJanalaiAddGuids(Player* bot)
 {
@@ -196,7 +184,7 @@ uint32 CountJanalaiHatchlingsByEntry(Player* bot)
         GetJanalaiAdds(bot, ZaNpcs::NPC_AMANI_DRAGONHAWK_HATCHLING).size());
 }
 
-// Jan'alai casts Fire Bomb Channel at the beginning of each Fire Bomb event until bombs detonate.
+// Jan'alai has this aura from the start of each Fire Bomb event until the bombs go off.
 bool IsJanalaiBombing(Unit* janalai)
 {
     return janalai && janalai->HasAura(Id(ZaSpells::SPELL_FIRE_BOMB_CHANNEL));
@@ -211,7 +199,7 @@ GuidVector FindFireBombGuids(Player* bot)
 std::vector<Unit*> GetFireBombs(Player* bot)
 {
     GuidVector const& guids = GetInstanceObjectList(
-        ZaState(bot->GetInstanceId()).janalaiFireBombs, FIRE_BOMB_CACHE_INTERVAL_MS, bot,
+        ZaState(bot->GetInstanceId()).janalaiFireBombs, JANALAI_FIRE_BOMB_CACHE_INTERVAL_MS, bot,
         FindFireBombGuids);
 
     std::vector<Unit*> bombs;
@@ -226,17 +214,29 @@ std::vector<Unit*> GetFireBombs(Player* bot)
     return bombs;
 }
 
-// Shortest move to a position that is safe from Fire Bombs, within the measured area.
-bool FindSafeStepInJanalaiZone(
-    Player* bot, std::vector<Unit*> const& hazards, std::vector<Position> const& safeZone,
-    float maxSearchDistance, float hazardRadius, float moveDist,
-    float& stepX, float& stepY, float& stepZ)
+bool IsClearOfFireBombs(std::vector<Unit*> const& bombs, float x, float y)
 {
+    for (Unit* bomb : bombs)
+    {
+        if (bomb->GetExactDist2d(x, y) < JANALAI_FIRE_BOMB_CLEARANCE)
+            return false;
+    }
+
+    return true;
+}
+
+// Searches outward from the bot for the nearest position in the safe zone that is clear of Fire
+// Bombs and returns one step towards it.
+bool FindSafeStepInJanalaiZone(
+    Player* bot, std::vector<Unit*> const& bombs, float& stepX, float& stepY, float& stepZ)
+{
+    constexpr float moveDist = 3.5f;
     constexpr uint8 angleCount = 16;
     constexpr float angleStep = 2.0f * M_PI / angleCount;
     constexpr float distanceStep = 1.0f;
 
-    uint32 const ringCount = static_cast<uint32>(maxSearchDistance / distanceStep);
+    constexpr uint32 ringCount =
+        static_cast<uint32>(JANALAI_FIRE_BOMB_SAFE_POSITION_SEARCH_RADIUS / distanceStep);
 
     for (uint32 ring = 1; ring <= ringCount; ++ring)
     {
@@ -247,10 +247,10 @@ bool FindSafeStepInJanalaiZone(
             float const x = bot->GetPositionX() + distance * std::cos(angle);
             float const y = bot->GetPositionY() + distance * std::sin(angle);
 
-            if (!IsInsideSafeZone(safeZone, x, y))
+            if (!IsInJanalaiSafeZone(x, y))
                 continue;
 
-            if (!IsPositionSafeFromHazards(x, y, hazards, hazardRadius))
+            if (!IsClearOfFireBombs(bombs, x, y))
                 continue;
 
             if (!CanTakeStepTowards(bot, x, y, moveDist, stepX, stepY, stepZ))
@@ -326,6 +326,16 @@ GuidVector FindHexLordAddGuids(Player* bot)
 
 // Zul'jin
 
+// After phase 1, Zul'jin drops into troll form only during transformation sequences.
+bool IsZuljinTransforming(Unit* zuljin)
+{
+    return zuljin && zuljin->GetHealthPct() <= ZULJIN_PHASE_1_HEALTH_PCT &&
+        !zuljin->HasAura(Id(ZaSpells::SPELL_SHAPE_OF_THE_BEAR)) &&
+        !zuljin->HasAura(Id(ZaSpells::SPELL_SHAPE_OF_THE_EAGLE)) &&
+        !zuljin->HasAura(Id(ZaSpells::SPELL_SHAPE_OF_THE_LYNX)) &&
+        !zuljin->HasAura(Id(ZaSpells::SPELL_SHAPE_OF_THE_DRAGONHAWK));
+}
+
 bool GetZuljinSpreadSlotIndex(Player* bot, size_t slotCount, size_t& slotIndex)
 {
     if (slotCount == 0)
@@ -366,8 +376,8 @@ bool GetZuljinSpreadSlotIndex(Player* bot, size_t slotCount, size_t& slotIndex)
     return true;
 }
 
-// Grievous Throw deals periodic damage every 2s. The aura drops only if its target is at full
-// health when the aura ticks.
+// Grievous Throw ticks every 2s and never expires. It drops only if its target is at full health
+// when it ticks.
 Player* GetZuljinGrievousThrowHealTarget(Player* bot)
 {
     Group* group = bot->GetGroup();

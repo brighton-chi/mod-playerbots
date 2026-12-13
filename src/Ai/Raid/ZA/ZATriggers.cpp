@@ -6,7 +6,6 @@
 
 #include "ZATriggers.h"
 #include "EncounterHelpers.h"
-#include "InstanceScript.h"
 #include "Playerbots.h"
 #include "ThreatHelpers.h"
 #include "ZAHelpers.h"

@@ -43,11 +43,11 @@ public:
         creators["nalorakk hunter should misdirect"] =
             &RaidZulAmanTriggerContext::nalorakk_hunter_should_misdirect;
 
-        creators["nalorakk spread for surge"] =
-            &RaidZulAmanTriggerContext::nalorakk_spread_for_surge;
-
         creators["nalorakk both forms should be tanked"] =
             &RaidZulAmanTriggerContext::nalorakk_both_forms_should_be_tanked;
+
+        creators["nalorakk spread for surge"] =
+            &RaidZulAmanTriggerContext::nalorakk_spread_for_surge;
 
         // Jan'alai <Dragonhawk Avatar>
         creators["jan'alai hunter should misdirect"] =
@@ -156,13 +156,13 @@ private:
         return new ZulAmanHunterShouldMisdirectTrigger(
             botAI, "nalorakk hunter should misdirect", ZaHelpers::ZaBosses::DATA_NALORAKK);
     }
-    static Trigger* nalorakk_spread_for_surge(PlayerbotAI* botAI)
-    {
-        return new NalorakkSpreadForSurgeTrigger(botAI);
-    }
     static Trigger* nalorakk_both_forms_should_be_tanked(PlayerbotAI* botAI)
     {
         return new NalorakkBothFormsShouldBeTankedTrigger(botAI);
+    }
+    static Trigger* nalorakk_spread_for_surge(PlayerbotAI* botAI)
+    {
+        return new NalorakkSpreadForSurgeTrigger(botAI);
     }
 
     // Jan'alai <Dragonhawk Avatar>

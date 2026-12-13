@@ -78,26 +78,16 @@ enum class ZaNpcs : uint32
     NPC_AMANI_HEALING_WARD         = 23757,
     NPC_AMANI_PROTECTIVE_WARD      = 23822,
 
-    // Akil'zon <Eagle Avatar>
-    NPC_AKILZON                    = 23574,
-
-    // Nalorakk <Bear Avatar>
-    NPC_NALORAKK                   = 23576,
-
     // Jan'alai <Dragonhawk Avatar>
-    NPC_JANALAI                    = 23578,
     NPC_AMANI_DRAGONHAWK_HATCHLING = 23598,
     NPC_AMANISHI_HATCHER           = 23818,
     NPC_FIRE_BOMB                  = 23920,
 
     // Halazzi <Lynx Avatar>
-    NPC_HALAZZI                    = 23577,
-    NPC_HALAZZI_TROLL              = 24144,
     NPC_SPIRIT_OF_THE_LYNX         = 24143,
     NPC_CORRUPTED_LIGHTNING_TOTEM  = 24224,
 
     // Hex Lord Malacrass
-    NPC_HEX_LORD_MALACRASS         = 24239,
     NPC_ALYSON_ANTILLE             = 24240,
     NPC_THURG                      = 24241,
     NPC_SLITHER                    = 24242,
@@ -106,9 +96,6 @@ enum class ZaNpcs : uint32
     NPC_FENSTALKER                 = 24245,
     NPC_DARKHEART                  = 24246,
     NPC_KORAGG                     = 24247,
-
-    // Zul'jin
-    NPC_ZULJIN                     = 23863,
 };
 
 enum class ZaObjects : uint32
@@ -119,11 +106,14 @@ enum class ZaObjects : uint32
 // Shared
 
 inline constexpr uint32 ZA_MAP_ID = 568;
-// For Hex Lord and Zul'jin. Whirlwind radius is 8 yd. Clearance has 4 yd of MoveAway padding;
-// hold distance is for the don't run back in multiplier and adds another 3 yd of padding.
-inline constexpr float ZA_WHIRLWIND_CLEARANCE = 12.0f;
-inline constexpr float ZA_WHIRLWIND_HOLD_DISTANCE = 15.0f;
-// For Medicine Man totems, Halazzi totem, and Jan'alai Hatchers.
+// For Hex Lord Malacrass and Zul'jin. Their Whirlwinds hit everybody within 8 yd, center to center.
+inline constexpr float ZA_WHIRLWIND_HAZARD_RADIUS = 8.0f;
+// The padding is greater than usual because when a bot can't run straight away from the boss,
+// MoveAway has it run the same distance at an angle, so it doesn't get as far from him.
+inline constexpr float ZA_WHIRLWIND_CLEARANCE = ZA_WHIRLWIND_HAZARD_RADIUS + 4.0f;
+// Distance for the multiplier, which is wider than the avoidance so bots don't run back in.
+inline constexpr float ZA_WHIRLWIND_HOLD_DISTANCE = ZA_WHIRLWIND_CLEARANCE + 3.0f;
+// Measured from the bot. For the Medicine Man's wards, Halazzi's totem, and Jan'alai's Hatchers.
 inline constexpr float ZA_CREATURE_SEARCH_RADIUS = 40.0f;
 inline constexpr float ZA_ARRIVAL_DISTANCE = 2.0f;
 
@@ -131,11 +121,13 @@ Unit* GetZaBoss(Player* bot, ZaBosses boss);
 
 // Akil'zon <Eagle Avatar>
 
-// Electrical Storm runs on a fixed 60s cycle once the encounter starts. Bots react from
-// AKILZON_STORM_LEAD_MS before each cast until the storm itself has expired.
+// Akil'zon casts Electrical Storm every 60s, starting 60s into the encounter.
 inline constexpr uint32 AKILZON_STORM_PERIOD_MS = 60 * IN_MILLISECONDS;
+// Bots stack on the main tank this long before each cast, then move to the storm's target.
 inline constexpr uint32 AKILZON_STORM_LEAD_MS = 5 * IN_MILLISECONDS;
-inline constexpr uint32 AKILZON_STORM_DURATION_MS = 10 * IN_MILLISECONDS;
+// The storm itself lasts for 8s, but bots stay stacked for 1s after it ends for realism.
+inline constexpr uint32 AKILZON_STORM_DURATION_MS = 9 * IN_MILLISECONDS;
+// Static Disruption hits everybody within 12 yd of its target, center to center.
 inline constexpr float AKILZON_RANGED_SPREAD_DISTANCE = 13.0f;
 
 // Centerish of the platform.
@@ -146,6 +138,7 @@ Player* GetElectricalStormTarget(Player* bot);
 
 // Nalorakk <Bear Avatar>
 
+// Surge hits everybody within 10 yd of its target, center to center.
 inline constexpr float NALORAKK_RANGED_SPREAD_DISTANCE = 11.0f;
 // Toward the back, down the stairs from his starting position.
 inline Position const NALORAKK_TANK_POSITION = { -80.208f, 1324.530f, 40.942f };
@@ -158,21 +151,28 @@ inline constexpr float JANALAI_PLATFORM_Z = 19.146f;
 inline constexpr float JANALAI_RANGED_SPREAD_RADIUS = 15.0f;
 // Measured from Jan'alai's tank position, where he teleports for each Fire Bomb event. All bombs
 // and the Fire Wall are within 34 yd of it.
-inline constexpr float JANALAI_FIRE_BOMB_SEARCH_RADIUS = 40.0f;
+inline constexpr float JANALAI_FIRE_BOMB_SEARCH_RADIUS = 34.0f;
 inline constexpr float JANALAI_FIRE_BOMB_SAFE_POSITION_SEARCH_RADIUS = 30.0f;
-// Fire Bomb (42630) has a 4 yd radius. The 1.5 yd extra padding is added for realism.
+// Fire Bomb (42630) has a 4 yd radius, center to center. The extra 1.5 yd is added for realism as
+// standing 4 yd from a Fire Bomb looks very scary, and a human player would not feel safe there.
 inline constexpr float JANALAI_FIRE_BOMB_HAZARD_RADIUS = 4.0f;
 inline constexpr float JANALAI_FIRE_BOMB_CLEARANCE = JANALAI_FIRE_BOMB_HAZARD_RADIUS + 1.5f;
-inline constexpr uint32 FIRE_BOMB_CACHE_INTERVAL_MS = 1000;
-// Hatchers open eggs at increasing speed: 1 on the first tick, then 2, then 3, every 5s. There are
-// 20 eggs per side. Bloodlust is held until this many Hatchlings are active.
+// The bombs all spawn at once and go off 11s later, so bots have plenty of time to react.
+inline constexpr uint32 JANALAI_FIRE_BOMB_CACHE_INTERVAL_MS = 1000;
+// Hatchers open more eggs each time, every 5s: 1 egg, then 2, then 3, and so on. There are 20 eggs
+// per side. Bloodlust is held until this many Hatchlings are active.
 inline constexpr uint32 JANALAI_BLOODLUST_HATCHLING_COUNT = 6;
 // Jan'alai hatches every remaining egg at once at 35% HP. If somehow a group killed both sides of
 // eggs incrementally and so fast that 6 Hatchlings were never up at a time, then Bloodlust goes out
 // at this point. Using 33% accounts for some delay for the hatching event to occur.
 inline constexpr float JANALAI_HATCH_ALL_HEALTH_PCT = 33.0f;
+// The assist tank ignores Hatchlings until they're this close, measured north-south from Jan'alai's
+// tank position. The narrow bridges to the eggs start 25 yd from it. Hatchlings fly at the raid, so
+// this has the tank meet them on the platform around when they get to the ranged bots, but also the
+// tank should not run down the bridge and out of healing range.
+inline constexpr float JANALAI_HATCHLING_PICKUP_DISTANCE = 35.0f;
 
-// Centerish of the platform
+// Centerish of the platform.
 inline Position const JANALAI_TANK_POSITION = { -33.873f, 1149.571f, 19.146f };
 // The safe zone is about the entire reachable platform, minus the destroyed, fenced-off corner and
 // the parts that jut out on each side and connect to the bridges to the eggs. The measured area
@@ -186,9 +186,8 @@ inline std::vector<Position> const JANALAI_SAFE_ZONE = {
     Position(-12.115170f, 1167.6681f, JANALAI_PLATFORM_Z)
 };
 
-// Measured from Jan'alai's tank position. Every egg and both Hatcher spawns are within 70 yd of it,
-// so 100 yd covers them.
-inline constexpr float JANALAI_ADD_SEARCH_RADIUS = 100.0f;
+// Measured from Jan'alai's tank position. Every egg and both Hatcher spawns are within 70 yd of it.
+inline constexpr float JANALAI_ADD_SEARCH_RADIUS = 70.0f;
 inline constexpr uint32 JANALAI_ADD_CACHE_INTERVAL_MS = 200;
 
 GuidVector FindJanalaiAddGuids(Player* bot);
@@ -198,16 +197,15 @@ uint32 CountJanalaiHatchlingsByEntry(Player* bot);
 bool IsJanalaiBombing(Unit* janalai);
 GuidVector FindFireBombGuids(Player* bot);
 std::vector<Unit*> GetFireBombs(Player* bot);
+bool IsClearOfFireBombs(std::vector<Unit*> const& bombs, float x, float y);
 bool FindSafeStepInJanalaiZone(
-    Player* bot, std::vector<Unit*> const& hazards, std::vector<Position> const& safeZone,
-    float maxSearchDistance, float hazardRadius, float moveDist,
-    float& stepX, float& stepY, float& stepZ);
+    Player* bot, std::vector<Unit*> const& bombs, float& stepX, float& stepY, float& stepZ);
 
 // Halazzi <Lynx Avatar>
 
-// Measured from Halazzi's tank position. He drops the totem where he stands, and 100 yd leaves room
-// for wherever he is tanked.
-inline constexpr float HALAZZI_TOTEM_SEARCH_RADIUS = 100.0f;
+// Measured from Halazzi's tank position. The farthest corner of his room is 77 yd from it, so this
+// covers the totem wherever he is tanked.
+inline constexpr float HALAZZI_TOTEM_SEARCH_RADIUS = 78.0f;
 inline constexpr uint32 HALAZZI_TOTEM_CACHE_INTERVAL_MS = 200;
 
 // Right near his starting position.
@@ -218,13 +216,18 @@ Creature* GetNearestCorruptedLightningTotem(Player* bot);
 
 // Hex Lord Malacrass
 
-// Freezing Trap (43448) stuns for 10s across a 10 yd radius, even though its trigger radius is much
-// shorter at 2.5 yd.
-inline constexpr float HEX_LORD_FREEZING_TRAP_CLEARANCE = 11.0f;
-inline constexpr float HEX_LORD_FREEZING_TRAP_SEARCH_RADIUS = 16.0f;
+// Freezing Trap (43448) stuns everybody within 10 yd of it for 10s, center to center, even though
+// its trigger radius is much shorter at 2.5 yd.
+inline constexpr float HEX_LORD_FREEZING_TRAP_HAZARD_RADIUS = 10.0f;
+inline constexpr float HEX_LORD_FREEZING_TRAP_CLEARANCE =
+    HEX_LORD_FREEZING_TRAP_HAZARD_RADIUS + 1.0f;
+// Measured from the bot. This is also the distance for the multiplier, which is wider than the
+// avoidance so bots don't run back in.
+inline constexpr float HEX_LORD_FREEZING_TRAP_SEARCH_RADIUS =
+    HEX_LORD_FREEZING_TRAP_CLEARANCE + 5.0f;
 inline constexpr uint32 HEX_LORD_FREEZING_TRAP_CACHE_INTERVAL_MS = 200;
-// Measured from Malacrass's spawn. His adds stand in a row within 12 yd of it, and 100 yd leaves
-// room for wherever they are tanked.
+// Measured from Malacrass's spawn, which is at the back of his room. The entrance is 99 yd from it,
+// so this covers his adds wherever they are tanked.
 inline constexpr float HEX_LORD_ADD_SEARCH_RADIUS = 100.0f;
 inline constexpr uint32 HEX_LORD_ADD_CACHE_INTERVAL_MS = 200;
 
@@ -248,20 +251,24 @@ GuidVector FindHexLordAddGuids(Player* bot);
 
 // Zul'jin
 
-inline constexpr float PHASE_1_HEALTH_PCT = 80.0f;
-// 4 Cyclones (NPC_FEATHER_VORTEX) chase random raid members at 7 yd/s (player run speed) and have
-// a 4 yd radius. They're not really dodgeable as a result, so the approach is just to spread ranged
-// out for the Cyclones to have to travel farther and not be able to hit as many targets at once.
-inline constexpr float ZULJIN_SPREAD_Z = 45.111f;
+// Zul'jin is in troll form above this, and then takes the form of a new animal every 20%.
+inline constexpr float ZULJIN_PHASE_1_HEALTH_PCT = 80.0f;
+// Columns of Fire in the dragonhawk phase hit everybody within 4 yd, center to center.
 inline constexpr float ZULJIN_DRAGONHAWK_RANGED_SPREAD_DISTANCE = 6.0f;
+inline constexpr float ZULJIN_SPREAD_Z = 45.111f;
 
-// Centerish of the platform
+// Centerish of the platform.
 inline Position const ZULJIN_TANK_POSITION = { 120.210f, 705.564f, 45.111f };
 
-// Ranged are ordered by healers first. The healer positions are centered at (1) the bottom of the
-// stairs leading to Zul'jin's starting position and (2) the top of the stairs leading to his battle
-// area. The intent is to allow each healer to reach every other bot's position (accordingly, every
-// position is within 39 yd of both healer positions).
+// For the eagle phase. 4 Cyclones (Feather Vortexes) chase random raid members at 7 yd/s (player
+// run speed) and have a 4 yd radius. They're not really dodgeable as a result, so the approach is
+// just to spread ranged out for the Cyclones to have to travel farther and not be able to hit as
+// many targets at once.
+//
+// Ranged are ordered by healers first. The healer positions are centered at (1) the top of the
+// stairs leading to Zul'jin's battle area and (2) the bottom of the stairs leading to his starting
+// position. The intent is to allow each healer to reach every other bot's position (accordingly,
+// every position is within 39 yd of both healer positions).
 inline std::array<Position, 8> const ZULJIN_SPREAD_POSITIONS = {{
     // Healer positions.
     Position(120.462f, 728.502f, ZULJIN_SPREAD_Z),
@@ -275,6 +282,7 @@ inline std::array<Position, 8> const ZULJIN_SPREAD_POSITIONS = {{
     Position(95.618f, 698.439f, ZULJIN_SPREAD_Z)
 }};
 
+bool IsZuljinTransforming(Unit* zuljin);
 bool GetZuljinSpreadSlotIndex(Player* bot, size_t slotCount, size_t& slotIndex);
 Player* GetZuljinGrievousThrowHealTarget(Player* bot);
 Player* GetZuljinCreepingParalysisDispelTarget(Player* bot);

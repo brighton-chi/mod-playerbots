@@ -103,6 +103,14 @@ public:
 
 // Nalorakk <Bear Avatar>
 
+class NalorakkMisdirectBossToFirstAssistTankAction : public Action
+{
+public:
+    NalorakkMisdirectBossToFirstAssistTankAction(PlayerbotAI* botAI)
+        : Action(botAI, "nalorakk misdirect boss to first assist tank") {}
+    bool Execute(Event event) override;
+};
+
 class NalorakkTanksPositionBossAction : public AttackAction
 {
 public:
