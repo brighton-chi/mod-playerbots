@@ -872,7 +872,9 @@ float LadyVashjKeepGroundingTotemMultiplier::GetValueInEncounter(Action* action)
     if (bot->getClass() != CLASS_SHAMAN)
         return 1.0f;
 
-    if (!dynamic_cast<CastWindfuryTotemAction*>(action) &&
+    // Call of the Elements drops whatever air totem the totem bar holds.
+    if (!dynamic_cast<CastCallOfTheElementsAction*>(action) &&
+        !dynamic_cast<CastWindfuryTotemAction*>(action) &&
         !dynamic_cast<SetWindfuryTotemAction*>(action) &&
         !dynamic_cast<CastWrathOfAirTotemAction*>(action) &&
         !dynamic_cast<SetWrathOfAirTotemAction*>(action) &&
@@ -1048,7 +1050,8 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
     if (!isAssistAction && !isDebuffOnAttacker && !isHealerSpellReach && !isDropTarget &&
         !dynamic_cast<AvoidAoeAction*>(action) &&
         !dynamic_cast<CombatFormationMoveAction*>(action) &&
-        !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action))
+        !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action) &&
+        !IsBlinkOrDisengage(bot, action))
     {
         return 1.0f;
     }
@@ -1062,6 +1065,7 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
     if (isAssistAction || isHealerSpellReach || isDropTarget)
         return 0.0f;
 
+    // Don't spend time putting DoTs on other attackers while killing an Enchanted Elemental.
     if (isDebuffOnAttacker)
         return IsEnchantedElemental(AI_VALUE(Unit*, "current target")) ? 0.0f : 1.0f;
 
@@ -1093,17 +1097,15 @@ float LadyVashjSaveHandOfFreedomMultiplier::GetValueInEncounter(Action* action)
 // Use only the custom melee reach action when near a Toxic Spore pool.
 float LadyVashjMeleeControlSporeAvoidanceMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
-    {
+    if (!dynamic_cast<MovementAction*>(action) && !IsMeleeReachSpell(bot, action))
         return 1.0f;
-    }
 
     if (!PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsTank(bot))
         return 1.0f;
 
-    if (dynamic_cast<LadyVashjMeleeMoveAroundToxicSporesAction*>(action) ||
-        dynamic_cast<LadyVashjAssignTargetPriorityAction*>(action) ||
+    if (dynamic_cast<AttackAction*>(action) ||
+        dynamic_cast<LadyVashjMeleeMoveAroundToxicSporesAction*>(action) ||
+        dynamic_cast<LadyVashjPhase3MoveIntoSightAction*>(action) ||
         dynamic_cast<LadyVashjSetGroundingTotemInMainTankGroupAction*>(action))
     {
         return 1.0f;

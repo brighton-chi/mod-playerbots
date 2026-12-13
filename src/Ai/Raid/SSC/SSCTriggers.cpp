@@ -840,7 +840,8 @@ bool LadyVashjBotAboveTheGroundTrigger::IsActiveInEncounter()
     return floorZ > INVALID_HEIGHT && bot->GetPositionZ() - floorZ > VASHJ_ABOVE_GROUND_HEIGHT;
 }
 
-// This trigger covers everybody in phase 3 except "ring melee" (see below).
+// This trigger covers everybody in phase 3 except "ring melee" (see IsVashjRingMelee), who have
+// their own trigger below.
 bool LadyVashjBotInToxicSporesTrigger::IsActiveInEncounter()
 {
     Unit* vashj = GetEncounterBoss();
@@ -852,12 +853,12 @@ bool LadyVashjBotInToxicSporesTrigger::IsActiveInEncounter()
     if (!isTanking && bot->isMoving() && CanWalkThroughToxicSpores(bot))
         return false;
 
-    float const radius = isTanking ? TOXIC_SPORES_TANK_AVOID_RADIUS : TOXIC_SPORES_AVOID_RADIUS;
+    float const radius = isTanking ? TOXIC_SPORES_TANK_CLEARANCE : TOXIC_SPORES_CLEARANCE;
     return IsNearToxicSpores(botAI, radius);
 }
 
-// For "ring melee" (melee DPS within 10 yd of a Toxic Spore pool, but only if not already in melee
-// range at a position that is >= 7.5 yd from every pool).
+// For ring melee within 10 yd of a Toxic Spore pool, unless they're already in melee range at a
+// position that is >= 7.5 yd from every pool.
 bool LadyVashjMeleeNearToxicSporesTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsTank(bot))
@@ -872,7 +873,7 @@ bool LadyVashjMeleeNearToxicSporesTrigger::IsActiveInEncounter()
 
     return !IsInMeleeRangeClearOfSpores(
         bot, AI_VALUE(Unit*, "current target"), GetToxicSporePositions(botAI),
-        TOXIC_SPORES_AVOID_RADIUS);
+        TOXIC_SPORES_CLEARANCE);
 }
 
 bool LadyVashjRangedReachBlockedByToxicSporesTrigger::IsActiveInEncounter()
@@ -891,8 +892,11 @@ bool LadyVashjRangedReachBlockedByToxicSporesTrigger::IsActiveInEncounter()
 
 bool LadyVashjEntangleOnMeleeTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_PALADIN)
+    if (bot->getClass() != CLASS_PALADIN ||
+        bot->GetSpellHistory()->HasCooldown(Id(SscSpells::SPELL_HAND_OF_FREEDOM)))
+    {
         return false;
+    }
 
     Unit* vashj = GetEncounterBoss();
     return vashj && GetVashjHandOfFreedomTarget(botAI, vashj);
@@ -900,5 +904,6 @@ bool LadyVashjEntangleOnMeleeTrigger::IsActiveInEncounter()
 
 bool LadyVashjStaticChargeOnRogueTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_ROGUE && HasVashjStaticCharge(bot);
+    return bot->getClass() == CLASS_ROGUE && HasVashjStaticCharge(bot) &&
+        !bot->GetSpellHistory()->HasCooldown(Id(SscSpells::SPELL_CLOAK_OF_SHADOWS));
 }

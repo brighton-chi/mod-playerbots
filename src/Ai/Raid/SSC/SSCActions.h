@@ -653,6 +653,7 @@ public:
         PlayerbotAI* botAI, std::string const& name = "lady vashj avoid toxic spores")
         : MovementAction(botAI, name) {}
     bool Execute(Event event) override;
+    bool ResetBreakoutPosition() { return EncounterHelpers::ResetIfSet(_breakoutPosition); }
 
 private:
     bool StepTowardBreakoutPosition(Unit* vashj);

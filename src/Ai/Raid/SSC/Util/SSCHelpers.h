@@ -493,13 +493,14 @@ inline constexpr float VASHJ_STAIR_BASE_APOTHEM = 90.19f;
 inline constexpr float VASHJ_NORTH_ROCK_CLEARANCE = 5.0f;
 // The minimum distance from the north rock for bots other than Vashj's tank.
 inline constexpr float VASHJ_STANDING_ROCK_CLEARANCE = 2.0f;
-// Vashj follows her tank, so keeping the tank on the dais keeps her on it, but this is some slack.
+// Bots stay this far inside the edge of the dais. Vashj follows her tank, so keeping the tank on
+// the dais keeps her on it too, and this is just some slack.
 inline constexpr float VASHJ_DAIS_MARGIN = 1.0f;
 // Bots this far above ground in P3 are teleported down to prevent airwalking after Sporebats.
 inline constexpr float VASHJ_ABOVE_GROUND_HEIGHT = 1.5f;
 
 inline Position const VASHJ_PLATFORM_CENTER_POSITION = { 29.634f, -923.541f, 42.902f };
-// The large rock that cuts into the North edge of the dais, measured from the stair base, up
+// The large rock that cuts into the north edge of the dais, measured from the stair base, up
 // across the dais, and back down.
 inline std::array const VASHJ_NORTH_ROCK = {
     Position{ 119.256f, -910.155f, 22.314f },
@@ -513,17 +514,20 @@ inline std::array const VASHJ_NORTH_ROCK = {
 int8 GetLadyVashjPhase(Unit* vashj);
 bool IsOnVashjDais(float x, float y, float margin, float rockClearance);
 
-// Vashj: Static Charge, Entangle and Shock Blast
+// Vashj: Static Charge, Entangle, and Shock Blast
 
+// Static Charge lasts 20s and hits everybody within 10 yd of its holder every 2s, center to center.
 inline constexpr float VASHJ_STATIC_CHARGE_HAZARD_RADIUS = 10.0f;
 inline constexpr float VASHJ_STATIC_CHARGE_CLEARANCE = VASHJ_STATIC_CHARGE_HAZARD_RADIUS + 1.0f;
-// Vashj's Entangle has a 15 yd range, so ranged bots stay at least this far back from her.
-inline constexpr float VASHJ_PHASE_3_RANGED_DISTANCE = 15.0f;
-// A step toward Vashj to get her in sight stops here, not at RANGED_DISTANCE: path steps stop a
-// little inside their stop distance, which would put the bot just inside Entangle's range. The
-// extra half yard also covers path steps measured in 3D against this 2D minimum.
+// Entangle roots everybody within 15 yd of Vashj for 10s, center to center.
+inline constexpr float VASHJ_ENTANGLE_HAZARD_RADIUS = 15.0f;
+inline constexpr float VASHJ_PHASE_3_RANGED_CLEARANCE = VASHJ_ENTANGLE_HAZARD_RADIUS + 1.0f;
+// Bots moving toward Vashj to get her in sight stop here instead of at the clearance because path
+// steps end 0.1 yd inside their stop distance and are measured in 3D, while the clearance is in 2D.
+// Stopping right at the clearance would put ranged just inside of it, so they'd step back out.
 inline constexpr float VASHJ_PHASE_3_RANGED_STEP_STOP_DISTANCE =
-    VASHJ_PHASE_3_RANGED_DISTANCE + 0.5f;
+    VASHJ_PHASE_3_RANGED_CLEARANCE + 0.5f;
+// Ranged also stay this far apart in phase 3, so a Toxic Spore pool lands on fewer of them.
 inline constexpr float VASHJ_PHASE_3_RANGED_SPREAD_DISTANCE = 4.0f;
 
 bool HasVashjStaticCharge(Player* player);
@@ -538,24 +542,29 @@ Player* FindVashjGroundingShaman(Player* bot);
 
 // 5 yd plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
 inline constexpr float TOXIC_SPORES_HAZARD_RADIUS = 6.5f;
-inline constexpr float TOXIC_SPORES_AVOID_RADIUS = TOXIC_SPORES_HAZARD_RADIUS + 1.0f;
-// Vashj's tank has a greater avoidance radius to keep melee DPS on the far side of Vashj clear
-// as well. She is ~5.5 yd from the tank and melee ~5.33 yd past her (10.83 total + 0.17 slack).
-inline constexpr float TOXIC_SPORES_TANK_AVOID_RADIUS = TOXIC_SPORES_AVOID_RADIUS + 11.0f;
-inline constexpr float TOXIC_SPORES_SEARCH_RADIUS = 50.0f;
-// Melee DPS that are this close to a toxic pool have their standard movement overridden by the
-// melee spore action to keep them from running through pools to reach Vashj.
+inline constexpr float TOXIC_SPORES_CLEARANCE = TOXIC_SPORES_HAZARD_RADIUS + 1.0f;
+// Vashj's tank stays farther away to keep melee DPS on the far side of Vashj clear as well. She is
+// ~5.5 yd from the tank and melee ~5.33 yd past her (10.83 total + 0.17 slack).
+inline constexpr float TOXIC_SPORES_TANK_CLEARANCE = TOXIC_SPORES_CLEARANCE + 11.0f;
+// Measured from the bot. It has to reach every pool that could rule out a breakout position for
+// Vashj's tank. Those positions are up to 35 yd away, and the tank's clearance adds 18.5 yd.
+inline constexpr float TOXIC_SPORES_SEARCH_RADIUS = 55.0f;
+// Melee DPS that are this close to a Toxic Spore pool have their standard movement overridden by
+// the melee spore action to keep them from running through pools to reach Vashj.
 inline constexpr float TOXIC_SPORES_MELEE_CONTROL_RADIUS = 10.0f;
+// Pools deal 2775-3225 nature damage every second, so when a bot compares positions to move to,
+// each yard through a pool counts as this many extra yards.
+inline constexpr float TOXIC_SPORES_YARD_COST = 3.0f;
 
 std::vector<Position> const& GetToxicSporePositions(PlayerbotAI* botAI);
 bool FindVashjDaisStepAwayFromPositions(
     Player* bot, std::vector<Position> const& positions, Unit* facing, float rockClearance,
     float& stepX, float& stepY, float& stepZ, bool& backwards,
-    std::vector<Position> const* spores = nullptr, float sporeRadius = TOXIC_SPORES_AVOID_RADIUS);
+    std::vector<Position> const* spores = nullptr, float sporeRadius = TOXIC_SPORES_CLEARANCE);
 bool FindVashjDaisStepAwayFromUnits(
     Player* bot, std::vector<Unit*> const& units, Unit* facing, float rockClearance,
     float& stepX, float& stepY, float& stepZ, bool& backwards,
-    std::vector<Position> const* spores = nullptr, float sporeRadius = TOXIC_SPORES_AVOID_RADIUS);
+    std::vector<Position> const* spores = nullptr, float sporeRadius = TOXIC_SPORES_CLEARANCE);
 std::optional<Position> FindVashjTankBreakoutPosition(
     Player* bot, std::vector<Position> const& spores);
 bool IsVashjRingMelee(Player* bot, Unit* vashj);

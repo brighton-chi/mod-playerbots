@@ -67,6 +67,17 @@ bool SscResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
+    for (char const* name :
+        { "lady vashj avoid toxic spores", "lady vashj melee move around toxic spores" })
+    {
+        Action* sporeAction = context->GetAction(name);
+        if (sporeAction && static_cast<LadyVashjAvoidToxicSporesAction*>(
+                sporeAction)->ResetBreakoutPosition())
+        {
+            reset = true;
+        }
+    }
+
     if (!IsMechanicTrackerBot(bot, SSC_MAP_ID))
         return reset;
 
@@ -1423,8 +1434,9 @@ bool LadyVashjMainTankPositionBossAction::MoveAwayFromElementalsAndStriders(Unit
     constexpr float searchRadius = 25.0f;
     GuidVector const& adds = GetVashjAdds(bot);
 
-    // Surge range is 5.5 yd from Vashj's center so this leaves some room.
-    constexpr float safeDistance = 10.0f;
+    // Enchanted Elementals cast Surge 7.5 yd from Vashj, center to center, plus 0.35 yd for each
+    // stack she has, so this leaves some room.
+    constexpr float enchantedClearance = 12.0f;
     std::vector<Unit*> units;
     bool tooClose = false;
     for (ObjectGuid const& guid : adds)
@@ -1441,12 +1453,12 @@ bool LadyVashjMainTankPositionBossAction::MoveAwayFromElementalsAndStriders(Unit
             continue;
 
         units.push_back(enchanted);
-        if (distance < safeDistance)
+        if (distance < enchantedClearance)
             tooClose = true;
     }
 
     // Panic fears within 11 yd, so this tries to keep melee DPS behind Vashj out of range as well.
-    constexpr float striderSafeDistance = 18.0f;
+    constexpr float striderClearance = VASHJ_STRIDER_PANIC_RADIUS + 7.0f;
     for (ObjectGuid const& guid : adds)
     {
         if (guid.GetEntry() != Id(SscNpcs::NPC_COILFANG_STRIDER))
@@ -1461,7 +1473,7 @@ bool LadyVashjMainTankPositionBossAction::MoveAwayFromElementalsAndStriders(Unit
             continue;
 
         units.push_back(strider);
-        if (distance < striderSafeDistance)
+        if (distance < striderClearance)
             tooClose = true;
     }
 
@@ -1474,7 +1486,7 @@ bool LadyVashjMainTankPositionBossAction::MoveAwayFromElementalsAndStriders(Unit
     bool backwards;
     if (!FindVashjDaisStepAwayFromUnits(
             bot, units, vashj, VASHJ_NORTH_ROCK_CLEARANCE, stepX, stepY, stepZ, backwards,
-            &GetToxicSporePositions(botAI), TOXIC_SPORES_TANK_AVOID_RADIUS))
+            &GetToxicSporePositions(botAI), TOXIC_SPORES_TANK_CLEARANCE))
     {
         return false;
     }
@@ -1488,7 +1500,7 @@ bool LadyVashjPhase1SpreadRangedInArcAction::Execute(Event /*event*/)
 {
     if (!_rangedPosition)
     {
-        constexpr float arcCenter = M_PI / 2.0f; // West
+        constexpr float arcCenter = M_PI / 2.0f; // west
         constexpr float arcSpan = M_PI; // 180°
         float angle;
         if (!GetRangedArcAngle(bot, arcCenter, arcSpan, angle))
@@ -1621,7 +1633,7 @@ bool LadyVashjPhase3PositionRangedAction::Execute(Event /*event*/)
         return false;
 
     std::vector<Unit*> avoid;
-    if (bot->GetExactDist2d(vashj) < VASHJ_PHASE_3_RANGED_DISTANCE)
+    if (bot->GetExactDist2d(vashj) < VASHJ_PHASE_3_RANGED_CLEARANCE)
         avoid.push_back(vashj);
     else
         avoid = GetOtherLivingGroupMembers(bot);
@@ -1674,7 +1686,7 @@ bool LadyVashjAssignGroundingShamanAction::Execute(Event /*event*/)
     return true;
 }
 
-// For absorbing Shock Blast.
+// The grounding shaman keeps Grounding Totem up for the main tank to absorb Shock Blast.
 bool LadyVashjSetGroundingTotemInMainTankGroupAction::Execute(Event /*event*/)
 {
     Player* mainTank = GetGroupMainTank(bot);
@@ -1684,15 +1696,17 @@ bool LadyVashjSetGroundingTotemInMainTankGroupAction::Execute(Event /*event*/)
     if (mainTank->HasAura(Id(SscSpells::SPELL_GROUNDING_TOTEM_EFFECT)))
         return false;
 
-    // Grounding Totem Effect has a 30 yd range, but totems are dropped 3 yd away from the Shaman.
-    constexpr float distFromTank = 27.0f;
-    if (bot->GetDistance(mainTank) > distFromTank)
+    // Grounding Totem Effect has a 30 yd range, but totems are dropped 3 yd away from the shaman.
+    constexpr float maxDistFromTank = 27.0f;
+    if (bot->GetDistance(mainTank) > maxDistFromTank)
     {
         Unit* vashj = GetSscBoss(bot, SscBosses::DATA_LADY_VASHJ);
         if (!vashj || ShouldAvoidVashjStaticCharge(bot, vashj))
             return false;
 
-        return MoveTo(mainTank, distFromTank, MovementPriority::MOVEMENT_COMBAT);
+        // If the shaman stopped right at the max distance, float rounding could leave it just out
+        // of range with no distance left to move, so it would never drop the totem.
+        return MoveTo(mainTank, maxDistFromTank - 1.0f, MovementPriority::MOVEMENT_COMBAT);
     }
 
     return botAI->CanCastSpell("grounding totem", bot) && botAI->CastSpell("grounding totem", bot);
@@ -2435,7 +2449,8 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
     std::vector<Position> const& spores = GetToxicSporePositions(botAI);
     bool const isTanking = vashj->GetVictim() == bot;
 
-    // Breakout = the tank is pinned in and must run through Toxic Spores to reach a safe position.
+    // Breakout = the tank is pinned in and must run all the way to a safe position, through Toxic
+    // Spores if necessary.
     if (_breakoutPosition)
     {
         constexpr uint32 maxBreakoutMs = 12 * IN_MILLISECONDS;
@@ -2444,7 +2459,7 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
             getMSTimeDiff(_breakoutStartMs, getMSTime()) < maxBreakoutMs &&
             std::none_of(spores.begin(), spores.end(), [&breakout](Position const& spore)
             {
-                return spore.GetExactDist2d(breakout) < TOXIC_SPORES_TANK_AVOID_RADIUS;
+                return spore.GetExactDist2d(breakout) < TOXIC_SPORES_TANK_CLEARANCE;
             });
         if (!isStillValid)
             _breakoutPosition.reset();
@@ -2476,7 +2491,7 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
                 return bot->GetExactDist2dSq(a) < bot->GetExactDist2dSq(b);
             });
 
-        if (closest != spores.end() && bot->GetExactDist2d(*closest) < TOXIC_SPORES_AVOID_RADIUS)
+        if (closest != spores.end() && bot->GetExactDist2d(*closest) < TOXIC_SPORES_CLEARANCE)
         {
             std::vector<Position> const nearest = { *closest };
             found = FindVashjDaisStepAwayFromPositions(
@@ -2537,7 +2552,8 @@ bool LadyVashjAvoidToxicSporesAction::StepTowardBreakoutPosition(Unit* vashj)
 }
 
 // Melee DPS stay in reach at the nearest angle that isn't covered by a pool. If all angles are
-// covered, stay back. If there is no safe path, move straight out from the nearest pool.
+// covered, step away from the pools. If that doesn't work and the bot is standing in one, move
+// straight out of it.
 bool LadyVashjMeleeMoveAroundToxicSporesAction::Execute(Event event)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
@@ -2553,20 +2569,20 @@ bool LadyVashjMeleeMoveAroundToxicSporesAction::Execute(Event event)
     float stepY;
     float stepZ;
     if (target && target->IsAlive() && GetMeleeRingStepClearOfSpores(
-            bot, target, spores, TOXIC_SPORES_AVOID_RADIUS, stepX, stepY, stepZ))
+            bot, target, spores, TOXIC_SPORES_CLEARANCE, stepX, stepY, stepZ))
     {
         return MoveTo(
             SSC_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
     }
 
-    if (!IsNearToxicSpores(botAI, TOXIC_SPORES_AVOID_RADIUS))
+    if (!IsNearToxicSpores(botAI, TOXIC_SPORES_CLEARANCE))
         return false;
 
     if (LadyVashjAvoidToxicSporesAction::Execute(event))
         return true;
 
     if (!IsNearToxicSpores(botAI, TOXIC_SPORES_HAZARD_RADIUS) || !GetStepOutOfNearestSpore(
-            bot, spores, TOXIC_SPORES_AVOID_RADIUS, stepX, stepY, stepZ))
+            bot, spores, TOXIC_SPORES_CLEARANCE, stepX, stepY, stepZ))
     {
         return false;
     }

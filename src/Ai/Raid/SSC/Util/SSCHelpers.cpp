@@ -1842,7 +1842,7 @@ bool IsOnVashjDais(float x, float y, float margin, float rockClearance)
         DistanceToPolygonOutline(x, y, VASHJ_NORTH_ROCK) >= rockClearance;
 }
 
-// Vashj: Static Charge, Entangle and Shock Blast
+// Vashj: Static Charge, Entangle, and Shock Blast
 
 bool HasVashjStaticCharge(Player* player)
 {
@@ -1854,26 +1854,12 @@ bool IsVashjPhase3RangedTooClose(Player* bot, Unit* vashj)
     if (!vashj)
         return false;
 
-    if (bot->GetExactDist2d(vashj) < VASHJ_PHASE_3_RANGED_DISTANCE)
-        return true;
-
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
-
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && member != bot && member->IsAlive() && bot->IsInMap(member) &&
-            bot->GetExactDist2d(member) < VASHJ_PHASE_3_RANGED_SPREAD_DISTANCE)
-        {
-            return true;
-        }
-    }
-
-    return false;
+    return bot->GetExactDist2d(vashj) < VASHJ_PHASE_3_RANGED_CLEARANCE ||
+        GetNearestPlayerInRadius(bot, VASHJ_PHASE_3_RANGED_SPREAD_DISTANCE);
 }
 
+// Bots with Static Charge move away from everybody else. Vashj's tank is the exception: it stays
+// put, and everybody else moves away from it.
 bool ShouldAvoidVashjStaticCharge(Player* bot, Unit* vashj)
 {
     if (!vashj)
@@ -1897,6 +1883,9 @@ bool IsInVashjStaticChargeReach(Player* bot, Unit* vashj)
     return bot->GetExactDist2d(vashj->GetVictim()) < VASHJ_STATIC_CHARGE_CLEARANCE;
 }
 
+// Paladins free an Entangled tank or melee DPS standing in Toxic Spores first, then one with Static
+// Charge. The main tank goes first in either case, except in phase 1, when Vashj's tank is skipped
+// because it stays put even with Static Charge.
 Player* GetVashjHandOfFreedomTarget(PlayerbotAI* botAI, Unit* vashj)
 {
     if (!vashj)
@@ -1911,7 +1900,7 @@ Player* GetVashjHandOfFreedomTarget(PlayerbotAI* botAI, Unit* vashj)
     if (!group)
         return nullptr;
 
-    Unit* const skip = phase == 1 ? vashj->GetVictim() : nullptr;
+    Unit* skip = phase == 1 ? vashj->GetVictim() : nullptr;
     std::vector<Position> const& spores = GetToxicSporePositions(botAI);
 
     Player* mainTank = nullptr;
@@ -1956,17 +1945,16 @@ Player* GetVashjHandOfFreedomTarget(PlayerbotAI* botAI, Unit* vashj)
 
 Player* GetVashjGroundingShaman(Player* bot)
 {
-    std::optional<ObjectGuid> const& shamanGuid =
-        SscState(bot->GetInstanceId()).vashjGroundingShaman;
-    if (!shamanGuid)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjGroundingShaman)
         return nullptr;
 
-    Player* shaman = ObjectAccessor::GetPlayer(*bot, *shamanGuid);
+    Player* shaman = ObjectAccessor::GetPlayer(*bot, *state->vashjGroundingShaman);
     return shaman && shaman->IsAlive() ? shaman : nullptr;
 }
 
 // Vashj's Shock Blast (38509) stuns her tank for 5s. It can be absorbed by Grounding Totem Effect,
-// but it is party only, so the totem must be placed by a Shaman in the main tank's subgroup.
+// but that is party only, so the first living shaman bot in the main tank's subgroup gets the job.
 Player* FindVashjGroundingShaman(Player* bot)
 {
     Group* group = bot->GetGroup();
@@ -2084,8 +2072,6 @@ std::optional<Position> FindVashjTankBreakoutPosition(
     constexpr uint8 directions = 24;
     constexpr uint8 rings = 7;
     constexpr float ringSpacing = 5.0f;
-    // 1 yd through a pool backwards takes about 0.7s, dealing 2775-3225 nature damage per second.
-    constexpr float poolYardCost = 3.0f;
 
     Position const from = bot->GetPosition();
     float bestCost = std::numeric_limits<float>::max();
@@ -2105,7 +2091,7 @@ std::optional<Position> FindVashjTankBreakoutPosition(
                     VASHJ_DAIS_MARGIN, VASHJ_NORTH_ROCK_CLEARANCE) ||
                 std::any_of(spores.begin(), spores.end(), [&candidate](Position const& spore)
                 {
-                    return spore.GetExactDist2d(candidate) < TOXIC_SPORES_TANK_AVOID_RADIUS;
+                    return spore.GetExactDist2d(candidate) < TOXIC_SPORES_TANK_CLEARANCE;
                 }))
             {
                 continue;
@@ -2121,7 +2107,7 @@ std::optional<Position> FindVashjTankBreakoutPosition(
                     from, candidate, spore, TOXIC_SPORES_HAZARD_RADIUS);
             }
 
-            float const cost = radius + poolYardCost * inPools;
+            float const cost = radius + TOXIC_SPORES_YARD_COST * inPools;
             if (cost < bestCost)
             {
                 bestCost = cost;
@@ -2133,6 +2119,9 @@ std::optional<Position> FindVashjTankBreakoutPosition(
     return best;
 }
 
+// "Ring melee" are the melee DPS who avoid pools by moving around their target instead of just
+// stepping away. That's all melee DPS, unless they or Vashj's tank has Static Charge and they have
+// to get out of melee range anyway.
 bool IsVashjRingMelee(Player* bot, Unit* vashj)
 {
     if (!vashj)
@@ -2227,7 +2216,7 @@ bool GetMeleeRingStepClearOfSpores(
             if (!isClear(x, y))
                 continue;
 
-            // Below the 1 yd margin the avoid radius keeps over the hazard.
+            // Less than the 1 yd that the clearance adds to the hazard radius.
             constexpr float arrivalDistance = 0.5f;
             if (bot->GetExactDist2d(x, y) <= arrivalDistance)
                 return false;
@@ -2319,7 +2308,7 @@ bool GetVashjReachBlockedBySpores(PlayerbotAI* botAI, Unit*& target, float& rang
     std::vector<Position> const& spores = GetToxicSporePositions(botAI);
     return std::any_of(spores.begin(), spores.end(), [&from, &stop](Position const& spore)
     {
-        return SegmentLengthInCircle(from, stop, spore, TOXIC_SPORES_AVOID_RADIUS) > 0.0f;
+        return SegmentLengthInCircle(from, stop, spore, TOXIC_SPORES_CLEARANCE) > 0.0f;
     });
 }
 
@@ -2331,7 +2320,6 @@ bool GetStepToCastRangeAroundSpores(
         return false;
 
     constexpr uint8 samples = 72;
-    constexpr float poolYardCost = 3.0f;
 
     float const ringRadius = GetCastRingRadius(bot, target, castRange);
     Position const from = bot->GetPosition();
@@ -2352,7 +2340,7 @@ bool GetStepToCastRangeAroundSpores(
                 VASHJ_STANDING_ROCK_CLEARANCE) ||
             std::any_of(spores.begin(), spores.end(), [&candidate](Position const& spore)
             {
-                return spore.GetExactDist2d(candidate) < TOXIC_SPORES_AVOID_RADIUS;
+                return spore.GetExactDist2d(candidate) < TOXIC_SPORES_CLEARANCE;
             }))
         {
             continue;
@@ -2370,9 +2358,9 @@ bool GetStepToCastRangeAroundSpores(
         float const distance = from.GetExactDist2d(candidate);
         float inPools = 0.0f;
         for (Position const& spore : spores)
-            inPools += SegmentLengthInCircle(from, candidate, spore, TOXIC_SPORES_AVOID_RADIUS);
+            inPools += SegmentLengthInCircle(from, candidate, spore, TOXIC_SPORES_CLEARANCE);
 
-        float const cost = distance + poolYardCost * inPools;
+        float const cost = distance + TOXIC_SPORES_YARD_COST * inPools;
         if (cost < bestCost)
         {
             bestCost = cost;
