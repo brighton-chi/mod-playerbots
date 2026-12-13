@@ -368,7 +368,7 @@ float ShadeOfAranFlameWreathDisableMovementMultiplier::GetValueInEncounter(Actio
         return 0.0f;
 
     // Check the action's own target because the bot could be moving to somebody else, such as a
-    // druid moving to a dead player to cast Rebirth.
+    // healer moving to attack Aran.
     return CanReachTargetDuringFlameWreath(botAI, aran, action->GetTarget()) ? 1.0f : 0.0f;
 }
 

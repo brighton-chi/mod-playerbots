@@ -201,8 +201,10 @@ inline constexpr uint32 WAR_STOMP_CAST_MS = 500;
 inline constexpr uint32 WAR_STOMP_CLAIM_MS = WAR_STOMP_CAST_MS + 200;
 // A bot too far away to stun moves to MANA_WARP_STUN_APPROACH_MARGIN inside these distances, center
 // to center. The stuns actually reach a little farther because their ranges also add combat reach.
-// MELEE_STUN_REACH is for Kidney Shot, Bash, Maim, Concussion Blow, and Shockwave.
+// MELEE_STUN_REACH is for Kidney Shot, Bash, Maim, Concussion Blow, and Shockwave (a 10 yd cone, so
+// it reaches about twice as far).
 inline constexpr float MELEE_STUN_REACH = 5.0f;
+inline constexpr float SHOCKWAVE_CONE_ARC = static_cast<float>(M_PI) / 2.0f;
 inline constexpr float HAMMER_OF_JUSTICE_REACH = 10.0f;
 inline constexpr float SHADOWFURY_REACH = 30.0f;
 inline constexpr float WAR_STOMP_RADIUS = 8.0f;

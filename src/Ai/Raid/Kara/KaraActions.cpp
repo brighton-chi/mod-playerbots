@@ -160,7 +160,8 @@ bool ManaWarpCastStunSpellAction::Execute(Event /*event*/)
         case CLASS_WARRIOR:
         {
             stunned = castStun(Id(KaraSpells::SPELL_CONCUSSION_BLOW)) ||
-                castStun(Id(KaraSpells::SPELL_SHOCKWAVE));
+                (bot->isInFront(warp, SHOCKWAVE_CONE_ARC) &&
+                 castStun(Id(KaraSpells::SPELL_SHOCKWAVE)));
             break;
         }
         default:
