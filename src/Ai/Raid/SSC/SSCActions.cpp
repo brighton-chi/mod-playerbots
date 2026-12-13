@@ -1045,7 +1045,7 @@ bool FathomLordKarathressPositionCaribdisTankHealerAction::Execute(Event /*event
         return false;
 
     bool const inSight = bot->IsWithinLOSInMap(caribdis);
-    if (inSight && bot->GetExactDist(caribdis) < CARIBDIS_HEALER_MAX_DISTANCE)
+    if (inSight && bot->GetExactDist(caribdis) <= CARIBDIS_HEALER_MAX_DISTANCE)
         return false;
 
     float const stopDistance =

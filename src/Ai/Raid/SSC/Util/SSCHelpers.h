@@ -268,12 +268,13 @@ inline constexpr size_t LURKER_GUARDIAN_TANK_COUNT = 3;
 using LurkerGuardianTankAssignments = std::array<ObjectGuid, LURKER_GUARDIAN_TANK_COUNT>;
 inline constexpr uint32 LURKER_GUARDIAN_CACHE_INTERVAL_MS = 200;
 inline constexpr uint32 LURKER_GUARDIAN_TANK_CACHE_INTERVAL_MS = 1000;
-// Measured from Lurker's spawn. Guardians spawn 25-30 yd from it, so 100 yd is more than enough.
-inline constexpr float LURKER_GUARDIAN_SEARCH_RADIUS = 100.0f;
+// Measured from Lurker's spawn point. Guardians spawn 25-30 yd away, and 40 yd is past the edge
+// of the atoll.
+inline constexpr float LURKER_GUARDIAN_SEARCH_RADIUS = 40.0f;
 
 // In front of a pillar to limit the distance that the main tank gets knocked back by Whirl.
 inline Position const LURKER_MAIN_TANK_POSITION = { 23.706f, -406.038f, -19.686f };
-inline Position const LURKER_SPAWN_POSITION = { 38.457f, -417.324f, -18.917f };
+inline Position const LURKER_SPAWN_POSITION =     { 38.457f, -417.324f, -18.917f };
 
 bool IsLurkerSpouting(Unit* lurker);
 bool IsLurkerSurfacedAndCalm(Unit* lurker);
@@ -310,7 +311,7 @@ inline constexpr float LEOTHERAS_CLASS_ROLE_ANNOUNCE_DISTANCE = 100.0f;
 // Karathress's spawn point.
 inline constexpr float LEOTHERAS_CLASS_ROLE_REARM_DISTANCE = 150.0f;
 
-// Measured from Leotheras's spawn. On the Spellbinder pull, bots also have to be within this
+// Measured from Leotheras's spawn point. On the Spellbinder pull, bots also have to be within this
 // distance of it to spread and to hold DPS cooldowns.
 inline constexpr float LEOTHERAS_SEARCH_DISTANCE = LEOTHERAS_CLASS_ROLE_REARM_DISTANCE;
 inline constexpr uint32 LEOTHERAS_CACHE_INTERVAL_MS = 200;
@@ -407,8 +408,8 @@ inline constexpr uint32 KARATHRESS_DPS_HOLD_MS = 12 * IN_MILLISECONDS;
 
 inline constexpr float SPITFIRE_TOTEM_SEARCH_DISTANCE = 75.0f;
 
-// The first assist healer follows Caribdis to keep her tank healed. Once it's 35 yd from her, it
-// moves back to 32 yd.
+// The first assist healer follows Caribdis to keep her tank healed. If the healer gets more than
+// CARIBDIS_HEALER_MAX_DISTANCE from Caribdis, it moves back in to CARIBDIS_HEALER_DISTANCE.
 inline constexpr float CARIBDIS_HEALER_DISTANCE = 32.0f;
 inline constexpr float CARIBDIS_HEALER_MAX_DISTANCE = 35.0f;
 inline constexpr float CARIBDIS_TIDAL_SURGE_HAZARD_RADIUS = 10.0f;
