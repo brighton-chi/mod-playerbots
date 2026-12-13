@@ -502,6 +502,9 @@ inline constexpr float COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
 inline constexpr float COUNCIL_CLASS_ROLE_REARM_DISTANCE = 175.0f;
 inline constexpr float COUNCIL_MEMBER_SEARCH_RADIUS = COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE;
 inline constexpr uint32 COUNCIL_DPS_WAIT_MS = 5 * IN_MILLISECONDS; // on pull
+// Tanks don't use AoE threat abilities if a council member they aren't attacking is this close to
+// them or their target. None of them reach farther than 10 yd, including Death and Decay and each
+// jump of Avenger's Shield.
 inline constexpr float COUNCIL_AOE_THREAT_CLEARANCE = 15.0f;
 // A minor spread is maintained by ranged when clear of hazards to avoid the next one hitting too
 // many bots at once.
@@ -580,7 +583,7 @@ bool FindMageTankHealerPosition(
     Player* bot, Player* mageTank, Unit* zerevor, Position& destination);
 bool FindMalandeTankPosition(
     Player* bot, Unit* malande, Unit* gathios, Unit* zerevor, Position& destination);
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, float range);
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
 Unit* GetCouncilPetTarget(PlayerbotAI* botAI, Creature* pet);
 uint32 GetReadySpellLock(Creature* pet, Unit* target);
 

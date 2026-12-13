@@ -568,7 +568,8 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetTankValue(Action*
         if (zerevor->GetVictim() == bot)
             return 0.0f;
 
-        return IsAnotherCouncilMemberWithin(botAI, COUNCIL_AOE_THREAT_CLEARANCE) ? 0.0f : 1.0f;
+        return IsAnotherCouncilMemberWithin(
+            botAI, action->GetTarget(), COUNCIL_AOE_THREAT_CLEARANCE) ? 0.0f : 1.0f;
     }
 
     // Malande and Veras can be taunted, so their tanks may taunt back their own member, though

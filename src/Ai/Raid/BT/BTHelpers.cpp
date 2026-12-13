@@ -1668,7 +1668,9 @@ bool FindMalandeTankPosition(
     return false;
 }
 
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, float range)
+// Whether a council member the bot isn't attacking is within range of the bot or the target.
+// Avenger's Shield and Death and Decay are centered on the target, which can be 30 yd from the bot.
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range)
 {
     Player* bot = botAI->GetBot();
     AiObjectContext* context = botAI->GetAiObjectContext();
@@ -1676,7 +1678,10 @@ bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, float range)
     IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
     for (Unit* member : { members.gathios, members.malande, members.zerevor, members.veras })
     {
-        if (member && member != ownTarget && bot->GetDistance(member) < range)
+        if (!member || member == ownTarget)
+            continue;
+
+        if (bot->GetDistance(member) < range || (target && target->GetDistance(member) < range))
             return true;
     }
 
