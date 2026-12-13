@@ -1055,8 +1055,7 @@ Unit* GetKarathressCouncilMember(Player* bot, SscNpcs npc)
     return nullptr;
 }
 
-// The nearest Spitfire Totem to the bot within SPITFIRE_TOTEM_SEARCH_DISTANCE.
-Creature* GetSpitfireTotem(PlayerbotAI* botAI)
+Creature* GetNearestSpitfireTotem(PlayerbotAI* botAI)
 {
     GuidVector const* guids = GetKarathressUnitGuids(botAI);
     if (!guids)

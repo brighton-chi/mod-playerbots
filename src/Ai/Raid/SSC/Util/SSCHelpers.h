@@ -443,7 +443,7 @@ inline Position const TIDALVESS_TANK_POSITION =  { 521.833f, -503.329f, -13.158f
 
 GuidVector FindKarathressUnitGuids(Player* bot);
 Unit* GetKarathressCouncilMember(Player* bot, SscNpcs npc);
-Creature* GetSpitfireTotem(PlayerbotAI* botAI);
+Creature* GetNearestSpitfireTotem(PlayerbotAI* botAI);
 bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem);
 Unit* GetSharkkisTankTarget(PlayerbotAI* botAI);
 Unit* GetSharkkisPet(Player* bot);
