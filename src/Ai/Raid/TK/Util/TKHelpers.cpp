@@ -539,6 +539,17 @@ float GetKaelthasDoorDepth(float x, float y)
     return 0.0f;
 }
 
+// From the start of the encounter until shortly after Thaladred's second gaze.
+bool ShouldWaitForThaladred(Unit* kaelthas)
+{
+    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
+        return false;
+
+    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
+    return !state || !state->thaladredEngagedMs ||
+        getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_WAIT_MS;
+}
+
 // In phase 3, Sanguinar's and Telonicus's tanks stay with their advisors, but any other tank kites.
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
 {
@@ -932,7 +943,7 @@ bool TkResetInstance(uint32 instanceId)
     TkInstanceState& state = it->second;
     bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
         !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldStartMs ||
-        !state.thaladredTarget.IsEmpty();
+        !state.thaladredTarget.IsEmpty() || state.thaladredEngagedMs;
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     TkInstanceState kept;

@@ -54,9 +54,10 @@ public:
     }
 };
 
-// Interrupt a cast or channel when Thaladred picks a nearby bot, so that it can run right away.
-// Players can react to this too, since he emotes whom he sets eyes on. A bot that is farther away
-// has time to finish. Only a change of target counts, or a kiting bot could never finish a cast.
+// Records when Thaladred engages, which times the raid's wait for him in phase 1. Also interrupts a
+// cast or channel when he picks a nearby bot, so that it can run right away. Players can react to
+// this too, since he emotes whom he sets eyes on. A bot that is farther away has time to finish.
+// Only a change of target counts, or a kiting bot could never finish a cast.
 class ThaladredTargetChangeCreatureScript : public AllCreatureScript
 {
 public:
@@ -70,11 +71,12 @@ public:
 
         Unit* victim = creature->GetVictim();
         ObjectGuid const targetGuid = victim ? victim->GetGUID() : ObjectGuid::Empty;
-        ObjectGuid& lastTargetGuid = TkState(creature->GetInstanceId()).thaladredTarget;
-        if (targetGuid == lastTargetGuid)
+        TkInstanceState& state = TkState(creature->GetInstanceId());
+        if (targetGuid == state.thaladredTarget)
             return;
 
-        lastTargetGuid = targetGuid;
+        state.thaladredTarget = targetGuid;
+        EncounterHelpers::EmplaceIfUnset(state.thaladredEngagedMs, getMSTime());
 
         Player* target = victim ? victim->ToPlayer() : nullptr;
         if (!target || creature->GetExactDist2d(target) >= THALADRED_SILENCE_CLEARANCE)

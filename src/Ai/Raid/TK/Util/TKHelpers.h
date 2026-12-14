@@ -325,6 +325,14 @@ inline constexpr float THALADRED_KITE_LOOP_RADIUS = 36.0f;
 inline constexpr uint8 THALADRED_KITE_HEADINGS = 16;
 // A kiting run that never lets Thaladred closer than this is as good as any other.
 inline constexpr float THALADRED_ENOUGH_CLOSE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
+// In phase 1, the raid waits for Thaladred at the center of the loop, so that he dies and later
+// revives far from the other advisors. He activates about 28s into the encounter, 88 yd away.
+inline Position const THALADRED_WAIT_POSITION = THALADRED_KITE_LOOP_CENTER;
+inline constexpr float THALADRED_WAIT_RADIUS = 8.0f;
+// Thaladred gazes at a new target as he engages and every 10s after that. Bots stop waiting right
+// after the second gaze, when he is about 33 yd away. That is just within ranged's reach, and melee
+// get to him with most of the 10s left before he can pick one of them.
+inline constexpr uint32 THALADRED_WAIT_MS = 10500;
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
 // reach + a player's 1.5 yd.
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
@@ -430,6 +438,7 @@ uint32 GetKaelthasTkPhase(Unit* kaelthas);
 bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
+bool ShouldWaitForThaladred(Unit* kaelthas);
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
 std::vector<ThaladredKiteHazard> GetThaladredKiteHazards(Player* bot);
 float GetThaladredKiteDistance(
@@ -473,6 +482,7 @@ struct TkInstanceState
     // When the active phase 1 advisor first took damage.
     std::optional<uint32> advisorDpsHoldStartMs;
     ObjectGuid thaladredTarget;
+    std::optional<uint32> thaladredEngagedMs;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;

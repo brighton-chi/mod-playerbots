@@ -90,6 +90,9 @@ public:
             &RaidTempestKeepActionContext::high_astromancer_solarian_target_solarium_priests;
 
         // Kael'thas Sunstrider <Lord of the Blood Elves>
+        creators["kael'thas sunstrider move to waiting position"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_waiting_position;
+
         creators["kael'thas sunstrider kite thaladred"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_kite_thaladred;
 
@@ -261,6 +264,10 @@ private:
     }
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
+    static Action* kaelthas_sunstrider_move_to_waiting_position(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderMoveToWaitingPositionAction(botAI);
+    }
     static Action* kaelthas_sunstrider_kite_thaladred(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderKiteThaladredAction(botAI);

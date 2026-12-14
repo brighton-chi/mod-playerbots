@@ -265,6 +265,18 @@ protected:
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
+class KaelthasSunstriderShouldWaitForThaladredTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderShouldWaitForThaladredTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider should wait for thaladred",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class KaelthasSunstriderChasedByThaladredTrigger : public TempestKeepEncounterTrigger
 {
 public:

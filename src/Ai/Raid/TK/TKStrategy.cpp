@@ -79,6 +79,9 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("high astromancer solarian target solarium priests", ACTION_RAID + 1) }));
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
+    triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred",
+        { NextAction("kael'thas sunstrider move to waiting position", ACTION_RAID + 1) }));
+
     triggers.push_back(new TriggerNode("kael'thas sunstrider chased by thaladred",
         { NextAction("kael'thas sunstrider kite thaladred", ACTION_EMERGENCY + 6) }));
 
@@ -167,6 +170,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
     multipliers.push_back(new KaelthasSunstriderHoldDpsMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderWaitForThaladredMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderKiteThaladredMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderControlMisdirectionMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier(botAI));

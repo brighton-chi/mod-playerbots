@@ -80,6 +80,9 @@ public:
             &RaidTempestKeepTriggerContext::high_astromancer_solarian_solarium_priests_spawned;
 
         // Kael'thas Sunstrider <Lord of the Blood Elves>
+        creators["kael'thas sunstrider should wait for thaladred"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_wait_for_thaladred;
+
         creators["kael'thas sunstrider chased by thaladred"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_chased_by_thaladred;
 
@@ -236,6 +239,10 @@ private:
     }
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
+    static Trigger* kaelthas_sunstrider_should_wait_for_thaladred(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderShouldWaitForThaladredTrigger(botAI);
+    }
     static Trigger* kaelthas_sunstrider_chased_by_thaladred(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderChasedByThaladredTrigger(botAI);

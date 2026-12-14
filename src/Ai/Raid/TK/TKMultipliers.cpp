@@ -296,6 +296,29 @@ float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
         GetDpsHoldValue(bot, action) : 1.0f;
 }
 
+// Bots can attack Thaladred from where they wait, but can't move in on him. Pets aren't held, since
+// he never targets them.
+float KaelthasSunstriderWaitForThaladredMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<MovementAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action) &&
+        !IsBlinkOrDisengage(bot, action))
+    {
+        return 1.0f;
+    }
+
+    if (dynamic_cast<AttackAction*>(action) ||
+        dynamic_cast<KaelthasSunstriderMoveToWaitingPositionAction*>(action) ||
+        dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action) ||
+        dynamic_cast<KaelthasSunstriderRangedMoveAwayFromThaladredAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    Unit* kaelthas = GetEncounterBoss();
+    return kaelthas && ShouldWaitForThaladred(kaelthas) ? 0.0f : 1.0f;
+}
+
 float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&

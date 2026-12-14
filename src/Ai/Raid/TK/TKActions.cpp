@@ -896,6 +896,26 @@ Unit* HighAstromancerSolarianTargetSolariumPriestsAction::AssignSolariumPriestsT
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
+bool KaelthasSunstriderMoveToWaitingPositionAction::Execute(Event /*event*/)
+{
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
+    float stepX;
+    float stepY;
+    if (!GetPathStepTowardPoint(
+            bot, THALADRED_WAIT_POSITION, THALADRED_WAIT_RADIUS, PATH_STEP_DISTANCE, stepX, stepY))
+    {
+        return false;
+    }
+
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return MoveTo(
+        TK_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority, true,
+        false);
+}
+
 // The priority is forced so that a longer move already under way doesn't delay the kiting.
 bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 {

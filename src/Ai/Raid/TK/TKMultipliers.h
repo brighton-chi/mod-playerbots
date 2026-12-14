@@ -184,6 +184,18 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class KaelthasSunstriderWaitForThaladredMultiplier : public TempestKeepEncounterMultiplier
+{
+public:
+    KaelthasSunstriderWaitForThaladredMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(
+            botAI, "kael'thas sunstrider wait for thaladred",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class KaelthasSunstriderKiteThaladredMultiplier : public TempestKeepEncounterMultiplier
 {
 public:

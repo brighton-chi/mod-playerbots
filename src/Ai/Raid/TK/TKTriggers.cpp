@@ -195,6 +195,15 @@ bool HighAstromancerSolarianSolariumPriestsSpawnedTrigger::IsActiveInEncounter()
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
+bool KaelthasSunstriderShouldWaitForThaladredTrigger::IsActiveInEncounter()
+{
+    if (bot->GetExactDist2d(THALADRED_WAIT_POSITION) <= THALADRED_WAIT_RADIUS)
+        return false;
+
+    Unit* kaelthas = GetEncounterBoss();
+    return kaelthas && ShouldWaitForThaladred(kaelthas);
+}
+
 bool KaelthasSunstriderChasedByThaladredTrigger::IsActiveInEncounter()
 {
     Unit* kaelthas = GetEncounterBoss();
