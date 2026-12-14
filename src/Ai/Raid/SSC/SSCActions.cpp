@@ -200,9 +200,12 @@ bool HydrossTheUnstablePositionAndSwapTanksAction::Execute(Event /*event*/)
 
     Position const& otherPosition = _frostTank ?
         HYDROSS_NATURE_TANK_POSITION : HYDROSS_FROST_TANK_POSITION;
-    SscInstanceState const& state = SscState(hydross->GetInstanceId());
+    SscInstanceState const* state = FindSscState(hydross->GetInstanceId());
+    if (!state)
+        return false;
+
     std::optional<uint32> const& markMaxedMs =
-        _frostTank ? state.hydrossFrostMarkMaxedMs : state.hydrossNatureMarkMaxedMs;
+        _frostTank ? state->hydrossFrostMarkMaxedMs : state->hydrossNatureMarkMaxedMs;
 
     if (markMaxedMs && getMSTimeDiff(*markMaxedMs, getMSTime()) >= HYDROSS_HANDOFF_DELAY_MS)
         return StepTo(otherPosition, hydross);
@@ -1705,12 +1708,13 @@ bool LadyVashjSetGroundingTotemInMainTankGroupAction::Execute(Event /*event*/)
         if (!vashj || ShouldAvoidVashjStaticCharge(bot, vashj))
             return false;
 
-        // If the shaman stopped right at the max distance, float rounding could leave it just out
-        // of range with no distance left to move, so it would never drop the totem.
-        return MoveTo(mainTank, maxDistFromTank - 1.0f, MovementPriority::MOVEMENT_COMBAT);
+        // Moving 2 yd closer than the effect range compensates for the movement distance being
+        // measured in 2D while the condition to move is measured in 3D.
+        return MoveTo(mainTank, maxDistFromTank - 2.0f, MovementPriority::MOVEMENT_COMBAT);
     }
 
-    return botAI->CanCastSpell("grounding totem", bot) && botAI->CastSpell("grounding totem", bot);
+    constexpr uint32 groundingTotem = Id(SscSpells::SPELL_GROUNDING_TOTEM);
+    return botAI->CanCastSpell(groundingTotem, bot) && botAI->CastSpell(groundingTotem, bot);
 }
 
 bool LadyVashjStaticChargeMoveAwayFromGroupAction::Execute(Event /*event*/)
@@ -2142,8 +2146,8 @@ bool LadyVashjAttackTaintedElementalAction::Execute(Event /*event*/)
     return false;
 }
 
-// The looter sends the loot packets itself because the standard loot action would skip the Core
-// because bots deem it worthless (ITEM_USAGE_NONE).
+// The looter sends the loot packets itself. The standard loot action would skip the Core because
+// bots deem it worthless (ITEM_USAGE_NONE).
 bool LadyVashjLootTaintedCoreAction::Execute(Event /*event*/)
 {
     Creature* tainted = GetAssignedTaintedElemental(bot);
@@ -2367,11 +2371,12 @@ bool LadyVashjPassTheTaintedCoreAction::UseCoreOnGenerator(Item* core, GameObjec
     if (bot->CanUseItem(core) != EQUIP_ERR_OK)
         return false;
 
+    // Using the Core again would restart the cast.
     if (bot->IsNonMeleeSpellCast(false))
         return false;
 
-    // Opening on the generator, as a player using the core on it; GameObject::Use() does nothing.
-    // The bot's next tick skips while Opening is cast, and a second use would restart it.
+    // Using the Core on a generator casts Opening (3366), which takes 5s and is canceled by direct
+    // damage. GameObject::Use() would skip the cast and only open the generator like a door.
     botAI->ImbueItem(core, TARGET_FLAG_GAMEOBJECT, generator->GetGUID());
     return true;
 }

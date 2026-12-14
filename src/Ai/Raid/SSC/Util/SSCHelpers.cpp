@@ -8,11 +8,11 @@
 #include "EncounterHelpers.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "ObjectAccessor.h"
 #include "PathGenerator.h"
+#include "Playerbots.h"
 #include "Random.h"
 #include "RtiTargetValue.h"
-#include "ObjectAccessor.h"
-#include "Playerbots.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
 #include <initializer_list>
@@ -323,12 +323,15 @@ HydrossDpsHoldWindow GetHydrossDpsHoldWindow(Unit* hydross)
     if (!hydross)
         return HydrossDpsHoldWindow::None;
 
+    SscInstanceState const* state = FindSscState(hydross->GetInstanceId());
+    if (!state)
+        return HydrossDpsHoldWindow::AfterPhaseChange;
+
     bool const frostPhase = IsHydrossInFrostPhase(hydross);
-    SscInstanceState const& state = SscState(hydross->GetInstanceId());
     std::optional<uint32> const& phaseStartMs =
-        frostPhase ? state.hydrossFrostPhaseStartMs : state.hydrossNaturePhaseStartMs;
+        frostPhase ? state->hydrossFrostPhaseStartMs : state->hydrossNaturePhaseStartMs;
     std::optional<uint32> const& markMaxedMs =
-        frostPhase ? state.hydrossFrostMarkMaxedMs : state.hydrossNatureMarkMaxedMs;
+        frostPhase ? state->hydrossFrostMarkMaxedMs : state->hydrossNatureMarkMaxedMs;
 
     uint32 const now = getMSTime();
     if (markMaxedMs && getMSTimeDiff(*markMaxedMs, now) >= HYDROSS_HANDOFF_DELAY_MS)
@@ -383,9 +386,12 @@ bool CanHydrossMarkBeMaxed(Unit* hydross)
     if (!hydross)
         return false;
 
-    SscInstanceState const& state = SscState(hydross->GetInstanceId());
+    SscInstanceState const* state = FindSscState(hydross->GetInstanceId());
+    if (!state)
+        return false;
+
     std::optional<uint32> const& phaseStartMs = IsHydrossInFrostPhase(hydross) ?
-        state.hydrossFrostPhaseStartMs : state.hydrossNaturePhaseStartMs;
+        state->hydrossFrostPhaseStartMs : state->hydrossNaturePhaseStartMs;
 
     // The 100% Mark doesn't come until 60s into a phase, and Marks last 30s, so one that is up any
     // sooner than this is left over from a bad transition.
@@ -836,19 +842,22 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
     if (!leotheras)
         return LeotherasDpsHoldWindow::None;
 
-    SscInstanceState const& state = SscState(leotheras->GetInstanceId());
+    SscInstanceState const* state = FindSscState(leotheras->GetInstanceId());
+    if (!state)
+        return LeotherasDpsHoldWindow::None;
+
     uint32 const now = getMSTime();
 
-    auto const isJustAfterWhirlwind = [&state, now]()
+    auto const isJustAfterWhirlwind = [state, now]()
     {
-        std::optional<uint32> const& whirlwindEndMs = state.leotherasWhirlwindEndMs;
+        std::optional<uint32> const& whirlwindEndMs = state->leotherasWhirlwindEndMs;
         return whirlwindEndMs &&
             getMSTimeDiff(*whirlwindEndMs, now) < LEOTHERAS_WHIRLWIND_DPS_HOLD_MS;
     };
 
     if (IsLeotherasHumanoidPhase(botAI))
     {
-        std::optional<uint32> const& startMs = state.leotherasHumanoidPhaseStartMs;
+        std::optional<uint32> const& startMs = state->leotherasHumanoidPhaseStartMs;
         if (!startMs || getMSTimeDiff(*startMs, now) < LEOTHERAS_HUMANOID_DPS_HOLD_MS ||
             isJustAfterWhirlwind())
         {
@@ -860,7 +869,7 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     if (IsLeotherasDemonPhase(botAI))
     {
-        std::optional<uint32> const& startMs = state.leotherasDemonPhaseStartMs;
+        std::optional<uint32> const& startMs = state->leotherasDemonPhaseStartMs;
         if (!startMs || getMSTimeDiff(*startMs, now) < LEOTHERAS_DEMON_DPS_HOLD_MS)
             return LeotherasDpsHoldWindow::Demon;
 
@@ -869,7 +878,7 @@ LeotherasDpsHoldWindow GetLeotherasDpsHoldWindow(PlayerbotAI* botAI, Unit* leoth
 
     if (IsLeotherasFinalPhase(botAI))
     {
-        std::optional<uint32> const& startMs = state.leotherasFinalPhaseStartMs;
+        std::optional<uint32> const& startMs = state->leotherasFinalPhaseStartMs;
         if (!startMs || getMSTimeDiff(*startMs, now) < LEOTHERAS_FINAL_DPS_HOLD_MS ||
             isJustAfterWhirlwind())
         {
@@ -1191,8 +1200,11 @@ bool IsKarathressStartHoldWindowActive(Player* bot)
     if (!karathress)
         return false;
 
-    std::optional<uint32> const& holdStartMs =
-        SscState(karathress->GetInstanceId()).karathressDpsHoldStartMs;
+    SscInstanceState const* state = FindSscState(karathress->GetInstanceId());
+    if (!state)
+        return true;
+
+    std::optional<uint32> const& holdStartMs = state->karathressDpsHoldStartMs;
     return !holdStartMs || getMSTimeDiff(*holdStartMs, getMSTime()) < KARATHRESS_DPS_HOLD_MS;
 }
 
@@ -1454,19 +1466,21 @@ Player* GetVashjStationHealer(Player* bot, int8 station)
     return holder && holder->IsAlive() ? holder : nullptr;
 }
 
-std::vector<GameObject*> GetUsableVashjGenerators(Map* map)
+std::vector<GameObject*> GetUsableVashjGenerators(Player* bot)
 {
+    constexpr float searchRadius = 40.0f;
+    GuidVector const guids = FindGameObjectGuidsAround(
+        bot, VASHJ_PLATFORM_CENTER_POSITION, searchRadius, {
+            Id(SscObjects::GO_SHIELD_GENERATOR_1),
+            Id(SscObjects::GO_SHIELD_GENERATOR_2),
+            Id(SscObjects::GO_SHIELD_GENERATOR_3),
+            Id(SscObjects::GO_SHIELD_GENERATOR_4),
+        });
+
     std::vector<GameObject*> generators;
-    if (!map)
-        return generators;
-
-    for (uint32 const spawnId : VASHJ_SHIELD_GENERATOR_SPAWN_IDS)
+    for (ObjectGuid const& guid : guids)
     {
-        auto const bounds = map->GetGameObjectBySpawnIdStore().equal_range(spawnId);
-        if (bounds.first == bounds.second)
-            continue;
-
-        GameObject* generator = bounds.first->second;
+        GameObject* generator = ObjectAccessor::GetGameObject(*bot, guid);
         // A used generator retains GO_STATE_READY.
         if (generator && !generator->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE))
             generators.push_back(generator);
@@ -1691,7 +1705,7 @@ GameObject* PlanVashjCoreRoute(
     Player* bot, Position const& origin, float firstLeg, float originEyeHeight,
     ObjectGuid preferred, std::vector<Position>& positions)
 {
-    std::vector<GameObject*> generators = GetUsableVashjGenerators(bot->GetMap());
+    std::vector<GameObject*> generators = GetUsableVashjGenerators(bot);
     std::sort(generators.begin(), generators.end(), [&](GameObject* a, GameObject* b)
     {
         bool const aPreferred = a->GetGUID() == preferred;
@@ -1753,6 +1767,7 @@ Player* FindVashjCoreCatcher(
 void SetVashjCoreCatcher(VashjCoreCatcher& catcher, Player* player)
 {
     catcher.bot = player ? player->GetGUID() : ObjectGuid::Empty;
+    catcher.released = true;
     catcher.prepositions = !player || !GetTaintedElementalToKill(player);
     catcher.releaseMs = getMSTime();
     constexpr uint32 minDelayMs = 1000;
@@ -1761,6 +1776,8 @@ void SetVashjCoreCatcher(VashjCoreCatcher& catcher, Player* player)
     catcher.arrived = false;
 }
 
+// The first catcher is the nearest of the ranged DPS sent to kill the Tainted Elemental, if any are
+// available. Otherwise, and for every later catcher, the nearest non-tank gets the job.
 void AssignVashjCoreCatchers(Player* bot, VashjCorePassingChain& chain)
 {
     if (chain.catchers.empty())
@@ -1772,7 +1789,6 @@ void AssignVashjCoreCatchers(Player* bot, VashjCorePassingChain& chain)
         player = FindVashjCoreCatcher(bot, chain, first.position, false, ObjectGuid::Empty);
 
     SetVashjCoreCatcher(first, player);
-    first.released = true;
 }
 
 void ResetVashjCoreThrows(VashjCorePassingChain& chain)
@@ -1790,8 +1806,7 @@ bool IsVashjCorePassingChainLive(Player* bot, VashjCorePassingChain const& chain
     if (chain.failed)
         return false;
 
-    // The core lands in the catcher's bags at once; this covers the tick or so before its own
-    // checks see it.
+    // A thrown core takes up to 1.4s to reach the catcher, and nobody is holding it until then.
     constexpr uint32 throwGraceMs = 3 * IN_MILLISECONDS;
     if (chain.lastThrowMs && getMSTimeDiff(*chain.lastThrowMs, getMSTime()) < throwGraceMs)
         return true;
@@ -2394,7 +2409,7 @@ bool IsLiveVashjStationHolder(Player* bot, ObjectGuid guid)
     return holder && holder->IsAlive();
 }
 
-// Empty slots count, so a bot that was dead when phase 2 started gets one after a resurrection.
+// Empty slots count, so a bot that was dead when phase 2 started is given one after a resurrection.
 bool HasVashjStationVacancy(Player* bot)
 {
     SscInstanceState const* state = FindSscState(bot->GetInstanceId());
@@ -2744,6 +2759,8 @@ bool ShouldVashjPetsBePassive(PlayerbotAI* botAI, Unit* vashj)
 
 // Vashj: Tainted Elemental
 
+// The healer of the station nearest the Tainted Elemental loots its core. If there isn't one, the
+// job goes to the nearest healer without a station, and then to that station's nearest ranged DPS.
 Player* FindTaintedCoreLooter(Player* bot, Unit* tainted, int8 station)
 {
     if (!tainted)
@@ -2793,12 +2810,11 @@ Player* FindTaintedCoreLooter(Player* bot, Unit* tainted, int8 station)
 
 Creature* GetAssignedTaintedElemental(Player* bot)
 {
-    std::optional<TaintedCoreLooter> const& looter =
-        SscState(bot->GetInstanceId()).vashjTaintedCoreLooter;
-    if (!looter)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjTaintedCoreLooter)
         return nullptr;
 
-    return ObjectAccessor::GetCreature(*bot, looter->tainted);
+    return ObjectAccessor::GetCreature(*bot, state->vashjTaintedCoreLooter->tainted);
 }
 
 int8 GetTaintedCoreLootSlot(Creature* tainted)
@@ -2821,25 +2837,29 @@ bool IsTaintedCoreStillToLoot(Creature* tainted)
     return tainted && (tainted->IsAlive() || GetTaintedCoreLootSlot(tainted) >= 0);
 }
 
+// The ranged DPS of the station nearest the Tainted Elemental kill it.
 Creature* GetTaintedElementalToKill(Player* bot)
 {
     if (!PlayerbotAI::IsRangedDps(bot))
         return nullptr;
 
-    std::optional<TaintedCoreLooter> const& looter =
-        SscState(bot->GetInstanceId()).vashjTaintedCoreLooter;
-    if (!looter || GetVashjStationSlot(bot).station != looter->station)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjTaintedCoreLooter)
         return nullptr;
 
-    Creature* tainted = ObjectAccessor::GetCreature(*bot, looter->tainted);
+    TaintedCoreLooter const& looter = *state->vashjTaintedCoreLooter;
+    if (GetVashjStationSlot(bot).station != looter.station)
+        return nullptr;
+
+    Creature* tainted = ObjectAccessor::GetCreature(*bot, looter.tainted);
     return tainted && tainted->IsAlive() ? tainted : nullptr;
 }
 
 bool IsDesignatedCoreLooter(Player* bot)
 {
-    std::optional<TaintedCoreLooter> const& looter =
-        SscState(bot->GetInstanceId()).vashjTaintedCoreLooter;
-    return looter && looter->looter == bot->GetGUID();
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    return state && state->vashjTaintedCoreLooter &&
+        state->vashjTaintedCoreLooter->looter == bot->GetGUID();
 }
 
 // Paralyze is present when the Core is held, and the aura check is much cheaper than a bag search.
@@ -2873,13 +2893,13 @@ void PlanVashjCorePassingChain(Player* bot, Unit* tainted, Player* looter)
     SscState(bot->GetInstanceId()).vashjCorePassingChain = std::move(chain);
 }
 
-bool ReplanVashjCorePassingChain(Player* holder, VashjCorePassingChain& chain, ObjectGuid excluded)
+void ReplanVashjCorePassingChain(Player* holder, VashjCorePassingChain& chain, ObjectGuid excluded)
 {
     constexpr uint8 maxReplans = 3;
     if (++chain.replans > maxReplans)
     {
         chain.failed = true;
-        return false;
+        return;
     }
 
     chain.originBot = holder->GetGUID();
@@ -2900,21 +2920,17 @@ bool ReplanVashjCorePassingChain(Player* holder, VashjCorePassingChain& chain, O
     if (!excluded.IsEmpty())
         chain.excluded = excluded;
     AssignVashjCoreCatchers(holder, chain);
-    return !chain.failed;
 }
 
-bool ReassignVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t index)
+void ReassignVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t index)
 {
     VashjCoreCatcher& catcher = chain.catchers[index];
     Player* player = FindVashjCoreCatcher(bot, chain, catcher.position, false, catcher.bot);
 
     chain.waitTarget.Clear();
     chain.blockedStartMs.reset();
-    if (!player)
-        return false;
-
-    SetVashjCoreCatcher(catcher, player);
-    return true;
+    if (player)
+        SetVashjCoreCatcher(catcher, player);
 }
 
 void ReleaseVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t index)
@@ -2925,14 +2941,12 @@ void ReleaseVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t i
 
     Player* player = FindVashjCoreCatcher(bot, chain, catcher.position, false, ObjectGuid::Empty);
     SetVashjCoreCatcher(catcher, player);
-    catcher.released = true;
 }
 
 VashjCorePassingChain* GetVashjCorePassingChain(Player* bot)
 {
-    std::optional<VashjCorePassingChain>& chain =
-        SscState(bot->GetInstanceId()).vashjCorePassingChain;
-    return chain ? &*chain : nullptr;
+    SscInstanceState* state = FindSscState(bot->GetInstanceId());
+    return state && state->vashjCorePassingChain ? &*state->vashjCorePassingChain : nullptr;
 }
 
 int8 GetVashjCoreCatcherIndex(VashjCorePassingChain const& chain, Player* bot)

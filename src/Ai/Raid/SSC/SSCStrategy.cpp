@@ -130,14 +130,14 @@ void RaidSscStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("fathom-lord karathress dps hold is active",
         { NextAction("fathom-lord karathress select target for hold", ACTION_RAID - 1) }));
 
+    triggers.push_back(new TriggerNode("fathom-lord karathress should manage dps timer",
+        { NextAction("fathom-lord karathress manage dps timer", ACTION_EMERGENCY + 10) }));
+
     triggers.push_back(new TriggerNode("fathom-lord karathress should manage pet aggression",
         { NextAction("fathom-lord karathress set pet stance", ACTION_RAID + 4) }));
 
     triggers.push_back(new TriggerNode("fathom-lord karathress pet should switch target",
         { NextAction("fathom-lord karathress command pet target", ACTION_RAID + 3) }));
-
-    triggers.push_back(new TriggerNode("fathom-lord karathress should manage dps timer",
-        { NextAction("fathom-lord karathress manage dps timer", ACTION_EMERGENCY + 10) }));
 
     triggers.push_back(new TriggerNode("fathom-lord karathress ranged should spread",
         { NextAction("fathom-lord karathress spread ranged", ACTION_RAID + 1) }));

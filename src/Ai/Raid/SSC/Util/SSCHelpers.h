@@ -110,6 +110,7 @@ enum class SscSpells : uint32
     SPELL_CLOAK_OF_SHADOWS       = 31224,
 
     // Shaman
+    SPELL_GROUNDING_TOTEM        = 8177,
     SPELL_GROUNDING_TOTEM_EFFECT = 8178,
 
     // Warrior
@@ -158,6 +159,15 @@ enum class SscItems : uint32
 {
     // Lady Vashj <Coilfang Matron>
     ITEM_TAINTED_CORE            = 31088,
+};
+
+enum class SscObjects : uint32
+{
+    // Lady Vashj <Coilfang Matron>
+    GO_SHIELD_GENERATOR_1        = 185051, // southeast
+    GO_SHIELD_GENERATOR_2        = 185052, // northwest
+    GO_SHIELD_GENERATOR_3        = 185053, // southwest
+    GO_SHIELD_GENERATOR_4        = 185054, // northeast
 };
 
 // Shared
@@ -278,10 +288,10 @@ inline Position const LURKER_SPAWN_POSITION =     { 38.457f, -417.324f, -18.917f
 
 bool IsLurkerSpouting(Unit* lurker);
 bool IsLurkerSurfacedAndCalm(Unit* lurker);
-int8 GetLurkerSpoutSpin(Unit* lurker);
 bool DoesPathRoundLurker(Player* bot, Unit* lurker, float x, float y, float z, int8 direction);
 float GetArrivingPathLength(Player* bot, float x, float y, float z, float tolerance);
 bool MoveStraightTo(PlayerbotAI* botAI, float x, float y, float z, MovementPriority priority);
+int8 GetLurkerSpoutSpin(Unit* lurker);
 GuidVector FindLurkerGuardianGuids(Player* bot);
 std::vector<Unit*> GetLurkerGuardians(PlayerbotAI* botAI);
 GuidVector FindLurkerGuardianTankGuids(Player* bot);
@@ -446,15 +456,15 @@ GuidVector FindKarathressUnitGuids(Player* bot);
 Unit* GetKarathressCouncilMember(Player* bot, SscNpcs npc);
 Creature* GetNearestSpitfireTotem(PlayerbotAI* botAI);
 bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem);
+bool IsHoldingAnotherTanksCouncilMember(PlayerbotAI* botAI, Unit* ownTarget);
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
 Unit* GetSharkkisTankTarget(PlayerbotAI* botAI);
-Unit* GetSharkkisPet(Player* bot);
 bool IsKarathressBlessingHoldWindowActive(Player* bot);
 bool IsKarathressBlessingHoldActive(Player* bot);
 bool IsKarathressStartHoldWindowActive(Player* bot);
 bool IsKarathressStartDpsHoldActive(Player* bot);
 bool IsKarathressPetHoldActive(Player* bot);
-bool IsHoldingAnotherTanksCouncilMember(PlayerbotAI* botAI, Unit* ownTarget);
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
+Unit* GetSharkkisPet(Player* bot);
 Unit* GetKarathressPetTarget(PlayerbotAI* botAI, Creature* pet);
 Position const* GetKarathressLedgePillar(Player* bot);
 
@@ -688,7 +698,8 @@ struct VashjTargetFacts
     float maxSearchRange = 0.0f;
     float standardSpellRange = 0.0f;
     // Phase 2 ranged DPS attack only what's in range from where they stand, other than a Tainted
-    // Elemental they're sent after or a tanked Strider that's close enough to step in to.
+    // Elemental they're sent after or a close-enough tanked Strider (determined by
+    // IsTankedStriderInStepInReach).
     bool holdsStationSlot = false;
     // Phase 2: everyone but tanks leaves an Elite or Strider alone until a tank has it, so nobody
     // pulls one onto a station.
@@ -696,14 +707,14 @@ struct VashjTargetFacts
     // Tanks: one per Elite or Strider, so the others stay free for the next ones. A new one goes
     // to the nearest free tank.
     bool oneTankEach = false;
-    // The living Striders, filled in for melee DPS only. They skip any target that they can't
-    // attack from every side without entering Panic.
+    // The living Striders, filled in for melee DPS only. Melee DPS skip any target that they can't
+    // attack from every side without entering a Strider's Panic.
     std::vector<Unit*> panicStriders;
 };
 
 inline constexpr uint32 VASHJ_ADDS_CACHE_INTERVAL_MS = 200;
 // Measured from the platform center. Enchanted Elementals spawn up to 96 yd from it: their spawn
-// triggers are up to 91 yd out, and each one lands up to 5 yd from its trigger.
+// triggers are up to 91 yd out, and each one spawns up to 5 yd from its trigger.
 inline constexpr float VASHJ_ADD_SEARCH_RADIUS = 100.0f;
 // Pets are sent only to Enchanted Elementals within this distance of their owner.
 inline constexpr float VASHJ_PET_ENCHANTED_MAX_DISTANCE = 100.0f;
@@ -832,6 +843,8 @@ struct VashjCoreCatcher
     bool released = false;
     uint32 releaseMs = 0;
     uint32 readyDelayMs = 0;
+    // False for a ranged DPS that is sent to kill the Tainted Elemental. It doesn't move to its
+    // position until the elemental is dead.
     bool prepositions = false;
     bool arrived = false;
 };
@@ -851,7 +864,7 @@ struct VashjCorePassingChain
     int8 reached = -1;
     bool failed = false;
     uint8 replans = 0;
-    // The last throw, kept through a replan so the next throw still waits for it.
+    // The last throw. A replan clears everything but its time, which still delays the next throw.
     ObjectGuid throwTarget;
     std::optional<uint32> lastThrowMs;
     uint8 failedThrows = 0;
@@ -865,41 +878,36 @@ struct VashjCorePassingChain
 // Throw Key's range is 40 yd + both combat reaches (so 43 yd minimum). To allow a bit of slack
 // and realism, positions in the passing chain are planned only 40 yd apart, center to center.
 inline constexpr float VASHJ_CORE_THROW_PLAN_DISTANCE = 40.0f;
-// The looter stands up to ~6 yd from the corpse, and the first throw is planned from the corpse.
+// The first throw is planned from the corpse, but the looter can stand up to 7 yd from it. The
+// other yard comes out of Throw Key's slack.
 inline constexpr float VASHJ_CORE_LOOTER_OFFSET = 6.0f;
 // Line of sight is checked from each player's collision height, 1.21 (Gnome) to 2.64 (female
 // Tauren). Plans assume everybody is a Gnome.
 inline constexpr float VASHJ_CORE_PLAN_EYE_HEIGHT = 1.2f;
 // Upon spawn, Elites and Striders move toward Vashj and attack the first player found within 20 yd
-// of them. To keep bots from being donked, the goal is to keep non-tanks more than 20 yd away from
-// the lanes from spawn to Vashj.
+// of them. To keep bots from being donked, positions in the passing chain are at least this far
+// from the triggers that spawn them, though adds can land up to 5 yd closer.
 inline constexpr float VASHJ_CORE_POSITION_SPAWN_CLEARANCE = 22.0f;
 // The generators have display id 7265 at size 2.1. The widest point of the generator's base,
 // measured from its bounding box, is about 3.2 yd. I don't know the exact collision radius.
 inline constexpr float VASHJ_CORE_POSITION_GENERATOR_CLEARANCE = 5.0f;
 // Five players should be able to get from every Tainted Elemental spawn position to every
-// generator while following the passing rules (e.g., collision, distance from add lanes).
+// generator while following the passing rules (e.g., collision, distance from add spawn points).
 inline constexpr size_t VASHJ_CORE_MAX_CATCHERS = 5;
 // A chain member needs to be within this distance of its calculated position to be considered in
 // position. The use position has less tolerance to ensure the bot is truly within use distance.
 inline constexpr float VASHJ_CORE_POSITION_ARRIVAL_DISTANCE = 1.0f;
 inline constexpr float VASHJ_CORE_USE_POSITION_ARRIVAL_DISTANCE = 0.5f;
-inline constexpr std::array VASHJ_SHIELD_GENERATOR_SPAWN_IDS = {
-    uint32{ 47482 }, // NW
-    uint32{ 47483 }, // NE
-    uint32{ 47484 }, // SE
-    uint32{ 47485 }, // SW
-};
 
 // The locations of the four triggers that spawn Elites and Striders. Each is just inside the dais
-// edge (they range from 54-56.5 yd from the center).
+// edge (they range from 54.5-57 yd from the center).
 inline std::array const VASHJ_ADD_SPAWN_POSITIONS = {
     Position{  43.329f, -869.731f, 41.2f },
     Position{ -22.597f, -900.382f, 41.2f },
     Position{  13.781f, -975.633f, 41.2f },
     Position{  78.381f, -950.659f, 41.2f },
 };
-// The small rock that cuts into the Southwestern stairs, measured from stair base to the highest
+// The small rock that cuts into the southwestern stairs, measured from stair base to the highest
 // point of the rock and back down the other side.
 inline std::array const VASHJ_SOUTH_WEST_ROCK = {
     Position{ -16.473f, -843.635f, 22.78f },
@@ -916,8 +924,8 @@ inline std::array const VASHJ_SHIELD_GENERATOR_POSITIONS = {
 };
 
 void PlanVashjCorePassingChain(Player* bot, Unit* tainted, Player* looter);
-bool ReplanVashjCorePassingChain(Player* holder, VashjCorePassingChain& chain, ObjectGuid excluded);
-bool ReassignVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t index);
+void ReplanVashjCorePassingChain(Player* holder, VashjCorePassingChain& chain, ObjectGuid excluded);
+void ReassignVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t index);
 void ReleaseVashjCoreCatcher(Player* bot, VashjCorePassingChain& chain, size_t index);
 VashjCorePassingChain* GetVashjCorePassingChain(Player* bot);
 int8 GetVashjCoreCatcherIndex(VashjCorePassingChain const& chain, Player* bot);

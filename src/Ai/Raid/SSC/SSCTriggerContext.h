@@ -123,17 +123,17 @@ public:
         creators["fathom-lord karathress should assign dps priority"] =
             &RaidSscTriggerContext::fathom_lord_karathress_should_assign_dps_priority;
 
-        creators["fathom-lord karathress should manage pet aggression"] =
-            &RaidSscTriggerContext::fathom_lord_karathress_should_manage_pet_aggression;
-
-        creators["fathom-lord karathress pet should switch target"] =
-            &RaidSscTriggerContext::fathom_lord_karathress_pet_should_switch_target;
-
         creators["fathom-lord karathress dps hold is active"] =
             &RaidSscTriggerContext::fathom_lord_karathress_dps_hold_is_active;
 
         creators["fathom-lord karathress should manage dps timer"] =
             &RaidSscTriggerContext::fathom_lord_karathress_should_manage_dps_timer;
+
+        creators["fathom-lord karathress should manage pet aggression"] =
+            &RaidSscTriggerContext::fathom_lord_karathress_should_manage_pet_aggression;
+
+        creators["fathom-lord karathress pet should switch target"] =
+            &RaidSscTriggerContext::fathom_lord_karathress_pet_should_switch_target;
 
         creators["fathom-lord karathress ranged should spread"] =
             &RaidSscTriggerContext::fathom_lord_karathress_ranged_should_spread;
@@ -393,14 +393,6 @@ private:
     {
         return new FathomLordKarathressShouldAssignDpsPriorityTrigger(botAI);
     }
-    static Trigger* fathom_lord_karathress_should_manage_pet_aggression(PlayerbotAI* botAI)
-    {
-        return new FathomLordKarathressShouldManagePetAggressionTrigger(botAI);
-    }
-    static Trigger* fathom_lord_karathress_pet_should_switch_target(PlayerbotAI* botAI)
-    {
-        return new FathomLordKarathressPetShouldSwitchTargetTrigger(botAI);
-    }
     static Trigger* fathom_lord_karathress_dps_hold_is_active(PlayerbotAI* botAI)
     {
         return new FathomLordKarathressDpsHoldIsActiveTrigger(botAI);
@@ -408,6 +400,14 @@ private:
     static Trigger* fathom_lord_karathress_should_manage_dps_timer(PlayerbotAI* botAI)
     {
         return new FathomLordKarathressShouldManageDpsTimerTrigger(botAI);
+    }
+    static Trigger* fathom_lord_karathress_should_manage_pet_aggression(PlayerbotAI* botAI)
+    {
+        return new FathomLordKarathressShouldManagePetAggressionTrigger(botAI);
+    }
+    static Trigger* fathom_lord_karathress_pet_should_switch_target(PlayerbotAI* botAI)
+    {
+        return new FathomLordKarathressPetShouldSwitchTargetTrigger(botAI);
     }
     static Trigger* fathom_lord_karathress_ranged_should_spread(PlayerbotAI* botAI)
     {

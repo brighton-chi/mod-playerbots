@@ -358,17 +358,17 @@ float TheLurkerBelowTanksFocusAssignedGuardianMultiplier::GetValueInEncounter(Ac
         return 1.0f;
     }
 
-    std::optional<LurkerGuardianTankAssignments> const& assignments =
-        SscState(bot->GetInstanceId()).lurkerGuardianTankAssignments;
-    if (!assignments)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->lurkerGuardianTankAssignments)
         return 1.0f;
 
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target || !target->IsAlive())
         return 1.0f;
 
-    return std::find(assignments->begin(), assignments->end(), target->GetGUID()) !=
-        assignments->end() ? 0.0f : 1.0f;
+    LurkerGuardianTankAssignments const& assignments = *state->lurkerGuardianTankAssignments;
+    return std::find(assignments.begin(), assignments.end(), target->GetGUID()) !=
+        assignments.end() ? 0.0f : 1.0f;
 }
 
 // Killing Spree puts bots right at the center of Lurker, and then they don't move back.

@@ -13,7 +13,6 @@
 #include "SSCActions.h"
 #include "SSCHelpers.h"
 #include "ThreatHelpers.h"
-#include <optional>
 
 using namespace SscHelpers;
 using namespace EncounterHelpers;
@@ -412,7 +411,8 @@ bool FathomLordKarathressDpsHoldIsActiveTrigger::IsActiveInEncounter()
 
 bool FathomLordKarathressShouldManageDpsTimerTrigger::IsActiveInEncounter()
 {
-    if (SscState(bot->GetInstanceId()).karathressDpsHoldStartMs)
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (state && state->karathressDpsHoldStartMs)
         return false;
 
     return IsMechanicTrackerBot(bot, SSC_MAP_ID);
@@ -709,12 +709,14 @@ bool LadyVashjTaintedElementalNeedsLooterTrigger::IsActiveInEncounter()
     if (!tainted)
         return false;
 
-    std::optional<TaintedCoreLooter> const& assigned =
-        SscState(bot->GetInstanceId()).vashjTaintedCoreLooter;
-    if (!assigned || assigned->tainted != tainted->GetGUID())
+    SscInstanceState const* state = FindSscState(bot->GetInstanceId());
+    if (!state || !state->vashjTaintedCoreLooter ||
+        state->vashjTaintedCoreLooter->tainted != tainted->GetGUID())
+    {
         return true;
+    }
 
-    Player* looter = ObjectAccessor::GetPlayer(*bot, assigned->looter);
+    Player* looter = ObjectAccessor::GetPlayer(*bot, state->vashjTaintedCoreLooter->looter);
     return !looter || !looter->IsAlive();
 }
 

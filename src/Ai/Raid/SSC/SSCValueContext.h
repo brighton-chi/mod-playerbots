@@ -7,9 +7,9 @@
 #ifndef PLAYERBOTS_SSCVALUECONTEXT_H
 #define PLAYERBOTS_SSCVALUECONTEXT_H
 
-#include "SSCHelpers.h"
 #include "EncounterHelpers.h"
 #include "NamedObjectContext.h"
+#include "SSCHelpers.h"
 #include "Value.h"
 #include <string>
 #include <vector>

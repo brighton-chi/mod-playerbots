@@ -134,14 +134,14 @@ public:
         creators["fathom-lord karathress select target for hold"] =
             &RaidSscActionContext::fathom_lord_karathress_select_target_for_hold;
 
+        creators["fathom-lord karathress manage dps timer"] =
+            &RaidSscActionContext::fathom_lord_karathress_manage_dps_timer;
+
         creators["fathom-lord karathress set pet stance"] =
             &RaidSscActionContext::fathom_lord_karathress_set_pet_stance;
 
         creators["fathom-lord karathress command pet target"] =
             &RaidSscActionContext::fathom_lord_karathress_command_pet_target;
-
-        creators["fathom-lord karathress manage dps timer"] =
-            &RaidSscActionContext::fathom_lord_karathress_manage_dps_timer;
 
         creators["fathom-lord karathress spread ranged"] =
             &RaidSscActionContext::fathom_lord_karathress_spread_ranged;
@@ -419,6 +419,10 @@ private:
         return new SscSelectTargetForHoldAction(
             botAI, "fathom-lord karathress select target for hold");
     }
+    static Action* fathom_lord_karathress_manage_dps_timer(PlayerbotAI* botAI)
+    {
+        return new FathomLordKarathressManageDpsTimerAction(botAI);
+    }
     static Action* fathom_lord_karathress_set_pet_stance(PlayerbotAI* botAI)
     {
         return new FathomLordKarathressSetPetStanceAction(botAI);
@@ -426,10 +430,6 @@ private:
     static Action* fathom_lord_karathress_command_pet_target(PlayerbotAI* botAI)
     {
         return new FathomLordKarathressCommandPetTargetAction(botAI);
-    }
-    static Action* fathom_lord_karathress_manage_dps_timer(PlayerbotAI* botAI)
-    {
-        return new FathomLordKarathressManageDpsTimerAction(botAI);
     }
     static Action* fathom_lord_karathress_spread_ranged(PlayerbotAI* botAI)
     {
