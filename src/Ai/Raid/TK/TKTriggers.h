@@ -59,6 +59,14 @@ public:
     bool IsActive() override;
 };
 
+class TempestKeepShamanShouldProtectAgainstFearTrigger : public Trigger
+{
+public:
+    TempestKeepShamanShouldProtectAgainstFearTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "tempest keep shaman should protect against fear") {}
+    bool IsActive() override;
+};
+
 // Trash
 
 class CrimsonHandCenturionCastsArcaneFlurryTrigger : public Trigger
@@ -255,19 +263,6 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class HighAstromancerSolarianShamanShouldProtectAgainstFearTrigger
-    : public TempestKeepEncounterTrigger
-{
-public:
-    HighAstromancerSolarianShamanShouldProtectAgainstFearTrigger(PlayerbotAI* botAI)
-        : TempestKeepEncounterTrigger(
-            botAI, "high astromancer solarian shaman should protect against fear",
-            TkHelpers::TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
 class KaelthasSunstriderChasedByThaladredTrigger : public TempestKeepEncounterTrigger
@@ -276,6 +271,19 @@ public:
     KaelthasSunstriderChasedByThaladredTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
             botAI, "kael'thas sunstrider chased by thaladred",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger
+    : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider ranged should stand clear of thaladred",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:

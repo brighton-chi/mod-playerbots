@@ -22,6 +22,7 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <tuple>
 
 using namespace TkHelpers;
 using namespace EncounterHelpers;
@@ -73,6 +74,17 @@ bool TempestKeepClearStaleFallingFlagAction::Execute(Event /*event*/)
 bool TempestKeepAssignClassRolesAction::Execute(Event /*event*/)
 {
     return UpdateTkClassRoles(botAI);
+}
+
+bool TempestKeepSetTremorTotemAction::Execute(Event /*event*/)
+{
+    constexpr uint32 tremorTotem = Id(TkSpells::SPELL_TREMOR_TOTEM);
+    return botAI->CanCastSpell(tremorTotem, bot) && botAI->CastSpell(tremorTotem, bot);
+}
+
+bool TempestKeepSetTremorTotemAction::isUseful()
+{
+    return !AI_VALUE2(bool, "has totem", "tremor totem");
 }
 
 // Trash
@@ -882,32 +894,196 @@ Unit* HighAstromancerSolarianTargetSolariumPriestsAction::AssignSolariumPriestsT
     return priestsPair.second;
 }
 
-bool HighAstromancerSolarianSetTremorTotemAction::isUseful()
-{
-    return !AI_VALUE2(bool, "has totem", "tremor totem");
-}
-
-bool HighAstromancerSolarianSetTremorTotemAction::Execute(Event /*event*/)
-{
-    constexpr uint32 tremorTotem = Id(TkSpells::SPELL_TREMOR_TOTEM);
-    return botAI->CanCastSpell(tremorTotem, bot) && botAI->CastSpell(tremorTotem, bot);
-}
-
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
+// The priority is forced so that a longer move already under way doesn't delay the kiting.
 bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 {
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
     Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
     if (!thaladred)
         return false;
 
-    constexpr float safeDistance = 20.0f;
+    // Psychic Blow (36966) knocks Thaladred's target up to 39 yd straight away from him. If the bot
+    // lands too close to Capernian or Sanguinar, it runs out even with Thaladred far behind.
+    std::vector<ThaladredKiteHazard> const hazards = GetThaladredKiteHazards(bot);
+    bool const isInHazard = std::ranges::any_of(hazards, [this](ThaladredKiteHazard const& hazard)
+    {
+        return bot->GetExactDist2d(hazard.position) < hazard.radius;
+    });
+
     float const currentDistance = bot->GetExactDist2d(thaladred);
-    if (currentDistance >= safeDistance)
+    if (!isInHazard && currentDistance >= THALADRED_SILENCE_CLEARANCE)
         return false;
 
+    std::optional<KitePlan> plan = FindKitePlan(thaladred, hazards);
+
+    // Getting away from Thaladred matters more than staying away from Capernian and Sanguinar, so
+    // the bot goes near them if avoiding them would let him close in.
+    float const acceptableDistance =
+        std::min(currentDistance - 1.0f, THALADRED_ENOUGH_CLOSE_DISTANCE);
+    if (!hazards.empty() && (!plan || plan->closestDistance < acceptableDistance))
+    {
+        std::optional<KitePlan> const ignoringHazards = FindKitePlan(thaladred, {});
+        if (ignoringHazards &&
+            (!plan || ignoringHazards->closestDistance > plan->closestDistance + 1.0f))
+        {
+            plan = ignoringHazards;
+        }
+    }
+
+    if (!plan)
+        return false;
+
+    float stepX;
+    float stepY;
+    float stepZ;
+    if (!CanTakeStepTowards(
+            bot, bot->GetPositionX() + PATH_STEP_DISTANCE * std::cos(plan->angle),
+            bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(plan->angle), PATH_STEP_DISTANCE,
+            stepX, stepY, stepZ))
+    {
+        return false;
+    }
+
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
-    return MoveAway(thaladred, safeDistance - currentDistance);
+    return MoveTo(
+        TK_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
+}
+
+// Compares straight runs in every direction. The best one (1) doesn't cut across Thaladred's path,
+// (2) is well ahead of him after a few seconds, and (3) turns the least from the kiting loop.
+std::optional<KaelthasSunstriderKiteThaladredAction::KitePlan>
+KaelthasSunstriderKiteThaladredAction::FindKitePlan(
+    Unit* thaladred, std::vector<ThaladredKiteHazard> const& hazards)
+{
+    constexpr float pi = static_cast<float>(M_PI);
+    Position const& center = THALADRED_KITE_LOOP_CENTER;
+
+    // Aim for a point on the loop a little ahead of the bot, in the direction away from Thaladred.
+    constexpr float loopLeadAngle = 0.6f; // about 22 yd along the loop
+    float const botAngle = center.GetAngle(bot);
+    float const fromThaladred = std::remainder(botAngle - center.GetAngle(thaladred), 2.0f * pi);
+    float const aimAngle = botAngle + (fromThaladred >= 0.0f ? loopLeadAngle : -loopLeadAngle);
+    float const loopAngle = bot->GetAngle(
+        center.GetPositionX() + THALADRED_KITE_LOOP_RADIUS * std::cos(aimAngle),
+        center.GetPositionY() + THALADRED_KITE_LOOP_RADIUS * std::sin(aimAngle));
+
+    constexpr float timeStep = 0.25f;
+    constexpr uint8 timeSteps = 20; // 5s
+    constexpr float maxRunDistance = 35.0f; // 5s at a player's run speed
+    // Past this distance from Thaladred, and THALADRED_ENOUGH_CLOSE_DISTANCE, farther is no better.
+    constexpr float enoughEndDistance = 18.0f;
+    float const botStep = bot->GetSpeed(MOVE_RUN) * timeStep;
+    float const thaladredStep = thaladred->GetSpeed(MOVE_RUN) * timeStep;
+    float const startDistance = bot->GetExactDist2d(thaladred);
+
+    std::optional<KitePlan> best;
+    std::tuple<float, float, float> bestScore;
+    for (uint8 i = 0; i < THALADRED_KITE_HEADINGS; ++i)
+    {
+        float const angle = i * 2.0f * pi / THALADRED_KITE_HEADINGS;
+        float runLeft = GetThaladredKiteDistance(bot, angle, maxRunDistance, hazards);
+        if (runLeft < PATH_STEP_DISTANCE)
+            continue;
+
+        float botX = bot->GetPositionX();
+        float botY = bot->GetPositionY();
+        float thaladredX = thaladred->GetPositionX();
+        float thaladredY = thaladred->GetPositionY();
+        float distance = startDistance;
+        float closestDistance = startDistance;
+        for (uint8 step = 0; step < timeSteps; ++step)
+        {
+            float const botMove = std::min(botStep, runLeft);
+            runLeft -= botMove;
+            botX += botMove * std::cos(angle);
+            botY += botMove * std::sin(angle);
+
+            distance = std::hypot(botX - thaladredX, botY - thaladredY);
+            if (distance > thaladredStep)
+            {
+                thaladredX += (botX - thaladredX) / distance * thaladredStep;
+                thaladredY += (botY - thaladredY) / distance * thaladredStep;
+                distance -= thaladredStep;
+            }
+            closestDistance = std::min(closestDistance, distance);
+        }
+
+        std::tuple<float, float, float> const score = {
+            std::min(closestDistance, THALADRED_ENOUGH_CLOSE_DISTANCE),
+            std::min(distance, enoughEndDistance),
+            -std::abs(std::remainder(angle - loopAngle, 2.0f * pi)) };
+        if (!best || score > bestScore)
+        {
+            best = { angle, closestDistance };
+            bestScore = score;
+        }
+    }
+
+    return best;
+}
+
+// A bot that Thaladred is running toward steps off his path to let him go by, because running
+// straight away would keep it in front of him. Otherwise, it moves straight away.
+bool KaelthasSunstriderRangedMoveAwayFromThaladredAction::Execute(Event /*event*/)
+{
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
+    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    if (!thaladred)
+        return false;
+
+    std::vector<ThaladredKiteHazard> const hazards = GetThaladredKiteHazards(bot);
+    constexpr float pi = static_cast<float>(M_PI);
+    float const awayAngle = thaladred->GetAngle(bot);
+    float preferredAngle = awayAngle;
+    Unit* victim = thaladred->GetVictim();
+    if (victim && !thaladred->IsWithinMeleeRange(victim))
+    {
+        float const pathAngle = thaladred->GetAngle(victim);
+        float const offPathAngle = std::remainder(awayAngle - pathAngle, 2.0f * pi);
+        // Not a full 90°, or a bot right in front of him would briefly end up closer.
+        constexpr float sidestepAngle = pi * 5.0f / 12.0f; // 75°
+        if (std::abs(offPathAngle) < pi / 2.0f)
+            preferredAngle = pathAngle + (offPathAngle >= 0.0f ? sidestepAngle : -sidestepAngle);
+    }
+
+    constexpr float angleStep = pi / 8.0f;
+    for (float const turn : { 0.0f, 1.0f, -1.0f, 2.0f, -2.0f, 3.0f, -3.0f, 4.0f, -4.0f })
+    {
+        float const angle = preferredAngle + turn * angleStep;
+        if (std::abs(std::remainder(angle - awayAngle, 2.0f * pi)) > pi / 2.0f)
+            continue;
+
+        if (GetThaladredKiteDistance(bot, angle, PATH_STEP_DISTANCE, hazards) <
+            PATH_STEP_DISTANCE - 0.5f)
+        {
+            continue;
+        }
+
+        float stepX;
+        float stepY;
+        float stepZ;
+        if (!CanTakeStepTowards(
+                bot, bot->GetPositionX() + PATH_STEP_DISTANCE * std::cos(angle),
+                bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(angle), PATH_STEP_DISTANCE,
+                stepX, stepY, stepZ))
+        {
+            continue;
+        }
+
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+        return MoveTo(
+            TK_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
+    }
+
+    return false;
 }
 
 // Misdirect order: (1) Capernian, (2) Telonicus, (3) Capernian (again for good measure)
@@ -1047,27 +1223,20 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::Execute(Event /*eve
     if (!kaelthas)
         return false;
 
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (phase == PHASE_NONE)
-        return false;
-
-    if (PlayerbotAI::IsRanged(bot) && capernian->GetVictim() != bot)
-        return RangedBotsDisperse(phase, capernian);
-
-    if (PlayerbotAI::IsMelee(bot) && phase == PHASE_SINGLE_ADVISOR)
+    if (PlayerbotAI::IsMelee(bot))
         return MeleeStayBackFromCapernian(capernian);
 
-    return false;
+    if (capernian->GetVictim() == bot)
+        return false;
+
+    return RangedBotsDisperse(GetKaelthasTkPhase(kaelthas), capernian);
 }
 
 bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
     uint32 phase, Unit* capernian)
 {
-    if (phase == PHASE_ALL_ADVISORS)
+    if (phase != PHASE_SINGLE_ADVISOR)
     {
-        if (FindThreatTarget(bot, "thaladred the darkener"))
-            return false;
-
         Player* nearestPlayer = GetNearestPlayerInRadius(bot, CONFLAGRATION_SPLASH_CLEARANCE);
         if (!nearestPlayer)
             return false;
@@ -1131,12 +1300,19 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
         return false;
     }
 
+    // CheckCollisionAndGetValidCoords shortens a move that meets a wall. A bot already at that wall
+    // has nowhere to go and shouldn't break its channel trying.
+    if (bot->GetExactDist2d(targetX, targetY) <= TK_ARRIVAL_DISTANCE)
+        return false;
+
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         TK_MAP_ID, targetX, targetY, targetZ, false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+// Returning true at a safe distance keeps melee idle. Otherwise, they would drop to the non-combat
+// engine, and dps assist would put them on Capernian.
 bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::MeleeStayBackFromCapernian(
     Unit* capernian)
 {
@@ -1151,10 +1327,11 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::MeleeStayBackFromCa
 
 bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/)
 {
+    if (PlayerbotAI::IsHeal(bot))
+        return PositionHealer();
+
     Position position;
-    if (PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
-        position = ADVISOR_HEAL_POSITION;
-    else if (PlayerbotAI::IsMainTank(bot))
+    if (PlayerbotAI::IsMainTank(bot))
         position = SANGUINAR_WAITING_POSITION;
     else if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
         position = TELONICUS_WAITING_POSITION;
@@ -1167,6 +1344,94 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
     return MoveTo(
         TK_MAP_ID, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
+}
+
+// Reaching the tank comes first. The healer leaves Sanguinar's fear range only if it can still
+// reach the tank from outside.
+bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::PositionHealer()
+{
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
+    Player* tank = GetAdvisorTank(bot, GetHealerAssignedAdvisor(bot));
+    if (!tank || !bot->IsInMap(tank))
+        return false;
+
+    float stepX;
+    float stepY;
+    bool const inSight = bot->IsWithinLOSInMap(tank);
+    if (!inSight || bot->GetExactDist2d(tank) > ADVISOR_HEALER_MAX_DISTANCE)
+    {
+        // With no line of sight, keep going until the tank comes into view.
+        float const stopDistance = inSight ? ADVISOR_HEALER_DISTANCE : TK_ARRIVAL_DISTANCE;
+        if (!GetPathStepTowardUnit(bot, tank, stopDistance, PATH_STEP_DISTANCE, stepX, stepY))
+            return false;
+    }
+    else
+    {
+        Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+        if (!sanguinar || bot->GetExactDist2d(sanguinar) > BELLOWING_ROAR_HAZARD_RADIUS)
+            return false;
+
+        std::optional<Position> const destination = FindPositionOutsideFear(sanguinar, tank);
+        constexpr float arrivalDistance = 0.5f; // Less than the margin in BELLOWING_ROAR_CLEARANCE.
+        if (!destination || !GetPathStepTowardPoint(
+                bot, *destination, arrivalDistance, PATH_STEP_DISTANCE, stepX, stepY))
+        {
+            return false;
+        }
+
+        // A step that loses the tank would send the healer straight back.
+        if (!IsInReachOfTank({ stepX, stepY, bot->GetPositionZ() }, tank))
+            return false;
+    }
+
+    return MoveTo(
+        TK_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority, true,
+        false);
+}
+
+bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::IsInReachOfTank(
+    Position const& position, Player* tank)
+{
+    return tank->GetExactDist2d(position) <= ADVISOR_HEALER_MAX_DISTANCE &&
+        tank->IsWithinLOS(
+            position.GetPositionX(), position.GetPositionY(), position.GetPositionZ());
+}
+
+// The nearest position just outside the fear that reaches the tank.
+std::optional<Position>
+KaelthasSunstriderHandleAdvisorRolesInPhase3Action::FindPositionOutsideFear(
+    Unit* sanguinar, Player* tank)
+{
+    constexpr float angleStep = M_PI / 60.0f; // 3°, about 2 yd along the ring
+    constexpr uint8 angleCount = 120;
+
+    std::optional<Position> nearest;
+    float nearestDistance = std::numeric_limits<float>::max();
+    for (uint8 i = 0; i < angleCount; ++i)
+    {
+        float const angle = i * angleStep;
+        float const x = sanguinar->GetPositionX() + BELLOWING_ROAR_CLEARANCE * std::cos(angle);
+        float const y = sanguinar->GetPositionY() + BELLOWING_ROAR_CLEARANCE * std::sin(angle);
+        float const distance = bot->GetExactDist2d(x, y);
+        if (distance >= nearestDistance || GetKaelthasDoorDepth(x, y) > 0.0f)
+            continue;
+
+        float const z = bot->GetMapWaterOrGroundLevel(x, y, bot->GetPositionZ());
+        if (z <= INVALID_HEIGHT)
+            continue;
+
+        Position const candidate(x, y, z);
+        if (!IsInReachOfTank(candidate, tank))
+            continue;
+
+        nearestDistance = distance;
+        nearest = candidate;
+    }
+
+    return nearest;
 }
 
 bool KaelthasSunstriderReequipGearAction::Execute(Event event)
@@ -1183,30 +1448,31 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
     // Select a target without attacking while the DPS hold is active.
     bool const isDpsHeld = IsKaelthasAdvisorDpsHoldActive(botAI, kaelthas);
 
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    bool const isPhase3 = phase == PHASE_ALL_ADVISORS;
-    bool const isActiveCapernianTank = isPhase3 && IsCapernianTank(bot);
+    // Advisors who outlive phase 3 keep the same priority in the final phase, ahead of Kael.
+    bool const isPhase1 = GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR;
+    bool const isActiveCapernianTank = !isPhase1 && IsCapernianTank(bot) &&
+        IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian"));
 
     Unit* target = nullptr;
-    // Target priority 1: Thaladred, except Capernian tank during all advisors phase
+    // Target priority 1: Thaladred, except Capernian tank in phase 3 until Capernian is dead
     if (!isActiveCapernianTank)
     {
         Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
         if (IsAdvisorActive(thaladred))
         {
             target = thaladred;
-            if (isPhase3 && MarkTargetWithSkull(bot, thaladred))
+            if (!isPhase1 && MarkTargetWithSkull(bot, thaladred))
                 return true;
         }
     }
-    // Target priority 2: Capernian for ranged only (excluding debuff Hunter)
-    if (!target && PlayerbotAI::IsRangedDps(bot) && !IsSanguinarDebuffHunter(bot))
+    // Target priority 2: Capernian for ranged only (excluding debuff Hunter in phase 3)
+    if (!target && PlayerbotAI::IsRangedDps(bot) && (isPhase1 || !IsSanguinarDebuffHunter(bot)))
     {
         Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
         if (IsAdvisorActive(capernian))
         {
             target = capernian;
-            if (isPhase3 && MarkTargetWithCross(bot, capernian))
+            if (!isPhase1 && MarkTargetWithCross(bot, capernian))
                 return true;
         }
     }
@@ -1217,7 +1483,7 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
         if (IsAdvisorActive(sanguinar))
         {
             target = sanguinar;
-            if (isPhase3 && MarkTargetWithSkull(bot, sanguinar))
+            if (!isPhase1 && MarkTargetWithSkull(bot, sanguinar))
                 return true;
         }
     }
@@ -1229,7 +1495,7 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
         if (IsAdvisorActive(telonicus))
         {
             target = telonicus;
-            if (isPhase3 && MarkTargetWithSkull(bot, telonicus))
+            if (!isPhase1 && MarkTargetWithSkull(bot, telonicus))
                 return true;
         }
     }
@@ -1267,44 +1533,38 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::MeleeDpsPositionOutsideBo
         MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
+// The timer is cleared as soon as an advisor falls, not when the next one activates, because this
+// bot may be casting then and miss the time that the new advisor spends at full health.
 bool KaelthasSunstriderManageAdvisorDpsTimerAction::Execute(Event /*event*/)
 {
     static constexpr std::array advisorNames = {
         "grand astromancer capernian", "master engineer telonicus", "lord sanguinar", };
 
-    bool advisorAtFullHp = false;
+    bool isAdvisorFound = false;
+    bool isActiveAdvisorDamaged = false;
     for (char const* name : advisorNames)
     {
         Unit* advisor = FindThreatTarget(bot, name);
         if (!advisor)
             continue;
 
-        if (advisor->GetHealth() == advisor->GetMaxHealth() &&
-            !advisor->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        isAdvisorFound = true;
+        if (IsAdvisorActive(advisor) && advisor->GetHealth() < advisor->GetMaxHealth())
         {
-            advisorAtFullHp = true;
+            isActiveAdvisorDamaged = true;
             break;
         }
     }
 
-    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (!kaelthas)
+    if (!isAdvisorFound)
         return false;
 
-    TkInstanceState& state = TkState(kaelthas->GetInstanceId());
-    if (advisorAtFullHp)
-    {
-        state.advisorDpsHoldArmed = true;
-        state.advisorDpsHoldStartMs.reset();
-        return false;
-    }
+    std::optional<uint32>& holdStartMs = TkState(bot->GetInstanceId()).advisorDpsHoldStartMs;
+    if (isActiveAdvisorDamaged)
+        return EmplaceIfUnset(holdStartMs, getMSTime());
 
-    if (!state.advisorDpsHoldArmed)
-        return false;
-
-    state.advisorDpsHoldArmed = false;
-    state.advisorDpsHoldStartMs = getMSTime();
-    return true;
+    holdStartMs.reset();
+    return false;
 }
 
 bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*event*/)

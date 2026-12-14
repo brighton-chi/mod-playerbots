@@ -65,6 +65,22 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
+float TempestKeepPreserveTremorTotemMultiplier::GetValueInEncounter(Action* action)
+{
+    if (bot->getClass() != CLASS_SHAMAN)
+        return 1.0f;
+
+    if (!dynamic_cast<CastStrengthOfEarthTotemAction*>(action) &&
+        !dynamic_cast<CastStoneskinTotemAction*>(action) &&
+        !dynamic_cast<CastStoneclawTotemAction*>(action) &&
+        !dynamic_cast<CastEarthbindTotemAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    return IsTkFearCasterActive(bot) ? 0.0f : 1.0f;
+}
+
 // Al'ar <Phoenix God>
 
 float AlarSuppressGapClosersMultiplier::GetValueInEncounter(Action* action)
@@ -264,23 +280,6 @@ float HighAstromancerSolarianDisableMeleeTargetingMultiplier::GetValueInEncounte
     return GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty() ? 1.0f : 0.0f;
 }
 
-float HighAstromancerSolarianKeepTremorTotemMultiplier::GetValueInEncounter(Action* action)
-{
-    if (bot->getClass() != CLASS_SHAMAN)
-        return 1.0f;
-
-    if (!dynamic_cast<CastStrengthOfEarthTotemAction*>(action) &&
-        !dynamic_cast<CastStoneskinTotemAction*>(action) &&
-        !dynamic_cast<CastStoneclawTotemAction*>(action) &&
-        !dynamic_cast<CastEarthbindTotemAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    Unit* astromancer = GetEncounterBoss();
-    return astromancer && IsInVoidwalkerForm(astromancer) ? 0.0f : 1.0f;
-}
-
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
 float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
@@ -300,7 +299,7 @@ float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
 float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
+        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action))
     {
         return 1.0f;
     }
@@ -309,18 +308,7 @@ float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* act
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return 1.0f;
-
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (phase == PHASE_NONE)
-        return 1.0f;
-
-    if (PlayerbotAI::IsTank(bot) && phase == PHASE_ALL_ADVISORS)
-        return 1.0f;
-
-    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
-    return thaladred && thaladred->GetVictim() == bot ? 0.0f : 1.0f;
+    return kaelthas && ShouldKiteThaladred(bot, kaelthas) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
@@ -384,7 +372,18 @@ float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter
         return 1.0f;
 
     Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    return capernian && IsAdvisorActive(capernian) ? 0.0f : 1.0f;
+    if (!capernian || !IsAdvisorActive(capernian))
+        return 1.0f;
+
+    // The warlock tank may move in on Capernian, but only when Searing Pain can't reach her.
+    if (IsCapernianTank(bot) && dynamic_cast<ReachSpellAction*>(action) &&
+        action->GetTarget() == capernian)
+    {
+        uint32 const searingPain = AI_VALUE2(uint32, "spell id", "searing pain");
+        return IsInSpellReach(bot, capernian, searingPain) ? 0.0f : 1.0f;
+    }
+
+    return 0.0f;
 }
 
 float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Action* action)
@@ -462,8 +461,11 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
 
 float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<MovementAction*>(action))
+    if (!dynamic_cast<MovementAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
+    {
         return 1.0f;
+    }
 
     if (dynamic_cast<KaelthasSunstriderHandleAdvisorRolesInPhase3Action*>(action))
         return 1.0f;
@@ -475,15 +477,15 @@ float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* 
     if (GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
         return 1.0f;
 
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-    if (PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
+    if (PlayerbotAI::IsHeal(bot))
     {
         if (dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
             return 1.0f;
 
-        return sanguinar && sanguinar->IsAlive() ? 0.0f : 1.0f;
+        return GetHealerAssignedAdvisor(bot) ? 0.0f : 1.0f;
     }
 
+    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
     if (!sanguinar || !sanguinar->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
         return 1.0f;
 

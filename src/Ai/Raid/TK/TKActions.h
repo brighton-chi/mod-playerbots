@@ -11,6 +11,7 @@
 #include "AttackAction.h"
 #include "MovementActions.h"
 #include "TKHelpers.h"
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,6 +40,15 @@ public:
     TempestKeepAssignClassRolesAction(PlayerbotAI* botAI)
         : Action(botAI, "tempest keep assign class roles") {}
     bool Execute(Event event) override;
+};
+
+class TempestKeepSetTremorTotemAction : public Action
+{
+public:
+    TempestKeepSetTremorTotemAction(PlayerbotAI* botAI)
+        : Action(botAI, "tempest keep set tremor totem") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 // Trash
@@ -221,15 +231,6 @@ private:
         std::pair<Unit*, Unit*> const& priestsPair, std::vector<Player*> const& meleeMembers);
 };
 
-class HighAstromancerSolarianSetTremorTotemAction : public Action
-{
-public:
-    HighAstromancerSolarianSetTremorTotemAction(PlayerbotAI* botAI)
-        : Action(botAI, "high astromancer solarian set tremor totem") {}
-    bool isUseful() override;
-    bool Execute(Event event) override;
-};
-
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
 class KaelthasSunstriderKiteThaladredAction : public MovementAction
@@ -237,6 +238,23 @@ class KaelthasSunstriderKiteThaladredAction : public MovementAction
 public:
     KaelthasSunstriderKiteThaladredAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kael'thas sunstrider kite thaladred") {}
+    bool Execute(Event event) override;
+
+private:
+    struct KitePlan
+    {
+        float angle;
+        float closestDistance;
+    };
+    std::optional<KitePlan> FindKitePlan(
+        Unit* thaladred, std::vector<TkHelpers::ThaladredKiteHazard> const& hazards);
+};
+
+class KaelthasSunstriderRangedMoveAwayFromThaladredAction : public MovementAction
+{
+public:
+    KaelthasSunstriderRangedMoveAwayFromThaladredAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kael'thas sunstrider ranged move away from thaladred") {}
     bool Execute(Event event) override;
 };
 
@@ -282,6 +300,11 @@ public:
     KaelthasSunstriderHandleAdvisorRolesInPhase3Action(PlayerbotAI* botAI)
         : MovementAction(botAI, "kael'thas sunstrider handle advisor roles in phase 3") {}
     bool Execute(Event event) override;
+
+private:
+    bool PositionHealer();
+    bool IsInReachOfTank(Position const& position, Player* tank);
+    std::optional<Position> FindPositionOutsideFear(Unit* sanguinar, Player* tank);
 };
 
 class KaelthasSunstriderAssignAdvisorDpsPriorityAction : public AttackAction

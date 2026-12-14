@@ -38,6 +38,11 @@ bool TempestKeepClassRolesShouldBeAssignedTrigger::IsActive()
     return IsMechanicTrackerBot(bot, TK_MAP_ID);
 }
 
+bool TempestKeepShamanShouldProtectAgainstFearTrigger::IsActive()
+{
+    return bot->getClass() == CLASS_SHAMAN && IsTkFearCasterActive(bot);
+}
+
 // Trash
 
 bool CrimsonHandCenturionCastsArcaneFlurryTrigger::IsActive()
@@ -188,32 +193,34 @@ bool HighAstromancerSolarianSolariumPriestsSpawnedTrigger::IsActiveInEncounter()
     return !GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty();
 }
 
-bool HighAstromancerSolarianShamanShouldProtectAgainstFearTrigger::IsActiveInEncounter()
-{
-    if (bot->getClass() != CLASS_SHAMAN)
-        return false;
-
-    Unit* astromancer = GetEncounterBoss();
-    return astromancer && IsInVoidwalkerForm(astromancer);
-}
-
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
 bool KaelthasSunstriderChasedByThaladredTrigger::IsActiveInEncounter()
 {
-    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
-    if (!thaladred || thaladred->GetVictim() != bot)
+    Unit* kaelthas = GetEncounterBoss();
+    return kaelthas && ShouldKiteThaladred(bot, kaelthas);
+}
+
+bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsRanged(bot))
         return false;
+
+    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    if (!IsAdvisorActive(thaladred) || thaladred->GetVictim() == bot ||
+        bot->GetExactDist2d(thaladred) >= THALADRED_BYSTANDER_CLEARANCE)
+    {
+        return false;
+    }
 
     Unit* kaelthas = GetEncounterBoss();
     if (!kaelthas)
         return false;
 
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (PlayerbotAI::IsTank(bot) && phase == PHASE_ALL_ADVISORS)
-        return false;
-
-    return phase != PHASE_NONE;
+    // Once all four advisors are up, Capernian's tank and the tank healers have to hold their own
+    // positions.
+    return GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR ||
+        (!IsCapernianTank(bot) && !GetHealerAssignedAdvisor(bot));
 }
 
 bool KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger::IsActiveInEncounter()
@@ -253,10 +260,21 @@ bool KaelthasSunstriderCapernianShouldBeTankedByWarlockTrigger::IsActiveInEncoun
 
 bool KaelthasSunstriderShouldStandBackFromCapernianTrigger::IsActiveInEncounter()
 {
+    if (IsCapernianTank(bot))
+        return false;
+
     if (!IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")))
         return false;
 
-    return !IsCapernianTank(bot);
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas)
+        return false;
+
+    if (GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR)
+        return true;
+
+    // Once all four advisors are up, only ranged spread, and not until Thaladred is dead.
+    return PlayerbotAI::IsRanged(bot) && !FindThreatTarget(bot, "thaladred the darkener");
 }
 
 bool KaelthasSunstriderShouldHoldPhase3PositionsTrigger::IsActiveInEncounter()
@@ -268,14 +286,14 @@ bool KaelthasSunstriderShouldHoldPhase3PositionsTrigger::IsActiveInEncounter()
     if (GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
         return false;
 
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-    // The designated healer stays in position by the melee tanks while the rest of the raid runs
-    // all over the place to kite and kill Thaladred.
-    if (PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
-        return sanguinar && sanguinar->IsAlive();
+    // The designated healers stay in reach of the melee tanks while the rest of the raid runs all
+    // over the place to kite and kill Thaladred.
+    if (PlayerbotAI::IsHeal(bot))
+        return GetHealerAssignedAdvisor(bot);
 
     // The Sanguinar check is a proxy for the revival/Kael talk phase (any non-selectable advisor
-    // would do, since all four revive together, but Sanguinar is already needed for the healer).
+    // would do, since all four revive together).
+    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
     if (!sanguinar || !sanguinar->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
         return false;
 
@@ -293,7 +311,8 @@ bool KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger::IsActiveInEncounte
         return false;
 
     uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_ALL_ADVISORS;
+    return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_ALL_ADVISORS ||
+        (phase == PHASE_FINAL && IsAnyAdvisorActive(bot));
 }
 
 bool KaelthasSunstriderShouldManageAdvisorDpsTimerTrigger::IsActiveInEncounter()
@@ -413,7 +432,7 @@ bool KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger::IsActiveInEncounter(
     if (!kaelthas || kaelthas->GetVictim() == bot)
         return false;
 
-    return GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
+    return GetKaelthasTkPhase(kaelthas) == PHASE_FINAL && !IsAnyAdvisorActive(bot);
 }
 
 bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()

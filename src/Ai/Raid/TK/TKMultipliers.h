@@ -53,6 +53,16 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class TempestKeepPreserveTremorTotemMultiplier : public TempestKeepEncounterMultiplier
+{
+public:
+    TempestKeepPreserveTremorTotemMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(botAI, "tempest keep preserve tremor totem") {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Al'ar <Phoenix God>
 
 class AlarSuppressGapClosersMultiplier : public TempestKeepEncounterMultiplier
@@ -160,18 +170,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class HighAstromancerSolarianKeepTremorTotemMultiplier : public TempestKeepEncounterMultiplier
-{
-public:
-    HighAstromancerSolarianKeepTremorTotemMultiplier(PlayerbotAI* botAI)
-        : TempestKeepEncounterMultiplier(
-            botAI, "high astromancer solarian keep tremor totem",
-            TkHelpers::TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN) {}
-
-protected:
-    float GetValueInEncounter(Action* action) override;
-};
-
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
 class KaelthasSunstriderHoldDpsMultiplier : public TempestKeepEncounterMultiplier
@@ -191,7 +189,7 @@ class KaelthasSunstriderKiteThaladredMultiplier : public TempestKeepEncounterMul
 public:
     KaelthasSunstriderKiteThaladredMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
-            botAI, "kael'thas sunstrider kiting thaladred",
+            botAI, "kael'thas sunstrider kite thaladred",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:

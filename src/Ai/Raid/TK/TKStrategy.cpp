@@ -20,6 +20,9 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("tempest keep class roles should be assigned",
         { NextAction("tempest keep assign class roles", ACTION_EMERGENCY + 9) }));
 
+    triggers.push_back(new TriggerNode("tempest keep shaman should protect against fear",
+        { NextAction("tempest keep set tremor totem", ACTION_RAID) }));
+
     // Trash
     triggers.push_back(new TriggerNode("crimson hand centurion casts arcane flurry",
         { NextAction("crimson hand centurion cast polymorph", ACTION_RAID) }));
@@ -75,13 +78,13 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("high astromancer solarian solarium priests spawned",
         { NextAction("high astromancer solarian target solarium priests", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode(
-        "high astromancer solarian shaman should protect against fear",
-        { NextAction("high astromancer solarian set tremor totem", ACTION_RAID) }));
-
     // Kael'thas Sunstrider <Lord of the Blood Elves>
     triggers.push_back(new TriggerNode("kael'thas sunstrider chased by thaladred",
         { NextAction("kael'thas sunstrider kite thaladred", ACTION_EMERGENCY + 6) }));
+
+    triggers.push_back(new TriggerNode(
+        "kael'thas sunstrider ranged should stand clear of thaladred",
+        { NextAction("kael'thas sunstrider ranged move away from thaladred", ACTION_RAID + 2) }));
 
     triggers.push_back(new TriggerNode("kael'thas sunstrider hunter should misdirect advisors",
         { NextAction("kael'thas sunstrider misdirect advisors to tanks", ACTION_EMERGENCY + 2) }));
@@ -145,6 +148,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
 {
     // Shared
     multipliers.push_back(new TempestKeepDelayDpsCooldownsMultiplier(botAI));
+    multipliers.push_back(new TempestKeepPreserveTremorTotemMultiplier(botAI));
 
     // Al'ar <Phoenix God>
     multipliers.push_back(new AlarSuppressGapClosersMultiplier(botAI));
@@ -160,14 +164,13 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     // High Astromancer Solarian
     multipliers.push_back(new HighAstromancerSolarianDisableMeleeTargetingMultiplier(botAI));
     multipliers.push_back(new HighAstromancerSolarianWrathStayAwayMultiplier(botAI));
-    multipliers.push_back(new HighAstromancerSolarianKeepTremorTotemMultiplier(botAI));
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
     multipliers.push_back(new KaelthasSunstriderHoldDpsMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderKiteThaladredMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderControlMisdirectionMultiplier(botAI));
-    multipliers.push_back(new KaelthasSunstriderKeepDistanceFromCapernianMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderKeepDistanceFromCapernianMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderManageWeaponTankingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderSuppressEquipUpgradeMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderManageAssistTargetingMultiplier(botAI));

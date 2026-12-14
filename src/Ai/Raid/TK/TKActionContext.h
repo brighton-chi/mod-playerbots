@@ -25,6 +25,9 @@ public:
         creators["tempest keep assign class roles"] =
             &RaidTempestKeepActionContext::tempest_keep_assign_class_roles;
 
+        creators["tempest keep set tremor totem"] =
+            &RaidTempestKeepActionContext::tempest_keep_set_tremor_totem;
+
         // Trash
         creators["crimson hand centurion cast polymorph"] =
             &RaidTempestKeepActionContext::crimson_hand_centurion_cast_polymorph;
@@ -86,12 +89,12 @@ public:
         creators["high astromancer solarian target solarium priests"] =
             &RaidTempestKeepActionContext::high_astromancer_solarian_target_solarium_priests;
 
-        creators["high astromancer solarian set tremor totem"] =
-            &RaidTempestKeepActionContext::high_astromancer_solarian_set_tremor_totem;
-
         // Kael'thas Sunstrider <Lord of the Blood Elves>
         creators["kael'thas sunstrider kite thaladred"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_kite_thaladred;
+
+        creators["kael'thas sunstrider ranged move away from thaladred"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_ranged_move_away_from_thaladred;
 
         creators["kael'thas sunstrider misdirect advisors to tanks"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_misdirect_advisors_to_tanks;
@@ -167,6 +170,10 @@ private:
     static Action* tempest_keep_assign_class_roles(PlayerbotAI* botAI)
     {
         return new TempestKeepAssignClassRolesAction(botAI);
+    }
+    static Action* tempest_keep_set_tremor_totem(PlayerbotAI* botAI)
+    {
+        return new TempestKeepSetTremorTotemAction(botAI);
     }
 
     // Trash
@@ -252,15 +259,15 @@ private:
     {
         return new HighAstromancerSolarianTargetSolariumPriestsAction(botAI);
     }
-    static Action* high_astromancer_solarian_set_tremor_totem(PlayerbotAI* botAI)
-    {
-        return new HighAstromancerSolarianSetTremorTotemAction(botAI);
-    }
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
     static Action* kaelthas_sunstrider_kite_thaladred(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderKiteThaladredAction(botAI);
+    }
+    static Action* kaelthas_sunstrider_ranged_move_away_from_thaladred(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderRangedMoveAwayFromThaladredAction(botAI);
     }
     static Action* kaelthas_sunstrider_misdirect_advisors_to_tanks(PlayerbotAI* botAI)
     {

@@ -25,6 +25,9 @@ public:
         creators["tempest keep class roles should be assigned"] =
             &RaidTempestKeepTriggerContext::tempest_keep_class_roles_should_be_assigned;
 
+        creators["tempest keep shaman should protect against fear"] =
+            &RaidTempestKeepTriggerContext::tempest_keep_shaman_should_protect_against_fear;
+
         // Trash
         creators["crimson hand centurion casts arcane flurry"] =
             &RaidTempestKeepTriggerContext::crimson_hand_centurion_casts_arcane_flurry;
@@ -76,13 +79,13 @@ public:
         creators["high astromancer solarian solarium priests spawned"] =
             &RaidTempestKeepTriggerContext::high_astromancer_solarian_solarium_priests_spawned;
 
-        creators["high astromancer solarian shaman should protect against fear"] =
-            &RaidTempestKeepTriggerContext::
-                high_astromancer_solarian_shaman_should_protect_against_fear;
-
         // Kael'thas Sunstrider <Lord of the Blood Elves>
         creators["kael'thas sunstrider chased by thaladred"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_chased_by_thaladred;
+
+        creators["kael'thas sunstrider ranged should stand clear of thaladred"] =
+            &RaidTempestKeepTriggerContext::
+                kaelthas_sunstrider_ranged_should_stand_clear_of_thaladred;
 
         creators["kael'thas sunstrider hunter should misdirect advisors"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_hunter_should_misdirect_advisors;
@@ -154,6 +157,10 @@ private:
     static Trigger* tempest_keep_class_roles_should_be_assigned(PlayerbotAI* botAI)
     {
         return new TempestKeepClassRolesShouldBeAssignedTrigger(botAI);
+    }
+    static Trigger* tempest_keep_shaman_should_protect_against_fear(PlayerbotAI* botAI)
+    {
+        return new TempestKeepShamanShouldProtectAgainstFearTrigger(botAI);
     }
 
     // Trash
@@ -227,15 +234,15 @@ private:
     {
         return new HighAstromancerSolarianSolariumPriestsSpawnedTrigger(botAI);
     }
-    static Trigger* high_astromancer_solarian_shaman_should_protect_against_fear(PlayerbotAI* botAI)
-    {
-        return new HighAstromancerSolarianShamanShouldProtectAgainstFearTrigger(botAI);
-    }
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
     static Trigger* kaelthas_sunstrider_chased_by_thaladred(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderChasedByThaladredTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_ranged_should_stand_clear_of_thaladred(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_hunter_should_misdirect_advisors(PlayerbotAI* botAI)
     {

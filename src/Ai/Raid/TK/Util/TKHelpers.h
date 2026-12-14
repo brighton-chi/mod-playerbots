@@ -133,11 +133,13 @@ enum class TkItems : uint32
 inline constexpr uint32 TK_MAP_ID = 550;
 inline constexpr uint32 TK_CACHE_INTERVAL_MS = 200;
 inline constexpr float TK_ARRIVAL_DISTANCE = 2.0f;
+inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 
 Unit* GetTkBoss(Player* bot, TkBosses boss);
 std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc);
 std::pair<Unit*, Unit*> GetTargetUnitPair(PlayerbotAI* botAI, TkNpcs npc);
 Player* GetNearestNonTankPlayerInRadius(Player* bot, float radius);
+bool IsTkFearCasterActive(Player* bot);
 
 // Trash
 
@@ -300,14 +302,44 @@ enum KTPhases
     PHASE_FINAL          = 5
 };
 
-// 125 yd is about the exact distance from Kael to the entrances to his room. Room searches from his
-// spawn position use it too.
-inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 125.0f;
+// Measured from Kael's spawn position. The entrances to his room are about 125 yd away, but they
+// are in its sides, and the floor continues past them to the south wall, about 169 yd away.
+inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 170.0f;
 
 inline constexpr uint32 ADVISOR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
 // The active warlock tank uses Life Tap when below this percent mana and above this percent health.
 inline constexpr float CAPERNIAN_LIFE_TAP_MANA_PCT = 20.0f;
 inline constexpr float CAPERNIAN_LIFE_TAP_HEALTH_PCT = 75.0f;
+
+// Radius of Thaladred's Silence (30225). No combat reaches added.
+inline constexpr float THALADRED_SILENCE_HAZARD_RADIUS = 10.0f;
+// Thaladred runs at 5.5 yd/s, so a bot that starts a 2.5s cast at this distance finishes it before
+// his Silence can reach that far.
+inline constexpr float THALADRED_SILENCE_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 15.0f;
+// Ranged that Thaladred isn't chasing keep this far from him, since Silence hits everyone nearby.
+inline constexpr float THALADRED_BYSTANDER_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 5.0f;
+// Thaladred is kited around a loop in the south half of the room, away from the other advisors. A
+// larger loop would come too close to the doors.
+inline Position const THALADRED_KITE_LOOP_CENTER = { 700.0f, 0.0f, 46.8f };
+inline constexpr float THALADRED_KITE_LOOP_RADIUS = 36.0f;
+inline constexpr uint8 THALADRED_KITE_HEADINGS = 16;
+// A kiting run that never lets Thaladred closer than this is as good as any other.
+inline constexpr float THALADRED_ENOUGH_CLOSE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
+// Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
+// reach + a player's 1.5 yd.
+inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
+inline constexpr float CONFLAGRATION_TARGET_CLEARANCE = CONFLAGRATION_TARGET_RANGE + 2.0f;
+
+// Radius of Bellowing Roar (44863), Sanguinar's fear. No combat reaches added.
+inline constexpr float BELLOWING_ROAR_HAZARD_RADIUS = 35.0f;
+inline constexpr float BELLOWING_ROAR_CLEARANCE = BELLOWING_ROAR_HAZARD_RADIUS + 1.0f;
+// In phase 3, Sanguinar's and Telonicus's tanks each have a healer. If the healer gets more than
+// ADVISOR_HEALER_MAX_DISTANCE from the tank, it moves in to ADVISOR_HEALER_DISTANCE. Both are
+// center to center, where healing spells reach 43 yd (40 yd + two players' 1.5 yd combat reaches).
+// Sanguinar often stands about 7 yd in front of his tank, so a lower maximum would leave his tank's
+// healer few positions outside Bellowing Roar.
+inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
+inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
 
 // Covers the 5 yd splash (37019) around each burning player, not Conflagration's 8 yd initial hit.
 // No combat reaches added.
@@ -338,20 +370,26 @@ inline constexpr EncounterHelpers::ClassRole SANGUINAR_DEBUFF_HUNTER_ROLE = {
     .role = { "class_role_sanguinar_debuff_hunter", "Sanguinar debuff hunter" },
     .candidate = { "class_role_class_hunter", "Hunter" },
 };
-inline constexpr float KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE = KAELTHAS_ROOM_SEARCH_DISTANCE;
+// 125 yd is about the exact distance from Kael to the entrances to his room.
+inline constexpr float KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
 // 200 yards extends to the tops of the ramps leading to Kael's room's entrances.
 inline constexpr float KAELTHAS_CLASS_ROLE_REARM_DISTANCE = 200.0f;
 
+// The doors to Kael's room (GOs 184324 and 184325), facing out of it. They are closed during the
+// encounter, but the navmesh runs through them into the halls.
+inline std::array const KAELTHAS_DOOR_POSITIONS = {
+    Position{ 676.698f,  43.164f, 48.281f, 2.182f }, // southwest
+    Position{ 676.517f, -44.523f, 48.281f, 4.102f }, // southeast
+};
 inline Position const KAELTHAS_SPAWN_POSITION =    { 795.408f, -1.605f, 48.812f };
 // To the left of the advisors' starting position (when facing them), up against the wall.
-inline Position const SANGUINAR_TANK_POSITION    = { 775.478f,  39.888f, 46.780f };
+inline Position const SANGUINAR_TANK_POSITION    = { 782.000f,  36.000f, 47.200f };
 inline Position const SANGUINAR_WAITING_POSITION = { 761.850f,  27.459f, 46.779f };
-// Next to Sanguinar.
+// Next to Sanguinar, but 11 yd from his tank, outside the 5 yd radius of Telonicus's Bomb (37036).
+// Any farther south, and the statue would block line of sight to more of the raid.
 inline Position const TELONICUS_TANK_POSITION    = { 773.717f,  44.091f, 46.780f };
 inline Position const TELONICUS_WAITING_POSITION = { 754.347f,  31.739f, 46.796f };
 inline Position const CAPERNIAN_WAITING_POSITION = { 743.897f, -11.575f, 46.779f };
-// A bit aways from the Sanguinar and Telonicus tanking positions.
-inline Position const ADVISOR_HEAL_POSITION      = { 752.171f,  19.494f, 46.779f };
 // Towards the front-center of the platform to ensure an open area for Gravity Lapse.
 inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
 
@@ -361,6 +399,13 @@ enum class KaelthasAdvisorDpsHold : uint8
     Sanguinar,
     Capernian,
     Telonicus,
+};
+
+// An advisor that a bot moving away from Thaladred shouldn't go near.
+struct ThaladredKiteHazard
+{
+    Position position;
+    float radius;
 };
 
 struct LegendaryWeaponPriority
@@ -383,6 +428,14 @@ inline constexpr std::array LEGENDARY_WEAPON_PRIORITIES = {
 
 uint32 GetKaelthasTkPhase(Unit* kaelthas);
 bool IsAdvisorActive(Unit* advisor);
+bool IsAnyAdvisorActive(Player* bot);
+float GetKaelthasDoorDepth(float x, float y);
+bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
+std::vector<ThaladredKiteHazard> GetThaladredKiteHazards(Player* bot);
+float GetThaladredKiteDistance(
+    Player* bot, float angle, float maxDistance, std::vector<ThaladredKiteHazard> const& hazards);
+Unit* GetHealerAssignedAdvisor(Player* bot);
+Player* GetAdvisorTank(Player* bot, Unit* advisor);
 KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelthas);
 bool IsKaelthasAdvisorDpsHoldActive(PlayerbotAI* botAI, Unit* kaelthas);
 bool IsKaelthasAdvisorPetHoldActive(PlayerbotAI* botAI, Unit* kaelthas);
@@ -417,9 +470,9 @@ struct TkInstanceState
     EncounterHelpers::InstanceObjectList alarFlamePatches;
     std::vector<ArcaneOrbData> voidReaverArcaneOrbs;
     EncounterHelpers::InstanceObjectList solarianAdds;
-    // Set while an advisor is at full health, so the hold starts when it first takes damage.
-    bool advisorDpsHoldArmed = false;
+    // When the active phase 1 advisor first took damage.
     std::optional<uint32> advisorDpsHoldStartMs;
+    ObjectGuid thaladredTarget;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;

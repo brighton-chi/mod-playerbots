@@ -11,6 +11,8 @@
 #include "TKKaelthasBossAI.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -169,6 +171,19 @@ Player* GetNearestNonTankPlayerInRadius(Player* bot, float radius)
     }
 
     return nearestPlayer;
+}
+
+// Shamans drop Tremor Totem while Solarian is in her voidwalker form (Psychic Scream), or while
+// they are within range of Sanguinar's Bellowing Roar. Most of the raid isn't near him early in
+// phase 3, so shamans farther away shouldn't go to him.
+bool IsTkFearCasterActive(Player* bot)
+{
+    if (Unit* astromancer = GetTkBoss(bot, TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN))
+        return IsInVoidwalkerForm(astromancer);
+
+    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+    return IsAdvisorActive(sanguinar) &&
+        bot->GetExactDist2d(sanguinar) <= BELLOWING_ROAR_HAZARD_RADIUS;
 }
 
 // Trash
@@ -435,6 +450,37 @@ Creature* GetLegendaryWeaponByState(PlayerbotAI* botAI, uint32 weaponEntry, bool
     return nullptr;
 }
 
+// The bot's place among the raid's living healer bots, assistants first. Unlike
+// IsAssistHealOfIndex, this skips human healers.
+std::optional<uint8> GetHealerBotIndex(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group || !PlayerbotAI::IsHeal(bot))
+        return std::nullopt;
+
+    std::vector<Player*> healers;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member->IsAlive() && bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
+            PlayerbotAI::IsHeal(member))
+        {
+            healers.push_back(member);
+        }
+    }
+
+    std::ranges::stable_partition(healers, [group](Player* healer)
+    {
+        return group->IsAssistant(healer->GetGUID());
+    });
+
+    auto const findIt = std::ranges::find(healers, bot);
+    if (findIt == healers.end())
+        return std::nullopt;
+
+    return static_cast<uint8>(std::distance(healers.begin(), findIt));
+}
+
 } // end anonymous namespace (Kael'thas Sunstrider)
 
 uint32 GetKaelthasTkPhase(Unit* kaelthas)
@@ -455,6 +501,146 @@ bool IsAdvisorActive(Unit* advisor)
         !advisor->HasAura(Id(TkSpells::SPELL_PERMANENT_FEIGN_DEATH));
 }
 
+// Kael joins the fight about 200s into phase 3, whether or not every advisor is dead.
+bool IsAnyAdvisorActive(Player* bot)
+{
+    static constexpr std::array advisorNames = {
+        "thaladred the darkener", "grand astromancer capernian", "lord sanguinar",
+        "master engineer telonicus", };
+
+    return std::ranges::any_of(advisorNames, [bot](char const* name)
+    {
+        return IsAdvisorActive(FindThreatTarget(bot, name));
+    });
+}
+
+// How far a point is into the doorway of either door to Kael's room, or into the hall behind it. 0
+// if it is in neither.
+float GetKaelthasDoorDepth(float x, float y)
+{
+    constexpr float doorwayMargin = 3.0f;
+    constexpr float hallLength = 50.0f;
+    constexpr float hallHalfWidth = 12.0f;
+    for (Position const& door : KAELTHAS_DOOR_POSITIONS)
+    {
+        float const dx = x - door.GetPositionX();
+        float const dy = y - door.GetPositionY();
+        float const outX = std::cos(door.GetOrientation());
+        float const outY = std::sin(door.GetOrientation());
+        float const outward = dx * outX + dy * outY;
+        float const sideways = dy * outX - dx * outY;
+        if (outward > -doorwayMargin && outward < hallLength &&
+            std::abs(sideways) < hallHalfWidth)
+        {
+            return outward + doorwayMargin;
+        }
+    }
+
+    return 0.0f;
+}
+
+// In phase 3, Sanguinar's and Telonicus's tanks stay with their advisors, but any other tank kites.
+bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
+{
+    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    if (!thaladred || thaladred->GetVictim() != bot)
+        return false;
+
+    uint32 const phase = GetKaelthasTkPhase(kaelthas);
+    if (phase == PHASE_NONE)
+        return false;
+
+    return phase != PHASE_ALL_ADVISORS ||
+        (!PlayerbotAI::IsMainTank(bot) && !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true));
+}
+
+std::vector<ThaladredKiteHazard> GetThaladredKiteHazards(Player* bot)
+{
+    std::vector<ThaladredKiteHazard> hazards;
+    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+    if (IsAdvisorActive(capernian))
+        hazards.push_back({ capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE });
+
+    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+    if (IsAdvisorActive(sanguinar))
+        hazards.push_back({ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE });
+
+    return hazards;
+}
+
+// How far the bot can run straight along the angle, up to maxDistance, before it meets a wall, a
+// door to the room, or a hazard. A bot already in a doorway or a hazard can still run out of it.
+float GetThaladredKiteDistance(
+    Player* bot, float angle, float maxDistance, std::vector<ThaladredKiteHazard> const& hazards)
+{
+    float const botX = bot->GetPositionX();
+    float const botY = bot->GetPositionY();
+    float const dx = std::cos(angle);
+    float const dy = std::sin(angle);
+
+    float endX = botX + maxDistance * dx;
+    float endY = botY + maxDistance * dy;
+    float endZ = bot->GetMapWaterOrGroundLevel(endX, endY, bot->GetPositionZ());
+    if (endZ <= INVALID_HEIGHT)
+        endZ = bot->GetPositionZ();
+
+    // With failOnCollision off, a run that hits something is cut short there and still returns
+    // true. False means a bad point (no navmesh path or no ground).
+    if (!bot->GetMap()->CanReachPositionAndGetValidCoords(bot, endX, endY, endZ, false, false))
+        return 0.0f;
+
+    float const wallDistance = bot->GetExactDist2d(endX, endY);
+    float const startDoorDepth = GetKaelthasDoorDepth(botX, botY);
+    constexpr float sampleDistance = 1.0f;
+    for (float distance = sampleDistance; distance <= wallDistance; distance += sampleDistance)
+    {
+        float const x = botX + distance * dx;
+        float const y = botY + distance * dy;
+        bool const isBlocked = GetKaelthasDoorDepth(x, y) > startDoorDepth ||
+            std::ranges::any_of(hazards, [&](ThaladredKiteHazard const& hazard)
+        {
+            float const hazardDistance = hazard.position.GetExactDist2d(x, y);
+            return hazardDistance < hazard.radius &&
+                hazardDistance < hazard.position.GetExactDist2d(botX, botY);
+        });
+
+        if (isBlocked)
+            return distance - sampleDistance;
+    }
+
+    return wallDistance;
+}
+
+// In phase 3, the first healer bot heals Sanguinar's tank, and the second heals Telonicus's. This
+// returns that healer's advisor, or null if the bot has neither job or the advisor is dead.
+Unit* GetHealerAssignedAdvisor(Player* bot)
+{
+    std::optional<uint8> const healerIndex = GetHealerBotIndex(bot);
+    Unit* advisor = nullptr;
+    if (healerIndex == 0)
+        advisor = FindThreatTarget(bot, "lord sanguinar");
+    else if (healerIndex == 1)
+        advisor = FindThreatTarget(bot, "master engineer telonicus");
+
+    return advisor && advisor->IsAlive() ? advisor : nullptr;
+}
+
+// Whichever tank has Sanguinar or Telonicus, human or bot. If no tank has him, this returns the one
+// assigned to him.
+Player* GetAdvisorTank(Player* bot, Unit* advisor)
+{
+    if (!advisor)
+        return nullptr;
+
+    Unit* victim = advisor->GetVictim();
+    Player* tank = victim ? victim->ToPlayer() : nullptr;
+    if (tank && PlayerbotAI::IsTank(tank))
+        return tank;
+
+    return advisor->GetEntry() == Id(TkNpcs::NPC_LORD_SANGUINAR) ?
+        GetGroupMainTank(bot) : GetGroupAssistTank(bot, 0);
+}
+
 // The advisor whose opening hold is running, whatever the bot's role.
 KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelthas)
 {
@@ -473,7 +659,12 @@ KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelt
         return KaelthasAdvisorDpsHold::Sanguinar;
 
     if (IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")))
-        return KaelthasAdvisorDpsHold::Capernian;
+    {
+        // The hold ends only after Capernian takes damage, so without a warlock tank to damage her,
+        // there is no hold. The GUID stays set between a tank's death and the handover.
+        bool const hasTank = state && !GetClassRolePlayerGuid(state->capernianTank).IsEmpty();
+        return hasTank ? KaelthasAdvisorDpsHold::Capernian : KaelthasAdvisorDpsHold::None;
+    }
 
     if (IsAdvisorActive(FindThreatTarget(bot, "master engineer telonicus")))
         return KaelthasAdvisorDpsHold::Telonicus;
@@ -740,8 +931,8 @@ bool TkResetInstance(uint32 instanceId)
 
     TkInstanceState& state = it->second;
     bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
-        !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldArmed ||
-        state.advisorDpsHoldStartMs;
+        !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldStartMs ||
+        !state.thaladredTarget.IsEmpty();
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     TkInstanceState kept;

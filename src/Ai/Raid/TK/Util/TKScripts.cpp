@@ -4,8 +4,11 @@
  * or (at your option) any later version.
  */
 
+#include "AllCreatureScript.h"
+#include "Creature.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
+#include "Playerbots.h"
 #include "ScriptMgr.h"
 #include "Spell.h"
 #include "Timer.h"
@@ -51,7 +54,43 @@ public:
     }
 };
 
+// Interrupt a cast or channel when Thaladred picks a nearby bot, so that it can run right away.
+// Players can react to this too, since he emotes whom he sets eyes on. A bot that is farther away
+// has time to finish. Only a change of target counts, or a kiting bot could never finish a cast.
+class ThaladredTargetChangeCreatureScript : public AllCreatureScript
+{
+public:
+    ThaladredTargetChangeCreatureScript()
+        : AllCreatureScript("ThaladredTargetChangeCreatureScript") {}
+
+    void OnAllCreatureUpdate(Creature* creature, uint32 /*diff*/) override
+    {
+        if (creature->GetEntry() != Id(TkNpcs::NPC_THALADRED_THE_DARKENER))
+            return;
+
+        Unit* victim = creature->GetVictim();
+        ObjectGuid const targetGuid = victim ? victim->GetGUID() : ObjectGuid::Empty;
+        ObjectGuid& lastTargetGuid = TkState(creature->GetInstanceId()).thaladredTarget;
+        if (targetGuid == lastTargetGuid)
+            return;
+
+        lastTargetGuid = targetGuid;
+
+        Player* target = victim ? victim->ToPlayer() : nullptr;
+        if (!target || creature->GetExactDist2d(target) >= THALADRED_SILENCE_CLEARANCE)
+            return;
+
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(target);
+        if (!botAI || !botAI->HasStrategy("tempestkeep", BOT_STATE_COMBAT))
+            return;
+
+        if (ShouldKiteThaladred(target, GetTkBoss(target, TkBosses::DATA_KAELTHAS_SUNSTRIDER)))
+            botAI->RequestSpellInterrupt();
+    }
+};
+
 void AddSC_TempestKeepBotScripts()
 {
     new VoidReaverArcaneOrbSpellListenerScript();
+    new ThaladredTargetChangeCreatureScript();
 }
