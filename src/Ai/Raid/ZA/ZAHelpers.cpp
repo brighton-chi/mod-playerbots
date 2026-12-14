@@ -321,7 +321,7 @@ GameObject* GetNearbyFreezingTrap(PlayerbotAI* botAI)
 GuidVector FindHexLordAddGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
-        bot, HEX_LORD_MALACRASS_SPAWN_POSITION, HEX_LORD_ADD_SEARCH_RADIUS, HEX_LORD_ADD_ENTRIES);
+        bot, HEX_LORD_ROOM_CENTER, HEX_LORD_ADD_SEARCH_RADIUS, HEX_LORD_ADD_ENTRIES);
 }
 
 // Zul'jin

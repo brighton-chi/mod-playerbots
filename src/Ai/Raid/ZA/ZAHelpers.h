@@ -151,7 +151,7 @@ inline constexpr float JANALAI_PLATFORM_Z = 19.146f;
 inline constexpr float JANALAI_RANGED_SPREAD_RADIUS = 15.0f;
 // Measured from Jan'alai's tank position, where he teleports for each Fire Bomb event. All bombs
 // and the Fire Wall are within 34 yd of it.
-inline constexpr float JANALAI_FIRE_BOMB_SEARCH_RADIUS = 34.0f;
+inline constexpr float JANALAI_FIRE_BOMB_SEARCH_RADIUS = 35.0f;
 inline constexpr float JANALAI_FIRE_BOMB_SAFE_POSITION_SEARCH_RADIUS = 30.0f;
 // Fire Bomb (42630) has a 4 yd radius, center to center. The extra 1.5 yd is added for realism as
 // standing 4 yd from a Fire Bomb looks very scary, and a human player would not feel safe there.
@@ -186,8 +186,9 @@ inline std::vector<Position> const JANALAI_SAFE_ZONE = {
     Position(-12.115170f, 1167.6681f, JANALAI_PLATFORM_Z)
 };
 
-// Measured from Jan'alai's tank position. Every egg and both Hatcher spawns are within 70 yd of it.
-inline constexpr float JANALAI_ADD_SEARCH_RADIUS = 70.0f;
+// Measured from Jan'alai's tank position. This covers the whole encounter area, including both egg
+// platforms. The farthest egg is 69 yd away, and the far ends of the platforms are 79 yd away.
+inline constexpr float JANALAI_ADD_SEARCH_RADIUS = 80.0f;
 inline constexpr uint32 JANALAI_ADD_CACHE_INTERVAL_MS = 200;
 
 GuidVector FindJanalaiAddGuids(Player* bot);
@@ -205,7 +206,7 @@ bool FindSafeStepInJanalaiZone(
 
 // Measured from Halazzi's tank position. The farthest corner of his room is 77 yd from it, so this
 // covers the totem wherever he is tanked.
-inline constexpr float HALAZZI_TOTEM_SEARCH_RADIUS = 78.0f;
+inline constexpr float HALAZZI_TOTEM_SEARCH_RADIUS = 80.0f;
 inline constexpr uint32 HALAZZI_TOTEM_CACHE_INTERVAL_MS = 200;
 
 // Right near his starting position.
@@ -226,9 +227,9 @@ inline constexpr float HEX_LORD_FREEZING_TRAP_CLEARANCE =
 inline constexpr float HEX_LORD_FREEZING_TRAP_SEARCH_RADIUS =
     HEX_LORD_FREEZING_TRAP_CLEARANCE + 5.0f;
 inline constexpr uint32 HEX_LORD_FREEZING_TRAP_CACHE_INTERVAL_MS = 200;
-// Measured from Malacrass's spawn, which is at the back of his room. The entrance is 99 yd from it,
-// so this covers his adds wherever they are tanked.
-inline constexpr float HEX_LORD_ADD_SEARCH_RADIUS = 100.0f;
+// Measured from HEX_LORD_ROOM_CENTER. Both gates of Malacrass's room are shut during the encounter,
+// and no part of the room between them is more than 60 yd from its center.
+inline constexpr float HEX_LORD_ADD_SEARCH_RADIUS = 65.0f;
 inline constexpr uint32 HEX_LORD_ADD_CACHE_INTERVAL_MS = 200;
 
 // Listed in kill order.
@@ -243,7 +244,7 @@ inline std::vector<uint32> const HEX_LORD_ADD_ENTRIES = {
     Id(ZaNpcs::NPC_SLITHER),
 };
 
-inline Position const HEX_LORD_MALACRASS_SPAWN_POSITION = { 117.363f, 923.569f, 33.973f };
+inline Position const HEX_LORD_ROOM_CENTER = { 118.0f, 968.0f, 30.6f };
 
 ObjectGuid FindNearbyFreezingTrapGuid(Player* bot);
 GameObject* GetNearbyFreezingTrap(PlayerbotAI* botAI);
