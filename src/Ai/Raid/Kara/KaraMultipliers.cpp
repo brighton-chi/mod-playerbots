@@ -37,6 +37,22 @@ using namespace EncounterHelpers;
 
 // Shared
 
+namespace
+{
+
+// How far from its target a standard reach action stops, edge to edge. The actions don't expose
+// their range.
+float GetReachActionRange(PlayerbotAI* botAI, Action* action)
+{
+    if (dynamic_cast<ReachMeleeAction*>(action))
+        return sPlayerbotAIConfig.MeleeDistance;
+
+    return botAI->GetRange(
+        dynamic_cast<ReachPartyMemberToHealAction*>(action) ? "heal" : "spell");
+}
+
+} // end anonymous namespace (Shared)
+
 float KarazhanKeepTremorTotemMultiplier::GetValue(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
@@ -369,7 +385,8 @@ float ShadeOfAranFlameWreathDisableMovementMultiplier::GetValueInEncounter(Actio
 
     // Check the action's own target because the bot could be moving to somebody else, such as a
     // healer moving to attack Aran.
-    return CanReachTargetDuringFlameWreath(botAI, aran, action->GetTarget()) ? 1.0f : 0.0f;
+    return CanReachTargetDuringFlameWreath(
+        botAI, aran, action->GetTarget(), GetReachActionRange(botAI, action)) ? 1.0f : 0.0f;
 }
 
 namespace
@@ -460,12 +477,8 @@ Position GetNetherspiteReachEndPosition(PlayerbotAI* botAI, Action* action, Unit
     // Other charges stop at the target's combat reach. Reaches stop farther out, at the action's
     // range plus both combat reaches.
     float stopDistance = target.GetCombatReach();
-    if (dynamic_cast<ReachMeleeAction*>(action))
-        stopDistance += bot->GetCombatReach() + sPlayerbotAIConfig.MeleeDistance;
-    else if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
-        stopDistance += bot->GetCombatReach() + botAI->GetRange("heal");
-    else if (dynamic_cast<ReachTargetAction*>(action))
-        stopDistance += bot->GetCombatReach() + botAI->GetRange("spell");
+    if (dynamic_cast<ReachTargetAction*>(action))
+        stopDistance += bot->GetCombatReach() + GetReachActionRange(botAI, action);
 
     float const distance = bot->GetExactDist2d(target);
     if (distance <= stopDistance)
