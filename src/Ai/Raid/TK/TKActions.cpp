@@ -929,8 +929,8 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 
     // Psychic Blow (36966) knocks Thaladred's target up to 39 yd straight away from him. If the bot
     // lands too close to Capernian or Sanguinar, it runs out even with Thaladred far behind.
-    std::vector<ThaladredKiteHazard> const hazards = GetThaladredKiteHazards(bot);
-    bool const isInHazard = std::ranges::any_of(hazards, [this](ThaladredKiteHazard const& hazard)
+    std::vector<AdvisorHazard> const hazards = GetAdvisorHazards(bot);
+    bool const isInHazard = std::ranges::any_of(hazards, [this](AdvisorHazard const& hazard)
     {
         return bot->GetExactDist2d(hazard.position) < hazard.radius;
     });
@@ -978,7 +978,7 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 // (2) is well ahead of him after a few seconds, and (3) turns the least from the kiting loop.
 std::optional<KaelthasSunstriderKiteThaladredAction::KitePlan>
 KaelthasSunstriderKiteThaladredAction::FindKitePlan(
-    Unit* thaladred, std::vector<ThaladredKiteHazard> const& hazards)
+    Unit* thaladred, std::vector<AdvisorHazard> const& hazards)
 {
     constexpr float pi = static_cast<float>(M_PI);
     Position const& center = THALADRED_KITE_LOOP_CENTER;
@@ -1059,7 +1059,7 @@ bool KaelthasSunstriderRangedMoveAwayFromThaladredAction::Execute(Event /*event*
     if (!thaladred)
         return false;
 
-    std::vector<ThaladredKiteHazard> const hazards = GetThaladredKiteHazards(bot);
+    std::vector<AdvisorHazard> const hazards = GetAdvisorHazards(bot);
     constexpr float pi = static_cast<float>(M_PI);
     float const awayAngle = thaladred->GetAngle(bot);
     float preferredAngle = awayAngle;
@@ -1366,7 +1366,7 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-// Reaching the tank comes first. The healer leaves Sanguinar's fear range only if it can still
+// Reaching the tank comes first. The healer moves out of the advisors' hazards only if it can still
 // reach the tank from outside.
 bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::PositionHealer()
 {
@@ -1374,7 +1374,7 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::PositionHealer()
     if (IsWaitingForLastMove(priority))
         return false;
 
-    Player* tank = GetAdvisorTank(bot, GetHealerAssignedAdvisor(bot));
+    Player* tank = GetHealerAssignedTank(bot);
     if (!tank || !bot->IsInMap(tank))
         return false;
 
@@ -1390,12 +1390,38 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::PositionHealer()
     }
     else
     {
-        Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-        if (!sanguinar || bot->GetExactDist2d(sanguinar) > BELLOWING_ROAR_HAZARD_RADIUS)
+        // The healer moves once it is more than 1 yd into a hazard, which leaves room to arrive.
+        auto const isInHazard = [this](AdvisorHazard const& hazard)
+        {
+            return bot->GetExactDist2d(hazard.position) < hazard.radius - 1.0f;
+        };
+
+        std::vector<AdvisorHazard> hazards = GetAdvisorHazards(bot);
+        // A Conflagration on Capernian's tank shouldn't disorient the healer too.
+        if (tank == GetCapernianTank(bot))
+            hazards.push_back({ tank->GetPosition(), CONFLAGRATION_CLEARANCE });
+
+        if (std::ranges::none_of(hazards, isInHazard))
             return false;
 
-        std::optional<Position> const destination = FindPositionOutsideFear(sanguinar, tank);
-        constexpr float arrivalDistance = 0.5f; // Less than the margin in BELLOWING_ROAR_CLEARANCE.
+        std::optional<Position> destination = FindPositionOutsideHazards(hazards, tank);
+        if (!destination)
+        {
+            // If the healer can't avoid everything, it avoids Capernian, since Conflagration
+            // disorients for 10s and Sanguinar's fear lasts only 4s.
+            Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+            if (!IsAdvisorActive(capernian))
+                return false;
+
+            AdvisorHazard const conflagration = {
+                capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE };
+            if (!isInHazard(conflagration))
+                return false;
+
+            destination = FindPositionOutsideHazards({ conflagration }, tank);
+        }
+
+        constexpr float arrivalDistance = 0.5f;
         if (!destination || !GetPathStepTowardPoint(
                 bot, *destination, arrivalDistance, PATH_STEP_DISTANCE, stepX, stepY))
         {
@@ -1420,35 +1446,48 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::IsInReachOfTank(
             position.GetPositionX(), position.GetPositionY(), position.GetPositionZ());
 }
 
-// The nearest position just outside the fear that reaches the tank.
+// The nearest position on the edge of a hazard that is outside all of them and reaches the tank.
 std::optional<Position>
-KaelthasSunstriderHandleAdvisorRolesInPhase3Action::FindPositionOutsideFear(
-    Unit* sanguinar, Player* tank)
+KaelthasSunstriderHandleAdvisorRolesInPhase3Action::FindPositionOutsideHazards(
+    std::vector<AdvisorHazard> const& hazards, Player* tank)
 {
-    constexpr float angleStep = M_PI / 60.0f; // 3°, about 2 yd along the ring
+    constexpr float angleStep = M_PI / 60.0f; // 3°, about 2 yd along the largest edge
     constexpr uint8 angleCount = 120;
+    constexpr float tolerance = 0.1f;
 
     std::optional<Position> nearest;
     float nearestDistance = std::numeric_limits<float>::max();
-    for (uint8 i = 0; i < angleCount; ++i)
+    for (AdvisorHazard const& hazard : hazards)
     {
-        float const angle = i * angleStep;
-        float const x = sanguinar->GetPositionX() + BELLOWING_ROAR_CLEARANCE * std::cos(angle);
-        float const y = sanguinar->GetPositionY() + BELLOWING_ROAR_CLEARANCE * std::sin(angle);
-        float const distance = bot->GetExactDist2d(x, y);
-        if (distance >= nearestDistance || GetKaelthasDoorDepth(x, y) > 0.0f)
-            continue;
+        for (uint8 i = 0; i < angleCount; ++i)
+        {
+            float const angle = i * angleStep;
+            float const x = hazard.position.GetPositionX() + hazard.radius * std::cos(angle);
+            float const y = hazard.position.GetPositionY() + hazard.radius * std::sin(angle);
+            float const distance = bot->GetExactDist2d(x, y);
+            if (distance >= nearestDistance || GetKaelthasDoorDepth(x, y) > 0.0f)
+                continue;
 
-        float const z = bot->GetMapWaterOrGroundLevel(x, y, bot->GetPositionZ());
-        if (z <= INVALID_HEIGHT)
-            continue;
+            bool const isClear = std::ranges::all_of(hazards, [x, y](AdvisorHazard const& other)
+            {
+                return other.position.GetExactDist2d(x, y) >= other.radius - tolerance;
+            });
 
-        Position const candidate(x, y, z);
-        if (!IsInReachOfTank(candidate, tank))
-            continue;
+            if (!isClear)
+                continue;
 
-        nearestDistance = distance;
-        nearest = candidate;
+            float const z = bot->GetMapWaterOrGroundLevel(x, y, bot->GetPositionZ());
+            if (z <= INVALID_HEIGHT)
+                continue;
+
+            // The bot has to see the position too, so that it doesn't run behind the statue.
+            Position const candidate(x, y, z);
+            if (!IsInReachOfTank(candidate, tank) || !bot->IsWithinLOS(x, y, z))
+                continue;
+
+            nearestDistance = distance;
+            nearest = candidate;
+        }
     }
 
     return nearest;
@@ -1457,6 +1496,41 @@ KaelthasSunstriderHandleAdvisorRolesInPhase3Action::FindPositionOutsideFear(
 bool KaelthasSunstriderReequipGearAction::Execute(Event event)
 {
     return botAI->DoSpecificAction("equip upgrade", event, true);
+}
+
+// The standard heals go to the most injured player, who may be out of range, and the advisors' tank
+// healers don't move to reach anyone else. This runs after those heals fail, so that a healer in
+// that situation still heals its own tank.
+bool KaelthasSunstriderHealAssignedTankAction::Execute(Event /*event*/)
+{
+    Player* tank = GetHealerAssignedTank(bot);
+    if (!tank)
+        return false;
+
+    auto const castHeal = [&](char const* name)
+    {
+        uint32 const spellId = AI_VALUE2(uint32, "spell id", name);
+        return IsInSpellReach(bot, tank, spellId) && botAI->CanCastSpell(spellId, tank) &&
+            botAI->CastSpell(spellId, tank);
+    };
+
+    // The first single-target heal with a cast time in each class's own strategy. For druids, that
+    // would be Nourish, which they don't have at level 70.
+    switch (bot->getClass())
+    {
+        case CLASS_DRUID:
+            // Swiftmend uses up the Regrowth instead of overwriting what is left of it.
+            return (botAI->HasAura("regrowth", tank) && castHeal("swiftmend")) ||
+                castHeal("regrowth");
+        case CLASS_PALADIN:
+            return castHeal("holy light");
+        case CLASS_PRIEST:
+            return castHeal("greater heal");
+        case CLASS_SHAMAN:
+            return castHeal("healing wave");
+        default:
+            return false;
+    }
 }
 
 bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)

@@ -565,9 +565,9 @@ bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
         (!PlayerbotAI::IsMainTank(bot) && !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true));
 }
 
-std::vector<ThaladredKiteHazard> GetThaladredKiteHazards(Player* bot)
+std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
 {
-    std::vector<ThaladredKiteHazard> hazards;
+    std::vector<AdvisorHazard> hazards;
     Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
     if (IsAdvisorActive(capernian))
         hazards.push_back({ capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE });
@@ -582,7 +582,7 @@ std::vector<ThaladredKiteHazard> GetThaladredKiteHazards(Player* bot)
 // How far the bot can run straight along the angle, up to maxDistance, before it meets a wall, a
 // door to the room, or a hazard. A bot already in a doorway or a hazard can still run out of it.
 float GetThaladredKiteDistance(
-    Player* bot, float angle, float maxDistance, std::vector<ThaladredKiteHazard> const& hazards)
+    Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards)
 {
     float const botX = bot->GetPositionX();
     float const botY = bot->GetPositionY();
@@ -608,7 +608,7 @@ float GetThaladredKiteDistance(
         float const x = botX + distance * dx;
         float const y = botY + distance * dy;
         bool const isBlocked = GetKaelthasDoorDepth(x, y) > startDoorDepth ||
-            std::ranges::any_of(hazards, [&](ThaladredKiteHazard const& hazard)
+            std::ranges::any_of(hazards, [&](AdvisorHazard const& hazard)
         {
             float const hazardDistance = hazard.position.GetExactDist2d(x, y);
             return hazardDistance < hazard.radius &&
@@ -622,34 +622,41 @@ float GetThaladredKiteDistance(
     return wallDistance;
 }
 
-// In phase 3, the first healer bot heals Sanguinar's tank, and the second heals Telonicus's. This
-// returns that healer's advisor, or null if the bot has neither job or the advisor is dead.
-Unit* GetHealerAssignedAdvisor(Player* bot)
+// In phase 3, the first healer bot heals Sanguinar's tank, the second Telonicus's, and the third
+// Capernian's. For Sanguinar and Telonicus, that is whichever tank has him, human or bot, or the
+// assigned tank if none does. Null if the bot has no such job, or its advisor or tank is dead.
+Player* GetHealerAssignedTank(Player* bot)
 {
     std::optional<uint8> const healerIndex = GetHealerBotIndex(bot);
-    Unit* advisor = nullptr;
-    if (healerIndex == 0)
-        advisor = FindThreatTarget(bot, "lord sanguinar");
-    else if (healerIndex == 1)
-        advisor = FindThreatTarget(bot, "master engineer telonicus");
-
-    return advisor && advisor->IsAlive() ? advisor : nullptr;
-}
-
-// Whichever tank has Sanguinar or Telonicus, human or bot. If no tank has him, this returns the one
-// assigned to him.
-Player* GetAdvisorTank(Player* bot, Unit* advisor)
-{
-    if (!advisor)
+    if (!healerIndex)
         return nullptr;
 
-    Unit* victim = advisor->GetVictim();
-    Player* tank = victim ? victim->ToPlayer() : nullptr;
-    if (tank && PlayerbotAI::IsTank(tank))
-        return tank;
+    auto const getMeleeAdvisorTank = [](Unit* advisor, Player* assignedTank) -> Player*
+    {
+        if (!advisor || !advisor->IsAlive())
+            return nullptr;
 
-    return advisor->GetEntry() == Id(TkNpcs::NPC_LORD_SANGUINAR) ?
-        GetGroupMainTank(bot) : GetGroupAssistTank(bot, 0);
+        Unit* victim = advisor->GetVictim();
+        Player* tank = victim ? victim->ToPlayer() : nullptr;
+        return tank && PlayerbotAI::IsTank(tank) ? tank : assignedTank;
+    };
+
+    switch (*healerIndex)
+    {
+        case 0:
+            return getMeleeAdvisorTank(
+                FindThreatTarget(bot, "lord sanguinar"), GetGroupMainTank(bot));
+        case 1:
+            return getMeleeAdvisorTank(
+                FindThreatTarget(bot, "master engineer telonicus"), GetGroupAssistTank(bot, 0));
+        case 2:
+        {
+            Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+            return capernian && capernian->IsAlive() ? GetCapernianTank(bot) : nullptr;
+        }
+        default:
+            return nullptr;
+    }
 }
 
 // The advisor whose opening hold is running, whatever the bot's role.

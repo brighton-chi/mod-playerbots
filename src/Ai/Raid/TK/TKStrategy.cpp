@@ -106,6 +106,10 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider should hold phase 3 positions",
         { NextAction("kael'thas sunstrider handle advisor roles in phase 3", ACTION_RAID + 1) }));
 
+    // Lower than any standard heal
+    triggers.push_back(new TriggerNode("kael'thas sunstrider assigned tank should be healed",
+        { NextAction("kael'thas sunstrider heal assigned tank", ACTION_LIGHT_HEAL - 1.0f) }));
+
     triggers.push_back(new TriggerNode("kael'thas sunstrider should assign advisor dps priority",
         { NextAction("kael'thas sunstrider assign advisor dps priority", ACTION_RAID) }));
 

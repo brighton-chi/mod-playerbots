@@ -107,6 +107,9 @@ public:
         creators["kael'thas sunstrider should hold phase 3 positions"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_hold_phase_3_positions;
 
+        creators["kael'thas sunstrider assigned tank should be healed"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_assigned_tank_should_be_healed;
+
         creators["kael'thas sunstrider should assign advisor dps priority"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_assign_advisor_dps_priority;
 
@@ -270,6 +273,10 @@ private:
     static Trigger* kaelthas_sunstrider_should_hold_phase_3_positions(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderShouldHoldPhase3PositionsTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_assigned_tank_should_be_healed(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderAssignedTankShouldBeHealedTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_should_assign_advisor_dps_priority(PlayerbotAI* botAI)
     {

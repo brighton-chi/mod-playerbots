@@ -255,7 +255,7 @@ private:
         float closestDistance;
     };
     std::optional<KitePlan> FindKitePlan(
-        Unit* thaladred, std::vector<TkHelpers::ThaladredKiteHazard> const& hazards);
+        Unit* thaladred, std::vector<TkHelpers::AdvisorHazard> const& hazards);
 };
 
 class KaelthasSunstriderRangedMoveAwayFromThaladredAction : public MovementAction
@@ -312,7 +312,16 @@ public:
 private:
     bool PositionHealer();
     bool IsInReachOfTank(Position const& position, Player* tank);
-    std::optional<Position> FindPositionOutsideFear(Unit* sanguinar, Player* tank);
+    std::optional<Position> FindPositionOutsideHazards(
+        std::vector<TkHelpers::AdvisorHazard> const& hazards, Player* tank);
+};
+
+class KaelthasSunstriderHealAssignedTankAction : public Action
+{
+public:
+    KaelthasSunstriderHealAssignedTankAction(PlayerbotAI* botAI)
+        : Action(botAI, "kael'thas sunstrider heal assigned tank") {}
+    bool Execute(Event event) override;
 };
 
 class KaelthasSunstriderAssignAdvisorDpsPriorityAction : public AttackAction

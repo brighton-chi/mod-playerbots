@@ -229,7 +229,7 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
     // Once all four advisors are up, Capernian's tank and the tank healers have to hold their own
     // positions.
     return GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR ||
-        (!IsCapernianTank(bot) && !GetHealerAssignedAdvisor(bot));
+        (!IsCapernianTank(bot) && !GetHealerAssignedTank(bot));
 }
 
 bool KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger::IsActiveInEncounter()
@@ -295,10 +295,10 @@ bool KaelthasSunstriderShouldHoldPhase3PositionsTrigger::IsActiveInEncounter()
     if (GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
         return false;
 
-    // The designated healers stay in reach of the melee tanks while the rest of the raid runs all
-    // over the place to kite and kill Thaladred.
+    // The designated healers stay in reach of the advisors' tanks while the rest of the raid runs
+    // all over the place to kite and kill Thaladred.
     if (PlayerbotAI::IsHeal(bot))
-        return GetHealerAssignedAdvisor(bot);
+        return GetHealerAssignedTank(bot);
 
     // The Sanguinar check is a proxy for the revival/Kael talk phase (any non-selectable advisor
     // would do, since all four revive together).
@@ -308,6 +308,19 @@ bool KaelthasSunstriderShouldHoldPhase3PositionsTrigger::IsActiveInEncounter()
 
     return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
         IsCapernianTank(bot);
+}
+
+bool KaelthasSunstriderAssignedTankShouldBeHealedTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsHeal(bot))
+        return false;
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
+        return false;
+
+    Player* tank = GetHealerAssignedTank(bot);
+    return tank && tank->GetHealthPct() < ADVISOR_TANK_HEAL_PCT;
 }
 
 bool KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger::IsActiveInEncounter()

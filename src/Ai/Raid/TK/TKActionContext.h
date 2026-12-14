@@ -114,6 +114,9 @@ public:
         creators["kael'thas sunstrider handle advisor roles in phase 3"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_handle_advisor_roles_in_phase_3;
 
+        creators["kael'thas sunstrider heal assigned tank"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_heal_assigned_tank;
+
         creators["kael'thas sunstrider assign advisor dps priority"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_assign_advisor_dps_priority;
 
@@ -295,6 +298,10 @@ private:
     static Action* kaelthas_sunstrider_handle_advisor_roles_in_phase_3(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderHandleAdvisorRolesInPhase3Action(botAI);
+    }
+    static Action* kaelthas_sunstrider_heal_assigned_tank(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderHealAssignedTankAction(botAI);
     }
     static Action* kaelthas_sunstrider_assign_advisor_dps_priority(PlayerbotAI* botAI)
     {

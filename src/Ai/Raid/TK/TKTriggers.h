@@ -363,6 +363,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class KaelthasSunstriderAssignedTankShouldBeHealedTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderAssignedTankShouldBeHealedTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider assigned tank should be healed",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger : public TempestKeepEncounterTrigger
 {
 public:

@@ -337,17 +337,21 @@ inline constexpr uint32 THALADRED_WAIT_MS = 10500;
 // reach + a player's 1.5 yd.
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
 inline constexpr float CONFLAGRATION_TARGET_CLEARANCE = CONFLAGRATION_TARGET_RANGE + 2.0f;
+// Radius of Conflagration (37018) around its target. No combat reaches added.
+inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
+inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
 
 // Radius of Bellowing Roar (44863), Sanguinar's fear. No combat reaches added.
 inline constexpr float BELLOWING_ROAR_HAZARD_RADIUS = 35.0f;
 inline constexpr float BELLOWING_ROAR_CLEARANCE = BELLOWING_ROAR_HAZARD_RADIUS + 1.0f;
-// In phase 3, Sanguinar's and Telonicus's tanks each have a healer. If the healer gets more than
-// ADVISOR_HEALER_MAX_DISTANCE from the tank, it moves in to ADVISOR_HEALER_DISTANCE. Both are
+// In phase 3, Sanguinar's, Telonicus's, and Capernian's tanks each have a healer. If it gets more
+// than ADVISOR_HEALER_MAX_DISTANCE from the tank, it moves in to ADVISOR_HEALER_DISTANCE. Both are
 // center to center, where healing spells reach 43 yd (40 yd + two players' 1.5 yd combat reaches).
 // Sanguinar often stands about 7 yd in front of his tank, so a lower maximum would leave his tank's
 // healer few positions outside Bellowing Roar.
 inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
 inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
+inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
 
 // Covers the 5 yd splash (37019) around each burning player, not Conflagration's 8 yd initial hit.
 // No combat reaches added.
@@ -409,8 +413,8 @@ enum class KaelthasAdvisorDpsHold : uint8
     Telonicus,
 };
 
-// An advisor that a bot moving away from Thaladred shouldn't go near.
-struct ThaladredKiteHazard
+// The area around an advisor that kiting bots and the tank healers stay out of.
+struct AdvisorHazard
 {
     Position position;
     float radius;
@@ -440,11 +444,10 @@ bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
 bool ShouldWaitForThaladred(Unit* kaelthas);
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
-std::vector<ThaladredKiteHazard> GetThaladredKiteHazards(Player* bot);
+std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);
 float GetThaladredKiteDistance(
-    Player* bot, float angle, float maxDistance, std::vector<ThaladredKiteHazard> const& hazards);
-Unit* GetHealerAssignedAdvisor(Player* bot);
-Player* GetAdvisorTank(Player* bot, Unit* advisor);
+    Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards);
+Player* GetHealerAssignedTank(Player* bot);
 KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelthas);
 bool IsKaelthasAdvisorDpsHoldActive(PlayerbotAI* botAI, Unit* kaelthas);
 bool IsKaelthasAdvisorPetHoldActive(PlayerbotAI* botAI, Unit* kaelthas);

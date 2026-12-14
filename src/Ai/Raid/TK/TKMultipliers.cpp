@@ -505,7 +505,7 @@ float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* 
         if (dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
             return 1.0f;
 
-        return GetHealerAssignedAdvisor(bot) ? 0.0f : 1.0f;
+        return GetHealerAssignedTank(bot) ? 0.0f : 1.0f;
     }
 
     Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
