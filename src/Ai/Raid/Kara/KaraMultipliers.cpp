@@ -336,8 +336,8 @@ float TerestianIllhoofDisableDotsOnFiendishImpsMultiplier::GetValueInEncounter(A
 
 float ShadeOfAranArcaneExplosionDisableMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<MovementAction*>(action) && !IsBlinkOrDisengage(bot, action) &&
-        !IsKillingSpree(bot, action) && !dynamic_cast<CastReachTargetSpellAction*>(action))
+    if (!dynamic_cast<MovementAction*>(action) && !IsKillingSpree(bot, action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
         return 1.0f;
     }
@@ -356,14 +356,15 @@ float ShadeOfAranDisableReactiveMovementMultiplier::GetValueInEncounter(Action* 
 {
     // Don't add the typical carve-out for set behind. Aran faces a random player with each cast.
     return dynamic_cast<CombatFormationMoveAction*>(action) ||
-        dynamic_cast<AvoidAoeAction*>(action) || dynamic_cast<FleeAction*>(action) ? 0.0f : 1.0f;
+        dynamic_cast<AvoidAoeAction*>(action) || dynamic_cast<FleeAction*>(action) ||
+        IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
 }
 
 // I will not move when Flame Wreath is cast or the raid blows up.
 float ShadeOfAranFlameWreathDisableMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<MovementAction*>(action) && !IsBlinkOrDisengage(bot, action) &&
-        !IsKillingSpree(bot, action) && !dynamic_cast<CastReachTargetSpellAction*>(action))
+    if (!dynamic_cast<MovementAction*>(action) && !IsKillingSpree(bot, action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
         return 1.0f;
     }

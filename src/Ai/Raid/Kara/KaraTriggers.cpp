@@ -235,9 +235,17 @@ bool TerestianIllhoofShouldPrioritizeTargetsTrigger::IsActiveInEncounter()
 
 bool ShadeOfAranCastingArcaneExplosionTrigger::IsActiveInEncounter()
 {
-    // Return false for rooted bots (Chains of Ice) so they can at least keep casting.
     Unit* aran = GetEncounterBoss();
-    return aran && IsAranCastingArcaneExplosion(aran) && botAI->CanMove();
+    if (!aran || !IsAranCastingArcaneExplosion(aran))
+        return false;
+
+    // Attract Magic's pull replaces the confused movement of a bot sheeped by Mass Polymorph, and
+    // CanMove then returns true even though the bot is still a sheep. A player would be stuck.
+    if (bot->HasConfuseAura())
+        return false;
+
+    // Return false for rooted bots (Chains of Ice) so they can at least keep casting.
+    return botAI->CanMove();
 }
 
 // Ranged only. Blizzard circles around Aran, and its patches don't reach bots meleeing him.
