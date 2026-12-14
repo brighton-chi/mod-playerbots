@@ -46,7 +46,6 @@ public:
 class TempestKeepStuckFallingTrigger : public Trigger
 {
 public:
-    // This is to address a fringe wipe scenario during Kael'thas.
     TempestKeepStuckFallingTrigger(PlayerbotAI* botAI)
         : Trigger(botAI, "tempest keep stuck falling", 1000) {}
     bool IsActive() override;

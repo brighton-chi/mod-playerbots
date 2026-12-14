@@ -11,7 +11,6 @@
 #include "TKKaelthasBossAI.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
-#include <limits>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -155,10 +154,13 @@ Player* GetNearestNonTankPlayerInRadius(Player* bot, float radius)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member || member == bot || !member->IsAlive() || PlayerbotAI::IsTank(member))
+        if (!member || member == bot || !member->IsAlive() || !bot->IsInMap(member) ||
+            PlayerbotAI::IsTank(member))
+        {
             continue;
+        }
 
-        float distance = bot->GetExactDist2d(member);
+        float const distance = bot->GetExactDist2d(member);
         if (distance < nearestDistance)
         {
             nearestDistance = distance;
@@ -195,17 +197,12 @@ Unit* GetCenturionCastingArcaneFlurry(PlayerbotAI* botAI)
 
 // Al'ar <Phoenix God>
 
-// Entry into phase 2 is measured as the moment that Rebirth (34342) finishes casting.
-bool IsAlarInPhase2(uint32 instanceId)
+namespace
 {
-    return TkState(instanceId).isAlarInPhase2.value_or(false);
-}
 
-int8 GetAlarCurrentLocationIndex(Unit* alar)
+int8 GetAlarLocationIndex(Position const& position)
 {
-    if (!alar)
-        return LOCATION_NONE;
-
+    // In the order of AlarLocationIndex.
     static std::array const locations = {
         ALAR_LANDING_PLATFORM_0,
         ALAR_LANDING_PLATFORM_1,
@@ -215,22 +212,31 @@ int8 GetAlarCurrentLocationIndex(Unit* alar)
         ALAR_POINT_MIDDLE,
     };
 
-    float minDist = std::numeric_limits<float>::max();
-    int8 locationIndex = LOCATION_NONE;
-    for (int8 i = 0; i < TOTAL_ALAR_LOCATIONS; ++i)
+    constexpr float maxDistance = 0.1f;
+    for (size_t i = 0; i < locations.size(); ++i)
     {
-        float distToLocation = alar->GetPosition().GetExactDist2d(&locations[i]);
-        if (distToLocation < minDist)
-        {
-            minDist = distToLocation;
-            locationIndex = i;
-        }
+        if (position.GetExactDist2d(locations[i]) <= maxDistance)
+            return static_cast<int8>(i);
     }
 
-    if (minDist > 0.1f)
+    return LOCATION_NONE;
+}
+
+} // end anonymous namespace (Al'ar)
+
+// Entry into phase 2 is measured as the moment that Rebirth (34342) finishes casting.
+bool IsAlarInPhase2(uint32 instanceId)
+{
+    TkInstanceState const* state = FindTkState(instanceId);
+    return state && state->isAlarInPhase2.value_or(false);
+}
+
+int8 GetAlarCurrentLocationIndex(Unit* alar)
+{
+    if (!alar)
         return LOCATION_NONE;
 
-    return locationIndex;
+    return GetAlarLocationIndex(alar->GetPosition());
 }
 
 int8 GetAlarDestinationLocationIndex(Unit* alar)
@@ -242,33 +248,7 @@ int8 GetAlarDestinationLocationIndex(Unit* alar)
     if (!alar->GetMotionMaster()->GetDestination(x, y, z))
         return LOCATION_NONE;
 
-    Position dest(x, y, z);
-
-    static std::array const locations = {
-        ALAR_LANDING_PLATFORM_0,
-        ALAR_LANDING_PLATFORM_1,
-        ALAR_LANDING_PLATFORM_2,
-        ALAR_LANDING_PLATFORM_3,
-        ALAR_POINT_QUILL_OR_DIVE,
-        ALAR_POINT_MIDDLE,
-    };
-
-    float minDist = std::numeric_limits<float>::max();
-    int8 locationIndex = LOCATION_NONE;
-    for (int8 i = 0; i < TOTAL_ALAR_LOCATIONS; ++i)
-    {
-        float distToLocation = dest.GetExactDist2d(&locations[i]);
-        if (distToLocation < minDist)
-        {
-            minDist = distToLocation;
-            locationIndex = i;
-        }
-    }
-
-    if (minDist > 0.1f)
-        return LOCATION_NONE;
-
-    return locationIndex;
+    return GetAlarLocationIndex(Position(x, y, z));
 }
 
 int8 GetAlarPlatformIndex(Unit* alar)
@@ -283,7 +263,7 @@ int8 GetAlarPlatformIndex(Unit* alar)
     return locationIndex;
 }
 
-// The nearest platform's index is also the ground (landing) spot beneath it.
+// The nearest platform's index is also the ground (landing) position beneath it.
 static_assert(ALAR_GROUND_POSITIONS.size() == ALAR_LANDING_PLATFORM_POSITIONS.size());
 
 Position const& GetClosestGroundPosition(Position const& botPos)
@@ -304,14 +284,14 @@ Position const& GetClosestGroundPosition(Position const& botPos)
     return ALAR_GROUND_POSITIONS[closestPlatform];
 }
 
-// The main tank rotates between the W (where Al'ar initially lands) and NE platforms in phase 1
-// and starts on Al'ar in phase 2.
+// The main tank rotates between the west (where Al'ar initially lands) and northeast platforms in
+// phase 1 and starts on Al'ar in phase 2.
 bool IsFirstAlarTank(Player* bot)
 {
     return PlayerbotAI::IsMainTank(bot);
 }
 
-// The first assist tank rotates between the NW and E platforms in phase 1.
+// The first assist tank rotates between the northwest and east platforms in phase 1.
 bool IsSecondAlarTank(Player* bot)
 {
     return PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
@@ -323,9 +303,9 @@ bool IsPrimaryEmberTank(Player* bot)
     return PlayerbotAI::IsAssistTankOfIndex(bot, 1, true);
 }
 
-// The secondary Ember Tank is needed only during phase 2, and it is initially the first assist
-// tank (i.e., the SecondAlarTank). When Al'ar melts the armor of the main tank, then the main
-// tank becomes the secondary Ember tank. The two tanks swap from then on.
+// The secondary ember tank is needed only during phase 2, and it is initially the first assist
+// tank (i.e., the second Al'ar tank). When Al'ar melts the armor of the main tank, then the main
+// tank becomes the secondary ember tank. The two tanks swap from then on.
 Player* GetSecondaryEmberTank(Player* bot)
 {
     Player* mainTank = GetGroupMainTank(bot);
@@ -377,8 +357,12 @@ std::vector<Position> GetActiveArcaneOrbs(uint32 instanceId)
 {
     std::vector<Position> activeOrbs;
 
+    TkInstanceState const* state = FindTkState(instanceId);
+    if (!state)
+        return activeOrbs;
+
     uint32 const now = getMSTime();
-    for (ArcaneOrbData const& orb : TkState(instanceId).voidReaverArcaneOrbs)
+    for (ArcaneOrbData const& orb : state->voidReaverArcaneOrbs)
     {
         if (getMSTimeDiff(orb.castMs, now) <= ARCANE_ORB_DURATION_MS)
             activeOrbs.push_back(orb.destination);
@@ -477,9 +461,9 @@ KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelt
     if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
         return KaelthasAdvisorDpsHold::None;
 
-    std::optional<uint32> const& holdStartMs =
-        TkState(kaelthas->GetInstanceId()).advisorDpsHoldStartMs;
-    if (holdStartMs && getMSTimeDiff(*holdStartMs, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
+    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
+    if (state && state->advisorDpsHoldStartMs &&
+        getMSTimeDiff(*state->advisorDpsHoldStartMs, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
     {
         return KaelthasAdvisorDpsHold::None;
     }
@@ -755,7 +739,7 @@ bool TkResetInstance(uint32 instanceId)
         return false;
 
     TkInstanceState& state = it->second;
-    bool const wasSet = state.lastRebirthState || state.isAlarInPhase2 ||
+    bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
         !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldArmed ||
         state.advisorDpsHoldStartMs;
 

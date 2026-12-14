@@ -47,7 +47,7 @@ enum class TkSpells : uint32
     SPELL_ARCANE_FLURRY             = 37268,
 
     // Al'ar
-    SPELL_MODEL_INVISIBILITY        = 24401, // "Test Pet Passive" (AC hack? used for Al'ar)
+    SPELL_MODEL_INVISIBILITY        = 24401, // "Test Pet Passive" (what AC uses to hide a model)
     SPELL_REBIRTH_PHASE2            = 34342,
     SPELL_REBIRTH_DIVE              = 35369,
     SPELL_MELT_ARMOR                = 35410,
@@ -148,19 +148,18 @@ Unit* GetCenturionCastingArcaneFlurry(PlayerbotAI* botAI);
 
 enum AlarLocationIndex
 {
-    PLATFORM_0_IDX, // West
-    PLATFORM_1_IDX, // Northwest
-    PLATFORM_2_IDX, // Northeast
-    PLATFORM_3_IDX, // East
+    PLATFORM_0_IDX, // west
+    PLATFORM_1_IDX, // northwest
+    PLATFORM_2_IDX, // northeast
+    PLATFORM_3_IDX, // east
     POINT_QUILL_OR_DIVE_IDX,
     POINT_MIDDLE_IDX,
-    LOCATION_NONE = -1
+    LOCATION_NONE = -1,
 };
 
 // 17.0f is intentionally a little lower than the actual balcony positions to capture melee that
 // may be slightly down the ramps from Platform 0 or 3.
 inline constexpr float ALAR_BALCONY_Z = 17.0f;
-inline constexpr uint8 TOTAL_ALAR_LOCATIONS = 6;
 
 // Radius of Flame Patch (35383). No combat reaches added.
 inline constexpr float FLAME_PATCH_HAZARD_RADIUS = 6.0f;
@@ -175,10 +174,10 @@ inline constexpr float DIVE_BOMB_CLEARANCE = DIVE_BOMB_HAZARD_RADIUS + 5.0f;
 inline constexpr float ALAR_REBIRTH_HAZARD_RADIUS = 15.0f;
 inline constexpr float ALAR_REBIRTH_CLEARANCE = ALAR_REBIRTH_HAZARD_RADIUS + 10.0f;
 
-inline Position const ALAR_LANDING_PLATFORM_0 = { 335.638f,  59.4879f, 17.9319f }; // West
-inline Position const ALAR_LANDING_PLATFORM_1 = { 388.751f,  31.7312f, 20.2636f }; // Northwest
-inline Position const ALAR_LANDING_PLATFORM_2 = { 388.791f, -33.1059f, 20.2636f }; // Northeast
-inline Position const ALAR_LANDING_PLATFORM_3 = { 332.723f, -61.1590f, 17.9791f }; // East
+inline Position const ALAR_LANDING_PLATFORM_0 = { 335.638f,  59.4879f, 17.9319f }; // west
+inline Position const ALAR_LANDING_PLATFORM_1 = { 388.751f,  31.7312f, 20.2636f }; // northwest
+inline Position const ALAR_LANDING_PLATFORM_2 = { 388.791f, -33.1059f, 20.2636f }; // northeast
+inline Position const ALAR_LANDING_PLATFORM_3 = { 332.723f, -61.1590f, 17.9791f }; // east
 inline std::array const ALAR_LANDING_PLATFORM_POSITIONS = {
     ALAR_LANDING_PLATFORM_0,
     ALAR_LANDING_PLATFORM_1,
@@ -209,10 +208,10 @@ inline std::array const ALAR_MELEE_DPS_PLATFORM_POSITIONS = {
 };
 
 inline std::array const ALAR_GROUND_POSITIONS = {
-    Position{ 336.439f,  48.181f, -2.389f }, // Underish West platform
-    Position{ 379.122f,  25.146f, -2.385f }, // Underish Northwest platform
-    Position{ 378.583f, -27.481f, -2.385f }, // Underish Northeast platform
-    Position{ 331.631f, -49.716f, -2.389f }, // Underish East platform
+    Position{ 336.439f,  48.181f, -2.389f }, // Roughly under the west platform
+    Position{ 379.122f,  25.146f, -2.385f }, // Roughly under the northwest platform
+    Position{ 378.583f, -27.481f, -2.385f }, // Roughly under the northeast platform
+    Position{ 331.631f, -49.716f, -2.389f }, // Roughly under the east platform
 };
 
 inline Position const ALAR_ROOM_CENTER         = { 330.611f,  -2.540f, -2.389f };
@@ -222,18 +221,18 @@ inline Position const ALAR_SE_RAMP_BASE        = { 281.064f, -36.590f, -2.389f }
 inline Position const ALAR_SW_RAMP_BASE        = { 281.064f,  36.590f, -2.389f };
 inline Position const ALAR_ROOM_S_CENTER       = { 281.064f,   0.000f, -2.389f };
 
-// Measured from the center of Al'ar's room. Every platform, ramp, and ground position is within
-// 70 yd of it, so 100 yd covers them.
-inline constexpr float ALAR_ROOM_SEARCH_RADIUS = 100.0f;
+// Measured from the center of Al'ar's room, for Embers and Flame Patches. Al'ar evades about 108 yd
+// from the center, so 110 yd covers everywhere it can be fought.
+inline constexpr float ALAR_ROOM_SEARCH_RADIUS = 110.0f;
 
 bool IsAlarInPhase2(uint32 instanceId);
-int8 GetAlarDestinationLocationIndex(Unit* alar);
 int8 GetAlarCurrentLocationIndex(Unit* alar);
+int8 GetAlarDestinationLocationIndex(Unit* alar);
 int8 GetAlarPlatformIndex(Unit* alar);
 Position const& GetClosestGroundPosition(Position const& botPos);
-bool IsPrimaryEmberTank(Player* bot);
 bool IsFirstAlarTank(Player* bot);
 bool IsSecondAlarTank(Player* bot);
+bool IsPrimaryEmberTank(Player* bot);
 Player* GetSecondaryEmberTank(Player* bot);
 GuidVector FindAlarEmberGuids(Player* bot);
 GuidVector FindFlamePatchGuids(Player* bot);
@@ -412,6 +411,7 @@ std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI);
 struct TkInstanceState
 {
     std::optional<bool> lastRebirthState;
+    bool wasAlarPassive = false;
     std::optional<bool> isAlarInPhase2;
     EncounterHelpers::InstanceObjectList alarEmbers;
     EncounterHelpers::InstanceObjectList alarFlamePatches;

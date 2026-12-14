@@ -22,7 +22,6 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
-#include <optional>
 
 using namespace TkHelpers;
 using namespace EncounterHelpers;
@@ -88,7 +87,7 @@ bool CrimsonHandCenturionCastPolymorphAction::Execute(Event /*event*/)
     if (!IsInSpellReach(bot, target, polymorph))
         return false;
 
-    bot->CastStop();
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return botAI->CanCastSpell(polymorph, target) && botAI->CastSpell(polymorph, target);
 }
 
@@ -120,7 +119,10 @@ bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
     if (AI_VALUE(Unit*, "current target") != alar)
         return Attack(alar);
 
-    int8 alarPlatformIndex = GetAlarPlatformIndex(alar);
+    int8 const alarPlatformIndex = GetAlarPlatformIndex(alar);
+    if (alarPlatformIndex == LOCATION_NONE)
+        return false;
+
     int8 tankPlatformIndex; // Determine which platform the tank goes to based on Al'ar's platform.
     if (isFirstAlarTank)
     {
@@ -302,14 +304,7 @@ bool AlarAssignNonTankTargetAction::Execute(Event /*event*/)
     Unit* target = nullptr;
     if (PlayerbotAI::IsRanged(bot))
     {
-        auto const& [firstEmber, secondEmber] =
-            GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR);
-
-        Unit* ember = firstEmber;
-        if (!ember && secondEmber)
-            ember = secondEmber;
-
-        if (ember)
+        if (Unit* ember = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR).first)
         {
             target = ember;
             float const currentDistance = bot->GetExactDist2d(ember);
@@ -506,7 +501,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::AvoidFlamePatch()
 // specifically weighed, rather than just "run away to a generally sensible position," which is
 // essentially what FleePosition() does. This action searches rings going outward from the bot, with
 // the first candidate clear of every patch that is reachable without crossing a patch being the
-// one selected (with a fallback to the nearest safe spot, regardless of whether the path is safe).
+// one selected (with a fallback to the nearest safe position, even if the path crosses a patch).
 Position AlarAvoidFlamePatchesAndDiveBombsAction::FindSafestNearbyPosition(
     std::vector<Unit*> const& flamePatches, float hazardRadius)
 {
@@ -581,9 +576,12 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::IsPathSafe(
 
 bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
 {
-    // Avoidance after Dive Bomb, before reapperance
-    if (alar->HasAura(Id(TkSpells::SPELL_MODEL_INVISIBILITY)) ||
-        alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_DIVE)))
+    // Al'ar turns invisible in the air 2s before Dive Bomb lands.
+    bool const hasLanded = alar->HasAura(Id(TkSpells::SPELL_MODEL_INVISIBILITY)) &&
+        GetAlarCurrentLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX;
+
+    // Avoidance after Dive Bomb, before reappearance.
+    if (hasLanded || alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_DIVE)))
     {
         float const currentDistance = bot->GetExactDist2d(alar);
         if (currentDistance >= ALAR_REBIRTH_CLEARANCE)
@@ -593,7 +591,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
         return MoveAway(alar, ALAR_REBIRTH_CLEARANCE - currentDistance);
     }
 
-    // Avoidance during Dive Bomb sequence
+    // Avoidance until Dive Bomb lands.
     Player* nearestPlayer = GetNearestPlayerInRadius(bot, DIVE_BOMB_CLEARANCE);
     if (!nearestPlayer)
         return false;
@@ -602,6 +600,8 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
     return MoveAway(nearestPlayer, DIVE_BOMB_CLEARANCE - currentDistance);
 }
 
+// Bots don't act during their own casts, so the tracker can miss Rebirth's 2s cast. Al'ar is also
+// passive from its fake death until 2s after Rebirth, so the end of the passive state also counts.
 bool AlarManagePhaseTrackerAction::Execute(Event /*event*/)
 {
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
@@ -609,18 +609,24 @@ bool AlarManagePhaseTrackerAction::Execute(Event /*event*/)
         return false;
 
     TkInstanceState& state = TkState(alar->GetInstanceId());
-    bool const rebirthActive = alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_PHASE2));
+    if (state.isAlarInPhase2.value_or(false))
+        return false;
 
-    if (!state.isAlarInPhase2.value_or(false) && state.lastRebirthState.value_or(false) &&
-        !rebirthActive)
-    {
-        state.isAlarInPhase2 = true;
-        return true;
-    }
+    bool const rebirthActive = alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_PHASE2));
+    Creature* alarCreature = alar->ToCreature();
+    bool const isPassive = alarCreature && alarCreature->GetReactState() == REACT_PASSIVE;
+
+    bool const rebirthFinished = state.lastRebirthState.value_or(false) && !rebirthActive;
+    bool const passiveEnded = state.wasAlarPassive && !isPassive;
 
     state.lastRebirthState = rebirthActive;
+    state.wasAlarPassive = isPassive;
 
-    return false;
+    if (!rebirthFinished && !passiveEnded)
+        return false;
+
+    state.isAlarInPhase2 = true;
+    return true;
 }
 
 // Void Reaver

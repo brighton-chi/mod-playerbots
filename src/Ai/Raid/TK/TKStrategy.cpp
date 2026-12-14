@@ -146,7 +146,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     // Shared
     multipliers.push_back(new TempestKeepDelayDpsCooldownsMultiplier(botAI));
 
-    // Alar <Phoenix God>
+    // Al'ar <Phoenix God>
     multipliers.push_back(new AlarSuppressGapClosersMultiplier(botAI));
     multipliers.push_back(new AlarControlMovementMultiplier(botAI));
     multipliers.push_back(new AlarDisableAssistTargetingMultiplier(botAI));

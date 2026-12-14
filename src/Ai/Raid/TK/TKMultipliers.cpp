@@ -10,12 +10,10 @@
 #include "EquipAction.h"
 #include "FollowActions.h"
 #include "HunterActions.h"
-#include "MageActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
 #include "PriestActions.h"
 #include "ReachTargetActions.h"
-#include "RogueActions.h"
 #include "ShamanActions.h"
 #include "TKActions.h"
 #include "TKHelpers.h"
@@ -71,11 +69,8 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
 
 float AlarSuppressGapClosersMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isBlockedMovement =
-        dynamic_cast<CastKillingSpreeAction*>(action) ||
-        dynamic_cast<CastDisengageAction*>(action) ||
-        dynamic_cast<CastBlinkBackAction*>(action) ||
-        dynamic_cast<ReachTargetAction*>(action);
+    bool const isBlockedMovement = dynamic_cast<ReachTargetAction*>(action) ||
+        IsKillingSpree(bot, action) || IsBlinkOrDisengage(bot, action);
 
     if (!isBlockedMovement && !dynamic_cast<CastReachTargetSpellAction*>(action))
         return 1.0f;
@@ -129,8 +124,11 @@ float AlarStayAwayFromRebirthMultiplier::GetValueInEncounter(Action* action)
     if (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
         return 1.0f;
 
-    if (!dynamic_cast<MovementAction*>(action))
+    if (!dynamic_cast<MovementAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
+    {
         return 1.0f;
+    }
 
     if (dynamic_cast<AlarMoveAwayFromRebirthAction*>(action))
         return 1.0f;

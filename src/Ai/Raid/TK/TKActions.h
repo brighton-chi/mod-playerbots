@@ -77,11 +77,11 @@ public:
     bool Execute(Event event) override;
 };
 
-class AlarRangedAndEmberTankMoveUnderPlatformsAction : public AttackAction
+class AlarRangedAndEmberTankMoveUnderPlatformsAction : public MovementAction
 {
 public:
     AlarRangedAndEmberTankMoveUnderPlatformsAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "al'ar ranged and ember tank move under platforms") {}
+        : MovementAction(botAI, "al'ar ranged and ember tank move under platforms") {}
     bool Execute(Event event) override;
 };
 
