@@ -65,6 +65,7 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
+// Because "Tempest Keep keep tremor totem" sounds ridiculous.
 float TempestKeepPreserveTremorTotemMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_SHAMAN)
@@ -398,7 +399,6 @@ float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter
     if (!capernian || !IsAdvisorActive(capernian))
         return 1.0f;
 
-    // The warlock tank may move in on Capernian, but only when Searing Pain can't reach her.
     if (IsCapernianTank(bot) && dynamic_cast<ReachSpellAction*>(action) &&
         action->GetTarget() == capernian)
     {

@@ -40,7 +40,10 @@ bool TempestKeepClassRolesShouldBeAssignedTrigger::IsActive()
 
 bool TempestKeepShamanShouldProtectAgainstFearTrigger::IsActive()
 {
-    return bot->getClass() == CLASS_SHAMAN && IsTkFearCasterActive(bot);
+    if (bot->getClass() != CLASS_SHAMAN)
+        return false;
+
+    return IsEncounterInProgress(bot, TK_MAP_ID) && IsTkFearCasterActive(bot);
 }
 
 // Trash
@@ -226,8 +229,8 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
     if (!kaelthas)
         return false;
 
-    // Once all four advisors are up, Capernian's tank and the tank healers have to hold their own
-    // positions.
+    // In phase 3, Capernian's tank and the tank healers no longer step out of Thaladred's path,
+    // though they will still run if they get gazed (KaelthasSunstriderChasedByThaladredTrigger).
     return GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR ||
         (!IsCapernianTank(bot) && !GetHealerAssignedTank(bot));
 }
@@ -282,7 +285,8 @@ bool KaelthasSunstriderShouldStandBackFromCapernianTrigger::IsActiveInEncounter(
     if (GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR)
         return true;
 
-    // Once all four advisors are up, only ranged spread, and not until Thaladred is dead.
+    // In phase 3, let melee pass by Capernian to reach Sanguinar and Telonicus. The danger is not
+    // significant enough to warrant calculating and following a route around her.
     return PlayerbotAI::IsRanged(bot) && !FindThreatTarget(bot, "thaladred the darkener");
 }
 
@@ -439,10 +443,7 @@ bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
 bool KaelthasSunstriderHasEnteredTheFightTrigger::IsActiveInEncounter()
 {
     Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return false;
-
-    return GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
+    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
 }
 
 bool KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger::IsActiveInEncounter()
@@ -488,9 +489,8 @@ bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
 
 bool KaelthasSunstriderInGravityLapsePhaseTrigger::IsActiveInEncounter()
 {
-    constexpr float gravityLapseHpThreshold = 50.0f;
     Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && kaelthas->GetHealthPct() <= gravityLapseHpThreshold;
+    return kaelthas && kaelthas->GetHealthPct() <= KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT;
 }
 
 bool KaelthasSunstriderShouldManagePetAggressionTrigger::IsActiveInEncounter()

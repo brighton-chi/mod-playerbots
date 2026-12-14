@@ -299,12 +299,15 @@ enum KTPhases
     PHASE_WEAPONS        = 2,
     PHASE_TRANSITION     = 3,
     PHASE_ALL_ADVISORS   = 4,
-    PHASE_FINAL          = 5
+    PHASE_FINAL          = 5 // Includes what players refer to as phases 4 and 5 (before/after 50%)
 };
 
 // Measured from Kael's spawn position. The entrances to his room are about 125 yd away, but they
 // are in its sides, and the floor continues past them to the south wall, about 169 yd away.
 inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 170.0f;
+// At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
+// phase 4 (Kael active and above 50% health) into PHASE_FINAL.
+inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
 
 inline constexpr uint32 ADVISOR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
 // The active warlock tank uses Life Tap when below this percent mana and above this percent health.

@@ -1336,13 +1336,13 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
 bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::MeleeStayBackFromCapernian(
     Unit* capernian)
 {
-    constexpr float safeDistance = 50.0f; // There's no need for melee to be anywhere nearby.
+    constexpr float meleeClearance = 50.0f; // There's no need for melee to be anywhere nearby.
     float const currentDistance = bot->GetExactDist2d(capernian);
-    if (currentDistance >= safeDistance)
+    if (currentDistance >= meleeClearance)
         return true;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
-    return MoveAway(capernian, safeDistance - currentDistance);
+    return MoveAway(capernian, meleeClearance - currentDistance);
 }
 
 bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/)
@@ -1355,7 +1355,7 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
         position = SANGUINAR_WAITING_POSITION;
     else if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
         position = TELONICUS_WAITING_POSITION;
-    else // IsCapernianTank(bot)
+    else // Capernian tank
         position = CAPERNIAN_WAITING_POSITION;
 
     if (bot->GetExactDist2d(position) <= TK_ARRIVAL_DISTANCE)
