@@ -25,7 +25,7 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("rage winterchill melee near death and decay",
         { NextAction(
-              "rage winterchill melee maneuver through death and decay", ACTION_EMERGENCY + 1) }));
+            "rage winterchill melee maneuver through death and decay", ACTION_EMERGENCY + 1) }));
 
     triggers.push_back(new TriggerNode("rage winterchill ranged in death and decay",
         { NextAction(
@@ -41,11 +41,11 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("anetheron ranged should spread",
         { NextAction("anetheron spread ranged in circle", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("anetheron targeted by infernal",
-        { NextAction("anetheron bring infernal to infernal tank", ACTION_EMERGENCY + 7) }));
-
     triggers.push_back(new TriggerNode("anetheron near inferno target",
         { NextAction("anetheron move away from inferno target", ACTION_EMERGENCY + 6) }));
+
+    triggers.push_back(new TriggerNode("anetheron targeted by infernal",
+        { NextAction("anetheron bring infernal to infernal tank", ACTION_EMERGENCY + 7) }));
 
     triggers.push_back(new TriggerNode("anetheron infernals pulse immolation",
         { NextAction("anetheron get out of immolation", ACTION_EMERGENCY + 1) }));
@@ -149,7 +149,6 @@ void RaidHyjalStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new AnetheronDisableAssistTargetingMultiplier(botAI));
     multipliers.push_back(new AnetheronAvoidAccidentalInfernalAggroMultiplier(botAI));
     multipliers.push_back(new AnetheronInfernalTargetRunToPositionMultiplier(botAI));
-    multipliers.push_back(new AnetheronControlMovementMultiplier(botAI));
     multipliers.push_back(new AnetheronControlMisdirectionMultiplier(botAI));
 
     // Kaz'rogal

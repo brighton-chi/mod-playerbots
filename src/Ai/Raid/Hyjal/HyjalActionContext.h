@@ -33,11 +33,11 @@ public:
         creators["rage winterchill spread ranged in circle"] =
             &RaidHyjalActionContext::rage_winterchill_spread_ranged_in_circle;
 
-        creators["rage winterchill ranged get out of death and decay"] =
-            &RaidHyjalActionContext::rage_winterchill_ranged_get_out_of_death_and_decay;
-
         creators["rage winterchill melee maneuver through death and decay"] =
             &RaidHyjalActionContext::rage_winterchill_melee_maneuver_through_death_and_decay;
+
+        creators["rage winterchill ranged get out of death and decay"] =
+            &RaidHyjalActionContext::rage_winterchill_ranged_get_out_of_death_and_decay;
 
         // Anetheron
         creators["anetheron misdirect boss and infernals to tanks"] =
@@ -55,11 +55,11 @@ public:
         creators["anetheron bring infernal to infernal tank"] =
             &RaidHyjalActionContext::anetheron_bring_infernal_to_infernal_tank;
 
-        creators["anetheron infernal tank take position"] =
-            &RaidHyjalActionContext::anetheron_infernal_tank_take_position;
-
         creators["anetheron get out of immolation"] =
             &RaidHyjalActionContext::anetheron_get_out_of_immolation;
+
+        creators["anetheron infernal tank take position"] =
+            &RaidHyjalActionContext::anetheron_infernal_tank_take_position;
 
         creators["anetheron assign dps priority"] =
             &RaidHyjalActionContext::anetheron_assign_dps_priority;
@@ -162,13 +162,13 @@ private:
     {
         return new RageWinterchillSpreadRangedInCircleAction(botAI);
     }
-    static Action* rage_winterchill_ranged_get_out_of_death_and_decay(PlayerbotAI* botAI)
-    {
-        return new RageWinterchillRangedGetOutOfDeathAndDecayAction(botAI);
-    }
     static Action* rage_winterchill_melee_maneuver_through_death_and_decay(PlayerbotAI* botAI)
     {
         return new RageWinterchillMeleeManeuverThroughDeathAndDecayAction(botAI);
+    }
+    static Action* rage_winterchill_ranged_get_out_of_death_and_decay(PlayerbotAI* botAI)
+    {
+        return new RageWinterchillRangedGetOutOfDeathAndDecayAction(botAI);
     }
 
     // Anetheron
@@ -195,13 +195,13 @@ private:
     {
         return new AnetheronBringInfernalToInfernalTankAction(botAI);
     }
-    static Action* anetheron_infernal_tank_take_position(PlayerbotAI* botAI)
-    {
-        return new AnetheronInfernalTankTakePositionAction(botAI);
-    }
     static Action* anetheron_get_out_of_immolation(PlayerbotAI* botAI)
     {
         return new AnetheronGetOutOfImmolationAction(botAI);
+    }
+    static Action* anetheron_infernal_tank_take_position(PlayerbotAI* botAI)
+    {
+        return new AnetheronInfernalTankTakePositionAction(botAI);
     }
     static Action* anetheron_assign_dps_priority(PlayerbotAI* botAI)
     {
@@ -259,7 +259,8 @@ private:
         return new HyjalMainTankPositionBossAction(
             botAI, "azgalor main tank position boss",
             HyjalHelpers::HyjalBosses::DATA_AZGALOR,
-            HyjalHelpers::AZGALOR_TANK_POSITION, 60.0f);
+            HyjalHelpers::AZGALOR_TANK_POSITION,
+            HyjalHelpers::TANK_MOVE_MIN_HEALTH_PCT);
     }
     static Action* azgalor_disperse_ranged(PlayerbotAI* botAI)
     {
@@ -302,7 +303,8 @@ private:
         return new HyjalMainTankPositionBossAction(
             botAI, "archimonde move boss to initial position",
             HyjalHelpers::HyjalBosses::DATA_ARCHIMONDE,
-            HyjalHelpers::ARCHIMONDE_INITIAL_POSITION, 60.0f);
+            HyjalHelpers::ARCHIMONDE_INITIAL_POSITION,
+            HyjalHelpers::TANK_MOVE_MIN_HEALTH_PCT);
     }
     static Action* archimonde_set_tremor_totem(PlayerbotAI* botAI)
     {

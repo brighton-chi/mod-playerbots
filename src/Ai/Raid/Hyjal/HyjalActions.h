@@ -36,7 +36,7 @@ private:
     HyjalHelpers::HyjalBosses const _boss;
 };
 
-// For all five bosses. _bailBelowHealthPct is the tank's hp, below which it stops moving the boss.
+// For all five bosses. The tank stops moving the boss while below _bailBelowHealthPct health.
 class HyjalMainTankPositionBossAction : public AttackAction
 {
 public:
@@ -63,14 +63,6 @@ public:
 
 // Rage Winterchill
 
-class RageWinterchillRangedGetOutOfDeathAndDecayAction : public MovementAction
-{
-public:
-    RageWinterchillRangedGetOutOfDeathAndDecayAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "rage winterchill ranged get out of death and decay") {}
-    bool Execute(Event event) override;
-};
-
 class RageWinterchillSpreadRangedInCircleAction : public MovementAction
 {
 public:
@@ -94,6 +86,14 @@ class RageWinterchillMeleeManeuverThroughDeathAndDecayAction : public AttackActi
 public:
     RageWinterchillMeleeManeuverThroughDeathAndDecayAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "rage winterchill melee maneuver through death and decay") {}
+    bool Execute(Event event) override;
+};
+
+class RageWinterchillRangedGetOutOfDeathAndDecayAction : public MovementAction
+{
+public:
+    RageWinterchillRangedGetOutOfDeathAndDecayAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "rage winterchill ranged get out of death and decay") {}
     bool Execute(Event event) override;
 };
 
@@ -141,19 +141,19 @@ public:
     bool Execute(Event event) override;
 };
 
-class AnetheronInfernalTankTakePositionAction : public MovementAction
-{
-public:
-    AnetheronInfernalTankTakePositionAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "anetheron infernal tank take position") {}
-    bool Execute(Event event) override;
-};
-
 class AnetheronGetOutOfImmolationAction : public MovementAction
 {
 public:
     AnetheronGetOutOfImmolationAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "anetheron get out of immolation") {}
+    bool Execute(Event event) override;
+};
+
+class AnetheronInfernalTankTakePositionAction : public MovementAction
+{
+public:
+    AnetheronInfernalTankTakePositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "anetheron infernal tank take position") {}
     bool Execute(Event event) override;
 };
 

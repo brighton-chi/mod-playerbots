@@ -30,9 +30,8 @@ float HyjalDelayDpsCooldownsMultiplier::GetValue(Action* action)
     std::optional<uint32> const bossId = GetBossInProgress(bot, HYJAL_MAP_ID);
     if (!bossId)
     {
-        return bot->getClass() == CLASS_SHAMAN &&
-            (dynamic_cast<CastBloodlustAction*>(action) ||
-             dynamic_cast<CastHeroismAction*>(action)) ? 0.0f : 1.0f;
+        return dynamic_cast<CastBloodlustAction*>(action) ||
+            dynamic_cast<CastHeroismAction*>(action) ? 0.0f : 1.0f;
     }
 
     // For all bosses, hold cooldowns until 95%. Also hold if the boss is not on the bot's threat
@@ -58,9 +57,10 @@ float HyjalDisableDisperseAndTankFaceMultiplier::GetValueInEncounter(Action* act
 
     switch (static_cast<HyjalBosses>(*bossId))
     {
-        case HyjalBosses::DATA_ARCHIMONDE:
-        case HyjalBosses::DATA_KAZROGAL:
         case HyjalBosses::DATA_RAGE_WINTERCHILL:
+        case HyjalBosses::DATA_ANETHERON:
+        case HyjalBosses::DATA_KAZROGAL:
+        case HyjalBosses::DATA_ARCHIMONDE:
             return 0.0f;
         default:
             return 1.0f;
@@ -136,9 +136,8 @@ float AnetheronAvoidAccidentalInfernalAggroMultiplier::GetValueInEncounter(Actio
     if (!IsAoeThreatAction(bot, action))
         return 1.0f;
 
-    constexpr float holdTankAoeRadius = 20.0f; // arbitrary, but > AoE threat ability radii
     Unit* infernal = GetNearestInfernal(botAI);
-    if (!infernal || infernal->GetExactDist2d(bot) > holdTankAoeRadius)
+    if (!infernal || infernal->GetExactDist2d(bot) > INFERNAL_AOE_THREAT_HOLD_RADIUS)
         return 1.0f;
 
     return IsInfernalTank(bot) ? 1.0f : 0.0f;
@@ -163,17 +162,6 @@ float AnetheronInfernalTargetRunToPositionMultiplier::GetValueInEncounter(Action
         return 1.0f;
 
     return GetInfernoTarget(anetheron) == bot || GetInfernalTargetingBot(botAI) ? 0.0f : 1.0f;
-}
-
-float AnetheronControlMovementMultiplier::GetValueInEncounter(Action* action)
-{
-    if (PlayerbotAI::IsTank(bot) && dynamic_cast<AvoidAoeAction*>(action))
-        return 0.0f;
-
-    if (!dynamic_cast<CombatFormationMoveAction*>(action))
-        return 1.0f;
-
-    return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
 float AnetheronControlMisdirectionMultiplier::GetValueInEncounter(Action* action)

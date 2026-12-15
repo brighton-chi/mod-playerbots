@@ -103,12 +103,16 @@ struct BlockedArc
 inline constexpr uint32 HYJAL_MAP_ID = 534;
 inline constexpr float HYJAL_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr uint32 HAZARD_CACHE_INTERVAL_MS = 200;
-// The additional distance beyond a hazard's edge in which movement is still suppressed by a
-// multiplier relating to such hazard. Used for Winterchill D&D and Azgalor RoF.
+// How far past a ground hazard's edge a multiplier still holds other movement, so bots don't run
+// back in after escaping. Used for Death and Decay and Rain of Fire.
 inline constexpr float HAZARD_CONTROL_MARGIN = 5.0f;
-// The additional distance beyond the hazard's edge and control margin through which the search
-// for the hazard continues. Used for Winterchill D&D, Azgalor RoF, and Archimonde DF.
+// Each bot searches for ground hazards this far past the control radius, so a bot that moves into
+// that radius between two 200 ms searches still finds the hazard. Used for Death and Decay, Rain of
+// Fire, and Doomfire.
 inline constexpr float HAZARD_SEARCH_MARGIN = 2.0f;
+// Azgalor and Archimonde hit hard, so their tanks stop moving them while below this health
+// percentage to wait for heals.
+inline constexpr float TANK_MOVE_MIN_HEALTH_PCT = 60.0f;
 // This distance is subtracted from the edge of melee range so rounding and drift cannot leave a
 // bot just out of reach.
 inline constexpr float MELEE_RANGE_INSET = 1.0f;
@@ -125,16 +129,25 @@ bool GetRangedRingStep(
 
 // Rage Winterchill
 
-// Death and Decay's radius is 20 yd, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust),
-// rounded up. The reach shouldn't count, but AC's range for persistent ground-based AoEs is bugged.
-inline constexpr float DEATH_AND_DECAY_RADIUS = 22.0f;
-// Out to this distance, movement is controlled only by the avoidance action.
+// Death and Decay (31258) is a 20 yd persistent ground area that lasts 15s. In AzerothCore, a
+// persistent area hits a player whose center is within its radius plus the player's 1.5 yd combat
+// reach (1.95 yd with Bloodlust), so 22 yd, rounded up. I believe the inclusion of combat reach
+// here is an AzerothCore bug that was not fixed in PR #26967.
+inline constexpr float DEATH_AND_DECAY_HAZARD_RADIUS = 22.0f;
+// Out to this distance, the standard moves that could take a bot back into Death and Decay are
+// held: reach and set-behind moves for melee other than Winterchill's target and the main tank,
+// and most other moves for ranged.
 inline constexpr float DEATH_AND_DECAY_CONTROL_RADIUS =
-    DEATH_AND_DECAY_RADIUS + HAZARD_CONTROL_MARGIN;
+    DEATH_AND_DECAY_HAZARD_RADIUS + HAZARD_CONTROL_MARGIN;
 inline constexpr float DEATH_AND_DECAY_SEARCH_RADIUS =
     DEATH_AND_DECAY_CONTROL_RADIUS + HAZARD_SEARCH_MARGIN;
+// At the pull, healers spread on one ring around Winterchill's tank position and ranged DPS on
+// another. The radii were measured in game from the tank position to create a spread that follows
+// the navmesh and avoids obstacles like trees and war machines.
+inline constexpr float WINTERCHILL_HEALER_RING_RADIUS = 25.0f;
+inline constexpr float WINTERCHILL_RANGED_DPS_RING_RADIUS = 35.0f;
 
-// Back towards the center of the base
+// Back toward the center of the base.
 inline Position const WINTERCHILL_TANK_POSITION = { 5031.061f, -1784.521f, 1321.626f };
 
 bool GetDeathAndDecayPosition(PlayerbotAI* botAI, Position& deathAndDecay);
@@ -142,24 +155,39 @@ bool IsNearDeathAndDecay(PlayerbotAI* botAI, float radius);
 bool IsInDeathAndDecay(PlayerbotAI* botAI);
 
 // Anetheron
-// A Towering Infernal's combat reach is 4 yd.
 
-// Measured from Anetheron's tank position, with room for wherever a player tank holds him.
+// Measured from Anetheron's tank position. Inferno (31299) has no range limit, so an Infernal can
+// land wherever a raid member stands, and 150 yd is intended to provide coverage even if a human
+// tank holds Anetheron very far away from the tank position.
 inline constexpr float INFERNAL_SEARCH_RADIUS = 150.0f;
 inline constexpr uint32 INFERNAL_CACHE_INTERVAL_MS = 200;
-// A landing Infernal stuns everybody within 10 yd for 2s (31302) and then burns everything within
-// 10 yd of itself for as long as it lives with Immolation (31304 triggering 31303).
-inline constexpr float INFERNAL_DANGER_RADIUS = 10.0f;
-inline constexpr float INFERNAL_ESCAPE_DISTANCE = INFERNAL_DANGER_RADIUS + 2.0f;
-// Past this, ranged stay on the boss rather than switching to the Infernal. Arbitrary, but near
-// enough that ranged do not bunch up and risk too many getting hit by a Carrion Swarm.
+// A landing Infernal stuns everybody within 10 yd for 2s (31302) and then continuously burns
+// everybody within 10 yd with Immolation (31304 triggering 31303). Both the stun and burn are
+// measured from center to center.
+inline constexpr float INFERNAL_HAZARD_RADIUS = 10.0f;
+inline constexpr float INFERNAL_CLEARANCE = INFERNAL_HAZARD_RADIUS + 2.0f;
+// Ranged DPS within this distance of an Infernal attack it instead of Anetheron. With the Infernal
+// at its position, that's about half of the ranged DPS ring. Ranged farther out would run past
+// the others and bunch up, which risks too many of them getting hit by a Carrion Swarm.
 inline constexpr float INFERNAL_RANGED_ENGAGE_DISTANCE = 50.0f;
+// Tanks other than the Infernal tank hold their AoE threat abilities within this distance of an
+// Infernal. Those abilities reach 10 yd at most (Demoralizing Shout and Roar, Shockwave, and Blood
+// Boil), which is 14 yd to an Infernal's center because its 4 yd combat reach counts. 20 yd leaves
+// room for an Infernal on the move, and the main tank doesn't need AoE threat against Anetheron.
+inline constexpr float INFERNAL_AOE_THREAT_HOLD_RADIUS = 20.0f;
+// At the pull, healers spread on one ring around Anetheron's tank position and ranged DPS on
+// another. The radii were measured in game from the tank position to create a spread that follows
+// the navmesh and avoids obstacles like trees and war machines.
+inline constexpr float ANETHERON_HEALER_RING_RADIUS = 27.0f;
+inline constexpr float ANETHERON_RANGED_DPS_RING_RADIUS = 34.0f;
+// After the pull, ranged keep this far from other players, so a Carrion Swarm hits fewer of them.
+inline constexpr float ANETHERON_RANGED_SPREAD_DISTANCE = 6.0f;
 
-// Back towards the center of the base, near the crossroads
+// Back toward the center of the base, near the crossroads.
 inline Position const ANETHERON_TANK_POSITION       = { 5033.177f, -1765.996f, 1324.195f };
+// The Infernal positions are about 38 yd east and 47 yd west of the tank position.
 inline Position const ANETHERON_E_INFERNAL_POSITION = { 5016.578f, -1800.233f, 1323.070f };
 inline Position const ANETHERON_W_INFERNAL_POSITION = { 5048.911f, -1722.164f, 1321.408f };
-Position const& GetInfernalTankPosition(Player* bot);
 
 Player* GetInfernoTarget(Unit* anetheron);
 GuidVector FindInfernalGuids(Player* bot);
@@ -170,6 +198,7 @@ Unit* GetInfernalToAttack(PlayerbotAI* botAI, Unit* anetheron);
 Unit* GetInfernalTargetingBot(PlayerbotAI* botAI);
 bool IsInfernalTank(Player* bot);
 Player* GetInfernalTank(Player* bot);
+Position const& GetInfernalTankPosition(Player* bot);
 
 // Kaz'rogal
 // Kaz'rogal's combat reach is 7.875 yd.
@@ -287,6 +316,7 @@ struct HyjalInstanceState
 };
 
 HyjalInstanceState& HyjalState(uint32 instanceId);
+HyjalInstanceState* FindHyjalState(uint32 instanceId);
 bool HyjalResetInstance(uint32 instanceId);
 
 }

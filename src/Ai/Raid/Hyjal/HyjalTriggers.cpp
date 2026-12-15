@@ -74,7 +74,14 @@ bool RageWinterchillRangedInDeathAndDecayTrigger::IsActiveInEncounter()
 
 bool AnetheronHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_HUNTER && CanUseMisdirection(bot);
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
+        return false;
+
+    Unit* anetheron = GetEncounterBoss();
+    if (!anetheron)
+        return false;
+
+    return anetheron->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT || GetLooseInfernal(botAI);
 }
 
 bool AnetheronRangedShouldSpreadTrigger::IsActiveInEncounter()
@@ -92,6 +99,8 @@ bool AnetheronRangedShouldSpreadTrigger::IsActiveInEncounter()
     return !GetInfernalToAttack(botAI, anetheron);
 }
 
+// Inferno (31299) can target Anetheron's tank too. The tank stays put, because it can't move
+// Anetheron, and everybody else within 12 yd of it moves away.
 bool AnetheronNearInfernoTargetTrigger::IsActiveInEncounter()
 {
     Unit* anetheron = GetEncounterBoss();
@@ -102,7 +111,7 @@ bool AnetheronNearInfernoTargetTrigger::IsActiveInEncounter()
     if (!infernoTarget || infernoTarget == bot)
         return false;
 
-    return bot->GetExactDist2d(infernoTarget) < INFERNAL_ESCAPE_DISTANCE;
+    return bot->GetExactDist2d(infernoTarget) < INFERNAL_CLEARANCE;
 }
 
 bool AnetheronTargetedByInfernalTrigger::IsActiveInEncounter()
@@ -129,7 +138,7 @@ bool AnetheronInfernalsPulseImmolationTrigger::IsActiveInEncounter()
     if (!infernal || infernal->GetVictim() == bot)
         return false;
 
-    return bot->GetExactDist2d(infernal) < INFERNAL_DANGER_RADIUS;
+    return bot->GetExactDist2d(infernal) < INFERNAL_CLEARANCE;
 }
 
 bool AnetheronInfernalsShouldBeTankedAwayTrigger::IsActiveInEncounter()

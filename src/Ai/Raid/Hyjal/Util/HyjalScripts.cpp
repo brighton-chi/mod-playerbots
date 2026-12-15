@@ -45,7 +45,8 @@ bool ShouldInterruptForArchimondeAirBurst(Player* bot, Unit* caster, Player* tar
 
 } // end anonymous namespace
 
-// Inferno summons a Towering Infernal at its target's then-current position after a 3.5s cast.
+// Inferno (31299) summons a Towering Infernal where its target stands when the 3.5s cast ends. A
+// bot that is the target stops casting, so it can run to an Infernal position right away.
 class AnetheronInfernoSpellListenerScript : public AllSpellScript
 {
 public:

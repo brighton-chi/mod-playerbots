@@ -376,7 +376,7 @@ bool IsNearDeathAndDecay(PlayerbotAI* botAI, float radius)
 
 bool IsInDeathAndDecay(PlayerbotAI* botAI)
 {
-    return IsNearDeathAndDecay(botAI, DEATH_AND_DECAY_RADIUS);
+    return IsNearDeathAndDecay(botAI, DEATH_AND_DECAY_HAZARD_RADIUS);
 }
 
 // Anetheron
@@ -762,6 +762,13 @@ HyjalInstanceState& HyjalState(uint32 instanceId)
 {
     std::lock_guard lock(hyjalStateMutex);
     return hyjalStates[instanceId];
+}
+
+HyjalInstanceState* FindHyjalState(uint32 instanceId)
+{
+    std::lock_guard lock(hyjalStateMutex);
+    auto it = hyjalStates.find(instanceId);
+    return it != hyjalStates.end() ? &it->second : nullptr;
 }
 
 bool HyjalResetInstance(uint32 instanceId)

@@ -43,6 +43,9 @@ bool HyjalResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
+    if (!IsMechanicTrackerBot(bot, HYJAL_MAP_ID))
+        return reset;
+
     reset |= HyjalResetInstance(bot->GetInstanceId());
 
     return reset;
@@ -95,18 +98,6 @@ bool HyjalRemoveDangerousDotAction::Execute(Event /*event*/)
 
 // Rage Winterchill
 
-// This is essentially a modified "avoid aoe" due to the default Playerbots.MaxAoeAvoidRadius in
-// the config being 15 yd (>25 yd would be needed for avoid aoe to work for D&D).
-bool RageWinterchillRangedGetOutOfDeathAndDecayAction::Execute(Event /*event*/)
-{
-    Position pool;
-    if (!GetDeathAndDecayPosition(botAI, pool))
-        return false;
-
-    constexpr uint32 minInterval = 0;
-    return FleePosition(pool, DEATH_AND_DECAY_RADIUS, minInterval);
-}
-
 // Spread ranged DPS in a circle initially. After the initial spread, movement is free.
 bool RageWinterchillSpreadRangedInCircleAction::Execute(Event /*event*/)
 {
@@ -117,14 +108,12 @@ bool RageWinterchillSpreadRangedInCircleAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    constexpr float healerRadius = 25.0f;
-    constexpr float dpsRadius = 35.0f;
     float moveX;
     float moveY;
     float moveZ;
     if (!GetRangedRingStep(
-            bot, WINTERCHILL_TANK_POSITION, healerRadius, dpsRadius, moveX, moveY, moveZ,
-            _winterchillPositionReached))
+            bot, WINTERCHILL_TANK_POSITION, WINTERCHILL_HEALER_RING_RADIUS,
+            WINTERCHILL_RANGED_DPS_RING_RADIUS, moveX, moveY, moveZ, _winterchillPositionReached))
     {
         return false;
     }
@@ -133,9 +122,8 @@ bool RageWinterchillSpreadRangedInCircleAction::Execute(Event /*event*/)
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
 }
 
-// Melee looks for an open position within the boss's melee range. If one isn't available (likely
-// the case if D&D lands on melee, with its 20 yd radius), then melee takes the shortest path out of
-// the hazard and waits it out.
+// Melee look for an open position within Winterchill's melee range. If there isn't one, which is
+// likely when Death and Decay lands on melee, they take the shortest way out of it and wait.
 bool RageWinterchillMeleeManeuverThroughDeathAndDecayAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
@@ -154,13 +142,28 @@ bool RageWinterchillMeleeManeuverThroughDeathAndDecayAction::Execute(Event /*eve
     float moveY;
     float moveZ;
     if (!GetMeleeHazardManeuverStep(
-            bot, winterchill, { pool }, DEATH_AND_DECAY_RADIUS, {}, moveX, moveY, moveZ))
+            bot, winterchill, { pool }, DEATH_AND_DECAY_HAZARD_RADIUS, {}, moveX, moveY, moveZ))
     {
         return false;
     }
 
     return MoveTo(
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
+}
+
+// Standard avoid aoe skips Death and Decay, because its 20 yd radius is over
+// Playerbots.MaxAoeAvoidRadius (15 yd by default). Ranged instead move to a point 1.5 yd past its
+// edge that keeps them in range of their target, the way avoid aoe leaves smaller pools, or fall
+// back to FleePosition if there's no such point.
+bool RageWinterchillRangedGetOutOfDeathAndDecayAction::Execute(Event /*event*/)
+{
+    Position pool;
+    if (!GetDeathAndDecayPosition(botAI, pool))
+        return false;
+
+    constexpr uint32 minInterval = 0;
+    return StepOutOfArea(pool, DEATH_AND_DECAY_HAZARD_RADIUS, {}, minInterval) ||
+        FleePosition(pool, DEATH_AND_DECAY_HAZARD_RADIUS, minInterval);
 }
 
 // Anetheron
@@ -190,16 +193,18 @@ bool AnetheronMisdirectBossAndInfernalsToTanksAction::Execute(Event /*event*/)
     return MisdirectToTank(botAI, enemy, tank);
 }
 
-// As with Winterchill, this is just an initial spread, though in the case of Anetheron, bots still
-// try to spread a bit throughout the fight because of Carrion Swarm
+// As with Winterchill, the circle is just an initial spread, but against Anetheron, bots keep
+// spreading a little all fight with FleePosition because of Carrion Swarm.
 bool AnetheronSpreadRangedInCircleAction::Execute(Event /*event*/)
 {
     if (_anetheronPositionReached)
     {
-        constexpr float safeDistFromPlayer = 6.0f;
-        constexpr uint32 minInterval = 2000;
-        if (Player* nearestPlayer = GetNearestPlayerInRadius(bot, safeDistFromPlayer))
-            return FleePosition(nearestPlayer->GetPosition(), safeDistFromPlayer, minInterval);
+        constexpr uint32 minInterval = 2 * IN_MILLISECONDS;
+        if (Player* nearestPlayer = GetNearestPlayerInRadius(bot, ANETHERON_RANGED_SPREAD_DISTANCE))
+        {
+            return FleePosition(
+                nearestPlayer->GetPosition(), ANETHERON_RANGED_SPREAD_DISTANCE, minInterval);
+        }
 
         return false;
     }
@@ -208,14 +213,12 @@ bool AnetheronSpreadRangedInCircleAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    constexpr float healerRadius = 27.0f;
-    constexpr float dpsRadius = 34.0f;
     float moveX;
     float moveY;
     float moveZ;
     if (!GetRangedRingStep(
-            bot, ANETHERON_TANK_POSITION, healerRadius, dpsRadius, moveX, moveY, moveZ,
-            _anetheronPositionReached))
+            bot, ANETHERON_TANK_POSITION, ANETHERON_HEALER_RING_RADIUS,
+            ANETHERON_RANGED_DPS_RING_RADIUS, moveX, moveY, moveZ, _anetheronPositionReached))
     {
         return false;
     }
@@ -224,9 +227,9 @@ bool AnetheronSpreadRangedInCircleAction::Execute(Event /*event*/)
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
 }
 
-// Everyone standing near whoever Inferno is aimed at is about to be stunned, since the Infernal
-// lands on that player's feet. The 3.5s cast is the whole window, and stepping out of it also
-// starts the bot clear of the immolation aura the Infernal carries afterwards
+// Everyone standing near Inferno's target is about to be stunned, since the Infernal lands on the
+// targeted player. The 3.5s cast is the whole window, and stepping out during the cast also gets
+// bots out of the Infernal's Immolation radius before the damage begins.
 bool AnetheronMoveAwayFromInfernoTargetAction::Execute(Event /*event*/)
 {
     Unit* anetheron = GetHyjalBoss(bot, HyjalBosses::DATA_ANETHERON);
@@ -238,9 +241,11 @@ bool AnetheronMoveAwayFromInfernoTargetAction::Execute(Event /*event*/)
         return false;
 
     constexpr uint32 minInterval = 0;
-    return FleePosition(infernoTarget->GetPosition(), INFERNAL_ESCAPE_DISTANCE, minInterval);
+    return FleePosition(infernoTarget->GetPosition(), INFERNAL_CLEARANCE, minInterval);
 }
 
+// The Inferno target, and anybody else an Infernal attacks, runs to the Infernal position nearer
+// the Infernal tank, so that the Infernal lands there or follows them there.
 bool AnetheronBringInfernalToInfernalTankAction::Execute(Event /*event*/)
 {
     float moveX;
@@ -256,6 +261,18 @@ bool AnetheronBringInfernalToInfernalTankAction::Execute(Event /*event*/)
     return MoveTo(
         HYJAL_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, false);
+}
+
+// An Infernal burns everybody within 10 yd with Immolation, so everybody but the tanks and the
+// Infernal's target moves out of it.
+bool AnetheronGetOutOfImmolationAction::Execute(Event /*event*/)
+{
+    Unit* infernal = GetNearestInfernal(botAI);
+    if (!infernal)
+        return false;
+
+    constexpr uint32 minInterval = 0;
+    return FleePosition(infernal->GetPosition(), INFERNAL_CLEARANCE, minInterval);
 }
 
 // Note that Infernals cannot be taunted.
@@ -276,17 +293,6 @@ bool AnetheronInfernalTankTakePositionAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-// An Infernal burns everything within 10 yd of itself, so anybody who is not tanking it leaves.
-bool AnetheronGetOutOfImmolationAction::Execute(Event /*event*/)
-{
-    Unit* infernal = GetNearestInfernal(botAI);
-    if (!infernal)
-        return false;
-
-    constexpr uint32 minInterval = 0;
-    return FleePosition(infernal->GetPosition(), INFERNAL_DANGER_RADIUS, minInterval);
-}
-
 // Melee stay on Anetheron throughout. Ranged attack Infernals if they are reasonably nearby.
 bool AnetheronAssignDpsPriorityAction::Execute(Event /*event*/)
 {
@@ -299,7 +305,7 @@ bool AnetheronAssignDpsPriorityAction::Execute(Event /*event*/)
 
     if (Unit* infernal = GetInfernalToAttack(botAI, anetheron))
     {
-        // Wait for the tank to pick up the Infernal before attacking directly
+        // Wait for the tank to pick up the Infernal before attacking it.
         Player* infernalTank = GetInfernalTank(bot);
         if (!infernalTank || infernal->GetVictim() == infernalTank)
             return AI_VALUE(Unit*, "current target") != infernal && Attack(infernal);

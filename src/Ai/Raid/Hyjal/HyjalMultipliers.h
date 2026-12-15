@@ -126,17 +126,6 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class AnetheronControlMovementMultiplier : public HyjalEncounterMultiplier
-{
-public:
-    AnetheronControlMovementMultiplier(PlayerbotAI* botAI)
-        : HyjalEncounterMultiplier(
-            botAI, "anetheron control movement", HyjalHelpers::HyjalBosses::DATA_ANETHERON) {}
-
-protected:
-    float GetValueInEncounter(Action* action) override;
-};
-
 class AnetheronControlMisdirectionMultiplier : public HyjalEncounterMultiplier
 {
 public:
