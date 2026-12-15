@@ -95,6 +95,14 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class ZulAmanContinueRingingGongMultiplier : public Multiplier
+{
+public:
+    ZulAmanContinueRingingGongMultiplier(PlayerbotAI* botAI)
+        : Multiplier(botAI, "zul'aman continue ringing gong") {}
+    float GetValue(Action* action) override;
+};
+
 // Akil'zon <Eagle Avatar>
 
 class AkilzonStayInEyeOfTheStormMultiplier : public ZulAmanEncounterMultiplier

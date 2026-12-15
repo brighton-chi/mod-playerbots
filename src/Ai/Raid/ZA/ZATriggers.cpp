@@ -24,6 +24,25 @@ bool ZulAmanNoEncounterInProgressTrigger::IsActive()
     return IsMechanicTrackerBot(bot, ZA_MAP_ID);
 }
 
+// Harrison Jones makes the Strange Gong usable when he starts to bang it, and the gong becomes
+// unusable again when a player rings it. If nobody does, he stops banging it after 2 min, but it
+// stays usable. Regardless, only one player needs to ring it (it was five in TBC), so the
+// mechanic tracker does it.
+bool ZulAmanStrangeGongCanBeRungTrigger::IsActive()
+{
+    if (bot->GetExactDist2d(STRANGE_GONG_POSITION) > STRANGE_GONG_SEARCH_RADIUS ||
+        !IsMechanicTrackerBot(bot, ZA_MAP_ID))
+    {
+        return false;
+    }
+
+    GameObject* gong = bot->FindNearestGameObject(
+        Id(ZaObjects::GO_STRANGE_GONG), STRANGE_GONG_SEARCH_RADIUS, true);
+
+    return gong && !gong->HasGameObjectFlag(GO_FLAG_NOT_SELECTABLE) &&
+        !gong->GetUniqueUseCount();
+}
+
 bool ZulAmanHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))

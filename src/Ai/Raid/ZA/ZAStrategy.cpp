@@ -20,6 +20,9 @@ void RaidZulAmanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("zul'aman no encounter in progress",
         { NextAction("zul'aman reset encounter states", ACTION_EMERGENCY + 10) }));
 
+    triggers.push_back(new TriggerNode("zul'aman strange gong can be rung",
+        { NextAction("zul'aman ring strange gong", ACTION_RAID) }));
+
     // Trash
     triggers.push_back(new TriggerNode("amani'shi medicine man summoned ward",
         { NextAction("amani'shi medicine man mark ward", ACTION_RAID) }));
@@ -127,6 +130,7 @@ void RaidZulAmanStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new ZulAmanControlMisdirectionMultiplier(botAI));
     multipliers.push_back(new ZulAmanDisableCombatFormationMoveMultiplier(botAI));
     multipliers.push_back(new ZulAmanAvoidWhirlwindMultiplier(botAI));
+    multipliers.push_back(new ZulAmanContinueRingingGongMultiplier(botAI));
 
     // Akil'zon <Eagle Avatar>
     multipliers.push_back(new AkilzonStayInEyeOfTheStormMultiplier(botAI));

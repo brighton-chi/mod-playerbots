@@ -20,6 +20,9 @@ public:
         creators["zul'aman reset encounter states"] =
             &RaidZulAmanActionContext::zulaman_reset_encounter_states;
 
+        creators["zul'aman ring strange gong"] =
+            &RaidZulAmanActionContext::zulaman_ring_strange_gong;
+
         // Trash
         creators["amani'shi medicine man mark ward"] =
             &RaidZulAmanActionContext::amanishi_medicine_man_mark_ward;
@@ -116,6 +119,10 @@ private:
     static Action* zulaman_reset_encounter_states(PlayerbotAI* botAI)
     {
         return new ZulAmanResetEncounterStatesAction(botAI);
+    }
+    static Action* zulaman_ring_strange_gong(PlayerbotAI* botAI)
+    {
+        return new ZulAmanRingStrangeGongAction(botAI);
     }
 
     // Trash

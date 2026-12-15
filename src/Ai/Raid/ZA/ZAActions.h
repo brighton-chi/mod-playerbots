@@ -23,6 +23,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class ZulAmanRingStrangeGongAction : public MovementAction
+{
+public:
+    ZulAmanRingStrangeGongAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "zul'aman ring strange gong") {}
+    bool Execute(Event event) override;
+};
+
 class ZulAmanMisdirectBossToMainTankAction : public Action
 {
 public:

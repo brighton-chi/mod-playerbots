@@ -14,6 +14,7 @@
 #include "PriestActions.h"
 #include "ReachTargetActions.h"
 #include "ShamanActions.h"
+#include "Spell.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "ZAActions.h"
@@ -237,6 +238,16 @@ float ZulAmanAvoidWhirlwindMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     return bot->GetExactDist2d(boss) <= ZA_WHIRLWIND_HOLD_DISTANCE ? 0.0f : 1.0f;
+}
+
+// The gong ringer must continuously channel Zul'Aman Object Visual (45222) for 5s.
+float ZulAmanContinueRingingGongMultiplier::GetValue(Action* action)
+{
+    Spell const* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!channel || channel->GetSpellInfo()->Id != Id(ZaSpells::SPELL_ZULAMAN_OBJECT_VISUAL))
+        return 1.0f;
+
+    return dynamic_cast<MovementAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Akil'zon <Eagle Avatar>

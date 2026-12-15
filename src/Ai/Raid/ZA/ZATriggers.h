@@ -43,6 +43,16 @@ public:
     bool IsActive() override;
 };
 
+// This trigger is checked every tick even though the gong is rung only once. With a throttle,
+// follow would pull the bot back toward its master between checks, before it reaches the gong.
+class ZulAmanStrangeGongCanBeRungTrigger : public Trigger
+{
+public:
+    ZulAmanStrangeGongCanBeRungTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "zul'aman strange gong can be rung") {}
+    bool IsActive() override;
+};
+
 // Used by every boss.
 class ZulAmanHunterShouldMisdirectTrigger : public ZulAmanEncounterTrigger
 {

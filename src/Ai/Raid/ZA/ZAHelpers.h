@@ -45,6 +45,9 @@ enum class ZaBosses : uint32
 
 enum class ZaSpells : uint32
 {
+    // Strange Gong
+    SPELL_ZULAMAN_OBJECT_VISUAL     = 45222,
+
     // Akil'zon <Eagle Avatar>
     SPELL_ELECTRICAL_STORM          = 43648,
 
@@ -100,12 +103,24 @@ enum class ZaNpcs : uint32
 
 enum class ZaObjects : uint32
 {
-    GO_FREEZING_TRAP = 186669,
+    GO_FREEZING_TRAP = 186669, // Hex Lord Malacrass drops this after siphoning a hunter's soul
+    GO_STRANGE_GONG  = 187359,
 };
 
 // Shared
 
 inline constexpr uint32 ZA_MAP_ID = 568;
+// The bot must be this close to the STRANGE_GONG_POSITION to move to and ring the gong.
+inline constexpr float STRANGE_GONG_SEARCH_RADIUS = 20.0f;
+// Ringing the gong has two separate parts. Using it causes the ringer to channel Zul'Aman Object
+// Visual (45222) for 5s, after which Ritual of Power is cast, setting off the events that start the
+// timed run. The gong's swing animation comes from 45222's second effect, which tells the nearest
+// gong within 5 yd to play its custom animation (AnimateCustom0). That search subtracts the gong's
+// 0.39 yd size, so the ringer must be within about 5.4 yd of the gong's center. But players can use
+// the gong from 5.5 yd off the edge of its model, which is 6-to-10 yd from its center depending on
+// the side, meaning the gong can be rung without playing the animation. The tl;dr is we ring the
+// gong from well inside its interaction distance just for the visual.
+inline constexpr float STRANGE_GONG_USE_DISTANCE = 5.0f;
 // For Hex Lord Malacrass and Zul'jin. Their Whirlwinds hit everybody within 8 yd, center to center.
 inline constexpr float ZA_WHIRLWIND_HAZARD_RADIUS = 8.0f;
 // The padding is greater than usual because when a bot can't run straight away from the boss,
@@ -116,6 +131,8 @@ inline constexpr float ZA_WHIRLWIND_HOLD_DISTANCE = ZA_WHIRLWIND_CLEARANCE + 3.0
 // Measured from the bot. For the Medicine Man's wards, Halazzi's totem, and Jan'alai's Hatchers.
 inline constexpr float ZA_CREATURE_SEARCH_RADIUS = 40.0f;
 inline constexpr float ZA_ARRIVAL_DISTANCE = 2.0f;
+
+inline Position const STRANGE_GONG_POSITION = { 134.009f, 1642.8f, 42.084f };
 
 Unit* GetZaBoss(Player* bot, ZaBosses boss);
 

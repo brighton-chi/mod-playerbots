@@ -39,6 +39,32 @@ bool ZulAmanResetEncounterStatesAction::Execute(Event /*event*/)
     return reset;
 }
 
+// A bot that is already near the gong may still be on its follow generator, which StopMoving
+// doesn't remove. The generator would keep moving the bot during the channel and break it, so the
+// bot clears its motion master first.
+bool ZulAmanRingStrangeGongAction::Execute(Event /*event*/)
+{
+    GameObject* gong = bot->FindNearestGameObject(
+        Id(ZaObjects::GO_STRANGE_GONG), STRANGE_GONG_SEARCH_RADIUS, true);
+    if (!gong)
+        return false;
+
+    if (bot->GetExactDist2d(gong) <= STRANGE_GONG_USE_DISTANCE)
+    {
+        bot->GetMotionMaster()->Clear();
+        bot->StopMoving();
+        gong->Use(bot);
+        return true;
+    }
+
+    float const targetDist = STRANGE_GONG_USE_DISTANCE - 1.0f;
+    float const angle = gong->GetAngle(bot);
+    float const destX = gong->GetPositionX() + std::cos(angle) * targetDist;
+    float const destY = gong->GetPositionY() + std::sin(angle) * targetDist;
+
+    return MoveTo(ZA_MAP_ID, destX, destY, gong->GetPositionZ());
+}
+
 bool ZulAmanMisdirectBossToMainTankAction::Execute(Event /*event*/)
 {
     Unit* boss = GetZaBoss(bot, _boss);

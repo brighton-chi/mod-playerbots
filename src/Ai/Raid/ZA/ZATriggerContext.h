@@ -19,6 +19,9 @@ public:
         creators["zul'aman no encounter in progress"] =
             &RaidZulAmanTriggerContext::zulaman_no_encounter_in_progress;
 
+        creators["zul'aman strange gong can be rung"] =
+            &RaidZulAmanTriggerContext::zulaman_strange_gong_can_be_rung;
+
         // Trash
         creators["amani'shi medicine man summoned ward"] =
             &RaidZulAmanTriggerContext::amanishi_medicine_man_summoned_ward;
@@ -119,6 +122,10 @@ private:
     static Trigger* zulaman_no_encounter_in_progress(PlayerbotAI* botAI)
     {
         return new ZulAmanNoEncounterInProgressTrigger(botAI);
+    }
+    static Trigger* zulaman_strange_gong_can_be_rung(PlayerbotAI* botAI)
+    {
+        return new ZulAmanStrangeGongCanBeRungTrigger(botAI);
     }
 
     // Trash
