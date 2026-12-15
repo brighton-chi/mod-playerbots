@@ -481,6 +481,73 @@ std::optional<uint8> GetHealerBotIndex(Player* bot)
     return static_cast<uint8>(std::distance(healers.begin(), findIt));
 }
 
+// Both the melee and the ranged positions in this direction from Thaladred are on the floor, out of
+// the doorways, in his line of sight, and not behind a wall.
+bool IsThaladredRevivalWaitClear(Unit* thaladred, float angle)
+{
+    for (float const distance :
+        { THALADRED_REVIVAL_MELEE_DISTANCE, THALADRED_REVIVAL_RANGED_DISTANCE })
+    {
+        float x = thaladred->GetPositionX() + distance * std::cos(angle);
+        float y = thaladred->GetPositionY() + distance * std::sin(angle);
+        float z = thaladred->GetPositionZ();
+        if (GetKaelthasDoorDepth(x, y) > 0.0f)
+            return false;
+
+        // With failOnCollision off, a line that hits a wall is cut short there and still returns
+        // true. False means a bad point (no ground).
+        if (!thaladred->GetMap()->CanReachPositionAndGetValidCoords(
+                thaladred, thaladred->GetPositionX(), thaladred->GetPositionY(),
+                thaladred->GetPositionZ(), x, y, z, false, false))
+        {
+            return false;
+        }
+
+        if (thaladred->GetExactDist2d(x, y) < distance - 1.0f || !thaladred->IsWithinLOS(x, y, z))
+            return false;
+    }
+
+    return true;
+}
+
+// Straight away from Kael, so that Thaladred's first targets run away from the other advisors. If
+// that puts the ranged south of the kite loop, where the room narrows and a bot he picks gets
+// cornered, it turns 45° toward his side of the room. If either position isn't clear, it turns
+// further in 22.5° steps either way. Empty if no direction is clear (in the far south corners).
+std::optional<float> FindThaladredRevivalWaitAngle(Unit* thaladred)
+{
+    constexpr float angleStep = static_cast<float>(M_PI) / 8.0f; // 22.5°
+    float const awayAngle = KAELTHAS_SPAWN_POSITION.GetAngle(thaladred);
+    // A positive turn moves the positions toward the side of the room he lies on.
+    bool const isEastOfLoop = thaladred->GetPositionY() < THALADRED_KITE_LOOP_CENTER.GetPositionY();
+    float const sideSign = isEastOfLoop == (std::cos(awayAngle) < 0.0f) ? 1.0f : -1.0f;
+    float const loopSouthEndX =
+        THALADRED_KITE_LOOP_CENTER.GetPositionX() - THALADRED_KITE_LOOP_RADIUS;
+    bool const isRangedSouthOfLoop = thaladred->GetPositionX() +
+        THALADRED_REVIVAL_RANGED_DISTANCE * std::cos(awayAngle) < loopSouthEndX;
+
+    std::vector<int8> steps = isRangedSouthOfLoop ? std::vector<int8>{ 2, 1, 0 } :
+        std::vector<int8>{ 0 };
+    for (int8 step = 1; step <= 7; ++step)
+    {
+        for (int8 const turn : { static_cast<int8>(-step), step })
+        {
+            if (std::ranges::find(steps, turn) == steps.end())
+                steps.push_back(turn);
+        }
+    }
+    steps.push_back(8);
+
+    for (int8 const step : steps)
+    {
+        float const angle = awayAngle + sideSign * step * angleStep;
+        if (IsThaladredRevivalWaitClear(thaladred, angle))
+            return angle;
+    }
+
+    return std::nullopt;
+}
+
 } // end anonymous namespace (Kael'thas Sunstrider)
 
 uint32 GetKaelthasTkPhase(Unit* kaelthas)
@@ -492,9 +559,9 @@ uint32 GetKaelthasTkPhase(Unit* kaelthas)
     return kaelAI ? kaelAI->GetPhase() : Id(PHASE_NONE);
 }
 
-// The non-attackable unit flag covers the period in phase 1 before the advisor activates.
-// The ironically named "Permanent Feign Death" is the aura that advisors have when they are
-// "killed" in phase 1 until they are "resurrected" in phase 3.
+// In phase 1, an advisor is non-attackable until it activates. When it "dies," it gets the
+// ironically named Permanent Feign Death aura until Kael resurrects it in phase 3. From then on it
+// counts as active here, but it stays unselectable for another 6s, so nobody can attack it yet.
 bool IsAdvisorActive(Unit* advisor)
 {
     return advisor && !advisor->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE) &&
@@ -548,6 +615,31 @@ bool ShouldWaitForThaladred(Unit* kaelthas)
     TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
     return !state || !state->thaladredEngagedMs ||
         getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_WAIT_MS;
+}
+
+// Where the bot waits in phase 3 while Kael resurrects Thaladred, by its role. Every bot uses the
+// same direction from him, so the melee stand between him and the ranged.
+std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred)
+{
+    if (!thaladred)
+        return std::nullopt;
+
+    TkInstanceState& state = TkState(bot->GetInstanceId());
+    if (!state.isThaladredRevivalWaitChecked)
+    {
+        state.thaladredRevivalWaitAngle = FindThaladredRevivalWaitAngle(thaladred);
+        state.isThaladredRevivalWaitChecked = true;
+    }
+
+    if (!state.thaladredRevivalWaitAngle)
+        return std::nullopt;
+
+    float const angle = *state.thaladredRevivalWaitAngle;
+    float const distance = PlayerbotAI::IsRanged(bot) ? THALADRED_REVIVAL_RANGED_DISTANCE :
+        THALADRED_REVIVAL_MELEE_DISTANCE;
+    return Position(
+        thaladred->GetPositionX() + distance * std::cos(angle),
+        thaladred->GetPositionY() + distance * std::sin(angle), thaladred->GetPositionZ());
 }
 
 // In phase 3, Sanguinar's and Telonicus's tanks stay with their advisors, but any other tank kites.
@@ -830,6 +922,18 @@ bool HasDeadLegendaryWeapon(PlayerbotAI* botAI)
     return false;
 }
 
+bool HasLivingLegendaryWeapon(PlayerbotAI* botAI)
+{
+    for (ObjectGuid const guid : GetLegendaryWeaponGuids(botAI))
+    {
+        Creature* weapon = botAI->GetCreature(guid);
+        if (weapon && weapon->IsAlive())
+            return true;
+    }
+
+    return false;
+}
+
 bool IsLegendaryWeaponItem(uint32 itemId)
 {
     static constexpr std::array legendaryItems = {
@@ -951,7 +1055,8 @@ bool TkResetInstance(uint32 instanceId)
     TkInstanceState& state = it->second;
     bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
         !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldStartMs ||
-        !state.thaladredTarget.IsEmpty() || state.thaladredEngagedMs;
+        !state.thaladredTarget.IsEmpty() || state.thaladredEngagedMs ||
+        state.isThaladredRevivalWaitChecked;
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     TkInstanceState kept;

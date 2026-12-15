@@ -241,6 +241,15 @@ public:
     bool Execute(Event event) override;
 };
 
+class KaelthasSunstriderMoveToRevivalWaitingPositionAction : public MovementAction
+{
+public:
+    KaelthasSunstriderMoveToRevivalWaitingPositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kael'thas sunstrider move to revival waiting position") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class KaelthasSunstriderKiteThaladredAction : public MovementAction
 {
 public:
@@ -264,6 +273,11 @@ public:
     KaelthasSunstriderRangedMoveAwayFromThaladredAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kael'thas sunstrider ranged move away from thaladred") {}
     bool Execute(Event event) override;
+
+private:
+    std::optional<Position> FindStep(
+        float preferredAngle, float awayAngle,
+        std::vector<TkHelpers::AdvisorHazard> const& hazards);
 };
 
 class KaelthasSunstriderMisdirectAdvisorsToTanksAction : public Action

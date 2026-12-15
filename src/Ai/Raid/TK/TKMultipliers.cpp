@@ -323,7 +323,8 @@ float KaelthasSunstriderWaitForThaladredMultiplier::GetValueInEncounter(Action* 
 float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action))
+        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action) &&
+        !IsBlinkOrDisengage(bot, action))
     {
         return 1.0f;
     }

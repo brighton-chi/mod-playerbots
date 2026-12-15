@@ -93,6 +93,9 @@ public:
         creators["kael'thas sunstrider move to waiting position"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_waiting_position;
 
+        creators["kael'thas sunstrider move to revival waiting position"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_revival_waiting_position;
+
         creators["kael'thas sunstrider kite thaladred"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_kite_thaladred;
 
@@ -270,6 +273,10 @@ private:
     static Action* kaelthas_sunstrider_move_to_waiting_position(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderMoveToWaitingPositionAction(botAI);
+    }
+    static Action* kaelthas_sunstrider_move_to_revival_waiting_position(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderMoveToRevivalWaitingPositionAction(botAI);
     }
     static Action* kaelthas_sunstrider_kite_thaladred(PlayerbotAI* botAI)
     {

@@ -916,6 +916,36 @@ bool KaelthasSunstriderMoveToWaitingPositionAction::Execute(Event /*event*/)
         false);
 }
 
+bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::Execute(Event /*event*/)
+{
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
+    std::optional<Position> const position =
+        GetThaladredRevivalWaitPosition(bot, FindThreatTarget(bot, "thaladred the darkener"));
+    if (!position)
+        return false;
+
+    float stepX;
+    float stepY;
+    if (!GetPathStepTowardPoint(
+            bot, *position, TK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, stepX, stepY))
+    {
+        return false;
+    }
+
+    return MoveTo(
+        TK_MAP_ID, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority, true,
+        false);
+}
+
+// The bot lets a channel such as Evocation finish first. The wait is about 16s, long enough for it.
+bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::isUseful()
+{
+    return !bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+}
+
 // The priority is forced so that the bot doesn't finish another move before it starts kiting.
 bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 {
@@ -929,7 +959,11 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 
     // Psychic Blow (36966) knocks Thaladred's target up to 39 yd straight away from him. If the bot
     // lands too close to Capernian or Sanguinar, it runs out even with Thaladred far behind.
-    std::vector<AdvisorHazard> const hazards = GetAdvisorHazards(bot);
+    // Capernian's tank and the tank healers ignore the advisors, because their jobs keep them
+    // close by, and it's too crowded there to go around anything with Thaladred on their heels.
+    bool const hasAdvisorJob = IsCapernianTank(bot) || GetHealerAssignedTank(bot);
+    std::vector<AdvisorHazard> const hazards =
+        hasAdvisorJob ? std::vector<AdvisorHazard>() : GetAdvisorHazards(bot);
     bool const isInHazard = std::ranges::any_of(hazards, [this](AdvisorHazard const& hazard)
     {
         return bot->GetExactDist2d(hazard.position) < hazard.radius;
@@ -1077,6 +1111,27 @@ bool KaelthasSunstriderRangedMoveAwayFromThaladredAction::Execute(Event /*event*
             preferredAngle = pathAngle + (offPathAngle >= 0.0f ? sidestepAngle : -sidestepAngle);
     }
 
+    // Getting out of Thaladred's way matters more than staying away from Capernian and Sanguinar,
+    // so the bot goes near them if every other way is blocked.
+    std::optional<Position> step = FindStep(preferredAngle, awayAngle, hazards);
+    if (!step && !hazards.empty())
+        step = FindStep(preferredAngle, awayAngle, {});
+
+    if (!step)
+        return false;
+
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return MoveTo(
+        TK_MAP_ID, step->GetPositionX(), step->GetPositionY(), step->GetPositionZ(), false, false,
+        false, false, priority, true, false);
+}
+
+// Tries directions in 22.5° steps out from the preferred one, but none that takes the bot closer
+// to Thaladred, and returns the first step it can take.
+std::optional<Position> KaelthasSunstriderRangedMoveAwayFromThaladredAction::FindStep(
+    float preferredAngle, float awayAngle, std::vector<AdvisorHazard> const& hazards)
+{
+    constexpr float pi = static_cast<float>(M_PI);
     constexpr float angleStep = pi / 8.0f;
     for (float const turn : { 0.0f, 1.0f, -1.0f, 2.0f, -2.0f, 3.0f, -3.0f, 4.0f, -4.0f })
     {
@@ -1093,20 +1148,16 @@ bool KaelthasSunstriderRangedMoveAwayFromThaladredAction::Execute(Event /*event*
         float stepX;
         float stepY;
         float stepZ;
-        if (!CanTakeStepTowards(
+        if (CanTakeStepTowards(
                 bot, bot->GetPositionX() + PATH_STEP_DISTANCE * std::cos(angle),
                 bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(angle), PATH_STEP_DISTANCE,
                 stepX, stepY, stepZ))
         {
-            continue;
+            return Position(stepX, stepY, stepZ);
         }
-
-        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
-        return MoveTo(
-            TK_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
     }
 
-    return false;
+    return std::nullopt;
 }
 
 // Misdirect order: (1) Capernian, (2) Telonicus, (3) Capernian (again for good measure)

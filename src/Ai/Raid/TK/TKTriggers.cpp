@@ -207,6 +207,35 @@ bool KaelthasSunstriderShouldWaitForThaladredTrigger::IsActiveInEncounter()
     return kaelthas && ShouldWaitForThaladred(kaelthas);
 }
 
+// From the start of the phase 3 transition until Thaladred can be attacked. The bots with advisor
+// jobs go to their own positions, and while a legendary weapon is still up, the raid fights it.
+bool KaelthasSunstriderShouldWaitForThaladredToReviveTrigger::IsActiveInEncounter()
+{
+    if (PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
+        IsCapernianTank(bot))
+    {
+        return false;
+    }
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas)
+        return false;
+
+    uint32 const phase = GetKaelthasTkPhase(kaelthas);
+    if (phase != PHASE_TRANSITION && phase != PHASE_ALL_ADVISORS)
+        return false;
+
+    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    if (!thaladred || !thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+        return false;
+
+    if (HasLivingLegendaryWeapon(botAI) || (PlayerbotAI::IsHeal(bot) && GetHealerAssignedTank(bot)))
+        return false;
+
+    std::optional<Position> const position = GetThaladredRevivalWaitPosition(bot, thaladred);
+    return position && bot->GetExactDist2d(*position) > TK_ARRIVAL_DISTANCE;
+}
+
 bool KaelthasSunstriderChasedByThaladredTrigger::IsActiveInEncounter()
 {
     Unit* kaelthas = GetEncounterBoss();

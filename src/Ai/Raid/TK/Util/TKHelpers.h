@@ -337,6 +337,13 @@ inline constexpr float THALADRED_WAIT_RADIUS = 8.0f;
 // after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
 // melee get to him with most of the 10s left before he can pick one of them.
 inline constexpr uint32 THALADRED_WAIT_MS = 10500;
+// In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies, on the
+// side away from Kael. Melee wait 12 yd from him. If he picks one of them, he closes about 3 yd
+// before it starts to run, which still leaves it out of his 7.3 yd melee reach.
+inline constexpr float THALADRED_REVIVAL_MELEE_DISTANCE = 12.0f;
+// Ranged and the other healers wait 28 yd from him. If he picks one of them, it is past the 25 yd
+// at which his target starts to run, so it finishes its cast first. It can also hit him from there.
+inline constexpr float THALADRED_REVIVAL_RANGED_DISTANCE = 28.0f;
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
 // reach + a player's 1.5 yd.
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
@@ -462,6 +469,7 @@ bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
 bool ShouldWaitForThaladred(Unit* kaelthas);
+std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
 std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);
 float GetThaladredKiteDistance(
@@ -481,6 +489,7 @@ GuidVector FindLegendaryWeaponGuids(Player* bot);
 Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 bool HasDeadLegendaryWeapon(PlayerbotAI* botAI);
+bool HasLivingLegendaryWeapon(PlayerbotAI* botAI);
 bool IsLegendaryWeaponItem(uint32 itemId);
 bool HasEquippableItemForSlot(Player* bot, uint8 slot);
 Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId);
@@ -505,6 +514,10 @@ struct TkInstanceState
     std::optional<uint32> advisorDpsHoldStartMs;
     ObjectGuid thaladredTarget;
     std::optional<uint32> thaladredEngagedMs;
+    // Worked out once in phase 3, because Thaladred doesn't move until he revives. Unset if no
+    // direction has room for the raid to wait.
+    bool isThaladredRevivalWaitChecked = false;
+    std::optional<float> thaladredRevivalWaitAngle;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;
