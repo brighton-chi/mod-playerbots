@@ -124,13 +124,16 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons are alive",
         { NextAction("kael'thas sunstrider assign legendary weapon dps priority", ACTION_RAID) }));
 
-    triggers.push_back(new TriggerNode("kael'thas sunstrider legendary axe casts whirlwind",
+    triggers.push_back(new TriggerNode("kael'thas sunstrider devastation should be tanked",
         { NextAction("kael'thas sunstrider move devastation away", ACTION_EMERGENCY + 1) }));
 
     triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons are dead",
         { NextAction("kael'thas sunstrider loot legendary weapons", ACTION_NORMAL) }));
 
-    triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons are equipped",
+    triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapon should be used",
+        { NextAction("kael'thas sunstrider use legendary weapons", ACTION_EMERGENCY + 6) }));
+
+    triggers.push_back(new TriggerNode("kael'thas sunstrider hunter should make nether spikes",
         { NextAction("kael'thas sunstrider use legendary weapons", ACTION_EMERGENCY + 6) }));
 
     triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons were lost",

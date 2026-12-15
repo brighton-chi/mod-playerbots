@@ -6,6 +6,7 @@
 
 #include "TKMultipliers.h"
 #include "ChooseTargetActions.h"
+#include "DruidBearActions.h"
 #include "EncounterHelpers.h"
 #include "EquipAction.h"
 #include "FollowActions.h"
@@ -19,6 +20,7 @@
 #include "TKHelpers.h"
 #include "ThreatHelpers.h"
 #include "WarlockActions.h"
+#include "WarriorActions.h"
 
 using namespace TkHelpers;
 using namespace EncounterHelpers;
@@ -432,17 +434,31 @@ float KaelthasSunstriderKeepMeleeOffCapernianMultiplier::GetValueInEncounter(Act
     return IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")) ? 0.0f : 1.0f;
 }
 
+// In the weapons phase, the main tank holds Devastation away from the raid and must not pull any
+// other weapon to it. It may taunt the axe back, but it uses no AoE taunt or AoE threat.
 float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Action* action)
 {
-    // Try to keep main tank from grabbing aggro on any weapon other than the axe.
-    if (!IsTauntAction(bot, action) && !IsAoeThreatAction(bot, action))
+    bool const isTaunt = IsTauntAction(bot, action);
+    if (!isTaunt && !IsAoeThreatAction(bot, action))
         return 1.0f;
 
-    if (!PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsMainTank(bot))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_WEAPONS ? 0.0f : 1.0f;
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
+        return 1.0f;
+
+    // Challenging Shout and Challenging Roar target the axe but taunt every weapon nearby.
+    if (isTaunt && !dynamic_cast<CastChallengingShoutAction*>(action) &&
+        !dynamic_cast<CastChallengingRoarAction*>(action))
+    {
+        Unit* target = action->GetTarget();
+        if (target && target->GetEntry() == Id(TkNpcs::NPC_DEVASTATION))
+            return 1.0f;
+    }
+
+    return 0.0f;
 }
 
 float KaelthasSunstriderSuppressEquipUpgradeMultiplier::GetValueInEncounter(Action* action)

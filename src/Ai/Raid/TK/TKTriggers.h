@@ -18,8 +18,9 @@ class TempestKeepEncounterTrigger : public Trigger
 {
 public:
     TempestKeepEncounterTrigger(
-        PlayerbotAI* botAI, std::string const& name, TkHelpers::TkBosses boss)
-        : Trigger(botAI, name), _boss(boss) {}
+        PlayerbotAI* botAI, std::string const& name, TkHelpers::TkBosses boss,
+        int32 checkInterval = 1)
+        : Trigger(botAI, name, checkInterval), _boss(boss) {}
 
     bool IsActive() final
     {
@@ -423,12 +424,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KaelthasSunstriderLegendaryAxeCastsWhirlwindTrigger : public TempestKeepEncounterTrigger
+class KaelthasSunstriderDevastationShouldBeTankedTrigger : public TempestKeepEncounterTrigger
 {
 public:
-    KaelthasSunstriderLegendaryAxeCastsWhirlwindTrigger(PlayerbotAI* botAI)
+    KaelthasSunstriderDevastationShouldBeTankedTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider legendary axe casts whirlwind",
+            botAI, "kael'thas sunstrider devastation should be tanked",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:
@@ -447,13 +448,26 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KaelthasSunstriderLegendaryWeaponsAreEquippedTrigger : public TempestKeepEncounterTrigger
+class KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger : public TempestKeepEncounterTrigger
 {
 public:
-    KaelthasSunstriderLegendaryWeaponsAreEquippedTrigger(PlayerbotAI* botAI)
+    KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider legendary weapons are equipped",
+            botAI, "kael'thas sunstrider legendary weapon should be used",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider hunter should make nether spikes",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER,
+            TkHelpers::NETHER_SPIKES_CHECK_INTERVAL_MS) {}
 
 protected:
     bool IsActiveInEncounter() override;

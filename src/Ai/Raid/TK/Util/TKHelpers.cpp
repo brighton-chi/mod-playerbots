@@ -1009,16 +1009,15 @@ GuidVector FindPhoenixEggGuids(Player* bot)
 
 Creature* GetPhoenixEgg(Player* bot)
 {
-    constexpr float searchRadius = 75.0f;
     GuidVector const& guids = GetInstanceObjectList(
         TkState(bot->GetInstanceId()).kaelthasPhoenixEggs, TK_CACHE_INTERVAL_MS, bot,
         FindPhoenixEggGuids);
-    return GetNearestInList(bot, guids, searchRadius);
+    return GetNearestInList(bot, guids, PHOENIX_EGG_SEARCH_DISTANCE);
 }
 
 // When it "dies" and reverts to an egg, the Phoenix becomes invisible but remains alive on top of
-// the egg with 1 HP. The aura check is the most consistent as flags (like NON_ATTACKABLE) are not
-// changed until 2s after Rebirth.
+// the egg with 1 HP. The aura check is the most consistent, because its flags (like
+// NON_ATTACKABLE) aren't removed until 2s after it revives.
 std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI)
 {
     std::vector<Unit*> phoenixes = GetTkAdds(botAI, TkNpcs::NPC_PHOENIX);

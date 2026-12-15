@@ -66,6 +66,7 @@ enum class TkSpells : uint32
     SPELL_ARCANE_BARRIER            = 36481, // Phaseshift Bulwark
     SPELL_KAELTHAS_MIND_CONTROL     = 36797,
     SPELL_SHOCK_BARRIER             = 36815,
+    SPELL_PYROBLAST                 = 36819,
     SPELL_GRAVITY_LAPSE_AURA        = 39432, // AC uses this name (SPELL_GRAVITY_LAPSE is 35941)
 
     // Hunter
@@ -383,18 +384,33 @@ inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
 inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
 inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
 
-// Radius of Whirlwind (36982). No combat reaches added.
+// Devastation's Whirlwind (36981) hits everybody within 8 yd of the axe, center to center, every 2s
+// for 6s.
 inline constexpr float DEVASTATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float DEVASTATION_CLEARANCE = DEVASTATION_HAZARD_RADIUS + 4.0f;
-// Radius of Flame Strike (36731): the blast (115,625 damage) is 6 yd, no combat reaches added. The
-// persistent area AoE (3000/s) is 10 yd + player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Flame Strike (36731) goes off 5s after its marker appears. The blast hits everybody within 6 yd
+// of the marker, center to center, for 115,625 to 134,375 fire damage. The fire it leaves burns
+// everybody within 10 yd plus their 1.5 yd combat reach (1.95 yd with Bloodlust) for 3000 a second,
+// until the marker despawns 2s later.
 inline constexpr float FLAME_STRIKE_HAZARD_RADIUS = 11.5f;
 inline constexpr float FLAME_STRIKE_CLEARANCE = FLAME_STRIKE_HAZARD_RADIUS + 2.0f;
-// Do not attempt to avoid Phoenixes if within this distance of a Flame Strike.
+// Bots this close to a Flame Strike don't move away from a Phoenix. The blast kills outright, so
+// the margin is generous, to keep that move or any other from carrying a bot into it.
 inline constexpr float FLAME_STRIKE_BUFFER_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
-// Radius of Burn (36721). No combat reaches added.
+// A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
 inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
 inline constexpr float PHOENIX_CLEARANCE = PHOENIX_HAZARD_RADIUS + 4.0f;
+// Pyroblast (36819) is a 4s cast that hits only Kael's current target, for 45,000 to 55,000 fire
+// damage. The Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s, so his
+// tank uses it once 3s or less of the cast is left, and the barrier is still up when it lands.
+inline constexpr int32 PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS = 3000;
+// The Netherstrand Longbow makes a Bundle of Nether Spikes, which hunters open on their own for
+// 1,200 Nether Spikes. They check every 10s and make a bundle when fewer than 200 are left, so they
+// don't run out while the next one is made and opened.
+inline constexpr int32 NETHER_SPIKES_CHECK_INTERVAL_MS = 10 * IN_MILLISECONDS;
+inline constexpr uint32 NETHER_SPIKES_REFILL_COUNT = 200;
+// Ranged bots attack the nearest Phoenix Egg within this distance of them.
+inline constexpr float PHOENIX_EGG_SEARCH_DISTANCE = 75.0f;
 
 inline constexpr EncounterHelpers::ClassRole CAPERNIAN_TANK_ROLE = {
     .playerClass = CLASS_WARLOCK,

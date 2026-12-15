@@ -123,14 +123,17 @@ public:
         creators["kael'thas sunstrider legendary weapons are alive"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_are_alive;
 
-        creators["kael'thas sunstrider legendary axe casts whirlwind"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_axe_casts_whirlwind;
+        creators["kael'thas sunstrider devastation should be tanked"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_devastation_should_be_tanked;
 
         creators["kael'thas sunstrider legendary weapons are dead"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_are_dead;
 
-        creators["kael'thas sunstrider legendary weapons are equipped"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_are_equipped;
+        creators["kael'thas sunstrider legendary weapon should be used"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapon_should_be_used;
+
+        creators["kael'thas sunstrider hunter should make nether spikes"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_hunter_should_make_nether_spikes;
 
         creators["kael'thas sunstrider legendary weapons were lost"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_were_lost;
@@ -138,11 +141,11 @@ public:
         creators["kael'thas sunstrider has entered the fight"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_has_entered_the_fight;
 
-        creators["kael'thas sunstrider raid member is mind controlled"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_raid_member_is_mind_controlled;
-
         creators["kael'thas sunstrider should assign final phase target"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_assign_final_phase_target;
+
+        creators["kael'thas sunstrider raid member is mind controlled"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_raid_member_is_mind_controlled;
 
         creators["kael'thas sunstrider in gravity lapse phase"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_in_gravity_lapse_phase;
@@ -298,17 +301,21 @@ private:
     {
         return new KaelthasSunstriderLegendaryWeaponsAreAliveTrigger(botAI);
     }
-    static Trigger* kaelthas_sunstrider_legendary_axe_casts_whirlwind(PlayerbotAI* botAI)
+    static Trigger* kaelthas_sunstrider_devastation_should_be_tanked(PlayerbotAI* botAI)
     {
-        return new KaelthasSunstriderLegendaryAxeCastsWhirlwindTrigger(botAI);
+        return new KaelthasSunstriderDevastationShouldBeTankedTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_legendary_weapons_are_dead(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderLegendaryWeaponsAreDeadTrigger(botAI);
     }
-    static Trigger* kaelthas_sunstrider_legendary_weapons_are_equipped(PlayerbotAI* botAI)
+    static Trigger* kaelthas_sunstrider_legendary_weapon_should_be_used(PlayerbotAI* botAI)
     {
-        return new KaelthasSunstriderLegendaryWeaponsAreEquippedTrigger(botAI);
+        return new KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_hunter_should_make_nether_spikes(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_legendary_weapons_were_lost(PlayerbotAI* botAI)
     {
@@ -318,13 +325,13 @@ private:
     {
         return new KaelthasSunstriderHasEnteredTheFightTrigger(botAI);
     }
-    static Trigger* kaelthas_sunstrider_raid_member_is_mind_controlled(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderRaidMemberIsMindControlledTrigger(botAI);
-    }
     static Trigger* kaelthas_sunstrider_should_assign_final_phase_target(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_raid_member_is_mind_controlled(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderRaidMemberIsMindControlledTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_in_gravity_lapse_phase(PlayerbotAI* botAI)
     {

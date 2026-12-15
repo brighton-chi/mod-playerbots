@@ -1714,9 +1714,7 @@ bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*e
     bool const isRangedDps = PlayerbotAI::IsRangedDps(bot);
     bool const isMeleeDps = PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot);
 
-    // Priority 0: Everybody other than the main tank needs to stay away from the axe.
-    // But for assist tanks, move away only after getting aggro on the mace, dagger, or sword
-    // The variable return allows a failure to MoveAway not to exit the function.
+    // Everybody stays clear of the axe, except tanks not yet holding the mace, dagger, or sword.
     bool didAvoidDevastation = false;
     if (axe && HandleDevastationAvoidance(axe, mace, dagger, sword, isTank, isMeleeDps))
         didAvoidDevastation = true;
@@ -1904,14 +1902,14 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::ShouldBotLootWeapon(TkNpcs we
             return isRogue || isHunter || (isWarrior && !isArmsWarrior) || isFrostDk ||
                 (isShaman && tab == SHAMAN_TAB_ENHANCEMENT);
         }
-        // Sublety will probably want to use the Sword, but the spec is currently unimplemented,
+        // Subtlety will probably want to use the Sword, but the spec is currently unimplemented,
         // and what kind of madman is going to raid with Sub anyway?
         case TkNpcs::NPC_WARP_SLICER: // Prot Paladin, Frost DK, Combat Rogue
         {
             return (isPaladin && PlayerbotAI::IsTank(bot)) || isFrostDk ||
                 (isRogue && tab == ROGUE_TAB_COMBAT);
         }
-        case TkNpcs::NPC_STAFF_OF_DISINTEGRATION: // Dps caster, Feral Druid
+        case TkNpcs::NPC_STAFF_OF_DISINTEGRATION: // Caster DPS, Feral Druid
         {
             return (!isHunter && PlayerbotAI::IsRangedDps(bot)) ||
                 (isDruid && tab == DRUID_TAB_FERAL);
@@ -1966,9 +1964,19 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(uint32 weaponEntry
     if (bot->HasItemCount(itemId, 1, false))
         return false;
 
+    // Each weapon can also drop recipes and plans. Their item ids are lower, so they come first in
+    // the loot.
+    std::vector<LootItem> const& items = weapon->loot.items;
+    auto const lootItem = std::find_if(items.begin(), items.end(), [itemId](LootItem const& item)
+    {
+        return item.itemid == itemId;
+    });
+    if (lootItem == items.end())
+        return false;
+
     bot->SetLootGUID(weapon->GetGUID());
 
-    constexpr uint8 weaponIndex = 0;
+    uint8 const weaponIndex = static_cast<uint8>(std::distance(items.begin(), lootItem));
     WorldPacket* packet = new WorldPacket(CMSG_AUTOSTORE_LOOT_ITEM, 1);
     *packet << weaponIndex;
     bot->GetSession()->QueuePacket(packet);
@@ -2202,13 +2210,6 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::Execute(Event /*event*/)
 
 bool KaelthasSunstriderUseLegendaryWeaponsAction::UsePhaseshiftBulwark()
 {
-    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (!kaelthas || !kaelthas->HasAura(Id(TkSpells::SPELL_SHOCK_BARRIER)))
-        return false;
-
-    if (bot->HasAura(Id(TkSpells::SPELL_ARCANE_BARRIER)))
-        return false;
-
     Item* offHand = GetEquippedItemInSlot(
         bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_PHASESHIFT_BULWARK));
     if (!offHand)
@@ -2219,9 +2220,6 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::UsePhaseshiftBulwark()
 
 bool KaelthasSunstriderUseLegendaryWeaponsAction::UseStaffOfDisintegration()
 {
-    if (bot->HasAura(Id(TkSpells::SPELL_MENTAL_PROTECTION_FIELD)))
-        return false;
-
     Item* mainHand = GetEquippedItemInSlot(
         bot, EQUIPMENT_SLOT_MAINHAND, Id(TkItems::ITEM_STAFF_OF_DISINTEGRATION));
     if (!mainHand)
@@ -2232,10 +2230,6 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::UseStaffOfDisintegration()
 
 bool KaelthasSunstriderUseLegendaryWeaponsAction::UseNetherstrandLongbow()
 {
-    // Make legendary arrows if none are left.
-    if (bot->HasItemCount(Id(TkItems::ITEM_NETHER_SPIKES), 1, false))
-        return false;
-
     Item* ranged = GetEquippedItemInSlot(
         bot, EQUIPMENT_SLOT_RANGED, Id(TkItems::ITEM_NETHERSTRAND_LONGBOW));
     if (!ranged)
@@ -2291,7 +2285,7 @@ bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
         return false;
 
     Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (!kaelthas)
+    if (!kaelthas || kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
         return false;
 
     // Off-tanks are repositioned if Kael aggroes them, but only the main tank picks him up.
@@ -2383,16 +2377,20 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::AssistTankPicksUpPhoenix(Un
 bool KaelthasSunstriderAssignFinalPhaseTargetAction::NonTanksAssignTargetAndAvoidPhoenixes()
 {
     std::vector<Unit*> const phoenixes = GetActivePhoenixes(botAI);
-    Unit* phoenix = phoenixes.empty() ? nullptr : phoenixes.front();
-    if (phoenix)
+    Unit* nearestPhoenix = nullptr;
+    float nearestDistance = PHOENIX_CLEARANCE;
+    for (Unit* phoenix : phoenixes)
     {
-        float const currentDistance = bot->GetExactDist2d(phoenix);
-        if (currentDistance < PHOENIX_CLEARANCE &&
-            !GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_BUFFER_DISTANCE))
+        float const distance = bot->GetExactDist2d(phoenix);
+        if (distance < nearestDistance)
         {
-            return MoveAway(phoenix, PHOENIX_CLEARANCE - currentDistance);
+            nearestDistance = distance;
+            nearestPhoenix = phoenix;
         }
     }
+
+    if (nearestPhoenix && !GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_BUFFER_DISTANCE))
+        return MoveAway(nearestPhoenix, PHOENIX_CLEARANCE - nearestDistance);
 
     Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
     bool const isKaelthasAttackable =
@@ -2405,8 +2403,8 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::NonTanksAssignTargetAndAvoi
         target = egg;
     else if (isKaelthasAttackable)
         target = kaelthas;
-    else if (PlayerbotAI::IsRanged(bot))
-        target = phoenix;
+    else if (PlayerbotAI::IsRanged(bot) && !phoenixes.empty())
+        target = phoenixes.front();
 
     return target && AI_VALUE(Unit*, "current target") != target && Attack(target);
 }
@@ -2566,12 +2564,15 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
 
     uint32 const seed = bot->GetGUID().GetCounter() ^ static_cast<uint32>(lapse->GetApplyTime());
 
+    // Each bot hovers at its own height above the floor, so that bots spread out up and down too.
     constexpr float minHoverHeight = 10.0f;
     constexpr float maxHoverHeight = 35.0f;
     constexpr uint32 heightSalt = 1u;
     float const desiredHeight =
         minHoverHeight + roll(seed, heightSalt) * (maxHoverHeight - minHoverHeight);
 
+    // Each bot waits 0.25 to 1.6s after it is lifted before it starts to spread out, which makes
+    // the movement look better.
     constexpr int32 minReactionMs = 250;
     constexpr int32 maxReactionMs = 1600;
     constexpr uint32 reactionSalt = 2u;
@@ -2585,6 +2586,8 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     if (!group)
         return false;
 
+    // Each bot turns its push up to 11.5° either way, so that bots pushed apart by the same players
+    // don't all move along the same line.
     constexpr float maxAimBias = 0.20f;
     constexpr uint32 aimSalt = 3u;
     float const aimBias = (roll(seed, aimSalt) * 2.0f - 1.0f) * maxAimBias;
@@ -2593,6 +2596,9 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     float const botY = bot->GetPositionY();
     float const botZ = bot->GetPositionZ();
 
+    // Kael casts Nether Beam (35873) on five random players every 4s during Gravity Lapse. Each
+    // beam hits up to 10 players, jumping to the next within 10 yd plus both players' combat reach,
+    // or 13 yd center to center. Bots push away from anybody within 18 yd.
     constexpr float safeDistance = 18.0f;
     float pushX = 0.0f;
     float pushY = 0.0f;
@@ -2602,7 +2608,7 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!member || member == bot || !member->IsAlive())
+        if (!member || member == bot || !member->IsAlive() || !bot->IsInMap(member))
             continue;
 
         float const distToMember = bot->GetExactDist(member);
@@ -2635,6 +2641,7 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     pushY = pushX * sinBias + pushY * cosBias;
     pushX = biasedPushX;
 
+    // How strongly a bot is pulled back to its hover height, as a share of how far off it is.
     constexpr float heightPull = 0.35f;
     pushZ += (desiredHeight - (botZ - floorZ)) * heightPull;
 
@@ -2642,6 +2649,8 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     if (!kaelthas)
         return false;
 
+    // A bot that drifts more than 40 yd from Kael, measured flat, is pulled back toward him. That
+    // keeps bots clear of the statues while leaving them room to spread out.
     constexpr float containmentRadius = 40.0f;
     float const anchorX = kaelthas->GetPositionX();
     float const anchorY = kaelthas->GetPositionY();
@@ -2654,6 +2663,8 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
         pushY += (anchorY - botY) / anchorDist * pull;
     }
 
+    // With nobody within 15 yd, which is out of Nether Beam's 13 yd jumps, a bot skips any move
+    // shorter than 4 yd.
     constexpr float chainDangerDistance = 15.0f;
     constexpr float minMoveDistance = 4.0f;
     if (closestDist > chainDangerDistance &&
@@ -2662,6 +2673,7 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
         return false;
     }
 
+    // A bot covers 40% of its push in each move, so the raid spreads out over several moves.
     constexpr float stepFraction = 0.4f;
     float targetX = botX + pushX * stepFraction;
     float targetY = botY + pushY * stepFraction;

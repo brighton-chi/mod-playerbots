@@ -8,6 +8,9 @@
 #include "EncounterHelpers.h"
 #include "MoveSpline.h"
 #include "Playerbots.h"
+#include "Spell.h"
+#include "SpellHistory.h"
+#include "SpellInfo.h"
 #include "TKHelpers.h"
 #include "ThreatHelpers.h"
 #include <array>
@@ -405,7 +408,7 @@ bool KaelthasSunstriderLegendaryWeaponsAreAliveTrigger::IsActiveInEncounter()
     return !PlayerbotAI::IsMainTank(bot);
 }
 
-bool KaelthasSunstriderLegendaryAxeCastsWhirlwindTrigger::IsActiveInEncounter()
+bool KaelthasSunstriderDevastationShouldBeTankedTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsMainTank(bot))
         return false;
@@ -438,7 +441,9 @@ bool KaelthasSunstriderLegendaryWeaponsAreDeadTrigger::IsActiveInEncounter()
     return HasDeadLegendaryWeapon(botAI);
 }
 
-bool KaelthasSunstriderLegendaryWeaponsAreEquippedTrigger::IsActiveInEncounter()
+// Caster DPS keep up the staff's Mental Protection Field, and Kael's tank uses the bulwark's Arcane
+// Barrier just before his Pyroblast lands. Feral druids wear the staff only for its attack power.
+bool KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger::IsActiveInEncounter()
 {
     if (PlayerbotAI::IsHeal(bot))
         return false;
@@ -446,12 +451,37 @@ bool KaelthasSunstriderLegendaryWeaponsAreEquippedTrigger::IsActiveInEncounter()
     if (PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot))
         return false;
 
-    return GetEquippedItemInSlot(
-               bot, EQUIPMENT_SLOT_MAINHAND, Id(TkItems::ITEM_STAFF_OF_DISINTEGRATION)) ||
-        GetEquippedItemInSlot(
-               bot, EQUIPMENT_SLOT_RANGED, Id(TkItems::ITEM_NETHERSTRAND_LONGBOW)) ||
-        GetEquippedItemInSlot(
-               bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_PHASESHIFT_BULWARK));
+    if (GetEquippedItemInSlot(
+            bot, EQUIPMENT_SLOT_MAINHAND, Id(TkItems::ITEM_STAFF_OF_DISINTEGRATION)))
+    {
+        return !bot->HasAura(Id(TkSpells::SPELL_MENTAL_PROTECTION_FIELD));
+    }
+
+    if (!GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_PHASESHIFT_BULWARK)))
+        return false;
+
+    if (bot->GetSpellHistory()->HasCooldown(Id(TkSpells::SPELL_ARCANE_BARRIER)))
+        return false;
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || kaelthas->GetVictim() != bot)
+        return false;
+
+    // Kael also casts Fireball at his target, so check that the spell is Pyroblast.
+    Spell* spell = kaelthas->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    return spell && spell->m_spellInfo->Id == Id(TkSpells::SPELL_PYROBLAST) &&
+        spell->GetCastTimeRemaining() <= PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS;
+}
+
+bool KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger::IsActiveInEncounter()
+{
+    if (bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    if (!GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_RANGED, Id(TkItems::ITEM_NETHERSTRAND_LONGBOW)))
+        return false;
+
+    return !bot->HasItemCount(Id(TkItems::ITEM_NETHER_SPIKES), NETHER_SPIKES_REFILL_COUNT, false);
 }
 
 bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
@@ -473,6 +503,9 @@ bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
 
     for (uint8 slot : weaponSlots)
     {
+        if (slot == EQUIPMENT_SLOT_OFFHAND && bot->IsTwoHandUsed())
+            continue;
+
         if (!bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) && HasEquippableItemForSlot(bot, slot))
             return true;
     }
@@ -510,8 +543,13 @@ bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
     if (PlayerbotAI::IsTank(bot) && kaelthas->GetVictim() == bot)
         return false;
 
-    if (!bot->HasItemCount(Id(TkItems::ITEM_INFINITY_BLADE), 1, true))
+    // Infinity Blade's Magic Disruption (36478) removes Kael's Mind Control. It procs on hits with
+    // the blade, so the blade has to be equipped, in either hand.
+    if (!GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_MAINHAND, Id(TkItems::ITEM_INFINITY_BLADE)) &&
+        !GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_INFINITY_BLADE)))
+    {
         return false;
+    }
 
     Group* group = bot->GetGroup();
     if (!group)
@@ -520,15 +558,27 @@ bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member->HasAura(Id(TkSpells::SPELL_KAELTHAS_MIND_CONTROL)))
+        if (member && member != bot &&
+            member->HasAura(Id(TkSpells::SPELL_KAELTHAS_MIND_CONTROL)))
+        {
             return true;
+        }
     }
 
     return false;
 }
 
+// Gravity Lapse (34480) throws a bot straight up, and it comes back down by itself unless the
+// midair action holds it up, which first gives it flight flags. So the action has work to do only
+// while the bot has the Gravity Lapse aura, those flags, or the fall that brings it down.
 bool KaelthasSunstriderInGravityLapsePhaseTrigger::IsActiveInEncounter()
 {
+    if (!bot->HasAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA)) && !bot->IsFlying() &&
+        !bot->CanFly() && !bot->HasUnitMovementFlag(MOVEMENTFLAG_FALLING))
+    {
+        return false;
+    }
+
     Unit* kaelthas = GetEncounterBoss();
     return kaelthas && kaelthas->GetHealthPct() <= KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT;
 }
