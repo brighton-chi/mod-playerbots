@@ -734,13 +734,22 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
     if (!IsNearArcaneOrb(bot, activeOrbs, ARCANE_ORB_CLEARANCE))
         return false;
 
+    // Rings from 1 to 40 yd around the bot. The bot an orb was aimed at stands where it lands, so
+    // the nearest clear position is about 22 yd away, and farther when orbs overlap.
     constexpr float searchStep = M_PI / 12.0f;
     constexpr float minSearchDist = 1.0f;
     constexpr float searchDistStep = 1.0f;
-    // Both limits are edge to edge, so convert them to center distances for the search.
-    float const combatReaches = voidReaver->GetCombatReach() + bot->GetCombatReach();
-    float const minDistFromBoss = VOID_REAVER_RANGED_DISTANCE + combatReaches;
-    float const maxDistFromBoss = VOID_REAVER_RANGED_MAX_DISTANCE + combatReaches;
+    // Ranged stay between their usual distances from Void Reaver, which are edge to edge and so are
+    // converted to center distances. Melee stay in his melee range, so that an orb aimed at a
+    // ranged bot behind them takes only a step, not a run out to the ranged.
+    float minDistFromBoss = 0.0f;
+    float maxDistFromBoss = bot->GetMeleeRange(voidReaver) - VOID_REAVER_MELEE_RANGE_INSET;
+    if (PlayerbotAI::IsRanged(bot))
+    {
+        float const combatReaches = voidReaver->GetCombatReach() + bot->GetCombatReach();
+        minDistFromBoss = VOID_REAVER_RANGED_DISTANCE + combatReaches;
+        maxDistFromBoss = VOID_REAVER_RANGED_MAX_DISTANCE + combatReaches;
+    }
     constexpr uint8 numAngles = 24;
     constexpr uint8 numDistSteps = 39;
     constexpr float clearanceSq = ARCANE_ORB_CLEARANCE * ARCANE_ORB_CLEARANCE;
@@ -801,8 +810,14 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
             false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
     }
 
+    // No position in range of Void Reaver is clear, so the bot moves away from the nearest orb.
+    Position const& nearestOrb = *std::min_element(
+        activeOrbs.begin(), activeOrbs.end(), [this](Position const& a, Position const& b)
+        {
+            return bot->GetExactDist2dSq(a) < bot->GetExactDist2dSq(b);
+        });
     constexpr uint32 minInterval = 0;
-    return FleePosition(activeOrbs[0], ARCANE_ORB_CLEARANCE, minInterval);
+    return FleePosition(nearestOrb, ARCANE_ORB_CLEARANCE, minInterval);
 }
 
 // High Astromancer Solarian
@@ -818,13 +833,15 @@ bool HighAstromancerSolarianMainTankPickUpBossAction::Execute(Event /*event*/)
 
 bool HighAstromancerSolarianMoveAwayFromGroupAction::Execute(Event /*event*/)
 {
-    if (!GetNearestPlayerInRadius(bot, WRATH_OF_THE_ASTROMANCER_CLEARANCE))
-        return false;
-
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     // MoveFromGroup measures edge to edge, while the clearance is center to center.
     return MoveFromGroup(
         WRATH_OF_THE_ASTROMANCER_CLEARANCE - bot->GetCombatReach() - DEFAULT_COMBAT_REACH);
+}
+
+bool HighAstromancerSolarianMoveAwayFromGroupAction::isUseful()
+{
+    return GetNearestPlayerInRadius(bot, WRATH_OF_THE_ASTROMANCER_CLEARANCE);
 }
 
 bool HighAstromancerSolarianTargetSolariumPriestsAction::Execute(Event /*event*/)
@@ -832,12 +849,6 @@ bool HighAstromancerSolarianTargetSolariumPriestsAction::Execute(Event /*event*/
     auto const& priestsPair = GetTargetUnitPair(botAI, TkNpcs::NPC_SOLARIUM_PRIEST);
     if (!priestsPair.first)
         return false;
-
-    if (PlayerbotAI::IsRanged(bot) && GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_AGENT).empty())
-    {
-        return AI_VALUE(Unit*, "current target") != priestsPair.first &&
-            Attack(priestsPair.first);
-    }
 
     // Split melee into two groups, one on each Solarium Priest.
     Unit* targetPriest = AssignSolariumPriestsToMeleeBots(priestsPair, GetMeleeBots());

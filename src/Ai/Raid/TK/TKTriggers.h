@@ -240,12 +240,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class HighAstromancerSolarianWrathOfTheAstromancerTrigger : public TempestKeepEncounterTrigger
+class HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger : public TempestKeepEncounterTrigger
 {
 public:
-    HighAstromancerSolarianWrathOfTheAstromancerTrigger(PlayerbotAI* botAI)
+    HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
-            botAI, "high astromancer solarian wrath of the astromancer",
+            botAI, "high astromancer solarian bot has wrath of the astromancer",
             TkHelpers::TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN) {}
 
 protected:

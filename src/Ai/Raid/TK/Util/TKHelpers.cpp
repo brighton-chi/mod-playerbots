@@ -89,7 +89,7 @@ Unit* GetTkBoss(Player* bot, TkBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-// Living adds of one entry, oldest first: Al'ar's Embers, Solarium Priests or Agents, or Phoenixes.
+// Living adds of one entry, oldest first: Al'ar's Embers, Solarium Priests, or Phoenixes.
 std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
 {
     Player* bot = botAI->GetBot();
@@ -104,10 +104,9 @@ std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
             break;
         }
         case TkNpcs::NPC_SOLARIUM_PRIEST:
-        case TkNpcs::NPC_SOLARIUM_AGENT:
         {
             guids = &GetInstanceObjectList(
-                state.solarianAdds, TK_CACHE_INTERVAL_MS, bot, FindSolarianAddGuids);
+                state.solariumPriests, TK_CACHE_INTERVAL_MS, bot, FindSolariumPriestGuids);
             break;
         }
         case TkNpcs::NPC_PHOENIX:
@@ -173,9 +172,9 @@ Player* GetNearestNonTankPlayerInRadius(Player* bot, float radius)
     return nearestPlayer;
 }
 
-// Shamans drop Tremor Totem while Solarian is in her voidwalker form (Psychic Scream), or while
-// they are within range of Sanguinar's Bellowing Roar. Most of the raid isn't near him early in
-// phase 3, so shamans farther away shouldn't go to him.
+// Shamans drop Tremor Totem while Solarian is in her voidwalker form, in which she casts Psychic
+// Scream, or while they are within range of Sanguinar's Bellowing Roar. Early in phase 3, most of
+// the raid is far from him, so shamans out there keep their usual earth totem.
 bool IsTkFearCasterActive(Player* bot)
 {
     if (Unit* astromancer = GetTkBoss(bot, TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN))
@@ -409,15 +408,11 @@ bool HasWrathOfTheAstromancer(Player* bot)
     return bot->HasAura(Id(TkSpells::SPELL_WRATH_OF_THE_ASTROMANCER));
 }
 
-GuidVector FindSolarianAddGuids(Player* bot)
+GuidVector FindSolariumPriestGuids(Player* bot)
 {
-    std::vector<uint32> const entries = {
-        Id(TkNpcs::NPC_SOLARIUM_PRIEST),
-        Id(TkNpcs::NPC_SOLARIUM_AGENT),
-    };
-
     return SortOldestFirst(FindCreatureGuidsAround(
-        bot, SOLARIAN_SPAWN_POSITION, SOLARIAN_ROOM_SEARCH_RADIUS, entries));
+        bot, SOLARIAN_SPAWN_POSITION, SOLARIAN_ROOM_SEARCH_RADIUS,
+        { Id(TkNpcs::NPC_SOLARIUM_PRIEST) }));
 }
 
 bool IsInVoidwalkerForm(Unit* astromancer)

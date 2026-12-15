@@ -150,12 +150,12 @@ private:
     bool IsDiveBombSequence(Unit* alar);
     bool IsTankWithoutAggro(Unit* alar);
     bool AvoidFlamePatch();
-    bool HandleDiveBomb(Unit* alar);
     Position FindSafestNearbyPosition(
         std::vector<Unit*> const& flamePatches, float hazardRadius);
     bool IsPathSafe(
         Position const& start, Position const& end, std::vector<Unit*> const& flamePatches,
         float hazardRadius);
+    bool HandleDiveBomb(Unit* alar);
 };
 
 class AlarManagePhaseTrackerAction : public Action
@@ -216,6 +216,7 @@ public:
     HighAstromancerSolarianMoveAwayFromGroupAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "high astromancer solarian move away from group") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class HighAstromancerSolarianTargetSolariumPriestsAction : public AttackAction

@@ -186,7 +186,7 @@ bool HighAstromancerSolarianShouldBeTankedTrigger::IsActiveInEncounter()
     return astromancerCreature && astromancerCreature->GetReactState() != REACT_PASSIVE;
 }
 
-bool HighAstromancerSolarianWrathOfTheAstromancerTrigger::IsActiveInEncounter()
+bool HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger::IsActiveInEncounter()
 {
     return HasWrathOfTheAstromancer(bot);
 }

@@ -73,8 +73,9 @@ public:
         creators["high astromancer solarian should be tanked"] =
             &RaidTempestKeepTriggerContext::high_astromancer_solarian_should_be_tanked;
 
-        creators["high astromancer solarian wrath of the astromancer"] =
-            &RaidTempestKeepTriggerContext::high_astromancer_solarian_wrath_of_the_astromancer;
+        creators["high astromancer solarian bot has wrath of the astromancer"] =
+            &RaidTempestKeepTriggerContext::
+                high_astromancer_solarian_bot_has_wrath_of_the_astromancer;
 
         creators["high astromancer solarian solarium priests spawned"] =
             &RaidTempestKeepTriggerContext::high_astromancer_solarian_solarium_priests_spawned;
@@ -239,9 +240,9 @@ private:
     {
         return new HighAstromancerSolarianShouldBeTankedTrigger(botAI);
     }
-    static Trigger* high_astromancer_solarian_wrath_of_the_astromancer(PlayerbotAI* botAI)
+    static Trigger* high_astromancer_solarian_bot_has_wrath_of_the_astromancer(PlayerbotAI* botAI)
     {
-        return new HighAstromancerSolarianWrathOfTheAstromancerTrigger(botAI);
+        return new HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger(botAI);
     }
     static Trigger* high_astromancer_solarian_solarium_priests_spawned(PlayerbotAI* botAI)
     {

@@ -94,7 +94,6 @@ enum class TkNpcs : uint32
 
     // High Astromancer Solarian
     NPC_SOLARIUM_PRIEST             = 18806,
-    NPC_SOLARIUM_AGENT              = 18925,
 
     // Kael'thas Sunstrider
     NPC_KAELTHAS_SUNSTRIDER         = 19622,
@@ -164,16 +163,20 @@ enum AlarLocationIndex
 // may be slightly down the ramps from Platform 0 or 3.
 inline constexpr float ALAR_BALCONY_Z = 17.0f;
 
-// Radius of Flame Patch (35383). No combat reaches added.
+// A Flame Patch (35383) burns everybody within 6 yd of it, center to center, for 2,188 to 2,812
+// fire damage every second and makes them take 10% more fire damage for 20s.
 inline constexpr float FLAME_PATCH_HAZARD_RADIUS = 6.0f;
 inline constexpr float FLAME_PATCH_CLEARANCE = FLAME_PATCH_HAZARD_RADIUS + 2.0f;
-// Radius of Ember Blast (34133), cast when an Ember of Al'ar dies. No combat reaches added.
+// When an Ember of Al'ar dies, its Ember Blast (34133) hits everybody within 15 yd of it, center to
+// center, for 7,000 to 9,000 fire damage and knocks them back.
 inline constexpr float EMBER_OF_ALAR_HAZARD_RADIUS = 15.0f;
 inline constexpr float EMBER_OF_ALAR_CLEARANCE = EMBER_OF_ALAR_HAZARD_RADIUS + 5.0f;
-// Radius of Dive Bomb (35181) around its target. No combat reaches added.
+// Dive Bomb (35181) hits everybody within 10 yd of its target, center to center, for 5,700 to 6,300
+// fire damage.
 inline constexpr float DIVE_BOMB_HAZARD_RADIUS = 10.0f;
 inline constexpr float DIVE_BOMB_CLEARANCE = DIVE_BOMB_HAZARD_RADIUS + 5.0f;
-// Radius of Rebirth (34342 at the phase change, 35369 after Dive Bomb). No combat reaches added.
+// Rebirth (34342 at the phase change, 35369 after Dive Bomb) hits everybody within 15 yd of Al'ar,
+// center to center, for 4,375 to 5,625 fire damage and knocks them back.
 inline constexpr float ALAR_REBIRTH_HAZARD_RADIUS = 15.0f;
 inline constexpr float ALAR_REBIRTH_CLEARANCE = ALAR_REBIRTH_HAZARD_RADIUS + 10.0f;
 
@@ -250,18 +253,28 @@ struct ArcaneOrbData
     uint32 castMs;
 };
 
+// Void Reaver's Arcane Orb (34172) flies at 7 yd/s to where its target stood when he cast it. Bots
+// count an orb as incoming for 7s, long enough for it to reach ranged at their farthest, 44.5 yd
+// from him, center to center.
 inline constexpr uint32 ARCANE_ORB_DURATION_MS = 7000;
-// Radius of Arcane Orb (34190). No combat reaches added.
+// Where the orb lands (34190), it hits everybody within 20 yd, center to center, for 4,675 to 6,325
+// arcane damage and silences them for 6s.
 inline constexpr float ARCANE_ORB_HAZARD_RADIUS = 20.0f;
 inline constexpr float ARCANE_ORB_CLEARANCE = ARCANE_ORB_HAZARD_RADIUS + 2.0f;
+// Ranged this close to an orb don't back off from Void Reaver or spread out, so that those moves
+// don't take them back toward it.
 inline constexpr float ARCANE_ORB_BUFFER_DISTANCE = ARCANE_ORB_HAZARD_RADIUS + 10.0f;
 // Arcane Orb targets players who are beyond this range, edge to edge. Ranged stay past it so the
-// orbs go to them and land away from melee.
+// orbs go to them and land away from melee. If nobody is that far out, Void Reaver aims at somebody
+// within 18 yd instead.
 inline constexpr float ARCANE_ORB_MIN_TARGET_RANGE = 20.0f;
 inline constexpr float VOID_REAVER_RANGED_DISTANCE = ARCANE_ORB_MIN_TARGET_RANGE + 2.0f;
 // Based on generic ranged spell range of 30 yd, edge to edge. Ranged stay a little inside so they
 // can always hit Void Reaver.
 inline constexpr float VOID_REAVER_RANGED_MAX_DISTANCE = 28.0f;
+// Melee moving away from an orb stay this far inside Void Reaver's melee range, so that rounding
+// and drift can't leave them just out of reach.
+inline constexpr float VOID_REAVER_MELEE_RANGE_INSET = 1.0f;
 // While the tank is moving and still within Void Reaver's melee range, Void Reaver chases to its
 // reach minus half the tank's speed, not to the tank's lead distance, so it can stop up to 4 yd
 // past the center.
@@ -276,9 +289,13 @@ bool IsNearActiveArcaneOrb(Player* bot, float radius);
 
 // High Astromancer Solarian
 
-// Measured from Solarian's spawn position. 100 yd covers her room.
-inline constexpr float SOLARIAN_ROOM_SEARCH_RADIUS = 100.0f;
-// Radius of the explosion (42787) around the afflicted player. No combat reaches added.
+// Measured from Solarian's spawn point, for her Solarium Priests. She evades about 104 yd from
+// it, so 105 yd covers everywhere she can be fought.
+inline constexpr float SOLARIAN_ROOM_SEARCH_RADIUS = 105.0f;
+// Wrath of the Astromancer (42783) goes off 6s after Solarian puts it on a player. The blast
+// (42787) hits everybody within 10 yd of that player, center to center, for 5,400 to 6,600 arcane
+// damage and knocks them back. She stops casting it when she turns into a voidwalker, but one cast
+// just before then still goes off.
 inline constexpr float WRATH_OF_THE_ASTROMANCER_HAZARD_RADIUS = 10.0f;
 inline constexpr float WRATH_OF_THE_ASTROMANCER_CLEARANCE =
     WRATH_OF_THE_ASTROMANCER_HAZARD_RADIUS + 5.0f;
@@ -286,7 +303,7 @@ inline constexpr float WRATH_OF_THE_ASTROMANCER_CLEARANCE =
 inline Position const SOLARIAN_SPAWN_POSITION = { 432.740f, -373.645f, 18.014f };
 
 bool HasWrathOfTheAstromancer(Player* bot);
-GuidVector FindSolarianAddGuids(Player* bot);
+GuidVector FindSolariumPriestGuids(Player* bot);
 bool IsInVoidwalkerForm(Unit* astromancer);
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
@@ -525,7 +542,7 @@ struct TkInstanceState
     EncounterHelpers::InstanceObjectList alarEmbers;
     EncounterHelpers::InstanceObjectList alarFlamePatches;
     std::vector<ArcaneOrbData> voidReaverArcaneOrbs;
-    EncounterHelpers::InstanceObjectList solarianAdds;
+    EncounterHelpers::InstanceObjectList solariumPriests;
     // When the active phase 1 advisor first took damage.
     std::optional<uint32> advisorDpsHoldStartMs;
     ObjectGuid thaladredTarget;

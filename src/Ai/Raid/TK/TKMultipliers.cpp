@@ -21,6 +21,9 @@
 #include "ThreatHelpers.h"
 #include "WarlockActions.h"
 #include "WarriorActions.h"
+#include <algorithm>
+#include <cmath>
+#include <vector>
 
 using namespace TkHelpers;
 using namespace EncounterHelpers;
@@ -230,31 +233,39 @@ float VoidReaverMaintainPositionsMultiplier::GetValueInEncounter(Action* action)
     if (!dynamic_cast<CombatFormationMoveAction*>(action))
         return 1.0f;
 
-    return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
+    if (!dynamic_cast<SetBehindTargetAction*>(action))
+        return 0.0f;
+
+    std::vector<Position> const activeOrbs = GetActiveArcaneOrbs(bot->GetInstanceId());
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (activeOrbs.empty() || !target)
+        return 1.0f;
+
+    // Set behind moves the bot to the nearer of two points 108° to either side of its target's
+    // facing, at its current distance from the target's center (half of melee range at least) less
+    // its combat reach. A melee bot that just moved away from an orb mustn't go back into it, so
+    // neither point may be within the orb's clearance.
+    constexpr float behindOffset = 3.0f * M_PI / 5.0f;
+    float const distance =
+        std::max(bot->GetExactDist2d(target), bot->GetMeleeRange(target) / 2.0f) -
+        bot->GetCombatReach();
+    for (float const offset : { behindOffset, -behindOffset })
+    {
+        float const angle = target->GetOrientation() + offset;
+        Position const point(
+            target->GetPositionX() + distance * std::cos(angle),
+            target->GetPositionY() + distance * std::sin(angle), target->GetPositionZ());
+        for (Position const& orb : activeOrbs)
+        {
+            if (point.GetExactDist2d(orb) < ARCANE_ORB_CLEARANCE)
+                return 0.0f;
+        }
+    }
+
+    return 1.0f;
 }
 
 // High Astromancer Solarian
-
-float HighAstromancerSolarianWrathStayAwayMultiplier::GetValueInEncounter(Action* action)
-{
-    if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    if (dynamic_cast<AttackAction*>(action) ||
-        dynamic_cast<HighAstromancerSolarianMoveAwayFromGroupAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    Unit* astromancer = GetEncounterBoss();
-    if (!astromancer || IsInVoidwalkerForm(astromancer))
-        return 1.0f;
-
-    return HasWrathOfTheAstromancer(bot) ? 0.0f : 1.0f;
-}
 
 float HighAstromancerSolarianDisableMeleeTargetingMultiplier::GetValueInEncounter(Action* action)
 {
@@ -281,6 +292,24 @@ float HighAstromancerSolarianDisableMeleeTargetingMultiplier::GetValueInEncounte
     }
 
     return GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty() ? 1.0f : 0.0f;
+}
+
+float HighAstromancerSolarianWrathStayAwayMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<MovementAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action) &&
+        !IsBlinkOrDisengage(bot, action))
+    {
+        return 1.0f;
+    }
+
+    if (dynamic_cast<AttackAction*>(action) ||
+        dynamic_cast<HighAstromancerSolarianMoveAwayFromGroupAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    return HasWrathOfTheAstromancer(bot) ? 0.0f : 1.0f;
 }
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
