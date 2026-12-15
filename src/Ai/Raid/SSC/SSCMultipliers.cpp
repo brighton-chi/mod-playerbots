@@ -182,14 +182,15 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
                 return 0.0f;
             break;
         }
-        // Leotheras: No DPS cooldowns during DPS holds or while he kneels before the final phase.
+        // Leotheras: No DPS cooldowns during DPS holds, during Whirlwind, or while he kneels before
+        // the final phase.
         case SscBosses::DATA_LEOTHERAS_THE_BLIND:
         {
             if (HasInnerDemon(bot))
                 break;
 
             if (boss->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
-                IsLeotherasDpsHoldActive(botAI, boss))
+                IsLeotherasChannelingWhirlwind(boss) || IsLeotherasDpsHoldActive(botAI, boss))
             {
                 return 0.0f;
             }
