@@ -27,22 +27,6 @@ Player* GetTargetedPlayer(Spell* spell)
     return nullptr;
 }
 
-bool ShouldInterruptForArchimondeAirBurst(Player* bot, Unit* caster, Player* target)
-{
-    if (!target)
-        return false;
-
-    Unit* activeTank = caster->GetVictim();
-    if (!activeTank || activeTank == bot)
-        return false;
-
-    if (target != activeTank && target != bot)
-        return false;
-
-    float const distanceToActiveTank = bot->GetExactDist2d(activeTank);
-    return distanceToActiveTank < AIR_BURST_CLEARANCE;
-}
-
 } // end anonymous namespace
 
 // Inferno (31299) summons a Towering Infernal where its target stands when the 3.5s cast ends. A
@@ -70,7 +54,8 @@ public:
     }
 };
 
-// Air Burst is a 2s cast that hits all players within 13 yd of the target.
+// Air Burst (32014) is a 1.7s cast. Bots that have to move away from Archimonde's tank stop
+// casting as it begins, so they can move right away.
 class ArchimondeAirBurstSpellListenerScript : public AllSpellScript
 {
 public:
@@ -86,9 +71,6 @@ public:
         if (!target)
             return;
 
-        HyjalState(caster->GetInstanceId()).archimondeAirBurstTarget =
-            AirBurstData{ target->GetGUID(), getMSTime() };
-
         Map::PlayerList const& players = caster->GetMap()->GetPlayers();
         for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
         {
@@ -96,22 +78,22 @@ public:
             if (!player || !player->IsAlive())
                 continue;
 
-            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
-            if (!botAI || !botAI->HasStrategy("hyjal", BOT_STATE_COMBAT) ||
-                !ShouldInterruptForArchimondeAirBurst(player, caster, target))
-            {
+            if (!ShouldMoveFromAirBurst(player, caster, target))
                 continue;
-            }
+
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+            if (!botAI || !botAI->HasStrategy("hyjal", BOT_STATE_COMBAT))
+                continue;
 
             botAI->RequestSpellInterrupt();
         }
     }
 };
 
-// Doomfire's mechanic is pretty interesting. A Doomfire Spirit trigger NPC teleports up to 8 yd
-// every 1.6s, and a Doomfire trigger NPC follows it after each teleport and drops the hazards.
-// This hook reads the Doomfire NPC since it accompanies the visual fire trail. Real players cannot
-// see the spirit so keying off of that would be a cheat.
+// A Doomfire Spirit teleports up to 8 yd every 1.6s, and the Doomfire follows it and drops a pool
+// every second. Bots within DOOMFIRE_CLEARANCE of the Doomfire stop casting, so they can get out of
+// its way. This hook reads the Doomfire, because it's at the front of the visible fire trail. Real
+// players can't see the spirit, so keying off it would be a cheat.
 class ArchimondeDoomfireTrailCreatureScript : public AllCreatureScript
 {
 public:
@@ -130,12 +112,12 @@ public:
             if (!player || !player->IsAlive())
                 continue;
 
-            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
-            if (!botAI || !botAI->HasStrategy("hyjal", BOT_STATE_COMBAT) ||
-                creature->GetExactDist2d(player) > DOOMFIRE_DANGER_RADIUS)
-            {
+            if (creature->GetExactDist2d(player) > DOOMFIRE_CLEARANCE)
                 continue;
-            }
+
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+            if (!botAI || !botAI->HasStrategy("hyjal", BOT_STATE_COMBAT))
+                continue;
 
             botAI->RequestSpellInterrupt();
         }

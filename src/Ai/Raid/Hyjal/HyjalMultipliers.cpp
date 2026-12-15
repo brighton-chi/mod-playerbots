@@ -304,6 +304,13 @@ float ArchimondeControlDoomfireAvoidanceMultiplier::GetValueInEncounter(Action* 
         return 1.0f;
     }
 
+    // An attack only faces the target, except the tank's positioning, which moves Archimonde.
+    if (dynamic_cast<AttackAction*>(action) &&
+        !dynamic_cast<HyjalMainTankPositionBossAction*>(action))
+    {
+        return 1.0f;
+    }
+
     if (dynamic_cast<AvoidAoeAction*>(action))
         return 0.0f;
 

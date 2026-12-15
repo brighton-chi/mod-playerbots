@@ -214,17 +214,6 @@ protected:
 
 // Archimonde
 
-class ArchimondeKeepTremorTotemMultiplier : public HyjalEncounterMultiplier
-{
-public:
-    ArchimondeKeepTremorTotemMultiplier(PlayerbotAI* botAI)
-        : HyjalEncounterMultiplier(
-            botAI, "archimonde keep tremor totem", HyjalHelpers::HyjalBosses::DATA_ARCHIMONDE) {}
-
-protected:
-    float GetValueInEncounter(Action* action) override;
-};
-
 class ArchimondeControlDoomfireAvoidanceMultiplier : public HyjalEncounterMultiplier
 {
 public:
@@ -232,6 +221,17 @@ public:
         : HyjalEncounterMultiplier(
             botAI, "archimonde control doomfire avoidance",
             HyjalHelpers::HyjalBosses::DATA_ARCHIMONDE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class ArchimondeKeepTremorTotemMultiplier : public HyjalEncounterMultiplier
+{
+public:
+    ArchimondeKeepTremorTotemMultiplier(PlayerbotAI* botAI)
+        : HyjalEncounterMultiplier(
+            botAI, "archimonde keep tremor totem", HyjalHelpers::HyjalBosses::DATA_ARCHIMONDE) {}
 
 protected:
     float GetValueInEncounter(Action* action) override;

@@ -121,7 +121,7 @@ bool FindNearestUnblockedAngle(
     return found;
 }
 
-// A step towards a point on a circle, at the angle nearest to preferred that the bot can reach.
+// A step toward a point on a circle, at the angle nearest to preferred that the bot can reach.
 bool FindStepToCircle(
     Player* bot, Position const& center, float radius, float preferredAngle, float moveDist,
     float& stepX, float& stepY, float& stepZ, std::function<bool(float, float)> const& isAcceptable,
@@ -357,8 +357,8 @@ bool GetRangedRingStep(
     return true;
 }
 
-// A mage or paladin can clear a debuff with Ice Block or Divine Shield now. The global cooldown is
-// left out, because a bot held only by it can cast a moment later.
+// A mage, paladin, or rogue can clear a debuff with Ice Block, Divine Shield, or Cloak of Shadows
+// now. The global cooldown is left out, because a bot held only by it can cast a moment later.
 bool CanCastSelfImmunity(Player* bot)
 {
     uint32 const spellId = GetSelfImmunitySpell(bot);
@@ -698,15 +698,14 @@ Unit* GetAzgalorPetTarget(PlayerbotAI* botAI, Creature* pet)
 
 // Archimonde
 
-// Invincibility applied by Tyrande when Archimonde is at 10% HP. Used to cut off boss strategies
-// since the fight is effectively over at this point.
+// When Archimonde reaches 10% health, Tyrande gives everybody Protection of Elune (38528), which
+// makes them immune to all damage for 60s while Ancient Wisps finish him off. The fight is over at
+// that point, so the boss strategies stop.
 bool HasProtectionOfElune(Player* bot)
 {
     return bot->HasAura(Id(HyjalSpells::SPELL_PROTECTION_OF_ELUNE));
 }
 
-// Every live Doomfire trail patch the cache holds, for callers that rely on a scoring system to
-// determine where bots should move to.
 std::vector<Position> const& GetDoomfirePositions(PlayerbotAI* botAI)
 {
     return GetCachedHazardPositions(botAI, "hyjal doomfire trail");
@@ -715,9 +714,9 @@ std::vector<Position> const& GetDoomfirePositions(PlayerbotAI* botAI)
 bool IsNearDoomfire(PlayerbotAI* botAI, float radius)
 {
     Player* bot = botAI->GetBot();
-    for (Position const& patch : GetCachedHazardPositions(botAI, "hyjal doomfire trail"))
+    for (Position const& position : GetDoomfirePositions(botAI))
     {
-        if (bot->GetExactDist2d(patch) < radius)
+        if (bot->GetExactDist2d(position) < radius)
             return true;
     }
 
@@ -726,31 +725,44 @@ bool IsNearDoomfire(PlayerbotAI* botAI, float radius)
 
 bool IsPositionNearDoomfire(PlayerbotAI* botAI, float x, float y, float radius)
 {
-    for (Position const& patch : GetCachedHazardPositions(botAI, "hyjal doomfire trail"))
+    for (Position const& position : GetDoomfirePositions(botAI))
     {
-        if (patch.GetExactDist2d(x, y) < radius)
+        if (position.GetExactDist2d(x, y) < radius)
             return true;
     }
 
     return false;
 }
 
-bool GetPendingAirBurstCast(uint32 instanceId, AirBurstData& airBurst)
+// The player Archimonde aims Air Burst at, for the 1.7s he casts it.
+Player* GetAirBurstTarget(Unit* archimonde)
 {
-    std::optional<AirBurstData>& pending = HyjalState(instanceId).archimondeAirBurstTarget;
-    if (!pending)
+    if (!archimonde)
+        return nullptr;
+
+    Spell* airBurst = archimonde->FindCurrentSpellBySpellId(Id(HyjalSpells::SPELL_AIR_BURST));
+    if (!airBurst)
+        return nullptr;
+
+    Unit* target = airBurst->m_targets.GetUnitTarget();
+    return target ? target->ToPlayer() : nullptr;
+}
+
+// A bot moves from Air Burst when it or Archimonde's tank is the target and it stands within
+// AIR_BURST_CLEARANCE of the tank. The tank itself stays put.
+bool ShouldMoveFromAirBurst(Player* bot, Unit* archimonde, Unit* target)
+{
+    if (!archimonde || !target)
         return false;
 
-    constexpr uint32 airBurstReactionWindowMs = 2000;
-    uint32 const now = getMSTime();
-    if (getMSTimeDiff(pending->castStartMs, now) >= airBurstReactionWindowMs)
-    {
-        pending.reset();
+    Unit* tank = archimonde->GetVictim();
+    if (!tank || tank == bot)
         return false;
-    }
 
-    airBurst = *pending;
-    return true;
+    if (target != bot && target != tank)
+        return false;
+
+    return bot->GetExactDist2d(tank) < AIR_BURST_CLEARANCE;
 }
 
 // Shared encounter state
@@ -761,23 +773,10 @@ HyjalInstanceState& HyjalState(uint32 instanceId)
     return hyjalStates[instanceId];
 }
 
-HyjalInstanceState* FindHyjalState(uint32 instanceId)
-{
-    std::lock_guard lock(hyjalStateMutex);
-    auto it = hyjalStates.find(instanceId);
-    return it != hyjalStates.end() ? &it->second : nullptr;
-}
-
 bool HyjalResetInstance(uint32 instanceId)
 {
     std::lock_guard lock(hyjalStateMutex);
-    auto it = hyjalStates.find(instanceId);
-    if (it == hyjalStates.end())
-        return false;
-
-    bool const wasSet = it->second.archimondeAirBurstTarget.has_value();
-    hyjalStates.erase(it);
-    return wasSet;
+    return hyjalStates.erase(instanceId) > 0;
 }
 
 }

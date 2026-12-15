@@ -231,20 +231,6 @@ bool KazrogalMarkOnMageOrPaladinTrigger::IsActiveInEncounter()
     return mark->GetDuration() >= requiredMs && CanCastSelfImmunity(bot);
 }
 
-bool KazrogalWarlockShouldManageManaTrigger::IsActiveInEncounter()
-{
-    if (bot->getClass() != CLASS_WARLOCK)
-        return false;
-
-    if (bot->GetPower(POWER_MANA) <= MARK_LIFE_TAP_MANA)
-        return true;
-
-    if (!HasMarkOfKazrogal(bot) || botAI->HasAura("shadow ward", bot))
-        return false;
-
-    return bot->GetPower(POWER_MANA) <= MARK_TICK_DRAIN;
-}
-
 bool KazrogalImmunityNoLongerNeededTrigger::IsActiveInEncounter()
 {
     uint8 const botClass = bot->getClass();
@@ -261,10 +247,24 @@ bool KazrogalImmunityNoLongerNeededTrigger::IsActiveInEncounter()
     if (HasMarkOfKazrogal(bot))
         return false;
 
-    // 50% is a proxy for the bot potentially being in range of getting blown up by other bots,
-    // so don't wipe the immunity if below that HP.
+    // Below 50% health, the bot keeps the immunity, because another bot's Mark exploding nearby
+    // could kill it.
     constexpr float keepImmunityHealthPct = 50.0f;
     return bot->GetHealthPct() > keepImmunityHealthPct;
+}
+
+bool KazrogalWarlockShouldManageManaTrigger::IsActiveInEncounter()
+{
+    if (bot->getClass() != CLASS_WARLOCK)
+        return false;
+
+    if (bot->GetPower(POWER_MANA) <= MARK_LIFE_TAP_MANA)
+        return true;
+
+    if (!HasMarkOfKazrogal(bot) || botAI->HasAura("shadow ward", bot))
+        return false;
+
+    return bot->GetPower(POWER_MANA) <= MARK_TICK_DRAIN;
 }
 
 // Azgalor
@@ -363,15 +363,11 @@ bool ArchimondeShamanShouldProtectAgainstFearTrigger::IsActiveInEncounter()
 
 bool ArchimondeCastingAirBurstTrigger::IsActiveInEncounter()
 {
-    Unit* archimonde = GetEncounterBoss();
-    if (!archimonde || archimonde->GetVictim() == bot)
-        return false;
-
     if (HasProtectionOfElune(bot))
         return false;
 
-    AirBurstData airBurst;
-    return GetPendingAirBurstCast(bot->GetInstanceId(), airBurst);
+    Unit* archimonde = GetEncounterBoss();
+    return ShouldMoveFromAirBurst(bot, archimonde, GetAirBurstTarget(archimonde));
 }
 
 bool ArchimondeRangedShouldSpreadTrigger::IsActiveInEncounter()
@@ -387,21 +383,13 @@ bool ArchimondeNearDoomfireTrigger::IsActiveInEncounter()
     return IsNearDoomfire(botAI, DOOMFIRE_CONTROL_RADIUS);
 }
 
+// Doomfire (31944) stays on a bot in a pool and for 45s after it leaves. Below 40% health, a mage,
+// paladin, or rogue clears it with Ice Block, Divine Shield, or Cloak of Shadows.
 bool ArchimondeStoodInDoomfireTrigger::IsActiveInEncounter()
 {
-    uint8 const botClass = bot->getClass();
-    if (botClass != CLASS_MAGE && botClass != CLASS_ROGUE && botClass != CLASS_PALADIN)
+    if (HasProtectionOfElune(bot) || !bot->HasAura(Id(HyjalSpells::SPELL_DOOMFIRE)))
         return false;
-
-    if (HasProtectionOfElune(bot))
-        return false;
-
-    if (!bot->HasAura(Id(HyjalSpells::SPELL_DOOMFIRE)) &&
-        !bot->HasAura(Id(HyjalSpells::SPELL_DOOMFIRE_DOT)))
-    {
-        return false;
-    }
 
     constexpr float dangerHealthPct = 40.0f;
-    return bot->GetHealthPct() < dangerHealthPct;
+    return bot->GetHealthPct() < dangerHealthPct && CanCastSelfImmunity(bot);
 }

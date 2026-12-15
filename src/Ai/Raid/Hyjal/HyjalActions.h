@@ -13,6 +13,7 @@
 #include "MovementActions.h"
 #include "Position.h"
 #include <string>
+#include <vector>
 
 // Shared
 
@@ -291,8 +292,8 @@ class ArchimondeSetTremorTotemAction : public Action
 public:
     ArchimondeSetTremorTotemAction(PlayerbotAI* botAI)
         : Action(botAI, "archimonde set tremor totem") {}
-    bool isUseful() override;
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class ArchimondeKeepAirBurstAwayFromTankAction : public MovementAction
@@ -317,6 +318,10 @@ public:
     ArchimondeAvoidDoomfireAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "archimonde avoid doomfire") {}
     bool Execute(Event event) override;
+
+private:
+    bool GetFanEscapeStep(
+        std::vector<Position> const& trail, float& stepX, float& stepY, float& stepZ);
 };
 
 #endif

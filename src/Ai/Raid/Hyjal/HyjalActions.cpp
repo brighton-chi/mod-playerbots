@@ -429,7 +429,7 @@ bool KazrogalCancelImmunityAction::Execute(Event /*event*/)
     return true;
 }
 
-// Life Tap first, then cast Shadow Ward if there isn't enough health to do so
+// Life Tap first, then cast Shadow Ward if there isn't enough health to do so.
 bool KazrogalWarlockManageManaAction::Execute(Event /*event*/)
 {
     if (bot->GetPower(POWER_MANA) <= MARK_LIFE_TAP_MANA &&
@@ -606,42 +606,29 @@ bool AzgalorCommandPetTargetAction::Execute(Event /*event*/)
 
 // Archimonde
 
-bool ArchimondeSetTremorTotemAction::isUseful()
-{
-    return !AI_VALUE2(bool, "has totem", "tremor totem");
-}
-
 bool ArchimondeSetTremorTotemAction::Execute(Event /*event*/)
 {
     constexpr uint32 tremorTotem = Id(HyjalSpells::SPELL_TREMOR_TOTEM);
     return botAI->CanCastSpell(tremorTotem, bot) && botAI->CastSpell(tremorTotem, bot);
 }
 
-// Air Burst knocks everyone around its target into the air. Losing the whole melee group at once
-// is what has to be avoided, since Archimonde starts wagging his fat finger and one-shotting ranged
-// when nobody is left in melee range. Thus, the avoidance is to get away from the tank.
+bool ArchimondeSetTremorTotemAction::isUseful()
+{
+    return !AI_VALUE2(bool, "has totem", "tremor totem");
+}
+
+// Air Burst (32014) knocks back everybody within 13 yd of its target. Losing the whole melee group
+// at once is what has to be avoided, since Archimonde starts wagging his fat finger and
+// one-shotting ranged with Finger of Death (31984) when nobody is left in melee range. So the
+// target moves away from the tank, or if the tank is the target, the bots near it move away.
 bool ArchimondeKeepAirBurstAwayFromTankAction::Execute(Event /*event*/)
 {
     Unit* archimonde = GetHyjalBoss(bot, HyjalBosses::DATA_ARCHIMONDE);
-    if (!archimonde)
+    if (!ShouldMoveFromAirBurst(bot, archimonde, GetAirBurstTarget(archimonde)))
         return false;
 
-    Unit* activeTank = archimonde->GetVictim();
-    if (!activeTank)
-        return false;
-
-    AirBurstData airBurst;
-    if (!GetPendingAirBurstCast(bot->GetInstanceId(), airBurst))
-        return false;
-
-    if (airBurst.targetGuid != activeTank->GetGUID() && airBurst.targetGuid != bot->GetGUID())
-        return false;
-
-    float const distanceToActiveTank = bot->GetExactDist2d(activeTank);
-    if (distanceToActiveTank >= AIR_BURST_CLEARANCE)
-        return false;
-
-    return MoveAway(activeTank, AIR_BURST_CLEARANCE - distanceToActiveTank);
+    Unit* tank = archimonde->GetVictim();
+    return MoveAway(tank, AIR_BURST_CLEARANCE - bot->GetExactDist2d(tank));
 }
 
 bool ArchimondeSpreadRangedAction::Execute(Event /*event*/)
@@ -655,8 +642,16 @@ bool ArchimondeSpreadRangedAction::Execute(Event /*event*/)
         nearestPlayer->GetPosition(), ARCHIMONDE_RANGED_SPREAD_DISTANCE, minInterval);
 }
 
+// Bots near Doomfire move away from the pools around them, steered more strongly by the nearer
+// ones, until they're DOOMFIRE_CLEARANCE from the nearest. Where the pools around a bot cancel out,
+// or that way is blocked, the bot tries 12 directions instead. Once clear, a bot out of range of
+// Archimonde moves back toward him a step at a time, never near a pool.
 bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
 {
+    Unit* archimonde = GetHyjalBoss(bot, HyjalBosses::DATA_ARCHIMONDE);
+    if (!archimonde)
+        return false;
+
     MovementPriority const escapePriority = PlayerbotAI::IsHeal(bot) ?
         MovementPriority::MOVEMENT_COMBAT : MovementPriority::MOVEMENT_FORCED;
     // Never below the approach's priority, so this can't refuse a move the approach could make.
@@ -673,89 +668,58 @@ bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
     float totalDx = 0.0f;
     float totalDy = 0.0f;
 
-    for (Position const& patch : trail)
+    for (Position const& pool : trail)
     {
-        float const d = bot->GetExactDist2d(patch);
+        float const d = bot->GetExactDist2d(pool);
         if (d >= DOOMFIRE_FIELD_RADIUS)
             continue;
 
         if (d < nearestDistance)
         {
-            nearest = &patch;
+            nearest = &pool;
             nearestDistance = d;
         }
 
         if (d > 0.0f)
         {
             float const weight = (DOOMFIRE_FIELD_RADIUS - d) / DOOMFIRE_FIELD_RADIUS;
-            totalDx += (botX - patch.GetPositionX()) / d * weight;
-            totalDy += (botY - patch.GetPositionY()) / d * weight;
+            totalDx += (botX - pool.GetPositionX()) / d * weight;
+            totalDy += (botY - pool.GetPositionY()) / d * weight;
         }
     }
 
-    float norm = std::sqrt(totalDx * totalDx + totalDy * totalDy);
-    float moveDist = (nearest && nearestDistance < DOOMFIRE_DANGER_RADIUS) ?
-        DOOMFIRE_DANGER_RADIUS - nearestDistance : 0.0f;
-
-    constexpr float minFieldStrength = 0.05f;
-    if (nearest && nearestDistance < DOOMFIRE_BURN_RADIUS && norm < minFieldStrength)
+    // CanTakeStepTowards refuses moves under 0.5 yd.
+    constexpr float minEscapeDistance = 0.5f;
+    if (nearest && nearestDistance <= DOOMFIRE_CLEARANCE - minEscapeDistance)
     {
-        constexpr uint8 fanSteps = 12;
-        constexpr float escapeStep = 10.0f;
-        bool found = false;
+        float const escapeDistance = DOOMFIRE_CLEARANCE - nearestDistance;
+        float const fieldStrength = std::sqrt(totalDx * totalDx + totalDy * totalDy);
+        constexpr float minFieldStrength = 0.05f;
 
-        for (uint8 pass = 0; pass < 2 && !found; ++pass)
+        float stepX;
+        float stepY;
+        float stepZ;
+        bool const found =
+            (fieldStrength >= minFieldStrength &&
+             CanTakeStepTowards(
+                 bot, botX + totalDx / fieldStrength * escapeDistance,
+                 botY + totalDy / fieldStrength * escapeDistance, escapeDistance, stepX, stepY,
+                 stepZ)) ||
+            GetFanEscapeStep(trail, stepX, stepY, stepZ);
+
+        if (found)
         {
-            bool const validate = (pass == 0);
-            float bestClearance = -1.0f;
-
-            for (uint8 i = 0; i < fanSteps; ++i)
-            {
-                float const angle = 2.0f * static_cast<float>(M_PI) * i / fanSteps;
-                float const testX = botX + std::cos(angle) * DOOMFIRE_DANGER_RADIUS;
-                float const testY = botY + std::sin(angle) * DOOMFIRE_DANGER_RADIUS;
-
-                float clearance = DOOMFIRE_FIELD_RADIUS;
-                for (Position const& patch : trail)
-                    clearance = std::min(clearance, patch.GetExactDist2d(testX, testY));
-
-                if (clearance <= bestClearance)
-                    continue;
-
-                float stepX = testX;
-                float stepY = testY;
-                float stepZ = bot->GetPositionZ();
-                if (validate &&
-                    !CanTakeStepTowards(bot, testX, testY, escapeStep, stepX, stepY, stepZ))
-                {
-                    continue;
-                }
-
-                bestClearance = clearance;
-                totalDx = stepX - botX;
-                totalDy = stepY - botY;
-                found = true;
-            }
+            bool const backwards = archimonde->GetVictim() == bot;
+            return MoveTo(
+                HYJAL_MAP_ID, stepX, stepY, stepZ, false, false, false, false, escapePriority,
+                true, backwards);
         }
 
-        norm = std::sqrt(totalDx * totalDx + totalDy * totalDy);
-        moveDist = norm;
-    }
+        // With no way open, a bot in a pool falls back to the standard flee.
+        if (nearestDistance < DOOMFIRE_HAZARD_RADIUS)
+            return FleePosition(*nearest, DOOMFIRE_HAZARD_RADIUS, 0);
 
-    Unit* archimonde = GetHyjalBoss(bot, HyjalBosses::DATA_ARCHIMONDE);
-    if (!archimonde)
         return false;
-
-    if (norm > 0.0f && moveDist >= 0.5f)
-    {
-        float const targetX = botX + (totalDx / norm) * moveDist;
-        float const targetY = botY + (totalDy / norm) * moveDist;
-
-        bool const backwards = archimonde->GetVictim() == bot;
-
-        return MoveTo(
-            HYJAL_MAP_ID, targetX, targetY, bot->GetPositionZ(), false, false,
-            false, false, escapePriority, true, backwards);
     }
 
     bool const inPosition = PlayerbotAI::IsRanged(bot) ?
@@ -765,20 +729,59 @@ bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
     if (inPosition)
         return false;
 
-    constexpr float arrivalDist = 0.5f;
     float moveX;
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, archimonde->GetPosition(), arrivalDist, nullptr, moveX, moveY, backwards))
+            bot, archimonde->GetPosition(), HYJAL_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
+            backwards))
     {
         return false;
     }
 
-    if (IsPositionNearDoomfire(botAI, moveX, moveY, DOOMFIRE_DANGER_RADIUS))
+    if (IsPositionNearDoomfire(botAI, moveX, moveY, DOOMFIRE_CLEARANCE))
         return false;
 
     return MoveTo(
         HYJAL_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, false);
+}
+
+// Of 12 points DOOMFIRE_CLEARANCE around the bot that it can reach, the one farthest from every
+// pool.
+bool ArchimondeAvoidDoomfireAction::GetFanEscapeStep(
+    std::vector<Position> const& trail, float& stepX, float& stepY, float& stepZ)
+{
+    constexpr uint8 fanSteps = 12;
+    float bestClearance = -1.0f;
+    bool found = false;
+
+    for (uint8 i = 0; i < fanSteps; ++i)
+    {
+        float const angle = 2.0f * static_cast<float>(M_PI) * i / fanSteps;
+        float const testX = bot->GetPositionX() + std::cos(angle) * DOOMFIRE_CLEARANCE;
+        float const testY = bot->GetPositionY() + std::sin(angle) * DOOMFIRE_CLEARANCE;
+
+        float clearance = DOOMFIRE_FIELD_RADIUS;
+        for (Position const& pool : trail)
+            clearance = std::min(clearance, pool.GetExactDist2d(testX, testY));
+
+        float testStepX;
+        float testStepY;
+        float testStepZ;
+        if (clearance <= bestClearance ||
+            !CanTakeStepTowards(
+                bot, testX, testY, DOOMFIRE_CLEARANCE, testStepX, testStepY, testStepZ))
+        {
+            continue;
+        }
+
+        bestClearance = clearance;
+        stepX = testStepX;
+        stepY = testStepY;
+        stepZ = testStepZ;
+        found = true;
+    }
+
+    return found;
 }

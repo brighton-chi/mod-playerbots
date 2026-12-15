@@ -13,7 +13,6 @@
 #include "Position.h"
 #include <cmath>
 #include <functional>
-#include <optional>
 #include <type_traits>
 #include <vector>
 
@@ -57,9 +56,8 @@ enum class HyjalSpells : uint32
     SPELL_DOOM                = 31347,
 
     // Archimonde
-    SPELL_DOOMFIRE_TRAIL      = 31943, // 6 yd persistent area aura along the trail, lasts 18s
-    SPELL_DOOMFIRE            = 31944, // Damaging part of trail
-    SPELL_DOOMFIRE_DOT        = 31969, // DoT after exiting trail
+    SPELL_DOOMFIRE_TRAIL      = 31943, // A pool of the trail
+    SPELL_DOOMFIRE            = 31944, // The hit and DoT on a player in a pool
     SPELL_AIR_BURST           = 32014,
     SPELL_PROTECTION_OF_ELUNE = 38528,
 
@@ -304,36 +302,48 @@ Unit* GetAzgalorPetTarget(PlayerbotAI* botAI, Creature* pet);
 
 // Archimonde
 
-struct AirBurstData
-{
-    ObjectGuid targetGuid = ObjectGuid::Empty;
-    uint32 castStartMs = 0;
-};
-
-inline constexpr float AIR_BURST_CLEARANCE = 15.0f;
-// The damaging radius of Doomfire (31495), a 1s periodic that drops a Doomfire (31943) pool: a 6 yd
-// persistent area aura, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust), rounded up.
-inline constexpr float DOOMFIRE_BURN_RADIUS = 8.0f;
-// How far from Doomfires will avoidance place the bot.
-inline constexpr float DOOMFIRE_DANGER_RADIUS = DOOMFIRE_BURN_RADIUS + 2.0f;
-// Out to this distance, movement is controlled only by the avoidance action.
-inline constexpr float DOOMFIRE_CONTROL_RADIUS = DOOMFIRE_DANGER_RADIUS + 2.0f;
-// The maximum distance away from the bot at which a Doomfire affects the escape direction.
+// Air Burst (32014) hits everybody within 13 yd of its target, center to center, and knocks them
+// back. Archimonde casts it at a random player other than the top of his threat list, who is
+// usually but not always his tank.
+inline constexpr float AIR_BURST_HAZARD_RADIUS = 13.0f;
+// A bot that Air Burst targets moves this far from Archimonde's tank, and so do bots near the tank
+// when the tank is the target, so the tank and the melee aren't knocked back together.
+inline constexpr float AIR_BURST_CLEARANCE = AIR_BURST_HAZARD_RADIUS + 2.0f;
+// Every 8s, Archimonde summons a Doomfire that moves across the ground for 27s and drops a pool
+// (31943) every second: a 6 yd persistent area that lasts 18s. A player in a pool takes 2,400 fire
+// damage every second, plus a DoT that starts at 2,250 every 3s and fades out over 45s (31944). In
+// AzerothCore, a persistent area hits a player whose center is within its radius plus the player's
+// 1.5 yd combat reach (1.95 yd with Bloodlust), so 8 yd, rounded up. As with Death and Decay, I
+// believe the inclusion of combat reach here is an AzerothCore bug.
+inline constexpr float DOOMFIRE_HAZARD_RADIUS = 8.0f;
+// Bots escaping Doomfire move until they're this far from the nearest pool. Bots this close to the
+// moving Doomfire also stop casting, so they can get out of its way.
+inline constexpr float DOOMFIRE_CLEARANCE = DOOMFIRE_HAZARD_RADIUS + 2.0f;
+// Out to this distance, bots hold their other moves, and the escape brings them back in range of
+// Archimonde without passing near a pool.
+inline constexpr float DOOMFIRE_CONTROL_RADIUS = DOOMFIRE_CLEARANCE + 2.0f;
+// Pools within this distance of a bot steer its escape away from them, more strongly the closer
+// they are.
 inline constexpr float DOOMFIRE_FIELD_RADIUS = 18.0f;
+// The escape weighs points DOOMFIRE_CLEARANCE from the bot by the pools within
+// DOOMFIRE_FIELD_RADIUS of them, so each bot searches for pools out to both together, plus the
+// search margin.
 inline constexpr float DOOMFIRE_SEARCH_RADIUS =
-    DOOMFIRE_FIELD_RADIUS + DOOMFIRE_DANGER_RADIUS + HAZARD_SEARCH_MARGIN; // 30 yd
-// General spread to prevent clumping due to the risk of Air Burst.
+    DOOMFIRE_FIELD_RADIUS + DOOMFIRE_CLEARANCE + HAZARD_SEARCH_MARGIN; // 30 yd
+// Ranged keep this far from other players, so an Air Burst hits fewer of them.
 inline constexpr float ARCHIMONDE_RANGED_SPREAD_DISTANCE = 10.0f;
 
-// Up the hill a bit, for space from the World Tree. The tank brings him here at the pull only.
-// Archimonde slaps so the tank will pause moving whenever below 60% HP.
+// Up the hill a bit, for space from the World Tree. Archimonde enrages if he comes within 75 yd of
+// Nordrassil, center to center, and this position is about 170 yd from it. The tank brings him
+// here only at the pull, while he's above 95% health.
 inline Position const ARCHIMONDE_INITIAL_POSITION = { 5640.502f, -3421.238f, 1587.453f };
 
 bool HasProtectionOfElune(Player* bot);
+std::vector<Position> const& GetDoomfirePositions(PlayerbotAI* botAI);
 bool IsNearDoomfire(PlayerbotAI* botAI, float radius);
 bool IsPositionNearDoomfire(PlayerbotAI* botAI, float x, float y, float radius);
-std::vector<Position> const& GetDoomfirePositions(PlayerbotAI* botAI);
-bool GetPendingAirBurstCast(uint32 instanceId, AirBurstData& airBurst);
+Player* GetAirBurstTarget(Unit* archimonde);
+bool ShouldMoveFromAirBurst(Player* bot, Unit* archimonde, Unit* target);
 
 // Shared encounter state
 
@@ -341,11 +351,9 @@ struct HyjalInstanceState
 {
     EncounterHelpers::InstanceObjectList anetheronInfernals;
     EncounterHelpers::InstanceObjectList azgalorDoomguards;
-    std::optional<AirBurstData> archimondeAirBurstTarget;
 };
 
 HyjalInstanceState& HyjalState(uint32 instanceId);
-HyjalInstanceState* FindHyjalState(uint32 instanceId);
 bool HyjalResetInstance(uint32 instanceId);
 
 }

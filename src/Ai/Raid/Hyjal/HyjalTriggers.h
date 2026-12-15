@@ -57,7 +57,7 @@ protected:
 };
 
 // This covers all five boss tanking actions, and activeAboveHealthPct is used for Archimonde
-// only. Anetheron, Kaz'rogal, and Azgalor need their offtanks free for the Infernals, the
+// only. Anetheron, Kaz'rogal, and Azgalor need their assist tanks free for the Infernals, the
 // Malevolent Cleave split, and the Doomguards, respectively, so those three are main tank only.
 class HyjalBossShouldBeTankedTrigger : public HyjalEncounterTrigger
 {
