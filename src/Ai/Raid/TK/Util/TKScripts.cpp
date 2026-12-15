@@ -54,10 +54,10 @@ public:
     }
 };
 
-// Records when Thaladred engages, which times the raid's wait for him in phase 1. Also interrupts a
-// cast or channel when he picks a nearby bot, so that it can run right away. Players can react to
-// this too, since he emotes whom he sets eyes on. A bot that is farther away has time to finish.
-// Only a change of target counts, or a kiting bot could never finish a cast.
+// Records when Thaladred engages so that the raid knows when to stop waiting for him in phase 1.
+// Also, when he picks a nearby bot, this interrupts its cast so that it can run right away. Players
+// can do that too because he emotes who he is after. Bots farther away have time to finish. This
+// happens only when he changes targets, or else a kiting bot would never get a cast off.
 class ThaladredTargetChangeCreatureScript : public AllCreatureScript
 {
 public:

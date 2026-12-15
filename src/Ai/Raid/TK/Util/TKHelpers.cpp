@@ -514,8 +514,8 @@ bool IsAnyAdvisorActive(Player* bot)
     });
 }
 
-// How far a point is into the doorway of either door to Kael's room, or into the hall behind it. 0
-// if it is in neither.
+// How far a point is past the inside edge of either doorway to Kael's room, or 0 if it's still in
+// the room. Bots use this to keep from running out into the halls.
 float GetKaelthasDoorDepth(float x, float y)
 {
     constexpr float doorwayMargin = 3.0f;
@@ -579,8 +579,8 @@ std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
     return hazards;
 }
 
-// How far the bot can run straight along the angle, up to maxDistance, before it meets a wall, a
-// door to the room, or a hazard. A bot already in a doorway or a hazard can still run out of it.
+// How far the bot can run in a straight line before it hits a wall or gets into a doorway or
+// hazard. If it's already in a doorway or hazard, it can still run out of it.
 float GetThaladredKiteDistance(
     Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards)
 {
@@ -678,8 +678,9 @@ KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelt
 
     if (IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")))
     {
-        // The hold ends only after Capernian takes damage, so without a warlock tank to damage her,
-        // there is no hold. The GUID stays set between a tank's death and the handover.
+        // The hold's timer starts when Capernian first takes damage, so without a warlock tank to
+        // attack her, the hold would never end. If the tank dies, its GUID stays set until another
+        // warlock takes over, so the hold doesn't drop in between.
         bool const hasTank = state && !GetClassRolePlayerGuid(state->capernianTank).IsEmpty();
         return hasTank ? KaelthasAdvisorDpsHold::Capernian : KaelthasAdvisorDpsHold::None;
     }

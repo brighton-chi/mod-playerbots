@@ -302,8 +302,8 @@ enum KTPhases
     PHASE_FINAL          = 5 // Includes what players refer to as phases 4 and 5 (before/after 50%)
 };
 
-// Measured from Kael's spawn position. The entrances to his room are about 125 yd away, but they
-// are in its sides, and the floor continues past them to the south wall, about 169 yd away.
+// Measured from Kael's spawn point. The doors to his room are about 125 yd away, but the room goes
+// on past them to the south wall, about 169 yd away.
 inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 170.0f;
 // At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
 // phase 4 (Kael active and above 50% health) into PHASE_FINAL.
@@ -314,52 +314,68 @@ inline constexpr uint32 ADVISOR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
 inline constexpr float CAPERNIAN_LIFE_TAP_MANA_PCT = 20.0f;
 inline constexpr float CAPERNIAN_LIFE_TAP_HEALTH_PCT = 75.0f;
 
-// Radius of Thaladred's Silence (30225). No combat reaches added.
+// Silence (30225) hits everybody within 10 yd of Thaladred, center to center. He casts it only if
+// the player he is chasing is casting or channeling.
 inline constexpr float THALADRED_SILENCE_HAZARD_RADIUS = 10.0f;
-// Thaladred runs at 5.5 yd/s, so a bot that starts a 2.5s cast at this distance finishes it before
-// his Silence can reach that far.
+// The bot Thaladred is chasing runs until it is this far from him. He runs at 5.5 yd/s, so it can
+// then finish a 2.5s cast before he is close enough to silence it.
 inline constexpr float THALADRED_SILENCE_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 15.0f;
-// Ranged that Thaladred isn't chasing keep this far from him, since Silence hits everyone nearby.
+// Ranged bots he isn't chasing stay this far away so that they don't get silenced too.
 inline constexpr float THALADRED_BYSTANDER_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 5.0f;
-// Thaladred is kited around a loop in the south half of the room, away from the other advisors. A
+// Bots kite Thaladred around a loop in the south half of the room, away from the other advisors. A
 // larger loop would come too close to the doors.
 inline Position const THALADRED_KITE_LOOP_CENTER = { 700.0f, 0.0f, 46.8f };
 inline constexpr float THALADRED_KITE_LOOP_RADIUS = 36.0f;
-inline constexpr uint8 THALADRED_KITE_HEADINGS = 16;
-// A kiting run that never lets Thaladred closer than this is as good as any other.
-inline constexpr float THALADRED_ENOUGH_CLOSE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
+// When a bot picks which way to run from Thaladred, any direction that keeps him at least this far
+// away the whole time is safe enough.
+inline constexpr float THALADRED_KITE_SAFE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
 // In phase 1, the raid waits for Thaladred at the center of the loop, so that he dies and later
 // revives far from the other advisors. He activates about 28s into the encounter, 88 yd away.
 inline Position const THALADRED_WAIT_POSITION = THALADRED_KITE_LOOP_CENTER;
 inline constexpr float THALADRED_WAIT_RADIUS = 8.0f;
 // Thaladred gazes at a new target as he engages and every 10s after that. Bots stop waiting right
-// after the second gaze, when he is about 33 yd away. That is just within ranged's reach, and melee
-// get to him with most of the 10s left before he can pick one of them.
+// after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
+// melee get to him with most of the 10s left before he can pick one of them.
 inline constexpr uint32 THALADRED_WAIT_MS = 10500;
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
 // reach + a player's 1.5 yd.
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
 inline constexpr float CONFLAGRATION_TARGET_CLEARANCE = CONFLAGRATION_TARGET_RANGE + 2.0f;
-// Radius of Conflagration (37018) around its target. No combat reaches added.
+// Conflagration (37018) hits everybody within 8 yd of its target, center to center, and disorients
+// them for 10s.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
-
-// Radius of Bellowing Roar (44863), Sanguinar's fear. No combat reaches added.
-inline constexpr float BELLOWING_ROAR_HAZARD_RADIUS = 35.0f;
-inline constexpr float BELLOWING_ROAR_CLEARANCE = BELLOWING_ROAR_HAZARD_RADIUS + 1.0f;
-// In phase 3, Sanguinar's, Telonicus's, and Capernian's tanks each have a healer. If it gets more
-// than ADVISOR_HEALER_MAX_DISTANCE from the tank, it moves in to ADVISOR_HEALER_DISTANCE. Both are
-// center to center, where healing spells reach 43 yd (40 yd + two players' 1.5 yd combat reaches).
-// Sanguinar often stands about 7 yd in front of his tank, so a lower maximum would leave his tank's
-// healer few positions outside Bellowing Roar.
-inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
-inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
-inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
-
 // Covers the 5 yd splash (37019) around each burning player, not Conflagration's 8 yd initial hit.
 // No combat reaches added.
 inline constexpr float CONFLAGRATION_SPLASH_RADIUS = 5.0f;
 inline constexpr float CONFLAGRATION_SPLASH_CLEARANCE = CONFLAGRATION_SPLASH_RADIUS + 1.0f;
+
+// Capernian casts Arcane Burst (36970) if anybody is within 14 yd of her, center to center: 8 yd +
+// her 4.5 yd combat reach + a player's 1.5 yd. It hits everybody within 10 yd. If her warlock tank
+// is close enough to set it off, it moves out to the clearance.
+inline constexpr float ARCANE_BURST_TARGET_RANGE = 14.0f;
+inline constexpr float ARCANE_BURST_TARGET_CLEARANCE = ARCANE_BURST_TARGET_RANGE + 2.0f;
+// How far healers and ranged DPS stand from Capernian in phase 1, center to center. Healers are out
+// of Conflagration's target range. Ranged DPS can't be, since they have to reach her: 34 yd is
+// 28 yd edge to edge, which leaves some margin under 30 yd, the most common spell range.
+inline constexpr float CAPERNIAN_HEALER_DISTANCE = 42.0f;
+inline constexpr float CAPERNIAN_RANGED_DPS_DISTANCE = 34.0f;
+// There's no need for melee to be anywhere nearby. They move a little past the clearance so that
+// they don't keep making tiny moves.
+inline constexpr float CAPERNIAN_MELEE_CLEARANCE = 50.0f;
+inline constexpr float CAPERNIAN_MELEE_DISTANCE = CAPERNIAN_MELEE_CLEARANCE + 2.0f;
+
+// Bellowing Roar (44863) fears everybody within 35 yd of Sanguinar, center to center, for 4s.
+inline constexpr float BELLOWING_ROAR_HAZARD_RADIUS = 35.0f;
+inline constexpr float BELLOWING_ROAR_CLEARANCE = BELLOWING_ROAR_HAZARD_RADIUS + 1.0f;
+// In phase 3, Sanguinar's, Telonicus's, and Capernian's tanks each get a healer. If the healer is
+// farther than the maximum from its tank, it moves in to 40 yd. Heals reach 43 yd center to center
+// (43.9 yd with Bloodlust). Sanguinar often stands about 7 yd in front of his tank, so if the
+// maximum were any lower, that tank's healer would have few places to stand outside of his fear.
+inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
+inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
+inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
+
 // Radius of Whirlwind (36982). No combat reaches added.
 inline constexpr float DEVASTATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float DEVASTATION_CLEARANCE = DEVASTATION_HAZARD_RADIUS + 4.0f;
@@ -385,13 +401,13 @@ inline constexpr EncounterHelpers::ClassRole SANGUINAR_DEBUFF_HUNTER_ROLE = {
     .role = { "class_role_sanguinar_debuff_hunter", "Sanguinar debuff hunter" },
     .candidate = { "class_role_class_hunter", "Hunter" },
 };
-// 125 yd is about the exact distance from Kael to the entrances to his room.
+// 125 yd is about the distance from Kael to the doors to his room.
 inline constexpr float KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
 // 200 yards extends to the tops of the ramps leading to Kael's room's entrances.
 inline constexpr float KAELTHAS_CLASS_ROLE_REARM_DISTANCE = 200.0f;
 
-// The doors to Kael's room (GOs 184324 and 184325), facing out of it. They are closed during the
-// encounter, but the navmesh runs through them into the halls.
+// The doors to Kael's room (184324 and 184325), facing out of it. They are closed during the
+// encounter, but bots can path through them into the halls because they're gameobjects.
 inline std::array const KAELTHAS_DOOR_POSITIONS = {
     Position{ 676.698f,  43.164f, 48.281f, 2.182f }, // southwest
     Position{ 676.517f, -44.523f, 48.281f, 4.102f }, // southeast

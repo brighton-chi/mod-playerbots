@@ -297,8 +297,8 @@ float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
         GetDpsHoldValue(bot, action) : 1.0f;
 }
 
-// Bots can attack Thaladred from where they wait, but can't move in on him. Pets aren't held, since
-// he never targets them.
+// Bots can attack Thaladred from where they wait but can't move in on him. Pets can go right in
+// because he never targets them.
 float KaelthasSunstriderWaitForThaladredMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
@@ -328,8 +328,13 @@ float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* act
         return 1.0f;
     }
 
-    if (dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
+    // Thaladred picks his first target right as he activates, before that bot can target him. If
+    // AttackAction were blocked, the bot couldn't attack him until he picked somebody else.
+    if (dynamic_cast<AttackAction*>(action) ||
+        dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
+    {
         return 1.0f;
+    }
 
     Unit* kaelthas = GetEncounterBoss();
     return kaelthas && ShouldKiteThaladred(bot, kaelthas) ? 0.0f : 1.0f;
@@ -407,6 +412,23 @@ float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter
     }
 
     return 0.0f;
+}
+
+// Melee have nothing to do while Capernian is active in phase 1. Keeping them from targeting her
+// leaves them in their non-combat engines, so they can rebuff. Healing would just waste their mana.
+float KaelthasSunstriderKeepMeleeOffCapernianMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<AttackAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action))
+        return 1.0f;
+
+    if (!PlayerbotAI::IsMelee(bot))
+        return 1.0f;
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
+        return 1.0f;
+
+    return IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Action* action)
@@ -502,8 +524,13 @@ float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* 
 
     if (PlayerbotAI::IsHeal(bot))
     {
-        if (dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
+        // Without a target, the healer would drop to its non-combat engine, which doesn't have all
+        // of its heals.
+        if (dynamic_cast<AttackAction*>(action) ||
+            dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
+        {
             return 1.0f;
+        }
 
         return GetHealerAssignedTank(bot) ? 0.0f : 1.0f;
     }

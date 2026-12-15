@@ -106,7 +106,7 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider should hold phase 3 positions",
         { NextAction("kael'thas sunstrider handle advisor roles in phase 3", ACTION_RAID + 1) }));
 
-    // Lower than any standard heal
+    // Lower than any standard heal so this action runs only if all default heals failed.
     triggers.push_back(new TriggerNode("kael'thas sunstrider assigned tank should be healed",
         { NextAction("kael'thas sunstrider heal assigned tank", ACTION_LIGHT_HEAL - 1.0f) }));
 
@@ -179,6 +179,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderControlMisdirectionMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderKeepDistanceFromCapernianMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderKeepMeleeOffCapernianMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderManageWeaponTankingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderSuppressEquipUpgradeMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderManageAssistTargetingMultiplier(botAI));

@@ -245,6 +245,18 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class KaelthasSunstriderKeepMeleeOffCapernianMultiplier : public TempestKeepEncounterMultiplier
+{
+public:
+    KaelthasSunstriderKeepMeleeOffCapernianMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(
+            botAI, "kael'thas sunstrider keep melee off capernian",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class KaelthasSunstriderManageWeaponTankingMultiplier : public TempestKeepEncounterMultiplier
 {
 public:

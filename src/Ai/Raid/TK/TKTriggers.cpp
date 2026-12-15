@@ -254,7 +254,14 @@ bool KaelthasSunstriderSanguinarOrTelonicusShouldBeTankedTrigger::IsActiveInEnco
         return false;
 
     if (PlayerbotAI::IsMainTank(bot))
-        return IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar"));
+    {
+        if (!IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar")))
+            return false;
+
+        // Once Kael joins the fight, the main tank is needed on him.
+        Unit* kaelthas = GetEncounterBoss();
+        return kaelthas && GetKaelthasTkPhase(kaelthas) != PHASE_FINAL;
+    }
 
     if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
         return IsAdvisorActive(FindThreatTarget(bot, "master engineer telonicus"));
@@ -314,6 +321,10 @@ bool KaelthasSunstriderShouldHoldPhase3PositionsTrigger::IsActiveInEncounter()
         IsCapernianTank(bot);
 }
 
+// Party member to heal can pick a target out of healing range. Since the tank healers are not
+// allowed to reach their healing targets, a badly hurt party member that is out of reach could be
+// selected as the healing target, causing a tank healer not to heal the tank. To solve this, we
+// hardcode a backup healing action on the assigned tank.
 bool KaelthasSunstriderAssignedTankShouldBeHealedTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsHeal(bot))
