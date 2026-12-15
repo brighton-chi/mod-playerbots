@@ -53,11 +53,11 @@ private:
     float const _bailBelowHealthPct;
 };
 
-class HyjalRemoveDangerousDotAction : public Action
+class HyjalClearDebuffWithImmunityAction : public Action
 {
 public:
-    HyjalRemoveDangerousDotAction(PlayerbotAI* botAI)
-        : Action(botAI, "hyjal remove dangerous dot") {}
+    HyjalClearDebuffWithImmunityAction(PlayerbotAI* botAI)
+        : Action(botAI, "hyjal clear debuff with immunity") {}
     bool Execute(Event event) override;
 };
 
@@ -189,6 +189,17 @@ public:
     KazrogalMoveAwayFromGroupAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kaz'rogal move away from group") {}
     bool Execute(Event event) override;
+    static bool IsBelowManaThreshold(AiObjectContext* botContext);
+    bool ResetBelowManaThreshold()
+    {
+        if (!_belowManaThreshold)
+            return false;
+        _belowManaThreshold = false;
+        return true;
+    }
+
+private:
+    bool _belowManaThreshold = false;
 };
 
 class KazrogalActivateAspectOfTheViperAction : public Action
@@ -216,11 +227,11 @@ public:
 
 // Azgalor
 
-class AzgalorDisperseRangedAction : public MovementAction
+class AzgalorSpreadRangedAction : public MovementAction
 {
 public:
-    AzgalorDisperseRangedAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "azgalor disperse ranged") {}
+    AzgalorSpreadRangedAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "azgalor spread ranged") {}
     bool Execute(Event event) override;
 };
 
@@ -257,11 +268,11 @@ public:
     bool Execute(Event event) override;
 };
 
-class AzgalorDetermineDpsPriorityAction : public AttackAction
+class AzgalorAssignDpsPriorityAction : public AttackAction
 {
 public:
-    AzgalorDetermineDpsPriorityAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "azgalor determine dps priority") {}
+    AzgalorAssignDpsPriorityAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "azgalor assign dps priority") {}
     bool Execute(Event event) override;
 };
 

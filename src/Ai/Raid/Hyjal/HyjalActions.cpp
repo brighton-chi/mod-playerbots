@@ -37,9 +37,10 @@ bool HyjalResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
-    if (AI_VALUE(bool, "kaz'rogal below mana threshold"))
+    Action* kazrogalAction = context->GetAction("kaz'rogal move away from group");
+    if (kazrogalAction && static_cast<KazrogalMoveAwayFromGroupAction*>(
+            kazrogalAction)->ResetBelowManaThreshold())
     {
-        RESET_AI_VALUE(bool, "kaz'rogal below mana threshold");
         reset = true;
     }
 
@@ -90,7 +91,7 @@ bool HyjalMainTankPositionBossAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-bool HyjalRemoveDangerousDotAction::Execute(Event /*event*/)
+bool HyjalClearDebuffWithImmunityAction::Execute(Event /*event*/)
 {
     uint32 const spellId = GetSelfImmunitySpell(bot);
     return spellId && botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
@@ -151,10 +152,10 @@ bool RageWinterchillMeleeManeuverThroughDeathAndDecayAction::Execute(Event /*eve
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
 }
 
-// Standard avoid aoe skips Death and Decay, because its 20 yd radius is over
-// Playerbots.MaxAoeAvoidRadius (15 yd by default). Ranged instead move to a point 1.5 yd past its
-// edge that keeps them in range of their target, the way avoid aoe leaves smaller pools, or fall
-// back to FleePosition if there's no such point.
+// Avoid aoe skips Death and Decay, because its 20 yd radius is over Playerbots.MaxAoeAvoidRadius
+// (15 yd by default). Ranged instead move to a point 1.5 yd past its edge that keeps them in range
+// of their target, the way avoid aoe leaves smaller pools, or fall back to FleePosition if there's
+// no such point.
 bool RageWinterchillRangedGetOutOfDeathAndDecayAction::Execute(Event /*event*/)
 {
     Position pool;
@@ -322,13 +323,12 @@ bool KazrogalAssistTanksMoveInFrontAction::Execute(Event /*event*/)
     if (!mainTank)
         return false;
 
-    // The main tank moves, so the radius absorbs the tank's drift.
-    constexpr float arrivalDist = 4.0f;
     float moveX;
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, mainTank->GetPosition(), arrivalDist, nullptr, moveX, moveY, backwards))
+            bot, mainTank->GetPosition(), KAZROGAL_ASSIST_TANK_ARRIVAL_DISTANCE, nullptr, moveX,
+            moveY, backwards))
     {
         return false;
     }
@@ -365,6 +365,8 @@ bool KazrogalSpreadRangedInArcAction::Execute(Event /*event*/)
 
     float const targetX = kazrogal->GetPositionX() + arcRadius * std::cos(angle);
     float const targetY = kazrogal->GetPositionY() + arcRadius * std::sin(angle);
+    if (bot->GetExactDist2d(targetX, targetY) <= HYJAL_ARRIVAL_DISTANCE)
+        return false;
 
     constexpr float moveDist = 3.5f;
     float moveX;
@@ -377,19 +379,23 @@ bool KazrogalSpreadRangedInArcAction::Execute(Event /*event*/)
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
 }
 
+// Once a bot drops to MARK_DANGER_MANA, it stays away from the group until it's back above
+// MARK_REJOIN_MANA, so it doesn't run back and forth while its mana hovers near one level.
 bool KazrogalMoveAwayFromGroupAction::Execute(Event /*event*/)
 {
     if (bot->GetPower(POWER_MANA) > MARK_REJOIN_MANA)
     {
-        SET_AI_VALUE(bool, "kaz'rogal below mana threshold", false);
+        _belowManaThreshold = false;
         return false;
     }
 
-    Player* nearestPlayer = GetNearestPlayerInRadius(bot, MARK_ESCAPE_DISTANCE);
+    _belowManaThreshold = true;
+
+    Player* nearestPlayer = GetNearestPlayerInRadius(bot, MARK_EXPLOSION_CLEARANCE);
     if (!nearestPlayer)
         return false;
 
-    float const step = MARK_ESCAPE_DISTANCE - bot->GetExactDist2d(nearestPlayer);
+    float const step = MARK_EXPLOSION_CLEARANCE - bot->GetExactDist2d(nearestPlayer);
 
     // Away from whoever is nearest. This combination of away from Kaz'rogal and nearest player
     // gets the bots a distance away from the boss before spreading sideways.
@@ -398,6 +404,13 @@ bool KazrogalMoveAwayFromGroupAction::Execute(Event /*event*/)
         return MoveAway(kazrogal, step);
 
     return MoveAway(nearestPlayer, step);
+}
+
+// The bot is staying away from the group until its mana recovers.
+bool KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(AiObjectContext* botContext)
+{
+    Action* action = botContext->GetAction("kaz'rogal move away from group");
+    return action && static_cast<KazrogalMoveAwayFromGroupAction*>(action)->_belowManaThreshold;
 }
 
 bool KazrogalActivateAspectOfTheViperAction::Execute(Event /*event*/)
@@ -433,39 +446,39 @@ bool KazrogalWarlockManageManaAction::Execute(Event /*event*/)
 
 // Azgalor
 
-bool AzgalorDisperseRangedAction::Execute(Event /*event*/)
+// Ranged keep away from Azgalor and out of a Lesser Doomguard's War Stomp, and spread from each
+// other unless they're attacking the Doomguard.
+bool AzgalorSpreadRangedAction::Execute(Event /*event*/)
 {
     Unit* azgalor = GetHyjalBoss(bot, HyjalBosses::DATA_AZGALOR);
     if (!azgalor)
         return false;
 
-    constexpr float safeDistFromBoss = 30.0f; // arbitrary, but ~20 yards + both CombatReaches
     constexpr uint32 minInterval = 0;
-
-    if (bot->GetExactDist2d(azgalor) < safeDistFromBoss &&
-        FleePosition(azgalor->GetPosition(), safeDistFromBoss, minInterval))
+    if (bot->GetExactDist2d(azgalor) < AZGALOR_RANGED_MIN_DISTANCE &&
+        FleePosition(azgalor->GetPosition(), AZGALOR_RANGED_MIN_DISTANCE, minInterval))
     {
         return true;
     }
 
     Unit* doomguard = GetLesserDoomguard(botAI);
-    constexpr float safeDistFromDoomguard = 10.0f; // War Stomp is 10 yards center-to-center
-
-    if (doomguard && bot->GetExactDist2d(doomguard) < safeDistFromDoomguard)
-        return FleePosition(doomguard->GetPosition(), safeDistFromDoomguard, minInterval);
+    if (doomguard && bot->GetExactDist2d(doomguard) < DOOMGUARD_WAR_STOMP_HAZARD_RADIUS)
+    {
+        return FleePosition(
+            doomguard->GetPosition(), DOOMGUARD_WAR_STOMP_HAZARD_RADIUS, minInterval);
+    }
 
     if (doomguard && AI_VALUE(Unit*, "current target") == doomguard)
         return false;
 
-    // Don't spread if focused on the Doomguard. There's actually not much space due to the need
-    // to maintain significant distance from Azgalor as a proxy to avoid getting in Cleave distance.
-    constexpr float safeDistFromPlayer = 5.0f;
-    Player* nearestPlayer = GetNearestPlayerInRadius(bot, safeDistFromPlayer);
-    return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), safeDistFromPlayer);
+    Player* nearestPlayer = GetNearestPlayerInRadius(bot, AZGALOR_RANGED_SPREAD_DISTANCE);
+    return nearestPlayer &&
+        FleePosition(nearestPlayer->GetPosition(), AZGALOR_RANGED_SPREAD_DISTANCE);
 }
 
-// Similar to D&D avoidance, but there are two notable differences to account for: two RoFs can be
-// active at a time, and escape cannot take the bot into Azgalor's frontal arc due to the Cleave.
+// As with Winterchill, melee look for an open position within Azgalor's melee range, but never in
+// his front, because of Cleave. If there isn't one, they take the shortest way out of Rain of Fire
+// that stays out of Cleave.
 bool AzgalorMeleeManeuverThroughFireAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
@@ -481,7 +494,7 @@ bool AzgalorMeleeManeuverThroughFireAction::Execute(Event /*event*/)
         return false;
 
     std::vector<BlockedArc> const cleaveArc = {
-        { azgalor->GetOrientation(), CLEAVE_DANGER_ARC / 2.0f } };
+        { azgalor->GetOrientation(), CLEAVE_ARC_CLEARANCE / 2.0f } };
 
     auto cleaveSafe = [azgalor](float x, float y)
     {
@@ -492,7 +505,8 @@ bool AzgalorMeleeManeuverThroughFireAction::Execute(Event /*event*/)
     float moveY;
     float moveZ;
     if (!GetMeleeHazardManeuverStep(
-            bot, azgalor, pools, RAIN_OF_FIRE_RADIUS, cleaveArc, moveX, moveY, moveZ, cleaveSafe))
+            bot, azgalor, pools, RAIN_OF_FIRE_HAZARD_RADIUS, cleaveArc, moveX, moveY, moveZ,
+            cleaveSafe))
     {
         return false;
     }
@@ -501,16 +515,19 @@ bool AzgalorMeleeManeuverThroughFireAction::Execute(Event /*event*/)
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
 }
 
-// Like with Winterchill, this is essentially a forced "avoid aoe" due to the default config being
-// insufficient (in this case, >20 yd would be needed for safety).
+// Avoid aoe is held for the whole Azgalor fight. Ranged instead move to a point 1.5 yd past Rain of
+// Fire's edge that keeps them in range of their target, or fall back to FleePosition if there's no
+// such point.
 bool AzgalorRangedGetOutOfRainOfFireAction::Execute(Event /*event*/)
 {
-    Position pool;
-    if (!GetNearestRainOfFirePosition(botAI, pool))
+    std::vector<Position> const& pools = GetRainOfFirePositions(botAI);
+    if (pools.empty())
         return false;
 
+    Position const& pool = pools.front();
     constexpr uint32 minInterval = 0;
-    return FleePosition(pool, RAIN_OF_FIRE_RADIUS, minInterval);
+    return StepOutOfArea(pool, RAIN_OF_FIRE_HAZARD_RADIUS, {}, minInterval) ||
+        FleePosition(pool, RAIN_OF_FIRE_HAZARD_RADIUS, minInterval);
 }
 
 bool AzgalorMoveToDoomguardTankAction::Execute(Event /*event*/)
@@ -564,7 +581,7 @@ bool AzgalorTankPositionDoomguardAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-bool AzgalorDetermineDpsPriorityAction::Execute(Event /*event*/)
+bool AzgalorAssignDpsPriorityAction::Execute(Event /*event*/)
 {
     Unit* azgalor = GetHyjalBoss(bot, HyjalBosses::DATA_AZGALOR);
     if (!azgalor)

@@ -7,6 +7,9 @@
 #include "HyjalHelpers.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
+#include "SpellHistory.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
 #include <iterator>
@@ -354,6 +357,20 @@ bool GetRangedRingStep(
     return true;
 }
 
+// A mage or paladin can clear a debuff with Ice Block or Divine Shield now. The global cooldown is
+// left out, because a bot held only by it can cast a moment later.
+bool CanCastSelfImmunity(Player* bot)
+{
+    uint32 const spellId = GetSelfImmunitySpell(bot);
+    if (!spellId || !bot->HasSpell(spellId) || bot->GetSpellHistory()->HasCooldown(spellId))
+        return false;
+
+    // Forbearance blocks Divine Shield, and Hypothermia Ice Block.
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    return spellInfo &&
+        !(spellInfo->ExcludeCasterAuraSpell && bot->HasAura(spellInfo->ExcludeCasterAuraSpell));
+}
+
 // Rage Winterchill
 
 bool GetDeathAndDecayPosition(PlayerbotAI* botAI, Position& deathAndDecay)
@@ -555,11 +572,11 @@ bool IsSafeFromAzgalorCleave(Unit* azgalor, float x, float y)
     if (!victim)
         return true;
 
-    if (victim->GetExactDist2d(x, y) > CLEAVE_CHAIN_RADIUS)
+    if (victim->GetExactDist2d(x, y) > CLEAVE_HAZARD_RADIUS)
         return true;
 
     Position const candidate(x, y, azgalor->GetPositionZ());
-    return !azgalor->HasInArc(CLEAVE_DANGER_ARC, &candidate);
+    return !azgalor->HasInArc(CLEAVE_ARC_CLEARANCE, &candidate);
 }
 
 std::vector<Position> const& GetRainOfFirePositions(PlayerbotAI* botAI)
@@ -567,29 +584,10 @@ std::vector<Position> const& GetRainOfFirePositions(PlayerbotAI* botAI)
     return GetCachedHazardPositions(botAI, "hyjal rain of fire");
 }
 
-bool GetNearestRainOfFirePosition(PlayerbotAI* botAI, Position& pool)
-{
-    Player* bot = botAI->GetBot();
-    bool found = false;
-    float nearestDistance = std::numeric_limits<float>::max();
-    for (Position const& position : GetCachedHazardPositions(botAI, "hyjal rain of fire"))
-    {
-        float const distance = bot->GetExactDist2d(position);
-        if (distance < nearestDistance)
-        {
-            nearestDistance = distance;
-            pool = position;
-            found = true;
-        }
-    }
-
-    return found;
-}
-
 bool IsNearRainOfFire(PlayerbotAI* botAI, float radius)
 {
     Player* bot = botAI->GetBot();
-    for (Position const& position : GetCachedHazardPositions(botAI, "hyjal rain of fire"))
+    for (Position const& position : GetRainOfFirePositions(botAI))
     {
         if (bot->GetExactDist2d(position) < radius)
             return true;
@@ -600,7 +598,7 @@ bool IsNearRainOfFire(PlayerbotAI* botAI, float radius)
 
 bool IsInRainOfFire(PlayerbotAI* botAI)
 {
-    return IsNearRainOfFire(botAI, RAIN_OF_FIRE_RADIUS);
+    return IsNearRainOfFire(botAI, RAIN_OF_FIRE_HAZARD_RADIUS);
 }
 
 bool IsDoomed(Player* bot)
@@ -672,18 +670,17 @@ Unit* GetLesserDoomguard(PlayerbotAI* botAI)
     return nullptr;
 }
 
-// Only ranged DPS within 70 yd attack a Lesser Doomguard, and not during Azgalor's burn phase.
-// Enough ranged are usually within 70 yd to get decent DPS on the adds, and bots farther out risk
-// running in front of Azgalor to get to the Doomguard or just wasting time.
 Unit* GetAzgalorRangedTarget(PlayerbotAI* botAI, Unit* azgalor)
 {
     if (!azgalor || azgalor->GetHealthPct() <= BOSS_BURN_HEALTH_PCT)
         return azgalor;
 
-    constexpr float doomguardEngageDist = 70.0f;
     Unit* doomguard = GetLesserDoomguard(botAI);
-    if (doomguard && botAI->GetBot()->GetExactDist2d(doomguard) < doomguardEngageDist)
+    if (doomguard &&
+        botAI->GetBot()->GetExactDist2d(doomguard) < DOOMGUARD_RANGED_ENGAGE_DISTANCE)
+    {
         return doomguard;
+    }
 
     return azgalor;
 }

@@ -76,7 +76,7 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("kaz'rogal activate aspect of the viper", ACTION_EMERGENCY + 6) }));
 
     triggers.push_back(new TriggerNode("kaz'rogal mark on mage or paladin",
-        { NextAction("hyjal remove dangerous dot", ACTION_EMERGENCY + 6) }));
+        { NextAction("hyjal clear debuff with immunity", ACTION_EMERGENCY + 6) }));
 
     triggers.push_back(new TriggerNode("kaz'rogal immunity no longer needed",
         { NextAction("kaz'rogal cancel immunity", ACTION_RAID + 1) }));
@@ -92,7 +92,7 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("azgalor main tank position boss", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("azgalor ranged should spread",
-        { NextAction("azgalor disperse ranged", ACTION_RAID + 1) }));
+        { NextAction("azgalor spread ranged", ACTION_RAID + 1) }));
 
     triggers.push_back(new TriggerNode("azgalor melee near rain of fire",
         { NextAction("azgalor melee maneuver through fire", ACTION_EMERGENCY + 1) }));
@@ -107,7 +107,7 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("azgalor tank position doomguard", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("azgalor should divide dps",
-        { NextAction("azgalor determine dps priority", ACTION_RAID) }));
+        { NextAction("azgalor assign dps priority", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("azgalor pet should switch target",
         { NextAction("azgalor command pet target", ACTION_RAID + 3) }));
@@ -132,7 +132,7 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("archimonde avoid doomfire", ACTION_EMERGENCY + 6) }));
 
     triggers.push_back(new TriggerNode("archimonde stood in doomfire",
-        { NextAction("hyjal remove dangerous dot", ACTION_EMERGENCY + 7) }));
+        { NextAction("hyjal clear debuff with immunity", ACTION_EMERGENCY + 7) }));
 }
 
 void RaidHyjalStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)

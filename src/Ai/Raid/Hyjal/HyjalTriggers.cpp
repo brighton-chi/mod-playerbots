@@ -6,6 +6,7 @@
 
 #include "HyjalTriggers.h"
 #include "EncounterHelpers.h"
+#include "HyjalActions.h"
 #include "HyjalHelpers.h"
 #include "Playerbots.h"
 
@@ -165,12 +166,13 @@ bool KazrogalCanSplitMalevolentCleaveDamageTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_PALADIN)
         return true;
 
-    return !AI_VALUE(bool, "kaz'rogal below mana threshold");
+    return !KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(context);
 }
 
 bool KazrogalRangedShouldAvoidWarStompTrigger::IsActiveInEncounter()
 {
-    return PlayerbotAI::IsRanged(bot) && !AI_VALUE(bool, "kaz'rogal below mana threshold");
+    return PlayerbotAI::IsRanged(bot) &&
+        !KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(context);
 }
 
 bool KazrogalLowOnManaTrigger::IsActiveInEncounter()
@@ -178,8 +180,8 @@ bool KazrogalLowOnManaTrigger::IsActiveInEncounter()
     if (!IsKazrogalManaUser(botAI))
         return false;
 
-    // Hunters and Warlocks never run away. They rely only on Aspect of the Viper and Life Tap/
-    // Shadow Ward, respectively.
+    // Hunters and warlocks never run away. Hunters rely on Aspect of the Viper, and warlocks on
+    // Life Tap and Shadow Ward.
     uint8 const botClass = bot->getClass();
     if (botClass == CLASS_HUNTER || botClass == CLASS_WARLOCK)
         return false;
@@ -188,13 +190,8 @@ bool KazrogalLowOnManaTrigger::IsActiveInEncounter()
     if (!kazrogal || kazrogal->GetVictim() == bot)
         return false;
 
-    if (bot->GetPower(POWER_MANA) <= MARK_DANGER_MANA)
-    {
-        SET_AI_VALUE(bool, "kaz'rogal below mana threshold", true);
-        return true;
-    }
-
-    return AI_VALUE(bool, "kaz'rogal below mana threshold");
+    return bot->GetPower(POWER_MANA) <= MARK_DANGER_MANA ||
+        KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(context);
 }
 
 bool KazrogalHunterShouldPreserveManaTrigger::IsActiveInEncounter()
@@ -227,11 +224,11 @@ bool KazrogalMarkOnMageOrPaladinTrigger::IsActiveInEncounter()
     if (mana >= MARK_FULL_DRAIN)
         return false;
 
-    // Blowing Ice Block/Divine Shield is worth it only where the Mark outlasts mana.
+    // Ice Block or Divine Shield is worth using only where the Mark outlasts the bot's mana.
     //   2400-2999  needs 5s left      1200-1799  needs 3s left      0-599  needs 1s left
     //   1800-2399  needs 4s left       600-1199  needs 2s left
     int32 const requiredMs = static_cast<int32>((mana / MARK_TICK_DRAIN + 1) * IN_MILLISECONDS);
-    return mark->GetDuration() >= requiredMs;
+    return mark->GetDuration() >= requiredMs && CanCastSelfImmunity(bot);
 }
 
 bool KazrogalWarlockShouldManageManaTrigger::IsActiveInEncounter()

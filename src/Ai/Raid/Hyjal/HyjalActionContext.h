@@ -20,8 +20,8 @@ public:
         creators["hyjal reset encounter states"] =
             &RaidHyjalActionContext::hyjal_reset_encounter_states;
 
-        creators["hyjal remove dangerous dot"] =
-            &RaidHyjalActionContext::hyjal_remove_dangerous_dot;
+        creators["hyjal clear debuff with immunity"] =
+            &RaidHyjalActionContext::hyjal_clear_debuff_with_immunity;
 
         // Rage Winterchill
         creators["rage winterchill misdirect boss to main tank"] =
@@ -95,7 +95,7 @@ public:
         creators["azgalor main tank position boss"] =
             &RaidHyjalActionContext::azgalor_main_tank_position_boss;
 
-        creators["azgalor disperse ranged"] = &RaidHyjalActionContext::azgalor_disperse_ranged;
+        creators["azgalor spread ranged"] = &RaidHyjalActionContext::azgalor_spread_ranged;
 
         creators["azgalor melee maneuver through fire"] =
             &RaidHyjalActionContext::azgalor_melee_maneuver_through_fire;
@@ -109,8 +109,8 @@ public:
         creators["azgalor tank position doomguard"] =
             &RaidHyjalActionContext::azgalor_tank_position_doomguard;
 
-        creators["azgalor determine dps priority"] =
-            &RaidHyjalActionContext::azgalor_determine_dps_priority;
+        creators["azgalor assign dps priority"] =
+            &RaidHyjalActionContext::azgalor_assign_dps_priority;
 
         creators["azgalor command pet target"] =
             &RaidHyjalActionContext::azgalor_command_pet_target;
@@ -139,9 +139,9 @@ private:
     {
         return new HyjalResetEncounterStatesAction(botAI);
     }
-    static Action* hyjal_remove_dangerous_dot(PlayerbotAI* botAI)
+    static Action* hyjal_clear_debuff_with_immunity(PlayerbotAI* botAI)
     {
-        return new HyjalRemoveDangerousDotAction(botAI);
+        return new HyjalClearDebuffWithImmunityAction(botAI);
     }
 
     // Rage Winterchill
@@ -262,9 +262,9 @@ private:
             HyjalHelpers::AZGALOR_TANK_POSITION,
             HyjalHelpers::TANK_MOVE_MIN_HEALTH_PCT);
     }
-    static Action* azgalor_disperse_ranged(PlayerbotAI* botAI)
+    static Action* azgalor_spread_ranged(PlayerbotAI* botAI)
     {
-        return new AzgalorDisperseRangedAction(botAI);
+        return new AzgalorSpreadRangedAction(botAI);
     }
     static Action* azgalor_melee_maneuver_through_fire(PlayerbotAI* botAI)
     {
@@ -282,9 +282,9 @@ private:
     {
         return new AzgalorTankPositionDoomguardAction(botAI);
     }
-    static Action* azgalor_determine_dps_priority(PlayerbotAI* botAI)
+    static Action* azgalor_assign_dps_priority(PlayerbotAI* botAI)
     {
-        return new AzgalorDetermineDpsPriorityAction(botAI);
+        return new AzgalorAssignDpsPriorityAction(botAI);
     }
     static Action* azgalor_command_pet_target(PlayerbotAI* botAI)
     {

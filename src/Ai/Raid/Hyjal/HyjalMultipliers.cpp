@@ -193,7 +193,7 @@ float KazrogalControlLowManaMovementMultiplier::GetValueInEncounter(Action* acti
     if (!kazrogal || kazrogal->GetVictim() == bot)
         return 1.0f;
 
-    return AI_VALUE(bool, "kaz'rogal below mana threshold") ? 0.0f : 1.0f;
+    return KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(context) ? 0.0f : 1.0f;
 }
 
 float KazrogalKeepAspectOfTheViperActiveMultiplier::GetValueInEncounter(Action* action)
@@ -260,7 +260,7 @@ float AzgalorMeleeDpsControlAvoidanceMultiplier::GetValueInEncounter(Action* act
         return 1.0f;
 
     if (dynamic_cast<AzgalorMeleeManeuverThroughFireAction*>(action) ||
-        dynamic_cast<AzgalorDetermineDpsPriorityAction*>(action))
+        dynamic_cast<AzgalorAssignDpsPriorityAction*>(action))
     {
         return 1.0f;
     }
@@ -280,7 +280,7 @@ float AzgalorRangedControlAvoidanceMultiplier::GetValueInEncounter(Action* actio
         return 1.0f;
 
     if (dynamic_cast<AzgalorRangedGetOutOfRainOfFireAction*>(action) ||
-        dynamic_cast<AzgalorDetermineDpsPriorityAction*>(action))
+        dynamic_cast<AzgalorAssignDpsPriorityAction*>(action))
     {
         return 1.0f;
     }

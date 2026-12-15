@@ -126,6 +126,7 @@ std::vector<Player*> GetRangedMembers(Player* bot);
 bool GetRangedRingStep(
     Player* bot, Position const& center, float healerRadius, float dpsRadius, float& stepX,
     float& stepY, float& stepZ, bool& reached);
+bool CanCastSelfImmunity(Player* bot);
 
 // Rage Winterchill
 
@@ -201,13 +202,19 @@ Player* GetInfernalTank(Player* bot);
 Position const& GetInfernalTankPosition(Player* bot);
 
 // Kaz'rogal
-// Kaz'rogal's combat reach is 7.875 yd.
 
-// War Stomp's radius is 12 yd, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Malevolent Cleave (31436) hits Kaz'rogal's target and up to 2 more players in his front 180°,
+// each within 10 yd of the target plus their combat reach, and splits the damage among them. Assist
+// tanks stay this close to the main tank to take their share. It's wider than the raid's arrival
+// distance because the main tank moves.
+inline constexpr float KAZROGAL_ASSIST_TANK_ARRIVAL_DISTANCE = 4.0f;
+// War Stomp (31480) stuns everybody within 12 yd of Kaz'rogal, center to center, for 5s. Ranged
+// stand on an arc 3 yd past that, because the tank moves Kaz'rogal toward the base and the raid,
+// and ranged right at 12 yd could be stomped before they react.
 inline constexpr float KAZROGAL_RANGED_ARC_RADIUS = 15.0f;
 // For keeping extra distance during the pull to avoid War Stomp.
 inline constexpr float KAZROGAL_RANGED_ARC_APPROACH_RADIUS = 25.0f;
-// The heading from Kaz'rogal for the center of the ranged arc, measured ingame.
+// The heading from Kaz'rogal for the center of the ranged arc, measured in game.
 inline constexpr float KAZROGAL_RANGED_ARC_CENTER = 4.225f;
 // This is about the maximum width that allows reasonable escape paths due to obstacles.
 inline constexpr float KAZROGAL_RANGED_ARC_HALF_WIDTH = 10.0f;
@@ -216,16 +223,19 @@ inline constexpr float KAZROGAL_RANGED_ARC_HALF_WIDTH = 10.0f;
 inline constexpr uint32 MARK_TICK_DRAIN = 600;
 inline constexpr uint32 MARK_FULL_DRAIN = 3000;
 // Mana levels for running away from the group and coming back to it, respectively. Also the mana
-// levels for forcing Hunters to use Aspect of the Viper and allowing other Aspects, respectively.
+// levels for forcing hunters to use Aspect of the Viper and allowing other aspects, respectively.
 inline constexpr uint32 MARK_DANGER_MANA = 3200;
 inline constexpr uint32 MARK_REJOIN_MANA = 4000;
-// The standard Warlock strategy casts Life Tap at 85% mana but with very low priority. It is
-// increased to emergency+ priority at Playerbots.LowMana (default 20%). Against Kaz'rogal,
-// Life Tap is instead forced to emergency+ priority at the below level, and the requirement for
-// a minimum health threshold (which applies to the class strategies) is removed.
+// The warlock class strategies cast Life Tap below 85% mana at very low priority, and at
+// ACTION_EMERGENCY + 5 below Playerbots.LowMana (15% by default), only while above
+// Playerbots.LowHealth. Against Kaz'rogal, warlocks cast it at ACTION_EMERGENCY + 6 below this
+// much mana, whatever their health.
 inline constexpr uint32 MARK_LIFE_TAP_MANA = 5000;
-// The radius of the Mark of Kaz'rogal explosion (31463) is 15 yd, with a 1 yd buffer added.
-inline constexpr float MARK_ESCAPE_DISTANCE = 16.0f;
+// When Mark of Kaz'rogal detonates, its explosion (31463) deals 10213 to 11287 shadow damage to
+// everybody within 15 yd of the victim, center to center. Bots running from the group keep 1 yd
+// past that from other players.
+inline constexpr float MARK_EXPLOSION_HAZARD_RADIUS = 15.0f;
+inline constexpr float MARK_EXPLOSION_CLEARANCE = MARK_EXPLOSION_HAZARD_RADIUS + 1.0f;
 
 // Near the gate, so the raid can get started immediately to beat the soft enrage due to Marks.
 inline Position const KAZROGAL_TANK_POSITION = { 5505.440f, -2665.059f, 1480.598f };
@@ -236,33 +246,52 @@ bool IsKazrogalManaUser(PlayerbotAI* botAI);
 bool HasMarkOfKazrogal(Player* bot);
 
 // Azgalor
-// Azgalor's combat reach is 8.8 yd.
-// The Doomguard's combat reach is 3.75 yd.
 
-// Rain of Fire's radius is 15 yd, plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust),
-// rounded up. As with Death and Decay, the reach is added because of an AC bug.
-inline constexpr float RAIN_OF_FIRE_RADIUS = 17.0f;
-// Out to this distance, movement is controlled only by the avoidance action.
-inline constexpr float RAIN_OF_FIRE_CONTROL_RADIUS = RAIN_OF_FIRE_RADIUS + HAZARD_CONTROL_MARGIN;
+// Rain of Fire (31340) is a 15 yd persistent ground area that lasts 10s, and Azgalor recasts it
+// every 12 to 35s, so only one is up at a time. In AzerothCore, a persistent area hits a player
+// whose center is within its radius plus the player's 1.5 yd combat reach (1.95 yd with Bloodlust),
+// so 17 yd, rounded up. As with Death and Decay, I believe the inclusion of combat reach here is an
+// AzerothCore bug.
+inline constexpr float RAIN_OF_FIRE_HAZARD_RADIUS = 17.0f;
+// Out to this distance, melee DPS and ranged hold their other moves, so they don't move back into
+// Rain of Fire.
+inline constexpr float RAIN_OF_FIRE_CONTROL_RADIUS =
+    RAIN_OF_FIRE_HAZARD_RADIUS + HAZARD_CONTROL_MARGIN;
 inline constexpr float RAIN_OF_FIRE_SEARCH_RADIUS =
     RAIN_OF_FIRE_CONTROL_RADIUS + HAZARD_SEARCH_MARGIN;
-// Cleave chains from Azgalor's victim to up to 4 more players within 12 yd inside his frontal arc.
-inline constexpr float CLEAVE_CHAIN_RADIUS = 12.0f;
-inline constexpr float CLEAVE_DANGER_ARC = 200.0f * static_cast<float>(M_PI) / 180.0f;
+// Cleave (31345) hits Azgalor's target and up to 4 more players in his front 180°, each within
+// 10 yd of the target plus their 1.5 yd combat reach (1.95 yd with Bloodlust), so 12 yd, rounded
+// up. Melee dodging Rain of Fire treat a 200° front arc as Cleave's, for a 10° margin each side.
+inline constexpr float CLEAVE_HAZARD_RADIUS = 12.0f;
+inline constexpr float CLEAVE_ARC_CLEARANCE = 200.0f * static_cast<float>(M_PI) / 180.0f;
+// Ranged keep this far from Azgalor, center to center, which keeps them out of Cleave wherever
+// his tank stands: the tank is within about 11.6 yd of his center, because of his 8.8 yd combat
+// reach, and Cleave reaches 12 yd past the tank.
+inline constexpr float AZGALOR_RANGED_MIN_DISTANCE = 30.0f;
+// Ranged keep this far from other players, unless they're attacking a Doomguard, so one Rain of
+// Fire doesn't hit a crowd of them. A wider spread would cost DPS in time spent moving, and there
+// isn't much room, because they also keep their distance from Azgalor.
+inline constexpr float AZGALOR_RANGED_SPREAD_DISTANCE = 5.0f;
+// A Lesser Doomguard's War Stomp (31408) stuns everybody within 10 yd, center to center, for 5s.
+inline constexpr float DOOMGUARD_WAR_STOMP_HAZARD_RADIUS = 10.0f;
+// Ranged DPS within this distance of a Lesser Doomguard attack it instead of Azgalor. Enough ranged
+// are usually this close to put decent DPS on it, and bots farther out risk running in front of
+// Azgalor to get to it, or just waste time.
+inline constexpr float DOOMGUARD_RANGED_ENGAGE_DISTANCE = 70.0f;
 
 // Back toward the base, just past the path leading to Thrall's keep.
 inline Position const AZGALOR_TANK_POSITION      = { 5494.594f, -2747.069f, 1487.800f };
-// On top of Thrall's starting position, in order to get Thrall to aggro as soon as he is hit.
+// On top of Thrall's starting position, so the Doomguard's War Stomp hits Thrall and he attacks it
+// right away.
 inline Position const AZGALOR_DOOMGUARD_POSITION = { 5452.166f, -2723.282f, 1485.480f };
-// Measured from Azgalor's tank position. The Doomguard position is about 50 yd from it, and 150 yd
-// leaves room for wherever a player tank holds Azgalor.
+// Measured from Azgalor's tank position, which is about 50 yd from the Doomguard position. Doom
+// (31347) picks players within 99 yd of Azgalor, and a Lesser Doomguard appears where each dies.
+// 150 yd leaves room for Doomed players who move and for wherever a player tank holds Azgalor.
 inline constexpr float DOOMGUARD_SEARCH_RADIUS = 150.0f;
 inline constexpr uint32 DOOMGUARD_CACHE_INTERVAL_MS = 200;
 
 bool IsSafeFromAzgalorCleave(Unit* azgalor, float x, float y);
-// Each Rain of Fire is its own dynamic object that expires after 10s; there can be 2 up at a time.
 std::vector<Position> const& GetRainOfFirePositions(PlayerbotAI* botAI);
-bool GetNearestRainOfFirePosition(PlayerbotAI* botAI, Position& pool);
 bool IsNearRainOfFire(PlayerbotAI* botAI, float radius);
 bool IsInRainOfFire(PlayerbotAI* botAI);
 bool IsDoomed(Player* bot);
