@@ -373,7 +373,7 @@ bool FathomLordKarathressTargetsShouldBeTankedTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsTank(bot);
 }
 
-bool FathomLordKarathressShouldHealCaribdisTankTrigger::IsActiveInEncounter()
+bool FathomLordKarathressCaribdisTankHealerShouldPositionTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsHeal(bot))
         return false;
@@ -382,6 +382,19 @@ bool FathomLordKarathressShouldHealCaribdisTankTrigger::IsActiveInEncounter()
         return false;
 
     return PlayerbotAI::IsAssistHealOfIndex(bot, 0, true);
+}
+
+// Party member to heal can pick a target out of healing range. Since the Caribdis tank healer is
+// not allowed to reach its healing targets, a badly hurt party member that is out of reach could
+// be selected as the healing target, causing the healer not to heal the Caribdis tank. To solve
+// this, we hardcode a backup healing action on the Caribdis tank.
+bool FathomLordKarathressCaribdisTankShouldBeHealedTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsHeal(bot) || !PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
+        return false;
+
+    Player* tank = GetCaribdisTank(bot);
+    return tank && tank->GetHealthPct() < CARIBDIS_TANK_HEAL_PCT;
 }
 
 bool FathomLordKarathressShouldAssignDpsPriorityTrigger::IsActiveInEncounter()

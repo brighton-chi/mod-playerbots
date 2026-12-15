@@ -1171,6 +1171,19 @@ Unit* GetSharkkisTankTarget(PlayerbotAI* botAI)
     return heldPet;
 }
 
+// Whichever tank holds Caribdis, human or bot, or the first assist tank if none does. Null if
+// Caribdis is dead.
+Player* GetCaribdisTank(Player* bot)
+{
+    Unit* caribdis = GetKarathressCouncilMember(bot, SscNpcs::NPC_FATHOM_GUARD_CARIBDIS);
+    if (!caribdis)
+        return nullptr;
+
+    Unit* victim = caribdis->GetVictim();
+    Player* tank = victim ? victim->ToPlayer() : nullptr;
+    return tank && PlayerbotAI::IsTank(tank) ? tank : GetGroupAssistTank(bot, 0);
+}
+
 // Active from KARATHRESS_BLESSING_HOLD_HEALTH_PCT until Caribdis dies, whatever the bot's role.
 bool IsKarathressBlessingHoldWindowActive(Player* bot)
 {

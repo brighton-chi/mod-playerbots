@@ -1064,6 +1064,38 @@ bool FathomLordKarathressPositionCaribdisTankHealerAction::Execute(Event /*event
         priority, true, false);
 }
 
+bool FathomLordKarathressHealCaribdisTankAction::Execute(Event /*event*/)
+{
+    Player* tank = GetCaribdisTank(bot);
+    if (!tank)
+        return false;
+
+    auto const castHeal = [&](char const* name)
+    {
+        uint32 const spellId = AI_VALUE2(uint32, "spell id", name);
+        return IsInSpellReach(bot, tank, spellId) && botAI->CanCastSpell(spellId, tank) &&
+            botAI->CastSpell(spellId, tank);
+    };
+
+    // Each class uses its main single-target heal with a cast time. Druids use Regrowth because
+    // they don't get Nourish until level 80.
+    switch (bot->getClass())
+    {
+        case CLASS_DRUID:
+            // Casting Regrowth again would waste what's left of the first one, so try Swiftmend.
+            return (botAI->HasAura("regrowth", tank) && castHeal("swiftmend")) ||
+                castHeal("regrowth");
+        case CLASS_PALADIN:
+            return castHeal("holy light");
+        case CLASS_PRIEST:
+            return castHeal("greater heal");
+        case CLASS_SHAMAN:
+            return castHeal("healing wave");
+        default:
+            return false;
+    }
+}
+
 // Misdirect priority: (1) Caribdis tank, (2) Tidalvess tank, (3) Sharkkis tank.
 bool FathomLordKarathressMisdirectToTanksAction::Execute(Event /*event*/)
 {

@@ -412,12 +412,24 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class FathomLordKarathressShouldHealCaribdisTankTrigger : public SscEncounterTrigger
+class FathomLordKarathressCaribdisTankHealerShouldPositionTrigger : public SscEncounterTrigger
 {
 public:
-    FathomLordKarathressShouldHealCaribdisTankTrigger(PlayerbotAI* botAI)
+    FathomLordKarathressCaribdisTankHealerShouldPositionTrigger(PlayerbotAI* botAI)
         : SscEncounterTrigger(
-            botAI, "fathom-lord karathress should heal caribdis tank",
+            botAI, "fathom-lord karathress caribdis tank healer should position",
+            SscHelpers::SscBosses::DATA_FATHOM_LORD_KARATHRESS) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class FathomLordKarathressCaribdisTankShouldBeHealedTrigger : public SscEncounterTrigger
+{
+public:
+    FathomLordKarathressCaribdisTankShouldBeHealedTrigger(PlayerbotAI* botAI)
+        : SscEncounterTrigger(
+            botAI, "fathom-lord karathress caribdis tank should be healed",
             SscHelpers::SscBosses::DATA_FATHOM_LORD_KARATHRESS) {}
 
 protected:

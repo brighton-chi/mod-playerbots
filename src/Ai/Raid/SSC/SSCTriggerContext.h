@@ -114,8 +114,11 @@ public:
         creators["fathom-lord karathress targets should be tanked"] =
             &RaidSscTriggerContext::fathom_lord_karathress_targets_should_be_tanked;
 
-        creators["fathom-lord karathress should heal caribdis tank"] =
-            &RaidSscTriggerContext::fathom_lord_karathress_should_heal_caribdis_tank;
+        creators["fathom-lord karathress caribdis tank healer should position"] =
+            &RaidSscTriggerContext::fathom_lord_karathress_caribdis_tank_healer_should_position;
+
+        creators["fathom-lord karathress caribdis tank should be healed"] =
+            &RaidSscTriggerContext::fathom_lord_karathress_caribdis_tank_should_be_healed;
 
         creators["fathom-lord karathress hunter should misdirect"] =
             &RaidSscTriggerContext::fathom_lord_karathress_hunter_should_misdirect;
@@ -379,9 +382,13 @@ private:
     {
         return new FathomLordKarathressTargetsShouldBeTankedTrigger(botAI);
     }
-    static Trigger* fathom_lord_karathress_should_heal_caribdis_tank(PlayerbotAI* botAI)
+    static Trigger* fathom_lord_karathress_caribdis_tank_healer_should_position(PlayerbotAI* botAI)
     {
-        return new FathomLordKarathressShouldHealCaribdisTankTrigger(botAI);
+        return new FathomLordKarathressCaribdisTankHealerShouldPositionTrigger(botAI);
+    }
+    static Trigger* fathom_lord_karathress_caribdis_tank_should_be_healed(PlayerbotAI* botAI)
+    {
+        return new FathomLordKarathressCaribdisTankShouldBeHealedTrigger(botAI);
     }
     static Trigger* fathom_lord_karathress_hunter_should_misdirect(PlayerbotAI* botAI)
     {

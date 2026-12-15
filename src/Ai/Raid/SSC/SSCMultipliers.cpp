@@ -772,8 +772,11 @@ float FathomLordKarathressMaintainPositionMultiplier::GetValueInEncounter(Action
 // stuck in midair (point moves fail mid-cast).
 float FathomLordKarathressNoCastingWhileLiftedMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<CastSpellAction*>(action))
+    if (!dynamic_cast<CastSpellAction*>(action) &&
+        !dynamic_cast<FathomLordKarathressHealCaribdisTankAction*>(action))
+    {
         return 1.0f;
+    }
 
     if (bot->HasAura(Id(SscSpells::SPELL_CYCLONE)))
         return 0.0f;

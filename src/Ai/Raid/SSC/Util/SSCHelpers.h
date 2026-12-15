@@ -422,6 +422,7 @@ inline constexpr float SPITFIRE_TOTEM_SEARCH_DISTANCE = 75.0f;
 // CARIBDIS_HEALER_MAX_DISTANCE from Caribdis, it moves back in to CARIBDIS_HEALER_DISTANCE.
 inline constexpr float CARIBDIS_HEALER_DISTANCE = 32.0f;
 inline constexpr float CARIBDIS_HEALER_MAX_DISTANCE = 35.0f;
+inline constexpr float CARIBDIS_TANK_HEAL_PCT = 70.0f;
 inline constexpr float CARIBDIS_TIDAL_SURGE_HAZARD_RADIUS = 10.0f;
 inline constexpr float CARIBDIS_TIDAL_SURGE_CLEARANCE =
     CARIBDIS_TIDAL_SURGE_HAZARD_RADIUS + 2.0f;
@@ -459,6 +460,7 @@ bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem);
 bool IsHoldingAnotherTanksCouncilMember(PlayerbotAI* botAI, Unit* ownTarget);
 bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
 Unit* GetSharkkisTankTarget(PlayerbotAI* botAI);
+Player* GetCaribdisTank(Player* bot);
 bool IsKarathressBlessingHoldWindowActive(Player* bot);
 bool IsKarathressBlessingHoldActive(Player* bot);
 bool IsKarathressStartHoldWindowActive(Player* bot);

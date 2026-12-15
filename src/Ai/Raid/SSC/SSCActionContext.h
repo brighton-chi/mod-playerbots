@@ -125,6 +125,9 @@ public:
         creators["fathom-lord karathress position caribdis tank healer"] =
             &RaidSscActionContext::fathom_lord_karathress_position_caribdis_tank_healer;
 
+        creators["fathom-lord karathress heal caribdis tank"] =
+            &RaidSscActionContext::fathom_lord_karathress_heal_caribdis_tank;
+
         creators["fathom-lord karathress misdirect to tanks"] =
             &RaidSscActionContext::fathom_lord_karathress_misdirect_to_tanks;
 
@@ -405,6 +408,10 @@ private:
     static Action* fathom_lord_karathress_position_caribdis_tank_healer(PlayerbotAI* botAI)
     {
         return new FathomLordKarathressPositionCaribdisTankHealerAction(botAI);
+    }
+    static Action* fathom_lord_karathress_heal_caribdis_tank(PlayerbotAI* botAI)
+    {
+        return new FathomLordKarathressHealCaribdisTankAction(botAI);
     }
     static Action* fathom_lord_karathress_misdirect_to_tanks(PlayerbotAI* botAI)
     {

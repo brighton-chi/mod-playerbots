@@ -118,8 +118,13 @@ void RaidSscStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("fathom-lord karathress targets should be tanked",
         { NextAction("fathom-lord karathress tanks position targets", ACTION_RAID) }));
 
-    triggers.push_back(new TriggerNode("fathom-lord karathress should heal caribdis tank",
+    triggers.push_back(new TriggerNode(
+        "fathom-lord karathress caribdis tank healer should position",
         { NextAction("fathom-lord karathress position caribdis tank healer", ACTION_RAID) }));
+
+    // Lower than any standard heal so this action runs only if all default heals failed.
+    triggers.push_back(new TriggerNode("fathom-lord karathress caribdis tank should be healed",
+        { NextAction("fathom-lord karathress heal caribdis tank", ACTION_LIGHT_HEAL - 1.0f) }));
 
     triggers.push_back(new TriggerNode("fathom-lord karathress hunter should misdirect",
         { NextAction("fathom-lord karathress misdirect to tanks", ACTION_RAID + 1) }));

@@ -359,6 +359,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class FathomLordKarathressHealCaribdisTankAction : public Action
+{
+public:
+    FathomLordKarathressHealCaribdisTankAction(PlayerbotAI* botAI)
+        : Action(botAI, "fathom-lord karathress heal caribdis tank") {}
+    bool Execute(Event event) override;
+};
+
 class FathomLordKarathressMisdirectToTanksAction : public Action
 {
 public:
