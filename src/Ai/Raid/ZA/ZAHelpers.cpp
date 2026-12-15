@@ -61,6 +61,29 @@ Unit* GetZaBoss(Player* bot, ZaBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
+GuidVector FindStrangeGongGuids(Player* bot)
+{
+    return FindGameObjectGuidsAround(
+        bot, STRANGE_GONG_POSITION, STRANGE_GONG_OBJECT_SEARCH_RADIUS,
+        { Id(ZaObjects::GO_STRANGE_GONG) });
+}
+
+GameObject* GetStrangeGong(Player* bot)
+{
+    GuidVector const& guids = GetInstanceObjectList(
+        ZaState(bot->GetInstanceId()).strangeGong, STRANGE_GONG_CACHE_INTERVAL_MS, bot,
+        FindStrangeGongGuids);
+
+    for (ObjectGuid const& guid : guids)
+    {
+        GameObject* gong = ObjectAccessor::GetGameObject(*bot, guid);
+        if (gong && gong->isSpawned())
+            return gong;
+    }
+
+    return nullptr;
+}
+
 // Akil'zon <Eagle Avatar>
 
 bool IsInStormWindow(uint32 startMs)
@@ -376,22 +399,62 @@ bool GetZuljinSpreadSlotIndex(Player* bot, size_t slotCount, size_t& slotIndex)
     return true;
 }
 
-// Grievous Throw ticks every 2s and never expires. It drops only if its target is at full health
-// when it ticks.
-Player* GetZuljinGrievousThrowHealTarget(Player* bot)
+// The healer's big single-target heal, at the bot's highest rank. 0 for other classes.
+uint32 GetZuljinGrievousThrowHealSpellId(PlayerbotAI* botAI)
 {
+    char const* heal = nullptr;
+    switch (botAI->GetBot()->getClass())
+    {
+        case CLASS_PRIEST:
+            heal = "greater heal";
+            break;
+        case CLASS_PALADIN:
+            heal = "holy light";
+            break;
+        case CLASS_SHAMAN:
+            heal = "healing wave";
+            break;
+        case CLASS_DRUID:
+            heal = "healing touch";
+            break;
+        default:
+            return 0;
+    }
+
+    return botAI->GetAiObjectContext()->GetValue<uint32>("spell id", heal)->Get();
+}
+
+// Grievous Throw ticks every 2s and never expires. It drops only if its target is at full health
+// when it ticks. Returns the first such member within reach of the heal. The heal is looked up only
+// once somebody has Grievous Throw.
+Player* GetZuljinGrievousThrowHealTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
     Group* group = bot->GetGroup();
     if (!group)
         return nullptr;
 
+    std::optional<SpellReach> reach;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member->IsAlive() && bot->IsInMap(member) && !member->IsFullHealth() &&
-            member->HasAura(Id(ZaSpells::SPELL_GRIEVOUS_THROW)))
+        if (!member || !member->IsAlive() || !bot->IsInMap(member) || member->IsFullHealth() ||
+            !member->HasAura(Id(ZaSpells::SPELL_GRIEVOUS_THROW)))
         {
-            return member;
+            continue;
         }
+
+        if (!reach)
+        {
+            uint32 const healSpellId = GetZuljinGrievousThrowHealSpellId(botAI);
+            if (!healSpellId)
+                return nullptr;
+
+            reach = GetSpellReach(bot, healSpellId);
+        }
+
+        if (IsInSpellReach(bot, member, *reach))
+            return member;
     }
 
     return nullptr;
@@ -438,8 +501,13 @@ bool ZaResetInstance(uint32 instanceId)
     if (it == zaStates.end())
         return false;
 
-    bool const wasSet = it->second.akilzonStormCycleStartMs.has_value();
-    zaStates.erase(it);
+    ZaInstanceState& state = it->second;
+    bool const wasSet = state.akilzonStormCycleStartMs.has_value();
+
+    // Not erased because the gong is rung outside encounters.
+    ZaInstanceState kept;
+    kept.strangeGong = std::move(state.strangeGong);
+    state = std::move(kept);
     return wasSet;
 }
 
