@@ -182,8 +182,8 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
                 return 0.0f;
             break;
         }
-        // Leotheras: No DPS cooldowns during DPS holds, during Whirlwind, or while he kneels before
-        // the final phase.
+        // Leotheras: No DPS cooldowns during DPS holds, Whirlwind, or the transition to the final
+        // phase.
         case SscBosses::DATA_LEOTHERAS_THE_BLIND:
         {
             if (HasInnerDemon(bot))
@@ -1087,16 +1087,14 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
     return 0.0f;
 }
 
+// Hand of Freedom is saved for the custom action in phases 1 and 3. In phase 2, Paralyze roots the
+// Tainted Core holder and cannot be removed, but bots will try anyway without this multiplier.
 float LadyVashjSaveHandOfFreedomMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_PALADIN)
         return 1.0f;
 
-    if (!dynamic_cast<CastHandOfFreedomOnPartyAction*>(action))
-        return 1.0f;
-
-    Unit* vashj = GetEncounterBoss();
-    return vashj && GetLadyVashjPhase(vashj) == 3 ? 0.0f : 1.0f;
+    return dynamic_cast<CastHandOfFreedomOnPartyAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Use only the custom melee reach action when near a Toxic Spore pool.
