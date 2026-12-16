@@ -665,8 +665,8 @@ Creature* GetLeotheras(PlayerbotAI* botAI)
     return GetLivingLeotherasUnit(botAI, SscNpcs::NPC_LEOTHERAS_THE_BLIND);
 }
 
-// Leo is not IN_PROGRESS until the last Spellbinder dies or something hits him. Multipliers and
-// triggers relevant to the Spellbinder phase are therefore not encounter gated.
+// Leotheras isn't IN_PROGRESS until the last Spellbinder dies or something hits him, so
+// multipliers and triggers for the Spellbinder phase aren't encounter gated.
 bool IsSpellbinderPhase(Unit* leotheras)
 {
     return leotheras && leotheras->HasAura(Id(SscSpells::SPELL_LEOTHERAS_BANISHED));
@@ -1093,8 +1093,8 @@ Creature* GetNearestSpitfireTotem(PlayerbotAI* botAI)
     return nearest;
 }
 
-// Ranged attack a Spitfire Totem only from where they stand. This will exclude some ranged bots on
-// Caribdis, which is the point, as ranged needs to maintain their spread due to Cyclones.
+// Ranged attack a Spitfire Totem only from where they stand. That leaves out some ranged on
+// Caribdis, which is intended, because they have to stay spread for Cyclones.
 bool ShouldAttackSpitfireTotem(PlayerbotAI* botAI, Unit* totem)
 {
     return totem &&
@@ -1401,7 +1401,7 @@ bool IsVashjLineOnDais(
     return true;
 }
 
-// Perpendicular to the nearest edge of the dais (which is a perfect dodecagon).
+// Perpendicular to the nearest edge of the dais (which is a regular dodecagon).
 float GetVashjEdgeNormalDistance(float x, float y)
 {
     float const dx = x - VASHJ_PLATFORM_CENTER_POSITION.GetPositionX();
@@ -2306,8 +2306,8 @@ bool GetVashjReachBlockedBySpores(PlayerbotAI* botAI, Unit*& target, float& rang
     if (!PlayerbotAI::IsCaster(bot) || HasVashjStaticCharge(bot) || CanWalkThroughToxicSpores(bot))
         return false;
 
-    // ReachTargetAction will not interrupt a channeling spell, so apply the same treatment here.
-    // The main two that should be completed are Evocation and Tranquility.
+    // ReachTargetAction doesn't interrupt a channel, so this doesn't either. That matters most for
+    // Evocation and Tranquility.
     if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
         return false;
 
@@ -2488,8 +2488,8 @@ Position const* GetVashjStationPositionToReturnTo(Player* bot, Unit* currentTarg
     return &stationPosition;
 }
 
-// One subtlety: the Tainted Elemental spawn position just east of the north rock is closest to the
-// NW station in a straight line, but NW is blocked by the rock, so the NE station gets it instead.
+// The Tainted Elemental spawn point just east of the north rock is closest to the northwest station
+// in a straight line, but the rock is in the way, so the northeast station is assigned to it.
 int8 GetNearestVashjStation(Unit* unit)
 {
     if (!unit)

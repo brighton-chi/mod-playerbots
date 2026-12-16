@@ -294,7 +294,7 @@ float HydrossTheUnstableHoldDpsMultiplier::GetValueInEncounter(Action* action)
     if (!hydross)
         return 1.0f;
 
-    // Each phase tank holds attacking for its entire off-phase.
+    // Each phase tank stops attacking for its entire off-phase.
     bool const isOffPhaseTank =
         IsHydrossInFrostPhase(hydross) ? IsHydrossNatureTank(bot) : IsHydrossFrostTank(bot);
     if (isOffPhaseTank)
@@ -452,7 +452,7 @@ float LeotherasTheBlindControlTargetingMultiplier::GetValueInEncounter(Action* a
     if (isDropTarget)
         return 0.0f;
 
-    // No dps assist in situations in which there is more than one valid target.
+    // No dps assist while there is more than one valid target.
     return HasInnerDemon(bot) || IsLeotherasFinalPhase(botAI) ? 0.0f : 1.0f;
 }
 
@@ -563,7 +563,7 @@ float LeotherasTheBlindFocusOnInnerDemonMultiplier::GetValueInEncounter(Action* 
         return 0.0f;
 
     // Exclude spells that prevent attacking or drop threat, AoEs with no threat type, useless
-    // spells, and spells that need to be blocked to facilitate the custom Inner Demon action.
+    // spells, and spells that would interfere with the Inner Demon action.
     switch (bot->getClass())
     {
         case CLASS_DRUID:
@@ -675,8 +675,6 @@ float LeotherasTheBlindHoldDpsMultiplier::GetValueInEncounter(Action* action)
     return GetDpsHoldValue(bot, action);
 }
 
-// Soulshatter is eligible to be cast when there are at least two attackers, which is the case in
-// the final phase. This is needed to keep the warlock tank from dropping threat on the Shadow.
 float LeotherasTheBlindDisableTankSoulshatterMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_WARLOCK)
@@ -816,8 +814,8 @@ float FathomLordKarathressApproachingCaribdisMultiplier::GetValueInEncounter(Act
     return bot->IsWithinLOSInMap(caribdis) ? 1.0f : 0.0f;
 }
 
-// Runs to the totem and Caribdis can cause the bot to lose LoS, so assigned bots must be stopped
-// from dropping their targets or they will instead switch to a council member in LoS.
+// Moving to the totem or to Caribdis can take a bot out of LoS of its target. Make bots keep
+// their assigned targets anyway, because otherwise they switch to a council member they can see.
 float FathomLordKarathressDontDropOutOfSightTargetMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<DropTargetAction*>(action))
@@ -1079,8 +1077,8 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
     if (dynamic_cast<SetBehindTargetAction*>(action))
         return IsEnchantedElemental(target) ? 0.0f : 1.0f;
 
-    // Allow tanks to turn a target away only if it is an Elite (Cleave). This is permitted in
-    // phase 3 because the fixed Elite tanking positions from phase 2 are lifted.
+    // In phase 3, tanks turn a target away from the raid with tank face only if it's an Elite, for
+    // Cleave. Phase 2 blocks tank face entirely because Elites are tanked at fixed positions.
     if (dynamic_cast<TankFaceAction*>(action))
         return target && target->GetEntry() == Id(SscNpcs::NPC_COILFANG_ELITE) ? 1.0f : 0.0f;
 

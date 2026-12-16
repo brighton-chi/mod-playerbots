@@ -337,7 +337,8 @@ inline constexpr uint32 LEOTHERAS_WHIRLWIND_DPS_HOLD_MS = 3 * IN_MILLISECONDS;
 inline constexpr float LEOTHERAS_WHIRLWIND_HAZARD_RADIUS = 10.0f;
 // Ranged stay this distance from Leo during Humanoid phase until Whirlwind begins.
 inline constexpr float LEOTHERAS_RANGED_CLEARANCE = LEOTHERAS_WHIRLWIND_HAZARD_RADIUS + 5.0f;
-// While Whirlwind is channeling, all non-tanks move to this distance from Leo as he is very fast.
+// Leotheras is very fast while he channels Whirlwind, so every non-tank moves significantly beyond
+// the hazard radius to allow time to react if Leotheras targets them.
 inline constexpr float LEOTHERAS_WHIRLWIND_CLEARANCE =
     LEOTHERAS_WHIRLWIND_HAZARD_RADIUS + 15.0f;
 // Ranged spread this far apart on the Spellbinder pull, so they aren't bunched up for Leotheras's
@@ -406,8 +407,11 @@ inline constexpr std::array KARATHRESS_COUNCIL = {
 inline constexpr float KARATHRESS_UNIT_SEARCH_RADIUS = 100.0f;
 inline constexpr uint32 KARATHRESS_UNIT_CACHE_INTERVAL_MS = 200;
 
-// Karathress gains Blessing of the Tides if he hits 75% HP with any Fathom-Guard still alive, so if
-// ranged fail to kill Caribdis before he gets to this percent health, melee needs to stop DPS.
+// After Sharkkis and his pet are defeated, melee will attack Karathress. Usually, Sharkkis is the
+// last Fathom-Guard killed. However, if ranged is slow and Karathress is at this health while
+// Caribdis is still alive, melee and pets need to stop attacking and wait for ranged to kill
+// Carbidis. If Karathress reaches 75% health with any Fathom-Guard still alive, he gains Blessing
+// of the Tides, a huge damage and haste buff, which is not removed when the Fathom-Guard does die.
 inline constexpr float KARATHRESS_BLESSING_HOLD_HEALTH_PCT = 85.0f;
 // Tanks don't use AoE threat abilities or AoE taunts if a council member they aren't assigned to is
 // this close to them or their target. None of them reach farther than 10 yd, including Death and
@@ -507,9 +511,9 @@ inline constexpr float VASHJ_NORTH_ROCK_CLEARANCE = 5.0f;
 // The minimum distance from the north rock for bots other than Vashj's tank.
 inline constexpr float VASHJ_STANDING_ROCK_CLEARANCE = 2.0f;
 // Bots stay this far inside the edge of the dais. Vashj follows her tank, so keeping the tank on
-// the dais keeps her on it too, and this is just some slack.
+// the dais keeps her on it too. The 1 yd is just a margin.
 inline constexpr float VASHJ_DAIS_MARGIN = 1.0f;
-// Bots this far above ground in P3 are teleported down to prevent airwalking after Sporebats.
+// Bots this far above ground in phase 3 are teleported down to prevent airwalking after Sporebats.
 inline constexpr float VASHJ_ABOVE_GROUND_HEIGHT = 1.5f;
 
 inline Position const VASHJ_PLATFORM_CENTER_POSITION = { 29.634f, -923.541f, 42.902f };
@@ -553,17 +557,18 @@ Player* FindVashjGroundingShaman(Player* bot);
 
 // Vashj: Toxic Spores
 
-// 5 yd plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
+// Toxic Spores' 5 yd radius plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
 inline constexpr float TOXIC_SPORES_HAZARD_RADIUS = 6.5f;
 inline constexpr float TOXIC_SPORES_CLEARANCE = TOXIC_SPORES_HAZARD_RADIUS + 1.0f;
-// Vashj's tank stays farther away to keep melee DPS on the far side of Vashj clear as well. She is
-// ~5.5 yd from the tank and melee ~5.33 yd past her (10.83 total + 0.17 slack).
+// Vashj's tank stays farther away to keep melee DPS on the far side of Vashj clear as well. Vashj
+// stands about 5.5 yd from her tank and melee DPS about 5.33 yd past her, which comes to 10.83 yd,
+// rounded up to 11.
 inline constexpr float TOXIC_SPORES_TANK_CLEARANCE = TOXIC_SPORES_CLEARANCE + 11.0f;
 // Measured from the bot. It has to reach every pool that could rule out a breakout position for
 // Vashj's tank. Those positions are up to 35 yd away, and the tank's clearance adds 18.5 yd.
 inline constexpr float TOXIC_SPORES_SEARCH_RADIUS = 55.0f;
-// Melee DPS that are this close to a Toxic Spore pool have their standard movement overridden by
-// the melee spore action to keep them from running through pools to reach Vashj.
+// Melee DPS within this distance of a Toxic Spore pool ignore standard movement and use the melee
+// spore action, so they don't run through pools to reach Vashj.
 inline constexpr float TOXIC_SPORES_MELEE_CONTROL_RADIUS = 10.0f;
 // Pools deal 2775-3225 nature damage every second, so when a bot compares positions to move to,
 // each yard through a pool counts as this many extra yards.
@@ -715,8 +720,8 @@ struct VashjTargetFacts
 };
 
 inline constexpr uint32 VASHJ_ADDS_CACHE_INTERVAL_MS = 200;
-// Measured from the platform center. Enchanted Elementals spawn up to 96 yd from it: their spawn
-// triggers are up to 91 yd out, and each one spawns up to 5 yd from its trigger.
+// Measured from the platform center. Enchanted Elementals spawn up to 96 yd from it because their
+// spawn triggers are up to 91 yd out and each one spawns up to 5 yd from its trigger.
 inline constexpr float VASHJ_ADD_SEARCH_RADIUS = 100.0f;
 // Pets are sent only to Enchanted Elementals within this distance of their owner.
 inline constexpr float VASHJ_PET_ENCHANTED_MAX_DISTANCE = 100.0f;
@@ -877,11 +882,12 @@ struct VashjCorePassingChain
     std::optional<uint32> blockedStartMs;
 };
 
-// Throw Key's range is 40 yd + both combat reaches (so 43 yd minimum). To allow a bit of slack
-// and realism, positions in the passing chain are planned only 40 yd apart, center to center.
+// Throw Key reaches 40 yd plus both combat reaches, so at least 43 yd. Positions in the passing
+// chain are planned only 40 yd apart, center to center, for realism (as players are not likely to
+// coordinate a perfectly optimized passing chain).
 inline constexpr float VASHJ_CORE_THROW_PLAN_DISTANCE = 40.0f;
 // The first throw is planned from the corpse, but the looter can stand up to 7 yd from it. The
-// other yard comes out of Throw Key's slack.
+// other yard comes out of the 3 yd to spare in VASHJ_CORE_THROW_PLAN_DISTANCE.
 inline constexpr float VASHJ_CORE_LOOTER_OFFSET = 6.0f;
 // Line of sight is checked from each player's collision height, 1.21 (Gnome) to 2.64 (female
 // Tauren). Plans assume everybody is a Gnome.

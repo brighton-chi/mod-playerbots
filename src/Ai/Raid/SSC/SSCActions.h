@@ -59,9 +59,6 @@ public:
     bool Execute(Event event) override;
 };
 
-// Select the target that dps assist would select, without attacking it. Used for Hydross the
-// Unstable, Leotheras the Blind, and Fathom-Lord Karathress (for healers, as everyone else gets a
-// target from the dps priority action).
 class SscSelectTargetForHoldAction : public Action
 {
 public:

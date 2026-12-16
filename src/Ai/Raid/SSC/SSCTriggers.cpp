@@ -102,7 +102,7 @@ bool HydrossTheUnstableDpsHoldIsActiveTrigger::IsActiveInEncounter()
     if (!hydross)
         return false;
 
-    // Each phase tank holds attacking for its entire off-phase and never in its assigned phase.
+    // Each phase tank stops attacking for its entire off-phase, but never in its assigned phase.
     bool const isFrostPhase = IsHydrossInFrostPhase(hydross);
     if (IsHydrossFrostTank(bot))
         return !isFrostPhase;
@@ -384,10 +384,9 @@ bool FathomLordKarathressCaribdisTankHealerShouldPositionTrigger::IsActiveInEnco
     return PlayerbotAI::IsAssistHealOfIndex(bot, 0, true);
 }
 
-// Party member to heal can pick a target out of healing range. Since the Caribdis tank healer is
-// not allowed to reach its healing targets, a badly hurt party member that is out of reach could
-// be selected as the healing target, causing the healer not to heal the Caribdis tank. To solve
-// this, we hardcode a backup healing action on the Caribdis tank.
+// The "party member to heal" value can pick a player out of healing range. The Caribdis tank
+// healer doesn't move to reach its heal targets, so it can get stuck on a badly hurt player it
+// can't reach and never heal the Caribdis tank. This gives it a fallback heal on that tank.
 bool FathomLordKarathressCaribdisTankShouldBeHealedTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsHeal(bot) || !PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
@@ -588,8 +587,8 @@ bool LadyVashjRangedShouldPositionInPhase3Trigger::IsActiveInEncounter()
     return IsVashjPhase3RangedTooClose(bot, vashj);
 }
 
-// Attack() rejects targets out of LoS. Thus, bots down the stairs or behind generators in phase 3
-// cannot acquire a target, and with follow zeroed, nothing else moves them in phase 3.
+// When a bot has no target in LoS, it switches to its non-combat engine and follows its master.
+// In lieu of follow, this trigger enables the raid action to send a bot back toward Vashj.
 bool LadyVashjOutOfSightInPhase3Trigger::IsActiveInEncounter()
 {
     if (AI_VALUE(Unit*, "current target") || HasVashjStaticCharge(bot))
@@ -641,8 +640,8 @@ bool LadyVashjShouldAssignTargetPriorityTrigger::IsActiveInEncounter()
     return phase == 2 || phase == 3;
 }
 
-// Intentionally not gated on BotCheatMask as the foundation for the positioning in this strategy
-// would not work without the Striders being tankable.
+// Not gated on BotCheatMask, because none of the strategy's positions work unless tanks can hold
+// the Striders.
 bool LadyVashjTankNeedsFearWardTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsTank(bot) || bot->HasAura(Id(SscSpells::SPELL_FEAR_WARD)))
@@ -873,7 +872,7 @@ bool LadyVashjBotInToxicSporesTrigger::IsActiveInEncounter()
 }
 
 // For ring melee within 10 yd of a Toxic Spore pool, unless they're already in melee range at a
-// position that is >= 7.5 yd from every pool.
+// position that is at least 7.5 yd from every pool.
 bool LadyVashjMeleeNearToxicSporesTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsTank(bot))

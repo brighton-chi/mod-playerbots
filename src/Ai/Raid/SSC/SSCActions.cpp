@@ -747,8 +747,8 @@ bool LeotherasTheBlindDestroyInnerDemonAction::HandleFeralTankStrategy(Unit* inn
     if (CastOnInnerDemon(innerDemon, "mangle (bear)"))
         return true;
 
-    // The first cast of Faerie Fire (Feral) is to apply the armor debuff. After that, cast on CD
-    // (but lower priority than Mangle) for rageless damage.
+    // The first cast of Faerie Fire (Feral) is to apply the armor debuff. After that, cast on
+    // cooldown (but lower priority than Mangle) for rageless damage.
     if (CastOnInnerDemon(innerDemon, faerieFire))
         return true;
 
@@ -762,7 +762,7 @@ bool LeotherasTheBlindDestroyInnerDemonAction::HandleFeralTankStrategy(Unit* inn
         CastOnInnerDemon(innerDemon, "maul");
 }
 
-// Hunters can have a bit of trouble since they need to take down their Inner Demons in melee.
+// Hunters can have a bit of trouble because they need to take down their Inner Demons in melee.
 // Focus on traps, their main source of damage in this situation.
 bool LeotherasTheBlindDestroyInnerDemonAction::HandleHunterStrategy(Unit* innerDemon)
 {
@@ -982,7 +982,7 @@ bool LeotherasTheBlindAnnounceClassRolesAction::Execute(Event /*event*/)
 }
 
 // Fathom-Lord Karathress
-// Note: The strategy uses 4 tanks, and having at least 2 is crucial to separate Caribdis.
+// The strategy uses four tanks and needs at least two to separate Caribdis.
 
 bool FathomLordKarathressTanksPositionTargetsAction::Execute(Event /*event*/)
 {
@@ -1530,7 +1530,8 @@ bool LadyVashjMainTankPositionBossAction::MoveAwayFromElementalsAndStriders(Unit
         SSC_MAP_ID, stepX, stepY, stepZ, false, false, false, false, priority, true, backwards);
 }
 
-// Semicircle around center of the room (to allow escape paths by Static Charged bots).
+// Ranged spread on a 25 yd semicircle west of the platform center, so bots with Static Charge have
+// room to get away.
 bool LadyVashjPhase1SpreadRangedInArcAction::Execute(Event /*event*/)
 {
     if (!_rangedPosition)
@@ -2146,7 +2147,7 @@ bool LadyVashjAssignTaintedCoreLooterAction::Execute(Event /*event*/)
 }
 
 // From a station, the edge of the dais usually blocks LoS to the Tainted Elemental spawn points.
-// Attack() will reject any target not in LoS, so a custom movement to get into LoS is needed.
+// AttackAction::Attack rejects targets out of LoS, so this action moves the bot into range and LoS.
 bool LadyVashjAttackTaintedElementalAction::Execute(Event /*event*/)
 {
     Unit* tainted = GetTaintedElementalToKill(bot);
@@ -2408,7 +2409,7 @@ bool LadyVashjPassTheTaintedCoreAction::UseCoreOnGenerator(Item* core, GameObjec
         return false;
 
     // Using the Core on a generator casts Opening (3366), which takes 5s and is canceled by direct
-    // damage. GameObject::Use() would skip the cast and only open the generator like a door.
+    // damage. GameObject::Use would skip the cast and only open the generator like a door.
     botAI->ImbueItem(core, TARGET_FLAG_GAMEOBJECT, generator->GetGUID());
     return true;
 }
@@ -2438,7 +2439,7 @@ bool LadyVashjSetPetStanceAction::ResetPetStance()
 }
 
 // Pets never leave a living target on their own (PetAI::OwnerAttacked), so they would stay on
-// Vashj through phase 2 and be useless. This directs them to their master's target instead. With
+// Vashj through phase 2 and be useless. This directs them to their owner's target instead. With
 // nothing useful to attack, the stance action holds them.
 bool LadyVashjCommandPetTargetAction::Execute(Event /*event*/)
 {
@@ -2478,8 +2479,8 @@ bool LadyVashjAvoidToxicSporesAction::Execute(Event /*event*/)
     std::vector<Position> const& spores = GetToxicSporePositions(botAI);
     bool const isTanking = vashj->GetVictim() == bot;
 
-    // Breakout = the tank is pinned in and must run all the way to a safe position, through Toxic
-    // Spores if necessary.
+    // A breakout is when the tank is pinned in and has to move all the way to a safe position,
+    // through Toxic Spores if necessary.
     if (_breakoutPosition)
     {
         constexpr uint32 maxBreakoutMs = 12 * IN_MILLISECONDS;
