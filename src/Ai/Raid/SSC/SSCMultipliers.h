@@ -505,6 +505,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class LadyVashjNoDebuffsOnAddsMultiplier : public SscEncounterMultiplier
+{
+public:
+    LadyVashjNoDebuffsOnAddsMultiplier(PlayerbotAI* botAI)
+        : SscEncounterMultiplier(
+            botAI, "lady vashj no debuffs on adds", SscHelpers::SscBosses::DATA_LADY_VASHJ) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class LadyVashjSaveHandOfFreedomMultiplier : public SscEncounterMultiplier
 {
 public:

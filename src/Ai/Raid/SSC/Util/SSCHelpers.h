@@ -145,6 +145,7 @@ enum class SscNpcs : uint32
 
     // Lady Vashj <Coilfang Matron>
     NPC_ENCHANTED_ELEMENTAL      = 21958,
+    NPC_TAINTED_ELEMENTAL        = 22009,
     NPC_COILFANG_ELITE           = 22055,
     NPC_COILFANG_STRIDER         = 22056,
     NPC_TOXIC_SPOREBAT           = 22140,
@@ -410,7 +411,7 @@ inline constexpr uint32 KARATHRESS_UNIT_CACHE_INTERVAL_MS = 200;
 // After Sharkkis and his pet are defeated, melee will attack Karathress. Usually, Sharkkis is the
 // last Fathom-Guard killed. However, if ranged is slow and Karathress is at this health while
 // Caribdis is still alive, melee and pets need to stop attacking and wait for ranged to kill
-// Carbidis. If Karathress reaches 75% health with any Fathom-Guard still alive, he gains Blessing
+// Caribdis. If Karathress reaches 75% health with any Fathom-Guard still alive, he gains Blessing
 // of the Tides, a huge damage and haste buff, which is not removed when the Fathom-Guard does die.
 inline constexpr float KARATHRESS_BLESSING_HOLD_HEALTH_PCT = 85.0f;
 // Tanks don't use AoE threat abilities or AoE taunts if a council member they aren't assigned to is
@@ -808,6 +809,7 @@ GuidVector FindVashjAddGuids(Player* bot);
 GuidVector const& GetVashjAdds(Player* bot);
 std::vector<VashjTargetTier> const& GetVashjTargetTiers(Player* bot, int8 phase, bool killsTainted);
 bool IsVashjAddHeldByTank(Unit* unit);
+bool ShouldNotDebuffVashjAdd(Player* bot, Unit* unit);
 Player* GetVashjAddOwningTank(Player* bot, Unit* add);
 bool IsNearestFreeVashjTank(Player* bot, Unit* add, Unit* vashj, int8 phase);
 bool GetStepToBringTankedUnitTo(

@@ -27,6 +27,7 @@
 #include "SSCActions.h"
 #include "SSCHelpers.h"
 #include "ShamanActions.h"
+#include "ThreatHelpers.h"
 #include "WarlockActions.h"
 #include "WarriorActions.h"
 #include <algorithm>
@@ -117,8 +118,11 @@ float SscDelayDpsCooldownsMultiplier::GetValue(Action* action)
     std::optional<uint32> const bossId = GetBossInProgress(bot, SSC_MAP_ID);
     if (!bossId)
     {
-        // Leotheras's Spellbinder pull, before his encounter starts. See IsSpellbinderPhase.
+        // Leotheras's Spellbinder pull, before his encounter starts.
         if (bot->GetExactDist(LEOTHERAS_SPAWN_POSITION) > LEOTHERAS_SEARCH_DISTANCE)
+            return 1.0f;
+
+        if (!FindThreatTarget(bot, "greyheart spellbinder"))
             return 1.0f;
 
         Unit* leotheras = GetLeotheras(botAI);
@@ -1045,12 +1049,11 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
 {
     bool const isAssistAction =
         dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action);
-    bool const isDebuffOnAttacker = dynamic_cast<CastDebuffSpellOnAttackerAction*>(action);
     bool const isHealerSpellReach =
         dynamic_cast<ReachSpellAction*>(action) && PlayerbotAI::IsHeal(bot);
     bool const isDropTarget = dynamic_cast<DropTargetAction*>(action);
 
-    if (!isAssistAction && !isDebuffOnAttacker && !isHealerSpellReach && !isDropTarget &&
+    if (!isAssistAction && !isHealerSpellReach && !isDropTarget &&
         !dynamic_cast<AvoidAoeAction*>(action) &&
         !dynamic_cast<CombatFormationMoveAction*>(action) &&
         !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action) &&
@@ -1068,10 +1071,6 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
     if (isAssistAction || isHealerSpellReach || isDropTarget)
         return 0.0f;
 
-    // Don't spend time putting DoTs on other attackers while killing an Enchanted Elemental.
-    if (isDebuffOnAttacker)
-        return IsEnchantedElemental(AI_VALUE(Unit*, "current target")) ? 0.0f : 1.0f;
-
     // It's a waste of time to move behind Enchanted Elementals.
     Unit* target = AI_VALUE(Unit*, "current target");
     if (dynamic_cast<SetBehindTargetAction*>(action))
@@ -1083,6 +1082,21 @@ float LadyVashjPhase3ControlTargetingAndMovementMultiplier::GetValueInEncounter(
         return target && target->GetEntry() == Id(SscNpcs::NPC_COILFANG_ELITE) ? 1.0f : 0.0f;
 
     return 0.0f;
+}
+
+// Elementals die too fast for debuffs to be worth casting on them. Debuffing an Elite or Strider
+// before a tank has aggro can easily result in the bot's death. This multiplier handles debuffs on
+// the primary target. AppendLadyVashjDebuffExclusions addresses debuffs on secondary targets (i.e.,
+// those cast by "on attackers" actions).
+float LadyVashjNoDebuffsOnAddsMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<CastDebuffSpellAction*>(action))
+        return 1.0f;
+
+    if (GetLadyVashjPhase(GetEncounterBoss()) < 2)
+        return 1.0f;
+
+    return ShouldNotDebuffVashjAdd(bot, action->GetTarget()) ? 0.0f : 1.0f;
 }
 
 // Hand of Freedom is saved for the custom action in phases 1 and 3. In phase 2, Paralyze roots the

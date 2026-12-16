@@ -2575,6 +2575,26 @@ bool IsVashjAddHeldByTank(Unit* unit)
     return victim && PlayerbotAI::IsTank(victim);
 }
 
+// No bot puts debuffs on an Enchanted or Tainted Elemental. Only tanks put debuffs on an Elite or
+// Strider that is not yet held by a tank.
+bool ShouldNotDebuffVashjAdd(Player* bot, Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    uint32 const entry = unit->GetEntry();
+    if (entry == Id(SscNpcs::NPC_ENCHANTED_ELEMENTAL) ||
+        entry == Id(SscNpcs::NPC_TAINTED_ELEMENTAL))
+    {
+        return true;
+    }
+
+    if (entry != Id(SscNpcs::NPC_COILFANG_ELITE) && entry != Id(SscNpcs::NPC_COILFANG_STRIDER))
+        return false;
+
+    return !PlayerbotAI::IsTank(bot) && !IsVashjAddHeldByTank(unit);
+}
+
 Player* GetVashjAddOwningTank(Player* bot, Unit* add)
 {
     if (!add)

@@ -309,6 +309,7 @@ void RaidSscStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new LadyVashjCoreHandlersPrioritizePositioningMultiplier(botAI));
     multipliers.push_back(new LadyVashjPhase2ControlTargetingAndMovementMultiplier(botAI));
     multipliers.push_back(new LadyVashjPhase3ControlTargetingAndMovementMultiplier(botAI));
+    multipliers.push_back(new LadyVashjNoDebuffsOnAddsMultiplier(botAI));
     multipliers.push_back(new LadyVashjSaveHandOfFreedomMultiplier(botAI));
     multipliers.push_back(new LadyVashjMeleeControlSporeAvoidanceMultiplier(botAI));
     multipliers.push_back(new LadyVashjRangedDoNotReachThroughSporesMultiplier(botAI));
@@ -346,23 +347,18 @@ void AppendLadyVashjGeneratorPhaseExclusions(Player* bot, GuidSet& exclusions)
         exclusions.insert(vashj->GetGUID());
 }
 
-// In phase 2, DoTs skip Enchanted Elementals, plus any Elite or Strider no tank holds.
-void AppendLadyVashjPhase2DebuffExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
+// See LadyVashjNoDebuffsOnAddsMultiplier.
+void AppendLadyVashjDebuffExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
 {
     Player* bot = botAI->GetBot();
-    if (GetLadyVashjPhase(GetSscBoss(bot, SscBosses::DATA_LADY_VASHJ)) != 2)
+    if (GetLadyVashjPhase(GetSscBoss(bot, SscBosses::DATA_LADY_VASHJ)) < 2)
         return;
 
-    for (ObjectGuid const& guid : GetVashjAdds(bot))
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    for (auto const& guid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        uint32 const entry = guid.GetEntry();
-        bool const isTankableAdd =
-            entry == Id(SscNpcs::NPC_COILFANG_ELITE) || entry == Id(SscNpcs::NPC_COILFANG_STRIDER);
-        if (entry == Id(SscNpcs::NPC_ENCHANTED_ELEMENTAL) ||
-            (isTankableAdd && !IsVashjAddHeldByTank(botAI->GetUnit(guid))))
-        {
+        if (ShouldNotDebuffVashjAdd(bot, botAI->GetUnit(guid)))
             exclusions.insert(guid);
-        }
     }
 }
 
@@ -378,6 +374,6 @@ void RaidSscStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExc
     {
         AppendLadyVashjGeneratorPhaseExclusions(bot, exclusions);
         if (type == TargetValueExclusionType::DebuffTarget)
-            AppendLadyVashjPhase2DebuffExclusions(botAI, exclusions);
+            AppendLadyVashjDebuffExclusions(botAI, exclusions);
     }
 }
