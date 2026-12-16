@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_HYJALHELPERS_H
 #define PLAYERBOTS_HYJALHELPERS_H
 
+#include "AreaDefines.h"
 #include "Common.h"
 #include "EncounterHelpers.h"
 #include "ObjectGuid.h"
@@ -98,7 +99,7 @@ struct BlockedArc
     float halfWidth;
 };
 
-inline constexpr uint32 HYJAL_MAP_ID = 534;
+inline constexpr uint32 HYJAL_MAP_ID = MAP_THE_BATTLE_FOR_MOUNT_HYJAL;
 inline constexpr float HYJAL_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr uint32 HAZARD_CACHE_INTERVAL_MS = 200;
 // How far past a ground hazard's edge a multiplier still holds other movement, so bots don't run

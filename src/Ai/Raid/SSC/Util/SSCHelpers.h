@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_SSCHELPERS_H
 #define PLAYERBOTS_SSCHELPERS_H
 
+#include "AreaDefines.h"
 #include "Common.h"
 #include "EncounterHelpers.h"
 #include "LastMovementValue.h"
@@ -80,7 +81,7 @@ enum class SscSpells : uint32
     SPELL_CYCLONE                = 38517, // 4 yd feather fall + knockback every 1s, 5s aura
 
     // Lady Vashj <Coilfang Matron>
-    SPELL_FEAR_WARD              = 6346,
+    SPELL_FEAR_WARD              = 6346,  // priest ability, given to tanks for striders
     SPELL_MAGIC_BARRIER          = 38112,
     SPELL_TAINTED_CORE_PARALYZE  = 38132,
     SPELL_STATIC_CHARGE          = 38280,
@@ -92,16 +93,16 @@ enum class SscSpells : uint32
     SPELL_DARK_COMMAND           = 56222,
 
     // Druid
-    SPELL_FAERIE_FIRE_FERAL      = 16857,
     SPELL_GROWL                  = 6795,
+    SPELL_FAERIE_FIRE_FERAL      = 16857,
     SPELL_TREE_OF_LIFE           = 33891,
     SPELL_DRUID_BERSERK          = 50334,
 
     // Paladin
     SPELL_DIVINE_SHIELD          = 642,
     SPELL_HAND_OF_FREEDOM        = 1044,
-    SPELL_HAND_OF_RECKONING      = 62124,
     SPELL_AVENGING_WRATH         = 31884,
+    SPELL_HAND_OF_RECKONING      = 62124,
 
     // Priest
     SPELL_DISPERSION             = 47585,
@@ -173,7 +174,7 @@ enum class SscObjects : uint32
 
 // Shared
 
-inline constexpr uint32 SSC_MAP_ID = 548;
+inline constexpr uint32 SSC_MAP_ID = MAP_COILFANG_SERPENTSHRINE_CAVERN;
 inline constexpr uint32 HAZARD_CACHE_INTERVAL_MS = 200;
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float PATH_BACKWARD_STEP_DISTANCE = 2.25f;

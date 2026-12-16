@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_BTHELPERS_H
 #define PLAYERBOTS_BTHELPERS_H
 
+#include "AreaDefines.h"
 #include "Common.h"
 #include "EncounterHelpers.h"
 #include "ObjectGuid.h"
@@ -227,7 +228,7 @@ enum class BtObjects : uint32
 
 // Shared
 
-inline constexpr uint32 BT_MAP_ID = 564;
+inline constexpr uint32 BT_MAP_ID = MAP_BLACK_TEMPLE;
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float BT_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr float SPELLSTEAL_RANGE = 30.0f;
