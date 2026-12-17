@@ -140,8 +140,8 @@ inline constexpr float CAVE_IN_RADIUS = 10.0f;
 // Distance for the multiplier. As usual, it's wider than the avoidance so bots don't run back in.
 inline constexpr float CAVE_IN_CONTROL_RADIUS = CAVE_IN_RADIUS + 5.0f;
 inline constexpr float CAVE_IN_SEARCH_RADIUS = CAVE_IN_CONTROL_RADIUS + 2.0f;
-// Shatter hits everybody within 20 yd of a stoned player, center to center. The closer they are,
-// the more damage they take.
+// Shatter hits everybody within 20 yd of each player, center to center. The closer they are, the
+// more damage they take.
 inline constexpr float GRUUL_SHATTER_HAZARD_RADIUS = 20.0f;
 // Other players are still landing from Ground Slam and moving when a bot starts to spread. That's
 // why bots try to get well past the hazard radius.
