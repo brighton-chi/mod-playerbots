@@ -264,16 +264,14 @@ inline constexpr float RAIN_OF_FIRE_SEARCH_RADIUS =
     RAIN_OF_FIRE_CONTROL_RADIUS + HAZARD_SEARCH_MARGIN;
 // Cleave (31345) hits Azgalor's target and up to 4 more players in his front 180°, each within
 // 10 yd of the target plus their 1.5 yd combat reach (1.95 yd with Bloodlust), so 12 yd, rounded
-// up. Melee dodging Rain of Fire treat a 200° front arc as Cleave's, for a 10° margin each side.
+// up. Bots treat a 200° front arc as Cleave's, for a 10° margin each side.
 inline constexpr float CLEAVE_HAZARD_RADIUS = 12.0f;
 inline constexpr float CLEAVE_ARC_CLEARANCE = 200.0f * static_cast<float>(M_PI) / 180.0f;
-// Ranged keep this far from Azgalor, center to center, which keeps them out of Cleave wherever
-// his tank stands: the tank is within about 11.6 yd of his center, because of his 8.8 yd combat
-// reach, and Cleave reaches 12 yd past the tank.
-inline constexpr float AZGALOR_RANGED_MIN_DISTANCE = 30.0f;
+// Ranged in that arc keep this far from Azgalor's target, so a tank stepping toward them can't
+// bring them into Cleave before they move.
+inline constexpr float CLEAVE_CLEARANCE = CLEAVE_HAZARD_RADIUS + 2.0f;
 // Ranged keep this far from other players, unless they're attacking a Doomguard, so one Rain of
-// Fire doesn't hit a crowd of them. A wider spread would cost DPS in time spent moving, and there
-// isn't much room, because they also keep their distance from Azgalor.
+// Fire doesn't hit a crowd of them. A wider spread would cost DPS in time spent moving.
 inline constexpr float AZGALOR_RANGED_SPREAD_DISTANCE = 5.0f;
 // A Lesser Doomguard's War Stomp (31408) stuns everybody within 10 yd, center to center, for 5s.
 inline constexpr float DOOMGUARD_WAR_STOMP_HAZARD_RADIUS = 10.0f;
@@ -293,7 +291,7 @@ inline Position const AZGALOR_DOOMGUARD_POSITION = { 5452.166f, -2723.282f, 1485
 inline constexpr float DOOMGUARD_SEARCH_RADIUS = 150.0f;
 inline constexpr uint32 DOOMGUARD_CACHE_INTERVAL_MS = 200;
 
-bool IsSafeFromAzgalorCleave(Unit* azgalor, float x, float y);
+bool IsSafeFromAzgalorCleave(Unit* azgalor, float x, float y, float radius);
 std::vector<Position> const& GetRainOfFirePositions(PlayerbotAI* botAI);
 bool IsNearRainOfFire(PlayerbotAI* botAI, float radius);
 bool IsInRainOfFire(PlayerbotAI* botAI);

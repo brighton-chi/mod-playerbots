@@ -465,8 +465,8 @@ bool KazrogalWarlockManageManaAction::Execute(Event /*event*/)
 
 // Azgalor
 
-// Ranged keep away from Azgalor and out of a Lesser Doomguard's War Stomp, and spread from each
-// other unless they're attacking the Doomguard.
+// Ranged stay out of Cleave and a Lesser Doomguard's War Stomp, and spread from each other unless
+// they're attacking the Doomguard.
 bool AzgalorSpreadRangedAction::Execute(Event /*event*/)
 {
     Unit* azgalor = GetHyjalBoss(bot, HyjalBosses::DATA_AZGALOR);
@@ -474,10 +474,16 @@ bool AzgalorSpreadRangedAction::Execute(Event /*event*/)
         return false;
 
     constexpr uint32 minInterval = 0;
-    if (bot->GetExactDist2d(azgalor) < AZGALOR_RANGED_MIN_DISTANCE &&
-        FleePosition(azgalor->GetPosition(), AZGALOR_RANGED_MIN_DISTANCE, minInterval))
+    Unit* victim = azgalor->GetVictim();
+    if (victim && !IsSafeFromAzgalorCleave(
+            azgalor, bot->GetPositionX(), bot->GetPositionY(), CLEAVE_CLEARANCE))
     {
-        return true;
+        Position const tank = victim->GetPosition();
+        if (StepOutOfArea(tank, CLEAVE_CLEARANCE, {}, minInterval) ||
+            FleePosition(tank, CLEAVE_CLEARANCE, minInterval))
+        {
+            return true;
+        }
     }
 
     Unit* doomguard = GetLesserDoomguard(botAI);
@@ -517,7 +523,7 @@ bool AzgalorMeleeManeuverThroughFireAction::Execute(Event /*event*/)
 
     auto cleaveSafe = [azgalor](float x, float y)
     {
-        return IsSafeFromAzgalorCleave(azgalor, x, y);
+        return IsSafeFromAzgalorCleave(azgalor, x, y, CLEAVE_HAZARD_RADIUS);
     };
 
     float moveX;

@@ -567,13 +567,13 @@ bool HasMarkOfKazrogal(Player* bot)
 
 // Azgalor
 
-bool IsSafeFromAzgalorCleave(Unit* azgalor, float x, float y)
+bool IsSafeFromAzgalorCleave(Unit* azgalor, float x, float y, float radius)
 {
     Unit* victim = azgalor->GetVictim();
     if (!victim)
         return true;
 
-    if (victim->GetExactDist2d(x, y) > CLEAVE_HAZARD_RADIUS)
+    if (victim->GetExactDist2d(x, y) > radius)
         return true;
 
     Position const candidate(x, y, azgalor->GetPositionZ());
