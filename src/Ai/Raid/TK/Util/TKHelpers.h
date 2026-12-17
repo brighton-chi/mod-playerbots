@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_TKHELPERS_H
 #define PLAYERBOTS_TKHELPERS_H
 
+#include "AreaDefines.h"
 #include "Common.h"
 #include "EncounterHelpers.h"
 #include "ObjectGuid.h"
@@ -108,7 +109,7 @@ enum class TkNpcs : uint32
     NPC_WARP_SLICER                 = 21272,
     NPC_PHASESHIFT_BULWARK          = 21273,
     NPC_STAFF_OF_DISINTEGRATION     = 21274,
-    // NPC_NETHER_VAPOR             = 21002, // Unimplemented in AC; method needed if fixed
+    NPC_NETHER_VAPOR                = 21002,
     NPC_PHOENIX                     = 21362,
     NPC_PHOENIX_EGG                 = 21364,
     NPC_FLAME_STRIKE_TRIGGER        = 21369,
@@ -130,7 +131,7 @@ enum class TkItems : uint32
 
 // Shared
 
-inline constexpr uint32 TK_MAP_ID = 550;
+inline constexpr uint32 TK_MAP_ID = MAP_TEMPEST_KEEP;
 inline constexpr uint32 TK_CACHE_INTERVAL_MS = 200;
 inline constexpr float TK_ARRIVAL_DISTANCE = 2.0f;
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
@@ -417,6 +418,11 @@ inline constexpr float FLAME_STRIKE_BUFFER_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS
 // A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
 inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
 inline constexpr float PHOENIX_CLEARANCE = PHOENIX_HAZARD_RADIUS + 4.0f;
+// A Nether Vapor's Nether Vapor (35859) hits everybody within 8 yd of it, center to center in 3D,
+// every 2s. Each hit deals 875 shadow damage and cuts max health by 10% for 60s, up to 9 stacks.
+// The margin is for the vapor's own drift between bot moves.
+inline constexpr float NETHER_VAPOR_HAZARD_RADIUS = 8.0f;
+inline constexpr float NETHER_VAPOR_CLEARANCE = NETHER_VAPOR_HAZARD_RADIUS + 4.0f;
 // Pyroblast (36819) is a 4s cast that hits only Kael's current target, for 45,000 to 55,000 fire
 // damage. The Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s, so his
 // tank uses it once 3s or less of the cast is left, and the barrier is still up when it lands.
@@ -518,6 +524,7 @@ Player* GetCapernianTank(Player* bot);
 bool IsCapernianTank(Player* bot);
 bool IsSanguinarDebuffHunter(Player* bot);
 GuidVector FindPhoenixGuids(Player* bot);
+GuidVector FindNetherVaporGuids(Player* bot);
 GuidVector FindLegendaryWeaponGuids(Player* bot);
 Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
@@ -552,6 +559,7 @@ struct TkInstanceState
     bool isThaladredRevivalWaitChecked = false;
     std::optional<float> thaladredRevivalWaitAngle;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
+    EncounterHelpers::InstanceObjectList kaelthasNetherVapors;
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixEggs;

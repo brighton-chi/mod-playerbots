@@ -2607,7 +2607,7 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     float const botY = bot->GetPositionY();
     float const botZ = bot->GetPositionZ();
 
-    // Kael casts Nether Beam (35873) on five random players every 4s during Gravity Lapse. Each
+    // Kael casts Nether Beam (35873) on five random players every 3.6s during Gravity Lapse. Each
     // beam hits up to 10 players, jumping to the next within 10 yd plus both players' combat reach,
     // or 13 yd center to center. Bots push away from anybody within 18 yd.
     constexpr float safeDistance = 18.0f;
@@ -2660,6 +2660,26 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     if (!kaelthas)
         return false;
 
+    // Bots move sideways away from any Nether Vapor within 12 yd and keep their hover height. A
+    // vapor pushes twice as hard as a player, so a bot between the two moves away from the vapor.
+    constexpr float vaporPushWeight = 2.0f;
+    bool isNearVapor = false;
+    for (Unit* vapor : GetTkAdds(botAI, TkNpcs::NPC_NETHER_VAPOR))
+    {
+        float const distToVapor = bot->GetExactDist(vapor);
+        if (distToVapor >= NETHER_VAPOR_CLEARANCE)
+            continue;
+
+        isNearVapor = true;
+        float const push = (NETHER_VAPOR_CLEARANCE - distToVapor) * vaporPushWeight;
+
+        // A bot straight above or below a vapor moves directly away from Kael.
+        float const bearing =
+            bot->GetExactDist2d(vapor) < 0.1f ? kaelthas->GetAngle(bot) : vapor->GetAngle(bot);
+        pushX += std::cos(bearing) * push;
+        pushY += std::sin(bearing) * push;
+    }
+
     // A bot that drifts more than 40 yd from Kael, measured flat, is pulled back toward him. That
     // keeps bots clear of the statues while leaving them room to spread out.
     constexpr float containmentRadius = 40.0f;
@@ -2674,11 +2694,11 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
         pushY += (anchorY - botY) / anchorDist * pull;
     }
 
-    // With nobody within 15 yd, which is out of Nether Beam's 13 yd jumps, a bot skips any move
-    // shorter than 4 yd.
+    // With nobody within 15 yd, which is out of Nether Beam's 13 yd jumps, and no Nether Vapor
+    // within 12 yd, a bot skips any move shorter than 4 yd.
     constexpr float chainDangerDistance = 15.0f;
     constexpr float minMoveDistance = 4.0f;
-    if (closestDist > chainDangerDistance &&
+    if (closestDist > chainDangerDistance && !isNearVapor &&
         std::sqrt(pushX * pushX + pushY * pushY + pushZ * pushZ) < minMoveDistance)
     {
         return false;

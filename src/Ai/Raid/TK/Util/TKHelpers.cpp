@@ -89,7 +89,8 @@ Unit* GetTkBoss(Player* bot, TkBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-// Living adds of one entry, oldest first: Al'ar's Embers, Solarium Priests, or Phoenixes.
+// Living adds of one entry, oldest first: Al'ar's Embers, Solarium Priests, Phoenixes, or Nether
+// Vapors.
 std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
 {
     Player* bot = botAI->GetBot();
@@ -113,6 +114,12 @@ std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
         {
             guids = &GetInstanceObjectList(
                 state.kaelthasPhoenixes, TK_CACHE_INTERVAL_MS, bot, FindPhoenixGuids);
+            break;
+        }
+        case TkNpcs::NPC_NETHER_VAPOR:
+        {
+            guids = &GetInstanceObjectList(
+                state.kaelthasNetherVapors, TK_CACHE_INTERVAL_MS, bot, FindNetherVaporGuids);
             break;
         }
         default:
@@ -875,6 +882,13 @@ GuidVector FindPhoenixGuids(Player* bot)
 {
     return SortOldestFirst(FindCreatureGuidsAround(
         bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE, { Id(TkNpcs::NPC_PHOENIX) }));
+}
+
+GuidVector FindNetherVaporGuids(Player* bot)
+{
+    return SortOldestFirst(FindCreatureGuidsAround(
+        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE,
+        { Id(TkNpcs::NPC_NETHER_VAPOR) }));
 }
 
 // Dead weapons included, for looting.
