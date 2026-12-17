@@ -35,7 +35,7 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     if (!IsDpsCooldownAction(bot, action))
         return 1.0f;
 
-    std::optional<uint32> const bossId = GetBossInProgress(bot, TK_MAP_ID);
+    std::optional<uint32> const bossId = GetBossInProgress(bot, MAP_TEMPEST_KEEP);
     if (!bossId)
         return 1.0f;
 

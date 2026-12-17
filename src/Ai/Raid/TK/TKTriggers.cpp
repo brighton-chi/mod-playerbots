@@ -22,7 +22,7 @@ using namespace EncounterHelpers;
 
 bool TempestKeepNoEncounterInProgressTrigger::IsActive()
 {
-    return !IsEncounterInProgress(bot, TK_MAP_ID);
+    return !IsEncounterInProgress(bot, MAP_TEMPEST_KEEP);
 }
 
 bool TempestKeepStuckFallingTrigger::IsActive()
@@ -30,15 +30,15 @@ bool TempestKeepStuckFallingTrigger::IsActive()
     if (!bot->HasUnitMovementFlag(MOVEMENTFLAG_FALLING) || !bot->movespline->Finalized())
         return false;
 
-    if (bot->GetMapId() != TK_MAP_ID)
+    if (bot->GetMapId() != MAP_TEMPEST_KEEP)
         return false;
 
-    return !IsEncounterInProgress(bot, TK_MAP_ID);
+    return !IsEncounterInProgress(bot, MAP_TEMPEST_KEEP);
 }
 
 bool TempestKeepClassRolesShouldBeAssignedTrigger::IsActive()
 {
-    return IsMechanicTrackerBot(bot, TK_MAP_ID);
+    return IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP);
 }
 
 bool TempestKeepShamanShouldProtectAgainstFearTrigger::IsActive()
@@ -46,7 +46,7 @@ bool TempestKeepShamanShouldProtectAgainstFearTrigger::IsActive()
     if (bot->getClass() != CLASS_SHAMAN)
         return false;
 
-    return IsEncounterInProgress(bot, TK_MAP_ID) && IsTkFearCasterActive(bot);
+    return IsEncounterInProgress(bot, MAP_TEMPEST_KEEP) && IsTkFearCasterActive(bot);
 }
 
 // Trash
@@ -121,7 +121,7 @@ bool AlarInPhase2Trigger::IsActiveInEncounter()
 
 bool AlarShouldManagePhaseTrackerTrigger::IsActiveInEncounter()
 {
-    return IsMechanicTrackerBot(bot, TK_MAP_ID);
+    return IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP);
 }
 
 // Void Reaver
@@ -386,7 +386,7 @@ bool KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger::IsActiveInEncounte
 
 bool KaelthasSunstriderShouldManageAdvisorDpsTimerTrigger::IsActiveInEncounter()
 {
-    if (!IsMechanicTrackerBot(bot, TK_MAP_ID))
+    if (!IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP))
         return false;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -486,10 +486,10 @@ bool KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger::IsActiveInEncounter(
 
 bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
 {
-    if (bot->GetMapId() != TK_MAP_ID)
+    if (bot->GetMapId() != MAP_TEMPEST_KEEP)
         return false;
 
-    if (IsEncounterInProgress(bot, TK_MAP_ID))
+    if (IsEncounterInProgress(bot, MAP_TEMPEST_KEEP))
         return false;
 
     if (AI_VALUE2(bool, "combat", "self target"))

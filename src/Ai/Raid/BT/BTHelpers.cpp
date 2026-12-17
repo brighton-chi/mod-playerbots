@@ -105,7 +105,7 @@ Unit* FindCouncilMember(Player* bot, std::string_view name)
 
 Unit* GetBtBoss(Player* bot, BtBosses boss)
 {
-    if (!IsBossInProgress(bot, BT_MAP_ID, Id(boss)))
+    if (!IsBossInProgress(bot, MAP_BLACK_TEMPLE, Id(boss)))
         return nullptr;
 
     // The Council has no single boss unit, and Empyreal Balance shares the members' health, so
@@ -1914,7 +1914,7 @@ IllidanPhase GetIllidanPhase(Unit* illidan)
 
 bool IsIllidanSpeechInProgress(Player* bot)
 {
-    if (IsEncounterInProgress(bot, BT_MAP_ID) ||
+    if (IsEncounterInProgress(bot, MAP_BLACK_TEMPLE) ||
         bot->GetExactDist(ILLIDAN_SPEECH_POSITION) > ILLIDAN_SPEECH_SEARCH_RADIUS)
     {
         return false;
@@ -3030,7 +3030,7 @@ bool IsPathInEyeBlastDangerArea(
 bool UpdateBtClassRoles(PlayerbotAI* botAI)
 {
     BtInstanceState& state = BtState(botAI->GetBot()->GetInstanceId());
-    return UpdateClassRoleAssignments(botAI, BT_MAP_ID, {
+    return UpdateClassRoleAssignments(botAI, MAP_BLACK_TEMPLE, {
         { ZEREVOR_MAGE_TANK_ROLE, state.zerevorMageTank },
         { ILLIDAN_WARLOCK_TANK_ROLE, state.illidanWarlockTank },
     });

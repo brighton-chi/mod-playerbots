@@ -48,7 +48,7 @@ float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     if (!IsDpsCooldownAction(bot, action))
         return 1.0f;
 
-    std::optional<uint32> const bossId = GetBossInProgress(bot, BT_MAP_ID);
+    std::optional<uint32> const bossId = GetBossInProgress(bot, MAP_BLACK_TEMPLE);
     if (!bossId)
         return 1.0f;
 
@@ -915,7 +915,7 @@ bool IsTargetingIllidanAdd(PlayerbotAI* botAI)
 // starts as the speech ends.
 float IllidanStormrageHoldPullPositionsMultiplier::GetValue(Action* action)
 {
-    if (botAI->GetState() == BOT_STATE_COMBAT || bot->GetMapId() != BT_MAP_ID)
+    if (botAI->GetState() == BOT_STATE_COMBAT || bot->GetMapId() != MAP_BLACK_TEMPLE)
         return 1.0f;
 
     if (!dynamic_cast<MovementAction*>(action))

@@ -83,7 +83,7 @@ Creature* GetNearestInList(Player* bot, GuidVector const& guids, float radius)
 
 Unit* GetTkBoss(Player* bot, TkBosses boss)
 {
-    if (!IsBossInProgress(bot, TK_MAP_ID, Id(boss)))
+    if (!IsBossInProgress(bot, MAP_TEMPEST_KEEP, Id(boss)))
         return nullptr;
 
     return FindThreatTarget(bot, BossName(boss));
@@ -834,7 +834,7 @@ Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet)
 bool UpdateTkClassRoles(PlayerbotAI* botAI)
 {
     TkInstanceState& state = TkState(botAI->GetBot()->GetInstanceId());
-    return UpdateClassRoleAssignments(botAI, TK_MAP_ID, {
+    return UpdateClassRoleAssignments(botAI, MAP_TEMPEST_KEEP, {
         { CAPERNIAN_TANK_ROLE, state.capernianTank },
         { SANGUINAR_DEBUFF_HUNTER_ROLE, state.sanguinarDebuffHunter },
     });
