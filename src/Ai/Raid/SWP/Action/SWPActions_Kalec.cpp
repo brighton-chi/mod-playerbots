@@ -321,6 +321,18 @@ bool KalecgosSelectTargetForHoldAction::isUseful()
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
+// Selects Kalecgos without attacking, so the assist tank stays in the combat engine while its
+// attacks are held.
+bool KalecgosAssistTankSelectBossAction::Execute(Event /*event*/)
+{
+    return SelectTarget(botAI, GetSwpBoss(bot, SwpBosses::DATA_KALECGOS));
+}
+
+bool KalecgosAssistTankSelectBossAction::isUseful()
+{
+    return botAI->GetState() == BOT_STATE_NON_COMBAT;
+}
+
 bool KalecgosSetPetStanceAction::Execute(Event /*event*/)
 {
     return SetMinionStancesForHold(bot, IsKalecgosPetHoldActive(bot), _previousReactStates);

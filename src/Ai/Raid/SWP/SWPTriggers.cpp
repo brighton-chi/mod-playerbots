@@ -140,6 +140,11 @@ bool KalecgosDpsHoldIsActiveTrigger::IsActiveInEncounter()
     return GetKalecgosDpsHold(bot) != KalecgosDpsHold::None;
 }
 
+bool KalecgosAssistTankPullHoldIsActiveTrigger::IsActiveInEncounter()
+{
+    return IsKalecgosAssistTankPullHoldActive(bot);
+}
+
 bool KalecgosShouldManagePetAggressionTrigger::IsActiveInEncounter()
 {
     if (!HasControllableMinion(bot))

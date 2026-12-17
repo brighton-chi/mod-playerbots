@@ -183,6 +183,15 @@ public:
     bool isUseful() override;
 };
 
+class KalecgosAssistTankSelectBossAction : public Action
+{
+public:
+    KalecgosAssistTankSelectBossAction(PlayerbotAI* botAI)
+        : Action(botAI, "kalecgos assist tank select boss") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class KalecgosSetPetStanceAction : public Action
 {
 public:
