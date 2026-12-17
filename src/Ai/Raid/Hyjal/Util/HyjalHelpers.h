@@ -219,7 +219,8 @@ inline constexpr float KAZROGAL_RANGED_ARC_RADIUS = 15.0f;
 inline constexpr float KAZROGAL_RANGED_ARC_APPROACH_RADIUS = 25.0f;
 // The heading from Kaz'rogal for the center of the ranged arc, measured in game.
 inline constexpr float KAZROGAL_RANGED_ARC_CENTER = 4.225f;
-// This is about the maximum width that allows reasonable escape paths due to obstacles.
+// The arc's ends are twice this far apart in a straight line. That's about the widest it can be
+// while obstacles still leave reasonable escape paths.
 inline constexpr float KAZROGAL_RANGED_ARC_HALF_WIDTH = 10.0f;
 // A healer on the arc whose heal target is out of range steps up to this far from its slot to
 // reach it. Farther targets are left alone, so the healer doesn't run out and back.
@@ -238,7 +239,7 @@ inline constexpr uint32 MARK_REJOIN_MANA = 4000;
 // Playerbots.LowHealth. Against Kaz'rogal, warlocks cast it at ACTION_EMERGENCY + 6 below this
 // much mana, whatever their health.
 inline constexpr uint32 MARK_LIFE_TAP_MANA = 5000;
-// When Mark of Kaz'rogal detonates, its explosion (31463) deals 10213 to 11287 shadow damage to
+// When Mark of Kaz'rogal detonates, its explosion (31463) deals 10,213 to 11,287 shadow damage to
 // everybody within 15 yd of the victim, center to center. Bots running from the group keep 1 yd
 // past that from other players.
 inline constexpr float MARK_EXPLOSION_HAZARD_RADIUS = 15.0f;

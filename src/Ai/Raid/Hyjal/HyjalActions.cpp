@@ -117,7 +117,7 @@ bool HyjalClearDebuffWithImmunityAction::Execute(Event /*event*/)
 
 // Rage Winterchill
 
-// Spread ranged DPS in a circle initially. After the initial spread, movement is free.
+// Healers and ranged DPS spread on their rings once, at the pull. After that, they move freely.
 bool RageWinterchillSpreadRangedInCircleAction::Execute(Event /*event*/)
 {
     if (_winterchillPositionReached)
@@ -409,8 +409,8 @@ bool KazrogalMoveAwayFromGroupAction::Execute(Event /*event*/)
 
     float const step = MARK_EXPLOSION_CLEARANCE - bot->GetExactDist2d(nearestPlayer);
 
-    // Away from whoever is nearest. This combination of away from Kaz'rogal and nearest player
-    // gets the bots a distance away from the boss before spreading sideways.
+    // A bot nearer to Kaz'rogal than the nearest player moves straight away from him, and any
+    // other bot moves away from that player, so bots get clear of him before spreading sideways.
     Unit* kazrogal = GetHyjalBoss(bot, HyjalBosses::DATA_KAZROGAL);
     if (kazrogal && nearestPlayer->GetExactDist2d(kazrogal) > bot->GetExactDist2d(kazrogal))
         return MoveAway(kazrogal, step);

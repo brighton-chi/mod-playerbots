@@ -166,7 +166,7 @@ bool FindStepToCircle(
     return false;
 }
 
-// The same search, except aimed straight out of a hazard.
+// A step out of a hazard, at the heading nearest to straight out that the bot can reach.
 bool GetHazardEscapeStep(
     Player* bot, Position const& hazard, float escapeRadius, float moveDist, float& stepX,
     float& stepY, float& stepZ, std::function<bool(float, float)> const& isAcceptable)
