@@ -1811,6 +1811,7 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         {MAP_RUINS_OF_AHN_QIRAJ, "aq20"},
         {MAP_AHN_QIRAJ_TEMPLE, "aq40"},
         {MAP_BLACKWING_LAIR, "bwl"},
+        {MAP_MARAUDON, "maraudon"},
         {MAP_MOLTEN_CORE, "moltencore"},
         {MAP_ZUL_GURUB, "zulgurub"},
 
