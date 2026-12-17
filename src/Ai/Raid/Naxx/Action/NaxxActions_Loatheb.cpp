@@ -19,7 +19,7 @@ bool LoathebPositionAction::Execute(Event /*event*/)
                           false, false, false, MovementPriority::MOVEMENT_COMBAT);
     }
     else if (PlayerbotAI::IsRanged(bot))
-        return MoveInside(533, helper.rangePos.first, helper.rangePos.second, bot->GetPositionZ(), 1.0f,
+        return MoveInside(NAXX_MAP_ID, helper.rangePos.first, helper.rangePos.second, bot->GetPositionZ(), 1.0f,
                           MovementPriority::MOVEMENT_COMBAT);
     return false;
 }
