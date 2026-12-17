@@ -20,6 +20,11 @@ public:
         creators["hyjal reset encounter states"] =
             &RaidHyjalActionContext::hyjal_reset_encounter_states;
 
+        creators["hyjal record boss pull"] = &RaidHyjalActionContext::hyjal_record_boss_pull;
+
+        creators["hyjal assist tank select boss"] =
+            &RaidHyjalActionContext::hyjal_assist_tank_select_boss;
+
         creators["hyjal clear debuff with immunity"] =
             &RaidHyjalActionContext::hyjal_clear_debuff_with_immunity;
 
@@ -138,6 +143,14 @@ private:
     static Action* hyjal_reset_encounter_states(PlayerbotAI* botAI)
     {
         return new HyjalResetEncounterStatesAction(botAI);
+    }
+    static Action* hyjal_record_boss_pull(PlayerbotAI* botAI)
+    {
+        return new HyjalRecordBossPullAction(botAI);
+    }
+    static Action* hyjal_assist_tank_select_boss(PlayerbotAI* botAI)
+    {
+        return new HyjalAssistTankSelectBossAction(botAI);
     }
     static Action* hyjal_clear_debuff_with_immunity(PlayerbotAI* botAI)
     {

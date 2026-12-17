@@ -13,6 +13,12 @@ void RaidHyjalStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("hyjal no encounter in progress",
         { NextAction("hyjal reset encounter states", ACTION_EMERGENCY + 10) }));
 
+    triggers.push_back(new TriggerNode("hyjal should record boss pull",
+        { NextAction("hyjal record boss pull", ACTION_EMERGENCY + 10) }));
+
+    triggers.push_back(new TriggerNode("hyjal assist tank pull hold is active",
+        { NextAction("hyjal assist tank select boss", ACTION_RAID) }));
+
     // Rage Winterchill
     triggers.push_back(new TriggerNode("rage winterchill hunter should misdirect",
         { NextAction("rage winterchill misdirect boss to main tank", ACTION_RAID + 1) }));
@@ -140,6 +146,7 @@ void RaidHyjalStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     // Shared
     multipliers.push_back(new HyjalDelayDpsCooldownsMultiplier(botAI));
     multipliers.push_back(new HyjalDisableDisperseAndTankFaceMultiplier(botAI));
+    multipliers.push_back(new HyjalSuppressAssistTankPullThreatMultiplier(botAI));
 
     // Rage Winterchill
     multipliers.push_back(new RageWinterchillMeleeControlAvoidanceMultiplier(botAI));

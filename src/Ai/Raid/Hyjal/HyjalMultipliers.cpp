@@ -7,6 +7,7 @@
 #include "HyjalMultipliers.h"
 #include "ChooseTargetActions.h"
 #include "EncounterHelpers.h"
+#include "GenericSpellActions.h"
 #include "HunterActions.h"
 #include "HyjalActions.h"
 #include "HyjalHelpers.h"
@@ -65,6 +66,14 @@ float HyjalDisableDisperseAndTankFaceMultiplier::GetValueInEncounter(Action* act
         default:
             return 1.0f;
     }
+}
+
+float HyjalSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<AttackAction*>(action))
+        return 1.0f;
+
+    return IsAssistTankPullHoldActive(bot) ? 0.0f : 1.0f;
 }
 
 // Rage Winterchill

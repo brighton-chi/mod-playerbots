@@ -20,6 +20,20 @@ bool HyjalNoEncounterInProgressTrigger::IsActive()
     return !IsEncounterInProgress(bot, HYJAL_MAP_ID);
 }
 
+bool HyjalShouldRecordBossPullTrigger::IsActive()
+{
+    if (!IsEncounterInProgress(bot, HYJAL_MAP_ID) || !IsMechanicTrackerBot(bot, HYJAL_MAP_ID))
+        return false;
+
+    HyjalInstanceState const* state = FindHyjalState(bot->GetInstanceId());
+    return !state || !state->bossPullMs;
+}
+
+bool HyjalAssistTankPullHoldIsActiveTrigger::IsActive()
+{
+    return IsEncounterInProgress(bot, HYJAL_MAP_ID) && IsAssistTankPullHoldActive(bot);
+}
+
 bool HyjalHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))

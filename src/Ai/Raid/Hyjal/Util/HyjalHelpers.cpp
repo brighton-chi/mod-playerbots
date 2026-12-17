@@ -11,6 +11,7 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "ThreatHelpers.h"
+#include "Timer.h"
 #include <algorithm>
 #include <iterator>
 #include <limits>
@@ -771,6 +772,23 @@ HyjalInstanceState& HyjalState(uint32 instanceId)
 {
     std::lock_guard lock(hyjalStateMutex);
     return hyjalStates[instanceId];
+}
+
+HyjalInstanceState const* FindHyjalState(uint32 instanceId)
+{
+    std::lock_guard lock(hyjalStateMutex);
+    auto const it = hyjalStates.find(instanceId);
+    return it != hyjalStates.end() ? &it->second : nullptr;
+}
+
+bool IsAssistTankPullHoldActive(Player* bot)
+{
+    if (!PlayerbotAI::IsAssistTank(bot))
+        return false;
+
+    HyjalInstanceState const* state = FindHyjalState(bot->GetInstanceId());
+    return !state || !state->bossPullMs ||
+        getMSTimeDiff(*state->bossPullMs, getMSTime()) < ASSIST_TANK_PULL_HOLD_MS;
 }
 
 bool HyjalResetInstance(uint32 instanceId)

@@ -62,6 +62,16 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class HyjalSuppressAssistTankPullThreatMultiplier : public HyjalEncounterMultiplier
+{
+public:
+    HyjalSuppressAssistTankPullThreatMultiplier(PlayerbotAI* botAI)
+        : HyjalEncounterMultiplier(botAI, "hyjal suppress assist tank pull threat") {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Rage Winterchill
 
 class RageWinterchillMeleeControlAvoidanceMultiplier : public HyjalEncounterMultiplier

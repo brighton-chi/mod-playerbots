@@ -8,6 +8,7 @@
 #include "EncounterHelpers.h"
 #include "HyjalHelpers.h"
 #include "Playerbots.h"
+#include "Timer.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -50,6 +51,24 @@ bool HyjalResetEncounterStatesAction::Execute(Event /*event*/)
     reset |= HyjalResetInstance(bot->GetInstanceId());
 
     return reset;
+}
+
+bool HyjalRecordBossPullAction::Execute(Event /*event*/)
+{
+    return EmplaceIfUnset(HyjalState(bot->GetInstanceId()).bossPullMs, getMSTime());
+}
+
+// Selects the boss without attacking, so the assist tank stays in the combat engine while its
+// attacks are held.
+bool HyjalAssistTankSelectBossAction::Execute(Event /*event*/)
+{
+    std::optional<uint32> const bossId = GetBossInProgress(bot, HYJAL_MAP_ID);
+    return bossId && SelectTarget(botAI, GetHyjalBoss(bot, static_cast<HyjalBosses>(*bossId)));
+}
+
+bool HyjalAssistTankSelectBossAction::isUseful()
+{
+    return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
 
 bool HyjalMisdirectBossToMainTankAction::Execute(Event /*event*/)

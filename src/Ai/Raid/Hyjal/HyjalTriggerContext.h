@@ -20,6 +20,12 @@ public:
         creators["hyjal no encounter in progress"] =
             &RaidHyjalTriggerContext::hyjal_no_encounter_in_progress;
 
+        creators["hyjal should record boss pull"] =
+            &RaidHyjalTriggerContext::hyjal_should_record_boss_pull;
+
+        creators["hyjal assist tank pull hold is active"] =
+            &RaidHyjalTriggerContext::hyjal_assist_tank_pull_hold_is_active;
+
         // Rage Winterchill
         creators["rage winterchill hunter should misdirect"] =
             &RaidHyjalTriggerContext::rage_winterchill_hunter_should_misdirect;
@@ -140,6 +146,14 @@ private:
     static Trigger* hyjal_no_encounter_in_progress(PlayerbotAI* botAI)
     {
         return new HyjalNoEncounterInProgressTrigger(botAI);
+    }
+    static Trigger* hyjal_should_record_boss_pull(PlayerbotAI* botAI)
+    {
+        return new HyjalShouldRecordBossPullTrigger(botAI);
+    }
+    static Trigger* hyjal_assist_tank_pull_hold_is_active(PlayerbotAI* botAI)
+    {
+        return new HyjalAssistTankPullHoldIsActiveTrigger(botAI);
     }
 
     // Rage Winterchill

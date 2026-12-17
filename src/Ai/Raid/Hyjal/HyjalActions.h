@@ -25,6 +25,22 @@ public:
     bool Execute(Event event) override;
 };
 
+class HyjalRecordBossPullAction : public Action
+{
+public:
+    HyjalRecordBossPullAction(PlayerbotAI* botAI) : Action(botAI, "hyjal record boss pull") {}
+    bool Execute(Event event) override;
+};
+
+class HyjalAssistTankSelectBossAction : public Action
+{
+public:
+    HyjalAssistTankSelectBossAction(PlayerbotAI* botAI)
+        : Action(botAI, "hyjal assist tank select boss") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class HyjalMisdirectBossToMainTankAction : public Action
 {
 public:
@@ -168,11 +184,11 @@ public:
 
 // Kaz'rogal
 
-class KazrogalAssistTanksMoveInFrontAction : public AttackAction
+class KazrogalAssistTanksMoveInFrontAction : public MovementAction
 {
 public:
     KazrogalAssistTanksMoveInFrontAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "kaz'rogal assist tanks move in front") {}
+        : MovementAction(botAI, "kaz'rogal assist tanks move in front") {}
     bool Execute(Event event) override;
 };
 

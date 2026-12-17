@@ -43,6 +43,22 @@ public:
     bool IsActive() override;
 };
 
+class HyjalShouldRecordBossPullTrigger : public Trigger
+{
+public:
+    HyjalShouldRecordBossPullTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "hyjal should record boss pull") {}
+    bool IsActive() override;
+};
+
+class HyjalAssistTankPullHoldIsActiveTrigger : public Trigger
+{
+public:
+    HyjalAssistTankPullHoldIsActiveTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "hyjal assist tank pull hold is active") {}
+    bool IsActive() override;
+};
+
 // For Misdirection to the boss. Anetheron is not included because Misdirection is used there for
 // picking up Infernals as well.
 class HyjalHunterShouldMisdirectTrigger : public HyjalEncounterTrigger
