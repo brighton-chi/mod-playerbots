@@ -160,6 +160,7 @@ void RaidHyjalStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 
     // Kaz'rogal
     multipliers.push_back(new KazrogalControlLowManaMovementMultiplier(botAI));
+    multipliers.push_back(new KazrogalLeashHealerReachMultiplier(botAI));
     multipliers.push_back(new KazrogalKeepAspectOfTheViperActiveMultiplier(botAI));
 
     // Azgalor

@@ -161,6 +161,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class KazrogalLeashHealerReachMultiplier : public HyjalEncounterMultiplier
+{
+public:
+    KazrogalLeashHealerReachMultiplier(PlayerbotAI* botAI)
+        : HyjalEncounterMultiplier(
+            botAI, "kaz'rogal leash healer reach", HyjalHelpers::HyjalBosses::DATA_KAZROGAL) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class KazrogalKeepAspectOfTheViperActiveMultiplier : public HyjalEncounterMultiplier
 {
 public:

@@ -221,6 +221,10 @@ inline constexpr float KAZROGAL_RANGED_ARC_APPROACH_RADIUS = 25.0f;
 inline constexpr float KAZROGAL_RANGED_ARC_CENTER = 4.225f;
 // This is about the maximum width that allows reasonable escape paths due to obstacles.
 inline constexpr float KAZROGAL_RANGED_ARC_HALF_WIDTH = 10.0f;
+// A healer on the arc whose heal target is out of range steps up to this far from its slot to
+// reach it. Farther targets are left alone, so the healer doesn't run out and back.
+inline constexpr float KAZROGAL_HEALER_LEASH_DISTANCE = 10.0f;
+inline constexpr uint32 KAZROGAL_HEALER_LEASH_CACHE_INTERVAL_MS = 200;
 // Mark of Kaz'rogal (31447) drains 600 mana a tick, five 1s ticks for 3000 in all. It detonates on
 // the first tick where the victim has less than 600 mana.
 inline constexpr uint32 MARK_TICK_DRAIN = 600;
@@ -245,8 +249,10 @@ inline Position const KAZROGAL_TANK_POSITION = { 5505.440f, -2665.059f, 1480.598
 
 float GetKazrogalRangedArcRadius(Unit* kazrogal);
 float GetKazrogalRangedArcSpan(float radius);
+bool GetKazrogalRangedArcSlot(Player* bot, Unit* kazrogal, float& x, float& y);
 bool IsKazrogalManaUser(PlayerbotAI* botAI);
 bool HasMarkOfKazrogal(Player* bot);
+bool IsKazrogalHealerReachAllowed(PlayerbotAI* botAI);
 
 // Azgalor
 

@@ -363,29 +363,17 @@ bool KazrogalSpreadRangedInArcAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    std::vector<Player*> const rangedMembers = GetRangedMembers(bot);
-    auto findIt = std::find(rangedMembers.begin(), rangedMembers.end(), bot);
-    if (findIt == rangedMembers.end())
-        return false;
-
-    size_t const count = rangedMembers.size();
-    size_t const botIndex = std::distance(rangedMembers.begin(), findIt);
-
     Unit* kazrogal = GetHyjalBoss(bot, HyjalBosses::DATA_KAZROGAL);
     if (!kazrogal)
         return false;
 
-    float const arcRadius = GetKazrogalRangedArcRadius(kazrogal);
-    float const arcSpan = GetKazrogalRangedArcSpan(arcRadius);
-    float const arcStart = KAZROGAL_RANGED_ARC_CENTER - arcSpan / 2.0f;
-
-    float const angle = (count == 1) ? KAZROGAL_RANGED_ARC_CENTER :
-        (arcStart + arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1));
-
-    float const targetX = kazrogal->GetPositionX() + arcRadius * std::cos(angle);
-    float const targetY = kazrogal->GetPositionY() + arcRadius * std::sin(angle);
-    if (bot->GetExactDist2d(targetX, targetY) <= HYJAL_ARRIVAL_DISTANCE)
+    float targetX;
+    float targetY;
+    if (!GetKazrogalRangedArcSlot(bot, kazrogal, targetX, targetY) ||
+        bot->GetExactDist2d(targetX, targetY) <= HYJAL_ARRIVAL_DISTANCE)
+    {
         return false;
+    }
 
     constexpr float moveDist = 3.5f;
     float moveX;
@@ -396,6 +384,12 @@ bool KazrogalSpreadRangedInArcAction::Execute(Event /*event*/)
 
     return MoveTo(
         HYJAL_MAP_ID, moveX, moveY, moveZ, false, false, false, false, priority, true, false);
+}
+
+// A healer reaching for a heal target stays where the reach leaves it.
+bool KazrogalSpreadRangedInArcAction::isUseful()
+{
+    return !PlayerbotAI::IsHeal(bot) || !AI_VALUE(bool, "kaz'rogal healer reach allowed");
 }
 
 // Once a bot drops to MARK_DANGER_MANA, it stays away from the group until it's back above

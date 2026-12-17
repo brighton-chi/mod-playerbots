@@ -6,6 +6,7 @@
 
 #include "HyjalHelpers.h"
 #include "EncounterHelpers.h"
+#include "HyjalActions.h"
 #include "Playerbots.h"
 #include "SpellHistory.h"
 #include "SpellInfo.h"
@@ -544,6 +545,29 @@ float GetKazrogalRangedArcSpan(float radius)
     return 2.0f * std::asin(ratio < 1.0f ? ratio : 1.0f);
 }
 
+// This bot's slot, with the ranged spread evenly along the arc in group order.
+bool GetKazrogalRangedArcSlot(Player* bot, Unit* kazrogal, float& x, float& y)
+{
+    std::vector<Player*> const rangedMembers = GetRangedMembers(bot);
+    auto const findIt = std::find(rangedMembers.begin(), rangedMembers.end(), bot);
+    if (findIt == rangedMembers.end())
+        return false;
+
+    size_t const count = rangedMembers.size();
+    size_t const botIndex = std::distance(rangedMembers.begin(), findIt);
+
+    float const arcRadius = GetKazrogalRangedArcRadius(kazrogal);
+    float const arcSpan = GetKazrogalRangedArcSpan(arcRadius);
+    float const arcStart = KAZROGAL_RANGED_ARC_CENTER - arcSpan / 2.0f;
+
+    float const angle = (count == 1) ? KAZROGAL_RANGED_ARC_CENTER :
+        (arcStart + arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1));
+
+    x = kazrogal->GetPositionX() + arcRadius * std::cos(angle);
+    y = kazrogal->GetPositionY() + arcRadius * std::sin(angle);
+    return true;
+}
+
 bool IsKazrogalManaUser(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
@@ -563,6 +587,63 @@ bool IsKazrogalManaUser(PlayerbotAI* botAI)
 bool HasMarkOfKazrogal(Player* bot)
 {
     return bot->HasAura(Id(HyjalSpells::SPELL_MARK_OF_KAZROGAL));
+}
+
+// Whether a healer on the arc may leave its slot to reach its heal target. The target has to be in
+// heal range from a point within KAZROGAL_HEALER_LEASH_DISTANCE of the slot, and that point has to
+// be clear of War Stomp and of bots running from the group.
+bool IsKazrogalHealerReachAllowed(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    Unit* kazrogal = GetHyjalBoss(bot, HyjalBosses::DATA_KAZROGAL);
+    float slotX;
+    float slotY;
+    if (!kazrogal || !GetKazrogalRangedArcSlot(bot, kazrogal, slotX, slotY))
+        return false;
+
+    if (bot->GetExactDist2d(slotX, slotY) > KAZROGAL_HEALER_LEASH_DISTANCE + HYJAL_ARRIVAL_DISTANCE)
+        return false;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("party member to heal")->Get();
+    if (!target)
+        return false;
+
+    float const toTarget = target->GetExactDist2d(slotX, slotY);
+    float const shortfall = toTarget - bot->GetCombatReach() - target->GetCombatReach() -
+        botAI->GetRange("heal");
+    if (shortfall <= 0.0f || shortfall > KAZROGAL_HEALER_LEASH_DISTANCE)
+        return false;
+
+    // Where the reach stops: on the line from the slot to the target, just in heal range.
+    float const stopX = slotX + (target->GetPositionX() - slotX) * shortfall / toTarget;
+    float const stopY = slotY + (target->GetPositionY() - slotY) * shortfall / toTarget;
+    if (kazrogal->GetExactDist2d(stopX, stopY) < GetKazrogalRangedArcRadius(kazrogal))
+        return false;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return true;
+
+    // A bot running from the group moves away from anybody this close, so the healer would push it
+    // farther out.
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !bot->IsInMap(member))
+            continue;
+
+        PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
+        if (!memberAI ||
+            !KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(memberAI->GetAiObjectContext()))
+        {
+            continue;
+        }
+
+        if (member->GetExactDist2d(stopX, stopY) < MARK_EXPLOSION_CLEARANCE)
+            return false;
+    }
+
+    return true;
 }
 
 // Azgalor

@@ -198,6 +198,7 @@ public:
     KazrogalSpreadRangedInArcAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kaz'rogal spread ranged in arc") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KazrogalMoveAwayFromGroupAction : public MovementAction

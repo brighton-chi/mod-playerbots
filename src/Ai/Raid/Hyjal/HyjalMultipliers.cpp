@@ -205,6 +205,21 @@ float KazrogalControlLowManaMovementMultiplier::GetValueInEncounter(Action* acti
     return KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(context) ? 0.0f : 1.0f;
 }
 
+// Healers on the arc reach for a heal target only within the leash.
+float KazrogalLeashHealerReachMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<ReachPartyMemberToHealAction*>(action))
+        return 1.0f;
+
+    if (!PlayerbotAI::IsRanged(bot) ||
+        KazrogalMoveAwayFromGroupAction::IsBelowManaThreshold(context))
+    {
+        return 1.0f;
+    }
+
+    return AI_VALUE(bool, "kaz'rogal healer reach allowed") ? 1.0f : 0.0f;
+}
+
 float KazrogalKeepAspectOfTheViperActiveMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_HUNTER)
