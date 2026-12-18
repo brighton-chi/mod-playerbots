@@ -66,8 +66,10 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
         return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_TRANSITION ? 0.0f : 1.0f;
     }
 
-    // For bosses other than Kael'thas, hold cooldowns until 95%.
-    return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
+    // For bosses other than Kael'thas, hold cooldowns until 95%, or 99% for Al'ar.
+    float const holdHealthPct = bossInProgress == TkBosses::DATA_ALAR ?
+        ALAR_DPS_COOLDOWN_HEALTH_PCT : BOSS_ENGAGED_HEALTH_PCT;
+    return boss->GetHealthPct() > holdHealthPct ? 0.0f : 1.0f;
 }
 
 // Because "Tempest Keep keep tremor totem" sounds ridiculous.

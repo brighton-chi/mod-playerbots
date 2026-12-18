@@ -112,6 +112,7 @@ public:
 
 private:
     bool HandlePhase1Embers(Unit* alar);
+    Position GetPhase1EmberPosition(int8 platformIndex, bool isLeftover);
     bool HandlePhase2Embers(Event const& event);
 };
 

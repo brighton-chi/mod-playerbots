@@ -171,9 +171,16 @@ enum AlarLocationIndex
     LOCATION_NONE = -1,
 };
 
+// Measured from the center of Al'ar's room, for finding Embers and Flame Patches. Al'ar evades
+// about 108 yd from the center, so 110 yd covers everywhere it can be fought.
+inline constexpr float ALAR_ROOM_SEARCH_RADIUS = 110.0f;
 // 17.0f is intentionally a little lower than the actual balcony positions to capture melee that
 // may be slightly down the ramps from Platform 0 or 3.
 inline constexpr float ALAR_BALCONY_Z = 17.0f;
+// DPS hold cooldowns only until Al'ar is below 99% health. Aggro is not an issue, and Al'ar is at
+// the first platform for only 30s minus the time to fly to it from the pull, so DPS need to open
+// fire right away. The 99% hold is just to let ranged jump off first if necessary.
+inline constexpr float ALAR_DPS_COOLDOWN_HEALTH_PCT = 99.0f;
 
 // A Flame Patch (35383) burns everybody within 6 yd of it, center to center, for 2,188 to 2,812
 // fire damage every second and makes them take 10% more fire damage for 20s.
@@ -234,16 +241,23 @@ inline std::array const ALAR_GROUND_POSITIONS = {
     Position{ 331.631f, -49.716f, -2.389f }, // Roughly under the east platform
 };
 
+// During Flame Quills, the ember tank holds any Ember 25 yd north of where ranged wait. That is
+// close enough for them to attack it and clear of their path to Platform 0 or 3, where Al'ar always
+// lands next.
+inline Position const ALAR_FLAME_QUILLS_EMBER_POSITION = { 356.000f, 0.010f, -2.389f };
+// After Flame Quills, ranged run from the middle straight to the ground position under Platform 0
+// or 3, which takes them through the usual Ember spot. A leftover Ember goes to one of these
+// instead: the usual spot rotated 70 degrees north around the ground position, still 26 yd from it
+// and 24 yd clear of the path ranged take.
+inline Position const ALAR_LEFTOVER_EMBER_PLATFORM_0 = { 359.719f,  36.603f, -2.389f };
+inline Position const ALAR_LEFTOVER_EMBER_PLATFORM_3 = { 355.948f, -40.514f, -2.389f };
+
 inline Position const ALAR_ROOM_CENTER         = { 330.611f,  -2.540f, -2.389f };
 inline Position const ALAR_POINT_QUILL_OR_DIVE = { 332.000f,   0.010f, 43.000f };
 inline Position const ALAR_POINT_MIDDLE        = { 331.000f,   0.010f, -2.380f };
 inline Position const ALAR_SE_RAMP_BASE        = { 281.064f, -36.590f, -2.389f };
 inline Position const ALAR_SW_RAMP_BASE        = { 281.064f,  36.590f, -2.389f };
 inline Position const ALAR_ROOM_S_CENTER       = { 281.064f,   0.000f, -2.389f };
-
-// Measured from the center of Al'ar's room, for Embers and Flame Patches. Al'ar evades about 108 yd
-// from the center, so 110 yd covers everywhere it can be fought.
-inline constexpr float ALAR_ROOM_SEARCH_RADIUS = 110.0f;
 
 bool IsAlarInPhase2(uint32 instanceId);
 int8 GetAlarCurrentLocationIndex(Unit* alar);
@@ -560,6 +574,8 @@ struct TkInstanceState
     std::optional<bool> isAlarInPhase2;
     EncounterHelpers::InstanceObjectList alarEmbers;
     EncounterHelpers::InstanceObjectList alarFlamePatches;
+    // Every Ember alive during Flame Quills.
+    GuidSet alarFlameQuillsEmbers;
     std::vector<ArcaneOrbData> voidReaverArcaneOrbs;
     EncounterHelpers::InstanceObjectList solariumPriests;
     // When the active phase 1 advisor first took damage.

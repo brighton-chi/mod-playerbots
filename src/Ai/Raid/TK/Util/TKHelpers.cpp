@@ -1080,9 +1080,9 @@ bool TkResetInstance(uint32 instanceId)
 
     TkInstanceState& state = it->second;
     bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
-        !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldStartMs ||
-        !state.thaladredTarget.IsEmpty() || state.thaladredEngagedMs ||
-        state.isThaladredRevivalWaitChecked;
+        !state.alarFlameQuillsEmbers.empty() || !state.voidReaverArcaneOrbs.empty() ||
+        state.advisorDpsHoldStartMs || !state.thaladredTarget.IsEmpty() ||
+        state.thaladredEngagedMs || state.isThaladredRevivalWaitChecked;
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     TkInstanceState kept;

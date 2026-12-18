@@ -242,9 +242,13 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
     if (bot->GetExactDist2d(position) <= distFromTarget)
         return false;
 
+    // Forced for ranged, so that running from an Ember can't turn them back as they walk past it.
+    // The ember tank's move stays at combat priority, so its Ember pick-up can replace it.
+    MovementPriority const priority =
+        isRanged ? MovementPriority::MOVEMENT_FORCED : MovementPriority::MOVEMENT_COMBAT;
     return MoveInside(
         MAP_TEMPEST_KEEP, position.GetPositionX(), position.GetPositionY(),
-        position.GetPositionZ(), distFromTarget, MovementPriority::MOVEMENT_COMBAT);
+        position.GetPositionZ(), distFromTarget, priority);
 }
 
 bool AlarAssistTanksPickUpEmbersAction::Execute(Event event)
@@ -265,6 +269,17 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase1Embers(Unit* alar)
     if (!IsPrimaryEmberTank(bot))
         return false;
 
+    // Al'ar spawns no Ember on its first move to a platform after Flame Quills, so the Embers
+    // recorded here are the only ones alive until its next move.
+    TkInstanceState& state = TkState(bot->GetInstanceId());
+    bool const isFlameQuills = GetAlarCurrentLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX ||
+        GetAlarDestinationLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX;
+    if (isFlameQuills)
+    {
+        for (Unit* livingEmber : GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR))
+            state.alarFlameQuillsEmbers.insert(livingEmber->GetGUID());
+    }
+
     Unit* ember = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR).first;
     if (!ember)
         return false;
@@ -282,27 +297,50 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase1Embers(Unit* alar)
     if (ember->GetVictim() != bot)
         return false;
 
-    int8 platformIndex = GetAlarPlatformIndex(alar);
-    if (platformIndex == LOCATION_NONE)
-        return false;
+    Position destination = ALAR_FLAME_QUILLS_EMBER_POSITION;
+    if (!isFlameQuills)
+    {
+        int8 const platformIndex = GetAlarPlatformIndex(alar);
+        if (platformIndex == LOCATION_NONE)
+            return false;
 
-    Position const& position = ALAR_GROUND_POSITIONS[platformIndex];
-    Position const& center = ALAR_POINT_MIDDLE;
+        bool const isLeftover = state.alarFlameQuillsEmbers.contains(ember->GetGUID());
+        destination = GetPhase1EmberPosition(platformIndex, isLeftover);
+    }
 
-    float dx = center.GetPositionX() - position.GetPositionX();
-    float dy = center.GetPositionY() - position.GetPositionY();
-    float distToCenter = position.GetExactDist2d(center);
-
-    constexpr float moveDist = 26.0f;
-    float targetX = position.GetPositionX() + (dx / distToCenter) * moveDist;
-    float targetY = position.GetPositionY() + (dy / distToCenter) * moveDist;
-
-    if (bot->GetExactDist2d(targetX, targetY) <= TK_ARRIVAL_DISTANCE)
+    if (bot->GetExactDist2d(destination) <= TK_ARRIVAL_DISTANCE)
         return false;
 
     return MoveTo(
-        MAP_TEMPEST_KEEP, targetX, targetY, position.GetPositionZ(), false, false, false, false,
-        MovementPriority::MOVEMENT_COMBAT, true, false);
+        MAP_TEMPEST_KEEP, destination.GetPositionX(), destination.GetPositionY(),
+        destination.GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
+        true, false);
+}
+
+// Only Platforms 0 and 3 have a leftover spot, because Al'ar always lands on one of them after
+// Flame Quills.
+Position AlarAssistTanksPickUpEmbersAction::GetPhase1EmberPosition(
+    int8 platformIndex, bool isLeftover)
+{
+    if (isLeftover && platformIndex == PLATFORM_0_IDX)
+        return ALAR_LEFTOVER_EMBER_PLATFORM_0;
+
+    if (isLeftover && platformIndex == PLATFORM_3_IDX)
+        return ALAR_LEFTOVER_EMBER_PLATFORM_3;
+
+    // 26 yd from the ground position under Al'ar's platform, toward the room center.
+    Position const& position = ALAR_GROUND_POSITIONS[platformIndex];
+    Position const& center = ALAR_POINT_MIDDLE;
+
+    float const dx = center.GetPositionX() - position.GetPositionX();
+    float const dy = center.GetPositionY() - position.GetPositionY();
+    float const distToCenter = position.GetExactDist2d(center);
+
+    constexpr float moveDist = 26.0f;
+    float const targetX = position.GetPositionX() + (dx / distToCenter) * moveDist;
+    float const targetY = position.GetPositionY() + (dy / distToCenter) * moveDist;
+
+    return Position(targetX, targetY, position.GetPositionZ());
 }
 
 // One Ember will be tanked by the second assist tank in Phase 2, and the other by
@@ -343,9 +381,13 @@ bool AlarAssignNonTankTargetAction::Execute(Event /*event*/)
     {
         if (Unit* ember = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR).first)
         {
-            target = ember;
+            Unit* victim = ember->GetVictim();
+            Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+            if (victimPlayer && PlayerbotAI::IsTank(victimPlayer))
+                target = ember;
+
             float const currentDistance = bot->GetExactDist2d(ember);
-            if (currentDistance < EMBER_OF_ALAR_CLEARANCE)
+            if (victim != bot && currentDistance < EMBER_OF_ALAR_CLEARANCE)
             {
                 bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
                 return MoveAway(ember, EMBER_OF_ALAR_CLEARANCE - currentDistance);

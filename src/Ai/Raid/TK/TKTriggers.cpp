@@ -105,8 +105,15 @@ bool AlarIncomingFlameQuillsTrigger::IsActiveInEncounter()
     if (!alar || IsAlarInPhase2(alar->GetInstanceId()))
         return false;
 
-    return GetAlarCurrentLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX ||
-        GetAlarDestinationLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX;
+    if (GetAlarCurrentLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX &&
+        GetAlarDestinationLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX)
+    {
+        return false;
+    }
+
+    // While an Ember is alive, the ember tank stays free to hold it north of the middle.
+    return !IsPrimaryEmberTank(bot) || bot->GetPositionZ() > ALAR_BALCONY_Z ||
+        GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR).empty();
 }
 
 bool AlarRisingFromTheAshesTrigger::IsActiveInEncounter()
