@@ -70,11 +70,19 @@ public:
 
 // Trash
 
-class CrimsonHandCenturionCastsArcaneFlurryTrigger : public Trigger
+class CrimsonHandCenturionCastingArcaneFlurryTrigger : public Trigger
 {
 public:
-    CrimsonHandCenturionCastsArcaneFlurryTrigger(PlayerbotAI* botAI)
-        : Trigger(botAI, "crimson hand centurion casts arcane flurry") {}
+    CrimsonHandCenturionCastingArcaneFlurryTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "crimson hand centurion casting arcane flurry") {}
+    bool IsActive() override;
+};
+
+class BloodwarderMarshalCastingWhirlwindTrigger : public Trigger
+{
+public:
+    BloodwarderMarshalCastingWhirlwindTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "bloodwarder marshal casting whirlwind") {}
     bool IsActive() override;
 };
 

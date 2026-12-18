@@ -29,8 +29,11 @@ public:
             &RaidTempestKeepTriggerContext::tempest_keep_shaman_should_protect_against_fear;
 
         // Trash
-        creators["crimson hand centurion casts arcane flurry"] =
-            &RaidTempestKeepTriggerContext::crimson_hand_centurion_casts_arcane_flurry;
+        creators["crimson hand centurion casting arcane flurry"] =
+            &RaidTempestKeepTriggerContext::crimson_hand_centurion_casting_arcane_flurry;
+
+        creators["bloodwarder marshal casting whirlwind"] =
+            &RaidTempestKeepTriggerContext::bloodwarder_marshal_casting_whirlwind;
 
         // Al'ar <Phoenix God>
         creators["al'ar hunter should misdirect"] =
@@ -178,9 +181,13 @@ private:
     }
 
     // Trash
-    static Trigger* crimson_hand_centurion_casts_arcane_flurry(PlayerbotAI* botAI)
+    static Trigger* crimson_hand_centurion_casting_arcane_flurry(PlayerbotAI* botAI)
     {
-        return new CrimsonHandCenturionCastsArcaneFlurryTrigger(botAI);
+        return new CrimsonHandCenturionCastingArcaneFlurryTrigger(botAI);
+    }
+    static Trigger* bloodwarder_marshal_casting_whirlwind(PlayerbotAI* botAI)
+    {
+        return new BloodwarderMarshalCastingWhirlwindTrigger(botAI);
     }
 
     // Al'ar <Phoenix God>

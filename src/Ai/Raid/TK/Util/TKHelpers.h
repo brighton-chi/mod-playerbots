@@ -46,6 +46,9 @@ enum class TkSpells : uint32
     // Crimson Hand Centurion
     SPELL_ARCANE_FLURRY             = 37268,
 
+    // Bloodwarder Marshal
+    SPELL_MARSHAL_WHIRLWIND         = 36132,
+
     // Al'ar
     SPELL_MODEL_INVISIBILITY        = 24401, // "Test Pet Passive" (what AC uses to hide a model)
     SPELL_REBIRTH_PHASE2            = 34342,
@@ -86,6 +89,7 @@ enum class TkSpells : uint32
 enum class TkNpcs : uint32
 {
     // Trash
+    NPC_BLOODWARDER_MARSHAL         = 20035,
     NPC_CRIMSON_HAND_CENTURION      = 20048,
 
     // Al'ar
@@ -142,10 +146,19 @@ bool IsTkFearCasterActive(Player* bot);
 
 // Trash
 
+// Bloodwarder Marshal's Whirlwind (36132) lasts 6s. Once a second, it hits everybody within 8 yd
+// of the marshal, center to center, for weapon damage.
+inline constexpr float MARSHAL_WHIRLWIND_HAZARD_RADIUS = 8.0f;
+// The padding is greater than usual because when a bot can't move straight away from the marshal,
+// MoveAway has it move the same distance at an angle, which leaves it closer to the marshal.
+inline constexpr float MARSHAL_WHIRLWIND_CLEARANCE = MARSHAL_WHIRLWIND_HAZARD_RADIUS + 4.0f;
+// For the multiplier. It is wider than the clearance so that bots don't move back in.
+inline constexpr float MARSHAL_WHIRLWIND_HOLD_DISTANCE = MARSHAL_WHIRLWIND_CLEARANCE + 3.0f;
+
 Unit* GetCenturionCastingArcaneFlurry(PlayerbotAI* botAI);
+Unit* GetMarshalCastingWhirlwind(PlayerbotAI* botAI);
 
 // Al'ar <Phoenix God>
-// Al'ar's combat reach is 15 yd.
 
 enum AlarLocationIndex
 {
@@ -190,6 +203,8 @@ inline std::array const ALAR_LANDING_PLATFORM_POSITIONS = {
     ALAR_LANDING_PLATFORM_3,
 };
 
+// Al'ar's combat reach is 15 yd, so players can melee it from up to 17.8 yd, center to center. The
+// tank and melee DPS positions on each platform are within that distance of where Al'ar lands.
 inline Position const ALAR_TANK_PLATFORM_0 = { 329.433f,  59.914f, 17.548f };
 inline Position const ALAR_TANK_PLATFORM_1 = { 395.772f,  26.779f, 20.181f };
 inline Position const ALAR_TANK_PLATFORM_2 = { 387.498f, -41.909f, 20.182f };
@@ -244,7 +259,6 @@ GuidVector FindFlamePatchGuids(Player* bot);
 std::vector<Unit*> GetFlamePatches(PlayerbotAI* botAI);
 
 // Void Reaver
-// Void Reaver's combat reach is 15 yd.
 
 struct ArcaneOrbData
 {
@@ -253,8 +267,8 @@ struct ArcaneOrbData
 };
 
 // Void Reaver's Arcane Orb (34172) flies at 7 yd/s to where its target stood when he cast it. Bots
-// count an orb as incoming for 7s, long enough for it to reach ranged at their farthest, 44.5 yd
-// from him, center to center.
+// count an orb as incoming for 7s, long enough for it to reach ranged at their farthest: 28 yd from
+// him edge to edge, or 44.5 yd center to center with his 15 yd combat reach and a player's 1.5 yd.
 inline constexpr uint32 ARCANE_ORB_DURATION_MS = 7000;
 // Where the orb lands (34190), it hits everybody within 20 yd, center to center, for 4,675 to 6,325
 // arcane damage and silences them for 6s.

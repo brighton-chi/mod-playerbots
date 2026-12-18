@@ -24,8 +24,11 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("tempest keep set tremor totem", ACTION_RAID) }));
 
     // Trash
-    triggers.push_back(new TriggerNode("crimson hand centurion casts arcane flurry",
+    triggers.push_back(new TriggerNode("crimson hand centurion casting arcane flurry",
         { NextAction("crimson hand centurion cast polymorph", ACTION_RAID) }));
+
+    triggers.push_back(new TriggerNode("bloodwarder marshal casting whirlwind",
+        { NextAction("bloodwarder marshal run away from whirlwind", ACTION_EMERGENCY + 1) }));
 
     // Al'ar <Phoenix God>
     triggers.push_back(new TriggerNode("al'ar hunter should misdirect",
@@ -164,6 +167,9 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     // Shared
     multipliers.push_back(new TempestKeepDelayDpsCooldownsMultiplier(botAI));
     multipliers.push_back(new TempestKeepPreserveTremorTotemMultiplier(botAI));
+
+    // Trash
+    multipliers.push_back(new BloodwarderMarshalAvoidWhirlwindMultiplier(botAI));
 
     // Al'ar <Phoenix God>
     multipliers.push_back(new AlarSuppressGapClosersMultiplier(botAI));

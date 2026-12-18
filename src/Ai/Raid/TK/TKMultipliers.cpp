@@ -87,6 +87,24 @@ float TempestKeepPreserveTremorTotemMultiplier::GetValueInEncounter(Action* acti
     return IsTkFearCasterActive(bot) ? 0.0f : 1.0f;
 }
 
+// Trash
+
+float BloodwarderMarshalAvoidWhirlwindMultiplier::GetValue(Action* action)
+{
+    if (!dynamic_cast<ReachTargetAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action) &&
+        !dynamic_cast<CombatFormationMoveAction*>(action) && !IsKillingSpree(bot, action))
+    {
+        return 1.0f;
+    }
+
+    if (PlayerbotAI::IsTank(bot))
+        return 1.0f;
+
+    Unit* marshal = GetMarshalCastingWhirlwind(botAI);
+    return marshal && bot->GetExactDist2d(marshal) <= MARSHAL_WHIRLWIND_HOLD_DISTANCE ? 0.0f : 1.0f;
+}
+
 // Al'ar <Phoenix God>
 
 float AlarSuppressGapClosersMultiplier::GetValueInEncounter(Action* action)

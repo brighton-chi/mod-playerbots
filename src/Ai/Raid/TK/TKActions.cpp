@@ -103,6 +103,20 @@ bool CrimsonHandCenturionCastPolymorphAction::Execute(Event /*event*/)
     return botAI->CanCastSpell(polymorph, target) && botAI->CastSpell(polymorph, target);
 }
 
+bool BloodwarderMarshalRunAwayFromWhirlwindAction::Execute(Event /*event*/)
+{
+    Unit* marshal = GetMarshalCastingWhirlwind(botAI);
+    if (!marshal)
+        return false;
+
+    float const currentDistance = bot->GetExactDist2d(marshal);
+    if (currentDistance >= MARSHAL_WHIRLWIND_CLEARANCE)
+        return false;
+
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return MoveAway(marshal, MARSHAL_WHIRLWIND_CLEARANCE - currentDistance);
+}
+
 // Al'ar <Phoenix God>
 
 bool AlarMisdirectBossToMainTankAction::Execute(Event /*event*/)

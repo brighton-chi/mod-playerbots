@@ -63,6 +63,16 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+// Trash
+
+class BloodwarderMarshalAvoidWhirlwindMultiplier : public Multiplier
+{
+public:
+    BloodwarderMarshalAvoidWhirlwindMultiplier(PlayerbotAI* botAI)
+        : Multiplier(botAI, "bloodwarder marshal avoid whirlwind") {}
+    float GetValue(Action* action) override;
+};
+
 // Al'ar <Phoenix God>
 
 class AlarSuppressGapClosersMultiplier : public TempestKeepEncounterMultiplier

@@ -216,6 +216,24 @@ Unit* GetCenturionCastingArcaneFlurry(PlayerbotAI* botAI)
     return target;
 }
 
+// A trash pack never has more than one Bloodwarder Marshal, and packs containing them are far apart
+// enough that pulling more than one is very unlikely.
+Unit* GetMarshalCastingWhirlwind(PlayerbotAI* botAI)
+{
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    for (ObjectGuid const attackerGuid : AI_VALUE_REF(GuidVector, "attackers"))
+    {
+        Unit* attacker = botAI->GetUnit(attackerGuid);
+        if (attacker && attacker->GetEntry() == Id(TkNpcs::NPC_BLOODWARDER_MARSHAL) &&
+            attacker->HasAura(Id(TkSpells::SPELL_MARSHAL_WHIRLWIND)))
+        {
+            return attacker;
+        }
+    }
+
+    return nullptr;
+}
+
 // Al'ar <Phoenix God>
 
 namespace

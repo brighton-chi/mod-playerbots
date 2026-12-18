@@ -61,6 +61,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class BloodwarderMarshalRunAwayFromWhirlwindAction : public MovementAction
+{
+public:
+    BloodwarderMarshalRunAwayFromWhirlwindAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "bloodwarder marshal run away from whirlwind") {}
+    bool Execute(Event event) override;
+};
+
 // Al'ar <Phoenix God>
 
 class AlarMisdirectBossToMainTankAction : public Action

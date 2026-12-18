@@ -51,9 +51,18 @@ bool TempestKeepShamanShouldProtectAgainstFearTrigger::IsActive()
 
 // Trash
 
-bool CrimsonHandCenturionCastsArcaneFlurryTrigger::IsActive()
+bool CrimsonHandCenturionCastingArcaneFlurryTrigger::IsActive()
 {
     return bot->getClass() == CLASS_MAGE && GetCenturionCastingArcaneFlurry(botAI);
+}
+
+bool BloodwarderMarshalCastingWhirlwindTrigger::IsActive()
+{
+    if (PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* marshal = GetMarshalCastingWhirlwind(botAI);
+    return marshal && bot->GetExactDist2d(marshal) < MARSHAL_WHIRLWIND_CLEARANCE;
 }
 
 // Al'ar <Phoenix God>

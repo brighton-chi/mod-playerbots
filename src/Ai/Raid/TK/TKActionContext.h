@@ -32,6 +32,9 @@ public:
         creators["crimson hand centurion cast polymorph"] =
             &RaidTempestKeepActionContext::crimson_hand_centurion_cast_polymorph;
 
+        creators["bloodwarder marshal run away from whirlwind"] =
+            &RaidTempestKeepActionContext::bloodwarder_marshal_run_away_from_whirlwind;
+
         // Al'ar <Phoenix God>
         creators["al'ar misdirect boss to main tank"] =
             &RaidTempestKeepActionContext::alar_misdirect_boss_to_main_tank;
@@ -189,6 +192,10 @@ private:
     static Action* crimson_hand_centurion_cast_polymorph(PlayerbotAI* botAI)
     {
         return new CrimsonHandCenturionCastPolymorphAction(botAI);
+    }
+    static Action* bloodwarder_marshal_run_away_from_whirlwind(PlayerbotAI* botAI)
+    {
+        return new BloodwarderMarshalRunAwayFromWhirlwindAction(botAI);
     }
 
     // Al'ar <Phoenix God>
