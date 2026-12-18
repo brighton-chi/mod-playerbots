@@ -126,8 +126,7 @@ bool FindNearestUnblockedAngle(
 // A step toward a point on a circle, at the angle nearest to preferred that the bot can reach.
 bool FindStepToCircle(
     Player* bot, Position const& center, float radius, float preferredAngle, float moveDist,
-    float& stepX, float& stepY, float& stepZ, std::function<bool(float, float)> const& isAcceptable,
-    float* chosenX, float* chosenY)
+    float& stepX, float& stepY, float& stepZ, std::function<bool(float, float)> const& isAcceptable)
 {
     float const centerX = center.GetPositionX();
     float const centerY = center.GetPositionY();
@@ -154,11 +153,6 @@ bool FindStepToCircle(
             if (isAcceptable && !isAcceptable(stepX, stepY))
                 continue;
 
-            if (chosenX)
-                *chosenX = targetX;
-            if (chosenY)
-                *chosenY = targetY;
-
             return true;
         }
     }
@@ -180,8 +174,7 @@ bool GetHazardEscapeStep(
         escapeAngle = bot->GetOrientation();
 
     return FindStepToCircle(
-        bot, hazard, escapeRadius, escapeAngle, moveDist, stepX, stepY, stepZ,
-        isAcceptable, nullptr, nullptr);
+        bot, hazard, escapeRadius, escapeAngle, moveDist, stepX, stepY, stepZ, isAcceptable);
 }
 
 struct RangedGroups
@@ -324,33 +317,37 @@ std::vector<Player*> GetRangedMembers(Player* bot)
     return members;
 }
 
+// Moves a healer or ranged DPS to its position on its ring in straight steps. Each bot's position
+// is set once per pull. A position can be inside a hole in the navmesh, such as one under a
+// ballista, so a bot whose step is blocked stops there and counts as arrived.
 bool GetRangedRingStep(
-    Player* bot, Position const& center, float healerRadius, float dpsRadius, float& stepX,
-    float& stepY, float& stepZ, bool& reached)
+    Player* bot, Position const& center, float healerRadius, float dpsRadius,
+    std::optional<Position>& ringPoint, float& stepX, float& stepY, float& stepZ, bool& reached)
 {
-    RangedGroups const groups = GetRangedGroups(bot);
-    auto const [botIndex, count] = GetBotCircleIndexAndCount(bot, groups);
-    if (count == 0)
-        return false;
-
-    constexpr float arcSpan = 2.0f * static_cast<float>(M_PI);
-    constexpr float arcCenter = 0.0f;
-    constexpr float arcStart = arcCenter - arcSpan / 2.0f;
-    float const angle = (count == 1) ? arcCenter :
-        (arcStart + arcSpan * static_cast<float>(botIndex) / static_cast<float>(count));
-
-    float const radius = PlayerbotAI::IsHeal(bot) ? healerRadius : dpsRadius;
-    constexpr float moveDist = 3.5f;
-    float chosenX;
-    float chosenY;
-    if (!FindStepToCircle(
-            bot, center, radius, angle, moveDist, stepX, stepY, stepZ, {}, &chosenX, &chosenY))
+    if (!ringPoint)
     {
-        reached = true;
-        return false;
+        RangedGroups const groups = GetRangedGroups(bot);
+        auto const [botIndex, count] = GetBotCircleIndexAndCount(bot, groups);
+        if (count == 0)
+            return false;
+
+        constexpr float arcSpan = 2.0f * static_cast<float>(M_PI);
+        constexpr float arcCenter = 0.0f;
+        constexpr float arcStart = arcCenter - arcSpan / 2.0f;
+        float const angle = (count == 1) ? arcCenter :
+            (arcStart + arcSpan * static_cast<float>(botIndex) / static_cast<float>(count));
+
+        float const radius = PlayerbotAI::IsHeal(bot) ? healerRadius : dpsRadius;
+        ringPoint = Position(
+            center.GetPositionX() + std::cos(angle) * radius,
+            center.GetPositionY() + std::sin(angle) * radius, center.GetPositionZ());
     }
 
-    if (bot->GetExactDist2d(chosenX, chosenY) <= HYJAL_ARRIVAL_DISTANCE)
+    constexpr float moveDist = 3.5f;
+    if (bot->GetExactDist2d(*ringPoint) <= HYJAL_ARRIVAL_DISTANCE ||
+        !CanTakeStepTowards(
+            bot, ringPoint->GetPositionX(), ringPoint->GetPositionY(), moveDist, stepX, stepY,
+            stepZ))
     {
         reached = true;
         return false;

@@ -132,7 +132,8 @@ bool RageWinterchillSpreadRangedInCircleAction::Execute(Event /*event*/)
     float moveZ;
     if (!GetRangedRingStep(
             bot, WINTERCHILL_TANK_POSITION, WINTERCHILL_HEALER_RING_RADIUS,
-            WINTERCHILL_RANGED_DPS_RING_RADIUS, moveX, moveY, moveZ, _winterchillPositionReached))
+            WINTERCHILL_RANGED_DPS_RING_RADIUS, _winterchillRingPoint, moveX, moveY, moveZ,
+            _winterchillPositionReached))
     {
         return false;
     }
@@ -237,7 +238,8 @@ bool AnetheronSpreadRangedInCircleAction::Execute(Event /*event*/)
     float moveZ;
     if (!GetRangedRingStep(
             bot, ANETHERON_TANK_POSITION, ANETHERON_HEALER_RING_RADIUS,
-            ANETHERON_RANGED_DPS_RING_RADIUS, moveX, moveY, moveZ, _anetheronPositionReached))
+            ANETHERON_RANGED_DPS_RING_RADIUS, _anetheronRingPoint, moveX, moveY, moveZ,
+            _anetheronPositionReached))
     {
         return false;
     }

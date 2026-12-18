@@ -12,6 +12,7 @@
 #include "HyjalHelpers.h"
 #include "MovementActions.h"
 #include "Position.h"
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,14 +89,16 @@ public:
     bool Execute(Event event) override;
     bool ResetWinterchillPositionReached()
     {
-        if (!_winterchillPositionReached)
+        if (!_winterchillPositionReached && !_winterchillRingPoint)
             return false;
         _winterchillPositionReached = false;
+        _winterchillRingPoint.reset();
         return true;
     }
 
 private:
     bool _winterchillPositionReached = false;
+    std::optional<Position> _winterchillRingPoint;
 };
 
 class RageWinterchillMeleeManeuverThroughDeathAndDecayAction : public AttackAction
@@ -132,14 +135,16 @@ public:
     bool Execute(Event event) override;
     bool ResetAnetheronPositionReached()
     {
-        if (!_anetheronPositionReached)
+        if (!_anetheronPositionReached && !_anetheronRingPoint)
             return false;
         _anetheronPositionReached = false;
+        _anetheronRingPoint.reset();
         return true;
     }
 
 private:
     bool _anetheronPositionReached = false;
+    std::optional<Position> _anetheronRingPoint;
 };
 
 class AnetheronMoveAwayFromInfernoTargetAction : public MovementAction

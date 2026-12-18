@@ -127,8 +127,8 @@ bool GetMeleeHazardManeuverStep(
     std::function<bool(float, float)> const& isAcceptable = {});
 std::vector<Player*> GetRangedMembers(Player* bot);
 bool GetRangedRingStep(
-    Player* bot, Position const& center, float healerRadius, float dpsRadius, float& stepX,
-    float& stepY, float& stepZ, bool& reached);
+    Player* bot, Position const& center, float healerRadius, float dpsRadius,
+    std::optional<Position>& ringPoint, float& stepX, float& stepY, float& stepZ, bool& reached);
 bool CanCastSelfImmunity(Player* bot);
 
 // Rage Winterchill
@@ -180,8 +180,9 @@ inline constexpr float INFERNAL_RANGED_ENGAGE_DISTANCE = 50.0f;
 // room for an Infernal on the move, and the main tank doesn't need AoE threat against Anetheron.
 inline constexpr float INFERNAL_AOE_THREAT_HOLD_RADIUS = 20.0f;
 // At the pull, healers spread on one ring around Anetheron's tank position and ranged DPS on
-// another. The radii were measured in game from the tank position to create a spread that follows
-// the navmesh and avoids obstacles like trees and war machines.
+// another. The radii were measured in game from the tank position, but the rings still cross a few
+// holes in the navmesh, such as one under a ballista. A bot whose position is inside a hole stops
+// short of it.
 inline constexpr float ANETHERON_HEALER_RING_RADIUS = 27.0f;
 inline constexpr float ANETHERON_RANGED_DPS_RING_RADIUS = 34.0f;
 // After the pull, ranged keep this far from other players, so a Carrion Swarm hits fewer of them.
