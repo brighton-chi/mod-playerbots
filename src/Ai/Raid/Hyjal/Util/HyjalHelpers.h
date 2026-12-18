@@ -116,8 +116,8 @@ inline constexpr float TANK_MOVE_MIN_HEALTH_PCT = 60.0f;
 // This distance is subtracted from the edge of melee range so rounding and drift cannot leave a
 // bot just out of reach.
 inline constexpr float MELEE_RANGE_INSET = 1.0f;
-// Assist tanks hold threat this long after each boss pull, so the main tank can build threat while
-// moving the boss to its position.
+// Assist tanks hold threat until this long after each boss first targets a player, so the main
+// tank can build threat while moving the boss to its position.
 inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
 Unit* GetHyjalBoss(Player* bot, HyjalBosses boss);

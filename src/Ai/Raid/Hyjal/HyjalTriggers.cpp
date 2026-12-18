@@ -20,13 +20,22 @@ bool HyjalNoEncounterInProgressTrigger::IsActive()
     return !IsEncounterInProgress(bot, HYJAL_MAP_ID);
 }
 
+// An encounter starts as soon as the boss enters combat with anything, including a friendly NPC
+// guarding the base, which can happen before the raid engages the boss. So the pull is recorded
+// when the boss first targets a player.
 bool HyjalShouldRecordBossPullTrigger::IsActive()
 {
-    if (!IsEncounterInProgress(bot, HYJAL_MAP_ID) || !IsMechanicTrackerBot(bot, HYJAL_MAP_ID))
+    std::optional<uint32> const bossId = GetBossInProgress(bot, HYJAL_MAP_ID);
+    if (!bossId || !IsMechanicTrackerBot(bot, HYJAL_MAP_ID))
         return false;
 
     HyjalInstanceState const* state = FindHyjalState(bot->GetInstanceId());
-    return !state || !state->bossPullMs;
+    if (state && state->bossPullMs)
+        return false;
+
+    Unit* boss = GetHyjalBoss(bot, static_cast<HyjalBosses>(*bossId));
+    Unit* victim = boss ? boss->GetVictim() : nullptr;
+    return victim && victim->IsPlayer();
 }
 
 bool HyjalAssistTankPullHoldIsActiveTrigger::IsActive()
