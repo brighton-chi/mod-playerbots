@@ -101,11 +101,11 @@ private:
     std::optional<Position> _winterchillRingPoint;
 };
 
-class RageWinterchillMeleeManeuverThroughDeathAndDecayAction : public AttackAction
+class RageWinterchillMeleeManeuverThroughDeathAndDecayAction : public MovementAction
 {
 public:
     RageWinterchillMeleeManeuverThroughDeathAndDecayAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "rage winterchill melee maneuver through death and decay") {}
+        : MovementAction(botAI, "rage winterchill melee maneuver through death and decay") {}
     bool Execute(Event event) override;
 };
 

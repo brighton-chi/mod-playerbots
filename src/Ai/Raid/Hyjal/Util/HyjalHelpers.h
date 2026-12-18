@@ -174,10 +174,7 @@ inline constexpr float INFERNAL_CLEARANCE = INFERNAL_HAZARD_RADIUS + 2.0f;
 // at its position, that's about half of the ranged DPS ring. Ranged farther out would run past
 // the others and bunch up, which risks too many of them getting hit by a Carrion Swarm.
 inline constexpr float INFERNAL_RANGED_ENGAGE_DISTANCE = 50.0f;
-// Tanks other than the Infernal tank hold their AoE threat abilities within this distance of an
-// Infernal. Those abilities reach 10 yd at most (Demoralizing Shout and Roar, Shockwave, and Blood
-// Boil), which is 14 yd to an Infernal's center because its 4 yd combat reach counts. 20 yd leaves
-// room for an Infernal on the move, and the main tank doesn't need AoE threat against Anetheron.
+// Tanks other than the Infernal tank hold AoE threat abilities within this distance of an Infernal.
 inline constexpr float INFERNAL_AOE_THREAT_HOLD_RADIUS = 20.0f;
 // At the pull, healers spread on one ring around Anetheron's tank position and ranged DPS on
 // another. The radii were measured in game from the tank position, but the rings still cross a few
@@ -223,8 +220,9 @@ inline constexpr float KAZROGAL_RANGED_ARC_CENTER = 4.225f;
 // The arc's ends are twice this far apart in a straight line. That's about the widest it can be
 // while obstacles still leave reasonable escape paths.
 inline constexpr float KAZROGAL_RANGED_ARC_HALF_WIDTH = 10.0f;
-// A healer on the arc whose heal target is out of range steps up to this far from its slot to
-// reach it. Farther targets are left alone, so the healer doesn't run out and back.
+// A healer on the arc whose heal target is out of range moves to reach it only if it stops no
+// farther than this from its slot. Farther targets are left alone, so the healer doesn't run out
+// and back.
 inline constexpr float KAZROGAL_HEALER_LEASH_DISTANCE = 10.0f;
 inline constexpr uint32 KAZROGAL_HEALER_LEASH_CACHE_INTERVAL_MS = 200;
 // Mark of Kaz'rogal (31447) drains 600 mana a tick, five 1s ticks for 3000 in all. It detonates on

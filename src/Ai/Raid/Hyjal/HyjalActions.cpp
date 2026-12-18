@@ -57,8 +57,6 @@ bool HyjalRecordBossPullAction::Execute(Event /*event*/)
     return EmplaceIfUnset(HyjalState(bot->GetInstanceId()).bossPullMs, getMSTime());
 }
 
-// Selects the boss without attacking, so the assist tank stays in the combat engine while its
-// attacks are held.
 bool HyjalAssistTankSelectBossAction::Execute(Event /*event*/)
 {
     std::optional<uint32> const bossId = GetBossInProgress(bot, HYJAL_MAP_ID);

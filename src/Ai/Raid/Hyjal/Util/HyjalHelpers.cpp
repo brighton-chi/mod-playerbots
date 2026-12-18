@@ -586,9 +586,10 @@ bool HasMarkOfKazrogal(Player* bot)
     return bot->HasAura(Id(HyjalSpells::SPELL_MARK_OF_KAZROGAL));
 }
 
-// Whether a healer on the arc may leave its slot to reach its heal target. The target has to be in
-// heal range from a point within KAZROGAL_HEALER_LEASH_DISTANCE of the slot, and that point has to
-// be clear of War Stomp and of bots running from the group.
+// Whether a healer on the arc may leave its slot to reach its heal target. The reach walks from
+// where the healer stands toward the target and stops just in heal range. That point has to be
+// within KAZROGAL_HEALER_LEASH_DISTANCE of the slot and clear of War Stomp and of bots running from
+// the group.
 bool IsKazrogalHealerReachAllowed(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
@@ -605,15 +606,21 @@ bool IsKazrogalHealerReachAllowed(PlayerbotAI* botAI)
     if (!target)
         return false;
 
-    float const toTarget = target->GetExactDist2d(slotX, slotY);
+    float const toTarget = bot->GetExactDist2d(target);
     float const shortfall = toTarget - bot->GetCombatReach() - target->GetCombatReach() -
         botAI->GetRange("heal");
-    if (shortfall <= 0.0f || shortfall > KAZROGAL_HEALER_LEASH_DISTANCE)
+    if (shortfall <= 0.0f)
         return false;
 
-    // Where the reach stops: on the line from the slot to the target, just in heal range.
-    float const stopX = slotX + (target->GetPositionX() - slotX) * shortfall / toTarget;
-    float const stopY = slotY + (target->GetPositionY() - slotY) * shortfall / toTarget;
+    // Where the reach stops: on the line from the healer to the target, just in heal range.
+    float const stopX =
+        bot->GetPositionX() + (target->GetPositionX() - bot->GetPositionX()) * shortfall / toTarget;
+    float const stopY =
+        bot->GetPositionY() + (target->GetPositionY() - bot->GetPositionY()) * shortfall / toTarget;
+    Position const stop(stopX, stopY, bot->GetPositionZ());
+    if (stop.GetExactDist2d(slotX, slotY) > KAZROGAL_HEALER_LEASH_DISTANCE)
+        return false;
+
     if (kazrogal->GetExactDist2d(stopX, stopY) < GetKazrogalRangedArcRadius(kazrogal))
         return false;
 
@@ -872,7 +879,14 @@ bool IsAssistTankPullHoldActive(Player* bot)
 bool HyjalResetInstance(uint32 instanceId)
 {
     std::lock_guard lock(hyjalStateMutex);
-    return hyjalStates.erase(instanceId) > 0;
+    auto const it = hyjalStates.find(instanceId);
+    if (it == hyjalStates.end())
+        return false;
+
+    // The creature lists are cleared but not counted. See ResetInstanceObjectList.
+    bool const wasSet = it->second.bossPullMs.has_value();
+    hyjalStates.erase(it);
+    return wasSet;
 }
 
 }
