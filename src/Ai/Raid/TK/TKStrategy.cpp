@@ -5,7 +5,11 @@
  */
 
 #include "TKStrategy.h"
+#include "Playerbots.h"
+#include "TKHelpers.h"
 #include "TKMultipliers.h"
+
+using namespace TkHelpers;
 
 void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
@@ -178,6 +182,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new AlarStayAwayFromRebirthMultiplier(botAI));
     multipliers.push_back(new AlarControlTauntingMultiplier(botAI));
     multipliers.push_back(new AlarDisableTotemsBelowPlatformsMultiplier(botAI));
+    multipliers.push_back(new AlarDisablePaladinTankHealingMultiplier(botAI));
 
     // Void Reaver
     multipliers.push_back(new VoidReaverMaintainPositionsMultiplier(botAI));
@@ -201,4 +206,14 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderDisableDisperseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderPrepareForPhase3Multiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier(botAI));
+}
+
+// In Al'ar phase 1, the primary ember tank stays off Al'ar so that it is ready for each Ember.
+void RaidTempestKeepStrategy::AppendTargetExclusions(
+    GuidSet& exclusions, TargetValueExclusionType /*type*/)
+{
+    Player* bot = botAI->GetBot();
+    Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
+    if (alar && !IsAlarInPhase2(alar->GetInstanceId()) && IsPrimaryEmberTank(bot))
+        exclusions.insert(alar->GetGUID());
 }

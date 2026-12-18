@@ -141,6 +141,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class AlarDisablePaladinTankHealingMultiplier : public TempestKeepEncounterMultiplier
+{
+public:
+    AlarDisablePaladinTankHealingMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(
+            botAI, "al'ar disable paladin tank healing", TkHelpers::TkBosses::DATA_ALAR) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Void Reaver
 
 class VoidReaverMaintainPositionsMultiplier : public TempestKeepEncounterMultiplier

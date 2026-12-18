@@ -210,6 +210,17 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
     if (!isRanged && !isEmberTank)
         return false;
 
+    // It's easiest to keep ranged and the ember tank below the starting platform with nc +stay.
+    // However, if you pull up top with the whole raid on follow, this action will make them jump
+    // off instead of pathing down and around the ramp to get into position.
+    if (bot->GetPositionZ() > ALAR_BALCONY_Z)
+    {
+        Position const ground = GetClosestGroundPosition(bot->GetPosition());
+        return JumpTo(
+            MAP_TEMPEST_KEEP, ground.GetPositionX(), ground.GetPositionY(), ground.GetPositionZ(),
+            MovementPriority::MOVEMENT_COMBAT);
+    }
+
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
     if (!alar)
         return false;

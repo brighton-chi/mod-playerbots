@@ -239,6 +239,17 @@ float AlarDisableTotemsBelowPlatformsMultiplier::GetValueInEncounter(Action* act
     return bot->GetPositionZ() > ALAR_BALCONY_Z ? 1.0f : 0.0f;
 }
 
+// A paladin tank needs its mana for tanking, so stop it from healing from its non-combat engine,
+// which the ember tank will switch to between Embers in phase 1 (due to Al'ar being excluded as a
+// valid target for it). A druid has no use for its mana as a bear, so let it heal.
+float AlarDisablePaladinTankHealingMultiplier::GetValueInEncounter(Action* action)
+{
+    if (botAI->GetState() == BOT_STATE_COMBAT || bot->getClass() != CLASS_PALADIN)
+        return 1.0f;
+
+    return dynamic_cast<CastHealingSpellAction*>(action) && PlayerbotAI::IsTank(bot) ? 0.0f : 1.0f;
+}
+
 // Void Reaver
 
 float VoidReaverMaintainPositionsMultiplier::GetValueInEncounter(Action* action)
