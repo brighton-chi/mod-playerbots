@@ -90,10 +90,10 @@ public:
     }
 };
 
-// A Doomfire Spirit teleports up to 8 yd every 1.6s, and the Doomfire follows it and drops a pool
-// every second. Bots within DOOMFIRE_CLEARANCE of the Doomfire stop casting, so they can get out of
-// its way. This hook reads the Doomfire, because it's at the front of the visible fire trail. Real
-// players can't see the spirit, so keying off it would be a cheat.
+// A Doomfire Spirit teleports up to 8 yd every 1.6s, and the Doomfire follows it and adds to its
+// trail every second. Bots within DOOMFIRE_CLEARANCE of the Doomfire stop casting, so they can get
+// out of its way. This hook reads the Doomfire, because it's at the front of the visible fire
+// trail. Real players can't see the spirit, so keying off it would be a cheat.
 class ArchimondeDoomfireTrailCreatureScript : public AllCreatureScript
 {
 public:

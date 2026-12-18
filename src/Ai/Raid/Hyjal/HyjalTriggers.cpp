@@ -406,8 +406,8 @@ bool ArchimondeNearDoomfireTrigger::IsActiveInEncounter()
     return IsNearDoomfire(botAI, DOOMFIRE_CONTROL_RADIUS);
 }
 
-// Doomfire (31944) stays on a bot in a pool and for 45s after it leaves. Below 40% health, a mage,
-// paladin, or rogue clears it with Ice Block, Divine Shield, or Cloak of Shadows.
+// Doomfire (31944) stays on a bot in the trail and for 45s after it leaves. Below 40% health, a
+// mage, paladin, or rogue clears it with Ice Block, Divine Shield, or Cloak of Shadows.
 bool ArchimondeStoodInDoomfireTrigger::IsActiveInEncounter()
 {
     if (HasProtectionOfElune(bot) || !bot->HasAura(Id(HyjalSpells::SPELL_DOOMFIRE)))

@@ -657,15 +657,15 @@ bool ArchimondeSpreadRangedAction::Execute(Event /*event*/)
     if (!nearestPlayer)
         return false;
 
-    constexpr uint32 minInterval = 3000;
+    constexpr uint32 minInterval = 3 * IN_MILLISECONDS;
     return FleePosition(
         nearestPlayer->GetPosition(), ARCHIMONDE_RANGED_SPREAD_DISTANCE, minInterval);
 }
 
-// Bots near Doomfire move away from the pools around them, steered more strongly by the nearer
-// ones, until they're DOOMFIRE_CLEARANCE from the nearest. Where the pools around a bot cancel out,
-// or that way is blocked, the bot tries 12 directions instead. Once clear, a bot out of range of
-// Archimonde moves back toward him a step at a time, never near a pool.
+// Bots near Doomfire move away from the trail around them, steered more strongly where it's closer,
+// until they're DOOMFIRE_CLEARANCE from it. Where the trail on opposite sides of a bot pulls
+// equally, or that way is blocked, the bot tries 12 directions instead. Once clear, a bot out of
+// range of Archimonde moves back toward him a step at a time, never near the trail.
 bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
 {
     Unit* archimonde = GetHyjalBoss(bot, HyjalBosses::DATA_ARCHIMONDE);
@@ -688,23 +688,23 @@ bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
     float totalDx = 0.0f;
     float totalDy = 0.0f;
 
-    for (Position const& pool : trail)
+    for (Position const& part : trail)
     {
-        float const d = bot->GetExactDist2d(pool);
+        float const d = bot->GetExactDist2d(part);
         if (d >= DOOMFIRE_FIELD_RADIUS)
             continue;
 
         if (d < nearestDistance)
         {
-            nearest = &pool;
+            nearest = &part;
             nearestDistance = d;
         }
 
         if (d > 0.0f)
         {
             float const weight = (DOOMFIRE_FIELD_RADIUS - d) / DOOMFIRE_FIELD_RADIUS;
-            totalDx += (botX - pool.GetPositionX()) / d * weight;
-            totalDy += (botY - pool.GetPositionY()) / d * weight;
+            totalDx += (botX - part.GetPositionX()) / d * weight;
+            totalDy += (botY - part.GetPositionY()) / d * weight;
         }
     }
 
@@ -735,7 +735,7 @@ bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
                 true, backwards);
         }
 
-        // With no way open, a bot in a pool falls back to the standard flee.
+        // If terrain blocks every direction, a bot in the trail falls back to the standard flee.
         if (nearestDistance < DOOMFIRE_HAZARD_RADIUS)
             return FleePosition(*nearest, DOOMFIRE_HAZARD_RADIUS, 0);
 
@@ -767,8 +767,7 @@ bool ArchimondeAvoidDoomfireAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-// Of 12 points DOOMFIRE_CLEARANCE around the bot that it can reach, the one farthest from every
-// pool.
+// Of 12 reachable points DOOMFIRE_CLEARANCE around the bot, the one farthest from the trail.
 bool ArchimondeAvoidDoomfireAction::GetFanEscapeStep(
     std::vector<Position> const& trail, float& stepX, float& stepY, float& stepZ)
 {
@@ -783,8 +782,8 @@ bool ArchimondeAvoidDoomfireAction::GetFanEscapeStep(
         float const testY = bot->GetPositionY() + std::sin(angle) * DOOMFIRE_CLEARANCE;
 
         float clearance = DOOMFIRE_FIELD_RADIUS;
-        for (Position const& pool : trail)
-            clearance = std::min(clearance, pool.GetExactDist2d(testX, testY));
+        for (Position const& part : trail)
+            clearance = std::min(clearance, part.GetExactDist2d(testX, testY));
 
         float testStepX;
         float testStepY;

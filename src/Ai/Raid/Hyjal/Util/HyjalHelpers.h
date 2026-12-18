@@ -58,8 +58,8 @@ enum class HyjalSpells : uint32
     SPELL_DOOM                = 31347,
 
     // Archimonde
-    SPELL_DOOMFIRE_TRAIL      = 31943, // A pool of the trail
-    SPELL_DOOMFIRE            = 31944, // The hit and DoT on a player in a pool
+    SPELL_DOOMFIRE_TRAIL      = 31943, // One part of the trail
+    SPELL_DOOMFIRE            = 31944, // The hit and DoT on a player in the trail
     SPELL_AIR_BURST           = 32014,
     SPELL_PROTECTION_OF_ELUNE = 38528,
 
@@ -320,24 +320,25 @@ inline constexpr float AIR_BURST_HAZARD_RADIUS = 13.0f;
 // A bot that Air Burst targets moves this far from Archimonde's tank, and so do bots near the tank
 // when the tank is the target, so the tank and the melee aren't knocked back together.
 inline constexpr float AIR_BURST_CLEARANCE = AIR_BURST_HAZARD_RADIUS + 2.0f;
-// Every 8s, Archimonde summons a Doomfire that moves across the ground for 27s and drops a pool
-// (31943) every second: a 6 yd persistent area that lasts 18s. A player in a pool takes 2,400 fire
-// damage every second, plus a DoT that starts at 2,250 every 3s and fades out over 45s (31944). In
-// AzerothCore, a persistent area hits a player whose center is within its radius plus the player's
-// 1.5 yd combat reach (1.95 yd with Bloodlust), so 8 yd, rounded up. As with Death and Decay, I
-// believe the inclusion of combat reach here is an AzerothCore bug.
+// Every 8s, Archimonde summons a Doomfire that moves across the ground for 27s and leaves a trail
+// of fire. Each second it adds a 6 yd persistent area (31943) to the trail that lasts 18s. A player
+// in the trail takes 2,400 fire damage every second, plus a DoT that starts at 2,250 every 3s and
+// fades out over 45s (31944). In AzerothCore, a persistent area hits a player whose center is
+// within its radius plus the player's 1.5 yd combat reach (1.95 yd with Bloodlust), so 8 yd,
+// rounded up. As with Death and Decay, I believe the inclusion of combat reach here is an
+// AzerothCore bug.
 inline constexpr float DOOMFIRE_HAZARD_RADIUS = 8.0f;
-// Bots escaping Doomfire move until they're this far from the nearest pool. Bots this close to the
-// moving Doomfire also stop casting, so they can get out of its way.
+// Bots escaping Doomfire move until they're this far from the trail. Bots this close to the moving
+// Doomfire also stop casting, so they can get out of its way.
 inline constexpr float DOOMFIRE_CLEARANCE = DOOMFIRE_HAZARD_RADIUS + 2.0f;
 // Out to this distance, bots hold their other moves, and the escape brings them back in range of
-// Archimonde without passing near a pool.
+// Archimonde without passing near the trail.
 inline constexpr float DOOMFIRE_CONTROL_RADIUS = DOOMFIRE_CLEARANCE + 2.0f;
-// Pools within this distance of a bot steer its escape away from them, more strongly the closer
-// they are.
+// The trail within this distance of a bot steers its escape away from it, more strongly where the
+// trail is closer.
 inline constexpr float DOOMFIRE_FIELD_RADIUS = 18.0f;
-// The escape weighs points DOOMFIRE_CLEARANCE from the bot by the pools within
-// DOOMFIRE_FIELD_RADIUS of them, so each bot searches for pools out to both together, plus the
+// The escape weighs points DOOMFIRE_CLEARANCE from the bot by the trail within
+// DOOMFIRE_FIELD_RADIUS of them, so each bot searches for the trail out to both together, plus the
 // search margin.
 inline constexpr float DOOMFIRE_SEARCH_RADIUS =
     DOOMFIRE_FIELD_RADIUS + DOOMFIRE_CLEARANCE + HAZARD_SEARCH_MARGIN; // 30 yd
