@@ -727,24 +727,30 @@ bool VoidReaverTanksPositionBossAction::Execute(Event /*event*/)
     if (voidReaver->GetVictim() != bot || !bot->IsWithinMeleeRange(voidReaver))
         return false;
 
+    // Void Reaver keeps running at a victim that moves before he has stopped.
+    if (voidReaver->isMoving())
+        return false;
+
     Position const& position = VOID_REAVER_TANKING_POSITION;
     float const distToPosition = voidReaver->GetExactDist2d(position);
     if (distToPosition <= VOID_REAVER_BOSS_ARRIVAL_DISTANCE)
         return false;
 
-    float const leadDistance =
-        CONTACT_DISTANCE + voidReaver->GetCombatReach() + bot->GetCombatReach();
-    float const ratio = leadDistance / distToPosition;
+    float const dragDistance = CONTACT_DISTANCE + voidReaver->GetCombatReach() +
+        bot->GetCombatReach() + VOID_REAVER_DRAG_MARGIN;
+    float const ratio = dragDistance / distToPosition;
+    float const bossX = voidReaver->GetPositionX();
+    float const bossY = voidReaver->GetPositionY();
     Position const destination(
-        position.GetPositionX() + (position.GetPositionX() - voidReaver->GetPositionX()) * ratio,
-        position.GetPositionY() + (position.GetPositionY() - voidReaver->GetPositionY()) * ratio,
-        bot->GetPositionZ());
+        bossX + (position.GetPositionX() - bossX) * ratio,
+        bossY + (position.GetPositionY() - bossY) * ratio, bot->GetPositionZ());
 
     float moveX;
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, destination, TK_ARRIVAL_DISTANCE, voidReaver, moveX, moveY, backwards))
+            bot, destination, VOID_REAVER_DRAG_ARRIVAL_DISTANCE, voidReaver, moveX, moveY,
+            backwards))
     {
         return false;
     }

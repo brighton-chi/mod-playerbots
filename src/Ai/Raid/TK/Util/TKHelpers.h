@@ -302,9 +302,15 @@ inline constexpr float VOID_REAVER_RANGED_MAX_DISTANCE = 28.0f;
 // Melee moving away from an orb stay this far inside Void Reaver's melee range, so that rounding
 // and drift can't leave them just out of reach.
 inline constexpr float VOID_REAVER_MELEE_RANGE_INSET = 1.0f;
-// While the tank is moving and still within Void Reaver's melee range, Void Reaver chases to its
-// reach minus half the tank's speed, not to the tank's lead distance, so it can stop up to 4 yd
-// past the center.
+// The tank drags Void Reaver by backing out this far past the distance at which he stops chasing
+// (17 yd, center to center). That's still in melee range, where he runs at the tank itself until he
+// is back in range and the tank has stopped. He checks for that every 400ms, so at 20 yd/s, he
+// moves up to about 8 yd each time.
+inline constexpr float VOID_REAVER_DRAG_MARGIN = 0.1f;
+// This must be smaller than the margin, or the tank could stop before Void Reaver follows.
+inline constexpr float VOID_REAVER_DRAG_ARRIVAL_DISTANCE = 0.05f;
+// The tank stops dragging once Void Reaver is this close to the center. If this were much smaller,
+// he could run past the center and out the other side, and the tank would drag him back and forth.
 inline constexpr float VOID_REAVER_BOSS_ARRIVAL_DISTANCE = 5.0f;
 
 // Center of the room: the point with the most open floor (57 yd to the nearest navmesh edge).
