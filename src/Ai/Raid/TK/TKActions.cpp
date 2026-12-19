@@ -308,13 +308,18 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase1Embers(Unit* alar)
         destination = GetPhase1EmberPosition(platformIndex, isLeftover);
     }
 
-    if (bot->GetExactDist2d(destination) <= TK_ARRIVAL_DISTANCE)
+    float moveX;
+    float moveY;
+    bool backwards;
+    if (!GetStepToPosition(
+            bot, destination, TK_ARRIVAL_DISTANCE, ember, moveX, moveY, backwards))
+    {
         return false;
+    }
 
     return MoveTo(
-        MAP_TEMPEST_KEEP, destination.GetPositionX(), destination.GetPositionY(),
-        destination.GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
-        true, false);
+        MAP_TEMPEST_KEEP, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
 // Only Platforms 0 and 3 have a leftover spot, because Al'ar always lands on one of them after
