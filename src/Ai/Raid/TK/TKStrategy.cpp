@@ -207,6 +207,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderDisableDisperseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderPrepareForPhase3Multiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier(botAI));
 }
 
 // In Al'ar phase 1, the primary ember tank stays off Al'ar so that it is ready for each Ember.

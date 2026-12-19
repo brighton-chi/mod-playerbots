@@ -2384,6 +2384,9 @@ bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
     if (kaelthas->GetVictim() != bot || !bot->IsWithinMeleeRange(kaelthas))
         return false;
 
+    if (ShouldHoldMeleeForNetherVapor(botAI, kaelthas))
+        return false;
+
     float moveX;
     float moveY;
     bool backwards;
@@ -2655,7 +2658,9 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     uint32 const seed = bot->GetGUID().GetCounter() ^ static_cast<uint32>(lapse->GetApplyTime());
 
     // Each bot hovers at its own height above the floor, so that bots spread out up and down too.
-    constexpr float minHoverHeight = 10.0f;
+    // Until a Nether Vapor flies at a player, it stays 5 yd above the floor and hits up to 13 yd
+    // above it, so bots hover higher than that.
+    constexpr float minHoverHeight = 14.0f;
     constexpr float maxHoverHeight = 35.0f;
     constexpr uint32 heightSalt = 1u;
     float const desiredHeight =
@@ -2739,13 +2744,15 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     if (!kaelthas)
         return false;
 
-    // Bots move sideways away from any Nether Vapor within 12 yd and keep their hover height. A
-    // vapor pushes twice as hard as a player, so a bot between the two moves away from the vapor.
+    // Bots move sideways away from any Nether Vapor within 12 yd and keep their hover height. The
+    // distance is measured flat, so that no bot is above a vapor when Gravity Lapse ends and falls
+    // onto it. A vapor pushes twice as hard as a player, so a bot between the two moves away from
+    // the vapor.
     constexpr float vaporPushWeight = 2.0f;
     bool isNearVapor = false;
     for (Unit* vapor : GetTkAdds(botAI, TkNpcs::NPC_NETHER_VAPOR))
     {
-        float const distToVapor = bot->GetExactDist(vapor);
+        float const distToVapor = bot->GetExactDist2d(vapor);
         if (distToVapor >= NETHER_VAPOR_CLEARANCE)
             continue;
 
@@ -2754,7 +2761,7 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
 
         // A bot straight above or below a vapor moves directly away from Kael.
         float const bearing =
-            bot->GetExactDist2d(vapor) < 0.1f ? kaelthas->GetAngle(bot) : vapor->GetAngle(bot);
+            distToVapor < 0.1f ? kaelthas->GetAngle(bot) : vapor->GetAngle(bot);
         pushX += std::cos(bearing) * push;
         pushY += std::sin(bearing) * push;
     }

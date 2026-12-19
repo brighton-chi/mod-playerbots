@@ -933,6 +933,24 @@ GuidVector FindNetherVaporGuids(Player* bot)
         { Id(TkNpcs::NPC_NETHER_VAPOR) }));
 }
 
+// Kael doesn't drop threat during Gravity Lapse, so his tank can wait out of melee range with the
+// other melee bots until the vapors near them are gone.
+bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    if (!kaelthas || kaelthas->GetHealthPct() > KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT)
+        return false;
+
+    Player* bot = botAI->GetBot();
+    if (!PlayerbotAI::IsMelee(bot))
+        return false;
+
+    std::vector<Unit*> const vapors = GetTkAdds(botAI, TkNpcs::NPC_NETHER_VAPOR);
+    return std::any_of(vapors.begin(), vapors.end(), [bot](Unit* vapor)
+    {
+        return bot->GetExactDist2d(vapor) < NETHER_VAPOR_MELEE_HOLD_DISTANCE;
+    });
+}
+
 // Dead weapons included, for looting.
 GuidVector FindLegendaryWeaponGuids(Player* bot)
 {

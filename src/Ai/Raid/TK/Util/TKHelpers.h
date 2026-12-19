@@ -453,9 +453,13 @@ inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
 inline constexpr float PHOENIX_CLEARANCE = PHOENIX_HAZARD_RADIUS + 4.0f;
 // A Nether Vapor's Nether Vapor (35859) hits everybody within 8 yd of it, center to center in 3D,
 // every 2s. Each hit deals 875 shadow damage and cuts max health by 10% for 60s, up to 9 stacks.
-// The margin is for the vapor's own drift between bot moves.
+// Vapors fly at random players at 3 yd/s, and bots can't move while they cast, so the margin gives
+// them time to get away.
 inline constexpr float NETHER_VAPOR_HAZARD_RADIUS = 8.0f;
 inline constexpr float NETHER_VAPOR_CLEARANCE = NETHER_VAPOR_HAZARD_RADIUS + 4.0f;
+// Vapors despawn about 6s after Gravity Lapse ends. Until then, melee bots this close to one,
+// measured flat, don't move toward Kael.
+inline constexpr float NETHER_VAPOR_MELEE_HOLD_DISTANCE = NETHER_VAPOR_HAZARD_RADIUS + 2.0f;
 // Pyroblast (36819) is a 4s cast that hits only Kael's current target, for 45,000 to 55,000 fire
 // damage. The Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s, so his
 // tank uses it once 3s or less of the cast is left, and the barrier is still up when it lands.
@@ -558,6 +562,7 @@ bool IsCapernianTank(Player* bot);
 bool IsSanguinarDebuffHunter(Player* bot);
 GuidVector FindPhoenixGuids(Player* bot);
 GuidVector FindNetherVaporGuids(Player* bot);
+bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas);
 GuidVector FindLegendaryWeaponGuids(Player* bot);
 Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);

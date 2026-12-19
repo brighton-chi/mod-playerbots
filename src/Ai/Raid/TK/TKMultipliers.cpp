@@ -631,3 +631,15 @@ float KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier::GetValueInEncoun
 
     return dynamic_cast<KaelthasSunstriderSpreadOutInMidairAction*>(action) ? 1.0f : 0.0f;
 }
+
+float KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<ReachTargetAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action) &&
+        !dynamic_cast<CombatFormationMoveAction*>(action) && !IsKillingSpree(bot, action))
+    {
+        return 1.0f;
+    }
+
+    return ShouldHoldMeleeForNetherVapor(botAI, GetEncounterBoss()) ? 0.0f : 1.0f;
+}
