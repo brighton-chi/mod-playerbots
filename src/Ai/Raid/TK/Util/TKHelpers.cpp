@@ -426,6 +426,30 @@ bool IsNearActiveArcaneOrb(Player* bot, float radius)
     return IsNearArcaneOrb(bot, GetActiveArcaneOrbs(bot->GetInstanceId()), radius);
 }
 
+// Healers who have to move in to heal somebody on the other side of Void Reaver stay in until they
+// are done. If they backed off first, they would go out of range again before finishing a cast.
+// This doesn't draw orbs onto melee, because orbs go to players who are farther out.
+bool MustHealInsideVoidReaverRangedDistance(PlayerbotAI* botAI, Unit* voidReaver)
+{
+    Player* bot = botAI->GetBot();
+    if (!voidReaver || !PlayerbotAI::IsHeal(bot))
+        return false;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("party member to heal")->Get();
+    if (!target)
+        return false;
+
+    float const rangedDistance =
+        VOID_REAVER_RANGED_DISTANCE + voidReaver->GetCombatReach() + bot->GetCombatReach();
+    float const angle = voidReaver->GetAbsoluteAngle(bot);
+    float const backOffX = voidReaver->GetPositionX() + rangedDistance * std::cos(angle);
+    float const backOffY = voidReaver->GetPositionY() + rangedDistance * std::sin(angle);
+    float const healDistance =
+        botAI->GetRange("heal") + bot->GetCombatReach() + target->GetCombatReach();
+
+    return target->GetExactDist2d(backOffX, backOffY) > healDistance;
+}
+
 // High Astromancer Solarian
 
 bool HasWrathOfTheAstromancer(Player* bot)

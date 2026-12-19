@@ -172,7 +172,8 @@ bool VoidReaverRangedShouldStandBackTrigger::IsActiveInEncounter()
     if (!voidReaver || voidReaver->GetVictim() == bot)
         return false;
 
-    return !IsNearActiveArcaneOrb(bot, ARCANE_ORB_BUFFER_DISTANCE);
+    return !IsNearActiveArcaneOrb(bot, ARCANE_ORB_BUFFER_DISTANCE) &&
+        !MustHealInsideVoidReaverRangedDistance(botAI, voidReaver);
 }
 
 bool VoidReaverArcaneOrbIsIncomingTrigger::IsActiveInEncounter()

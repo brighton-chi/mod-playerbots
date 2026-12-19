@@ -72,8 +72,9 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("void reaver ranged should stand back",
         { NextAction("void reaver ranged back off and spread", ACTION_RAID) }));
 
+    // Holy paladins move in range to heal at ACTION_EMERGENCY + 3. Avoiding orbs must come first.
     triggers.push_back(new TriggerNode("void reaver arcane orb is incoming",
-        { NextAction("void reaver avoid arcane orb", ACTION_EMERGENCY + 1) }));
+        { NextAction("void reaver avoid arcane orb", ACTION_EMERGENCY + 4) }));
 
     // High Astromancer Solarian
     triggers.push_back(new TriggerNode("high astromancer solarian should be tanked",

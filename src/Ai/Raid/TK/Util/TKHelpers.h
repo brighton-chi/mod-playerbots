@@ -319,6 +319,7 @@ inline Position const VOID_REAVER_TANKING_POSITION = { 433.545f, 370.833f, 14.97
 std::vector<Position> GetActiveArcaneOrbs(uint32 instanceId);
 bool IsNearArcaneOrb(Player* bot, std::vector<Position> const& orbs, float radius);
 bool IsNearActiveArcaneOrb(Player* bot, float radius);
+bool MustHealInsideVoidReaverRangedDistance(PlayerbotAI* botAI, Unit* voidReaver);
 
 // High Astromancer Solarian
 
