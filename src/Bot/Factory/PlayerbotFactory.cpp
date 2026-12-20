@@ -169,10 +169,17 @@ bool HasCreatureSpawnRow(uint32 entry)
         {
             CreatureData const& data = itr.second;
             entries.insert(data.id);
-            if (data.id2)
-                entries.insert(data.id2);
-            if (data.id3)
-                entries.insert(data.id3);
+
+            if (SpawnEntryList const* spawnEntries =
+                    sObjectMgr->GetSpawnEntries(SPAWN_TYPE_CREATURE, data.spawnId))
+                for (SpawnEntryChoice const& choice : *spawnEntries)
+                    entries.insert(choice.entry);
+
+            if (data.spawnGroupId)
+                if (SpawnGroupRollData const* groupRoll =
+                        sObjectMgr->GetSpawnGroupRollData(data.spawnGroupId, SPAWN_TYPE_CREATURE))
+                    for (SpawnGroupEntryLimit const& limit : groupRoll->entries)
+                        entries.insert(limit.entry);
         }
         return entries;
     }();

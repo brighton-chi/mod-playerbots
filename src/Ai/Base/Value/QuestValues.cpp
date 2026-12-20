@@ -9,7 +9,8 @@
 #include "MapMgr.h"
 #include "Playerbots.h"
 #include "SharedValueContext.h"
-#include <array>
+#include <algorithm>
+#include <vector>
 
 // What kind of a relation does this entry have with this quest.
 entryQuestRelationMap EntryQuestRelationMapValue::Calculate()
@@ -62,11 +63,30 @@ void FindQuestObjectData::GetObjectiveEntries()
     relationMap = GAI_VALUE(entryQuestRelationMap, "entry quest relation");
 }
 
-// Every entry a spawn point can hold: the base from `creature`, plus up to two
-// `creature_multispawn` alternates rolled between on respawn. 0 = no alternate.
-static std::array<uint32, 3> SpawnEntries(CreatureData const& creData)
+// Every entry a spawn point can hold: the base from `creature`, its `spawn_entry` alternates, and the
+// `spawn_group_entry` list of its group. The group list is shared, so a member may never roll some of its entries.
+static std::vector<uint32> SpawnEntries(CreatureData const& creData)
 {
-    return { creData.id, creData.id2, creData.id3 };
+    std::vector<uint32> entries;
+    auto addEntry = [&entries](uint32 entry)
+    {
+        if (entry && std::find(entries.begin(), entries.end(), entry) == entries.end())
+            entries.push_back(entry);
+    };
+
+    addEntry(creData.id);
+
+    if (SpawnEntryList const* spawnEntries = sObjectMgr->GetSpawnEntries(SPAWN_TYPE_CREATURE, creData.spawnId))
+        for (SpawnEntryChoice const& choice : *spawnEntries)
+            addEntry(choice.entry);
+
+    if (creData.spawnGroupId)
+        if (SpawnGroupRollData const* groupRoll =
+                sObjectMgr->GetSpawnGroupRollData(creData.spawnGroupId, SPAWN_TYPE_CREATURE))
+            for (SpawnGroupEntryLimit const& limit : groupRoll->entries)
+                addEntry(limit.entry);
+
+    return entries;
 }
 
 // Data worker. Checks for a specific creature what quest they are needed for and puts them in the proper place in the
