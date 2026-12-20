@@ -1734,7 +1734,7 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != target)
         return isDpsHeld ? SelectTarget(botAI, target) : Attack(target);
 
-    if (target != telonicus || telonicus->GetVictim() == bot)
+    if (isDpsHeld || target != telonicus || telonicus->GetVictim() == bot)
         return false;
 
     // Melee DPS need to stay at max-ish melee range behind Telonicus to avoid bombs.

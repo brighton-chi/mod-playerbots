@@ -340,10 +340,13 @@ float HighAstromancerSolarianWrathStayAwayMultiplier::GetValueInEncounter(Action
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
+// Melee also wait to move in, so that they stay out of Sanguinar's fear and Telonicus's bombs.
 float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!IsDpsHoldCandidate(bot, action) ||
-        dynamic_cast<CastFearWardOnMainTankAction*>(action) ||
+    if (!IsDpsHoldCandidate(bot, action) && !dynamic_cast<ReachMeleeAction*>(action))
+        return 1.0f;
+
+    if (dynamic_cast<CastFearWardOnMainTankAction*>(action) ||
         dynamic_cast<KaelthasSunstriderAssignAdvisorDpsPriorityAction*>(action))
     {
         return 1.0f;
