@@ -88,6 +88,9 @@ public:
             &RaidTempestKeepTriggerContext::
                 kaelthas_sunstrider_should_wait_for_thaladred_to_approach;
 
+        creators["kael'thas sunstrider should wait for next advisor"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_wait_for_next_advisor;
+
         creators["kael'thas sunstrider should wait for thaladred to revive"] =
             &RaidTempestKeepTriggerContext::
                 kaelthas_sunstrider_should_wait_for_thaladred_to_revive;
@@ -261,6 +264,10 @@ private:
     static Trigger* kaelthas_sunstrider_should_wait_for_thaladred_to_approach(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderShouldWaitForThaladredToApproachTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_should_wait_for_next_advisor(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderShouldWaitForNextAdvisorTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_should_wait_for_thaladred_to_revive(PlayerbotAI* botAI)
     {

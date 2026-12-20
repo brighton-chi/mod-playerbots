@@ -286,6 +286,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class KaelthasSunstriderShouldWaitForNextAdvisorTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderShouldWaitForNextAdvisorTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider should wait for next advisor",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class KaelthasSunstriderShouldWaitForThaladredToReviveTrigger : public TempestKeepEncounterTrigger
 {
 public:

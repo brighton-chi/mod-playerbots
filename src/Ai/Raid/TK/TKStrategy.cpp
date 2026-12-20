@@ -90,6 +90,9 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to approach",
         { NextAction("kael'thas sunstrider move to approach waiting position", ACTION_RAID + 1) }));
 
+    triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for next advisor",
+        { NextAction("kael'thas sunstrider move to advisor waiting position", ACTION_RAID + 1) }));
+
     // Below the legendary weapon looting, so that bots loot their weapons before they wait.
     triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to revive",
         { NextAction(
@@ -207,7 +210,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderManageAssistTargetingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableNonHealerHealingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableDisperseMultiplier(botAI));
-    multipliers.push_back(new KaelthasSunstriderWaitForThaladredToReviveMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderStayAtWaitingPositionMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderPrepareForPhase3Multiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier(botAI));

@@ -661,6 +661,141 @@ bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
         getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
 }
 
+KaelthasNextAdvisor GetKaelthasNextAdvisor(Player* bot, Unit* kaelthas)
+{
+    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
+        return KaelthasNextAdvisor::None;
+
+    auto const hasFallen = [](Unit* advisor)
+    {
+        return advisor && advisor->HasAura(Id(TkSpells::SPELL_PERMANENT_FEIGN_DEATH));
+    };
+    auto const hasActivated = [&hasFallen](Unit* advisor)
+    {
+        return IsAdvisorActive(advisor) || hasFallen(advisor);
+    };
+
+    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+    if (hasFallen(capernian))
+    {
+        return hasActivated(FindThreatTarget(bot, "master engineer telonicus")) ?
+            KaelthasNextAdvisor::None : KaelthasNextAdvisor::Telonicus;
+    }
+
+    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+    if (hasFallen(sanguinar))
+    {
+        return hasActivated(capernian) ?
+            KaelthasNextAdvisor::None : KaelthasNextAdvisor::Capernian;
+    }
+
+    if (hasFallen(FindThreatTarget(bot, "thaladred the darkener")))
+    {
+        return hasActivated(sanguinar) ?
+            KaelthasNextAdvisor::None : KaelthasNextAdvisor::Sanguinar;
+    }
+
+    return KaelthasNextAdvisor::None;
+}
+
+Position GetPositionAroundAdvisor(
+    Player* bot, Position const& advisor, float angle, float distance)
+{
+    float const x = advisor.GetPositionX() + distance * std::cos(angle);
+    float const y = advisor.GetPositionY() + distance * std::sin(angle);
+    float const z = bot->GetMapWaterOrGroundLevel(x, y, advisor.GetPositionZ());
+    return Position(x, y, z > INVALID_HEIGHT ? z : bot->GetPositionZ());
+}
+
+// Where Sanguinar's or Telonicus's tank waits for him to activate in phase 1 or revive in phase 3.
+// It stands on the side of him toward the middle of the south half of the room.
+Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor)
+{
+    return GetPositionAroundAdvisor(
+        bot, advisor, advisor.GetAngle(&THALADRED_KITE_LOOP_CENTER), ADVISOR_TANK_WAIT_DISTANCE);
+}
+
+// Healers and ranged DPS each form an arc in front of Capernian. Empty if the bot isn't ranged.
+std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return std::nullopt;
+
+    bool const isHeal = PlayerbotAI::IsHeal(bot);
+    std::vector<Player*> arc;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
+            PlayerbotAI::IsRanged(member) && PlayerbotAI::IsHeal(member) == isHeal)
+        {
+            arc.push_back(member);
+        }
+    }
+
+    auto const findIt = std::ranges::find(arc, bot);
+    if (findIt == arc.end())
+        return std::nullopt;
+
+    // The arc is 90° for healers and 120° for ranged DPS.
+    float const arcSpan = static_cast<float>(isHeal ? M_PI / 2.0 : 2.0 * M_PI / 3.0);
+    float const distance = isHeal ? CAPERNIAN_HEALER_DISTANCE : CAPERNIAN_RANGED_DPS_DISTANCE;
+    size_t const count = arc.size();
+    size_t const botIndex = std::distance(arc.begin(), findIt);
+    float const angle = count == 1 ? CAPERNIAN_ARC_CENTER_ANGLE :
+        CAPERNIAN_ARC_CENTER_ANGLE - arcSpan / 2.0f +
+            arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1);
+
+    return GetPositionAroundAdvisor(bot, capernian, angle, distance);
+}
+
+// Where the bot waits in phase 1 for the next advisor to activate. Sanguinar's and Telonicus's
+// tanks wait right in front of them. Healers and ranged DPS, Capernian's tank included, form their
+// arcs before she activates, so that she has little reason to move.
+std::optional<AdvisorWaitingPosition> GetAdvisorWaitingPosition(Player* bot, Unit* kaelthas)
+{
+    switch (GetKaelthasNextAdvisor(bot, kaelthas))
+    {
+        case KaelthasNextAdvisor::Sanguinar:
+        {
+            if (PlayerbotAI::IsMainTank(bot))
+            {
+                return AdvisorWaitingPosition{
+                    GetAdvisorTankWaitingPosition(bot, SANGUINAR_SPAWN_POSITION),
+                    TK_ARRIVAL_DISTANCE };
+            }
+            break;
+        }
+        case KaelthasNextAdvisor::Capernian:
+        {
+            if (PlayerbotAI::IsRanged(bot))
+            {
+                if (std::optional<Position> const position =
+                        GetCapernianArcPosition(bot, CAPERNIAN_SPAWN_POSITION))
+                {
+                    return AdvisorWaitingPosition{ *position, CAPERNIAN_ARC_ARRIVAL_DISTANCE };
+                }
+            }
+            break;
+        }
+        case KaelthasNextAdvisor::Telonicus:
+        {
+            if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
+            {
+                return AdvisorWaitingPosition{
+                    GetAdvisorTankWaitingPosition(bot, TELONICUS_SPAWN_POSITION),
+                    TK_ARRIVAL_DISTANCE };
+            }
+            break;
+        }
+        case KaelthasNextAdvisor::None:
+            return std::nullopt;
+    }
+
+    return AdvisorWaitingPosition{ ADVISOR_WAIT_POSITION, ADVISOR_WAIT_RADIUS };
+}
+
 // The three advisor tanks and their healers, which have their own positions in phase 3.
 bool HasPhase3AdvisorJob(Player* bot)
 {

@@ -340,11 +340,15 @@ float HighAstromancerSolarianWrathStayAwayMultiplier::GetValueInEncounter(Action
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
-// Melee also wait to move in, so that they stay out of Sanguinar's fear and Telonicus's bombs.
+// Hold DPS and do not move into melee/spell range, to stay out of Sanguinar's fear and Telonicus's
+// bombs while their respective tanks are still picking them up.
 float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!IsDpsHoldCandidate(bot, action) && !dynamic_cast<ReachMeleeAction*>(action))
+    if (!IsDpsHoldCandidate(bot, action) && !dynamic_cast<ReachMeleeAction*>(action) &&
+        !dynamic_cast<ReachSpellAction*>(action))
+    {
         return 1.0f;
+    }
 
     if (dynamic_cast<CastFearWardOnMainTankAction*>(action) ||
         dynamic_cast<KaelthasSunstriderAssignAdvisorDpsPriorityAction*>(action))
@@ -579,15 +583,19 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Bots have no target while they wait for Thaladred to revive, so they are in their non-combat
-// engines, where they would leave their waiting positions to follow the master or loot.
-float KaelthasSunstriderWaitForThaladredToReviveMultiplier::GetValueInEncounter(Action* action)
+// Bots have no target while they wait for the next advisor in phase 1 or for Thaladred to revive.
+// That puts them in their non-combat engines, where they would leave to follow the master or loot.
+float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<FollowAction*>(action) && !dynamic_cast<MoveToLootAction*>(action))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && ShouldWaitForThaladredToRevive(botAI, kaelthas) ? 0.0f : 1.0f;
+    if (!kaelthas)
+        return 1.0f;
+
+    return GetKaelthasNextAdvisor(bot, kaelthas) != KaelthasNextAdvisor::None ||
+        ShouldWaitForThaladredToRevive(botAI, kaelthas) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* action)

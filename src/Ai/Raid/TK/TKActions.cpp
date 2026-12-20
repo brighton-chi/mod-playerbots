@@ -1006,6 +1006,32 @@ bool KaelthasSunstriderMoveToApproachWaitingPositionAction::Execute(Event /*even
         true, false);
 }
 
+bool KaelthasSunstriderMoveToAdvisorWaitingPositionAction::Execute(Event /*event*/)
+{
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
+    std::optional<AdvisorWaitingPosition> const waitingPosition = GetAdvisorWaitingPosition(
+        bot, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
+    if (!waitingPosition)
+        return false;
+
+    float stepX;
+    float stepY;
+    if (!GetPathStepTowardPoint(
+            bot, waitingPosition->position, waitingPosition->radius, PATH_STEP_DISTANCE, stepX,
+            stepY))
+    {
+        return false;
+    }
+
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return MoveTo(
+        MAP_TEMPEST_KEEP, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
+        true, false);
+}
+
 bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
@@ -1407,47 +1433,13 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
         return FleePosition(nearestPlayer->GetPosition(), CONFLAGRATION_SPLASH_CLEARANCE);
     }
 
-    Group* group = bot->GetGroup();
-    if (!group)
+    std::optional<Position> const position =
+        GetCapernianArcPosition(bot, capernian->GetPosition());
+    if (!position)
         return false;
 
-    std::vector<Player*> healers;
-    std::vector<Player*> rangedDps;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (!member || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member) ||
-            !PlayerbotAI::IsRanged(member))
-        {
-            continue;
-        }
-
-        if (PlayerbotAI::IsHeal(member))
-            healers.push_back(member);
-        else
-            rangedDps.push_back(member);
-    }
-
-    bool const isHeal = PlayerbotAI::IsHeal(bot);
-    std::vector<Player*> const& ring = isHeal ? healers : rangedDps;
-
-    auto const findIt = std::find(ring.begin(), ring.end(), bot);
-    if (findIt == ring.end())
-        return false;
-
-    // The spread is a 90° arc for healers and a 120° arc for ranged DPS.
-    float const arcSpan = isHeal ? M_PI / 2.0f : 2.0f * M_PI / 3.0f;
-    float const radius = isHeal ? CAPERNIAN_HEALER_DISTANCE : CAPERNIAN_RANGED_DPS_DISTANCE;
-    constexpr float arcCenter = 2.9f;
-    float const arcStart = arcCenter - arcSpan / 2.0f;
-
-    size_t const count = ring.size();
-    size_t const botIndex = std::distance(ring.begin(), findIt);
-    float const angle = (count == 1) ? arcCenter :
-        (arcStart + arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1));
-
-    float targetX = capernian->GetPositionX() + radius * std::cos(angle);
-    float targetY = capernian->GetPositionY() + radius * std::sin(angle);
+    float targetX = position->GetPositionX();
+    float targetY = position->GetPositionY();
     float targetZ = bot->GetPositionZ();
 
     if (bot->GetExactDist2d(targetX, targetY) <= TK_ARRIVAL_DISTANCE)
@@ -1487,13 +1479,27 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
     if (PlayerbotAI::IsHeal(bot))
         return PositionHealer();
 
+    // The advisors revive where they fell in phase 1. Tanks position to pick them up immediately.
     Position position;
-    if (PlayerbotAI::IsMainTank(bot))
-        position = SANGUINAR_WAITING_POSITION;
-    else if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
-        position = TELONICUS_WAITING_POSITION;
-    else // Capernian tank
-        position = CAPERNIAN_WAITING_POSITION;
+    if (IsCapernianTank(bot))
+    {
+        Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+        if (!capernian)
+            return false;
+
+        position = GetPositionAroundAdvisor(
+            bot, capernian->GetPosition(), CAPERNIAN_ARC_CENTER_ANGLE,
+            CAPERNIAN_RANGED_DPS_DISTANCE);
+    }
+    else
+    {
+        Unit* advisor = FindThreatTarget(
+            bot, PlayerbotAI::IsMainTank(bot) ? "lord sanguinar" : "master engineer telonicus");
+        if (!advisor)
+            return false;
+
+        position = GetAdvisorTankWaitingPosition(bot, advisor->GetPosition());
+    }
 
     if (bot->GetExactDist2d(position) <= TK_ARRIVAL_DISTANCE)
         return false;

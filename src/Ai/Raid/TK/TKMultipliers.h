@@ -338,12 +338,12 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class KaelthasSunstriderWaitForThaladredToReviveMultiplier : public TempestKeepEncounterMultiplier
+class KaelthasSunstriderStayAtWaitingPositionMultiplier : public TempestKeepEncounterMultiplier
 {
 public:
-    KaelthasSunstriderWaitForThaladredToReviveMultiplier(PlayerbotAI* botAI)
+    KaelthasSunstriderStayAtWaitingPositionMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
-            botAI, "kael'thas sunstrider wait for thaladred to revive",
+            botAI, "kael'thas sunstrider stay at waiting position",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:

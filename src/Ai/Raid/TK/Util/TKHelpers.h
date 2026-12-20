@@ -419,6 +419,11 @@ inline constexpr float ARCANE_BURST_TARGET_CLEARANCE = ARCANE_BURST_TARGET_RANGE
 // 28 yd edge to edge, which leaves some margin under 30 yd, the most common spell range.
 inline constexpr float CAPERNIAN_HEALER_DISTANCE = 42.0f;
 inline constexpr float CAPERNIAN_RANGED_DPS_DISTANCE = 34.0f;
+// The middle of the arcs that healers and ranged DPS form, which faces the rest of the room.
+inline constexpr float CAPERNIAN_ARC_CENTER_ANGLE = 2.9f;
+// Bots have to stop closer than usual to their places in the arcs. If her warlock tank stopped 2 yd
+// short, it would barely be in range to open with Searing Pain.
+inline constexpr float CAPERNIAN_ARC_ARRIVAL_DISTANCE = 1.0f;
 // There's no need for melee to be anywhere nearby. They move a little past the clearance so that
 // they don't keep making tiny moves.
 inline constexpr float CAPERNIAN_MELEE_CLEARANCE = 50.0f;
@@ -498,12 +503,21 @@ inline std::array const KAELTHAS_DOOR_POSITIONS = {
 inline Position const KAELTHAS_SPAWN_POSITION =    { 795.408f, -1.605f, 48.812f };
 // To the left of the advisors' starting position (when facing them), up against the wall.
 inline Position const SANGUINAR_TANK_POSITION    = { 782.000f,  36.000f, 47.200f };
-inline Position const SANGUINAR_WAITING_POSITION = { 761.850f,  27.459f, 46.779f };
 // Next to Sanguinar, but 11 yd from his tank, outside the 5 yd radius of Telonicus's Bomb (37036).
 // Any farther south, and the statue would block line of sight to more of the raid.
 inline Position const TELONICUS_TANK_POSITION    = { 773.717f,  44.091f, 46.780f };
-inline Position const TELONICUS_WAITING_POSITION = { 754.347f,  31.739f, 46.796f };
-inline Position const CAPERNIAN_WAITING_POSITION = { 743.897f, -11.575f, 46.779f };
+// Sanguinar's and Telonicus's tanks wait this far in front of them. Much farther, and the statue
+// could block Telonicus's tank if he fell where he was tanked in phase 1.
+inline constexpr float ADVISOR_TANK_WAIT_DISTANCE = 10.0f;
+inline Position const SANGUINAR_SPAWN_POSITION =   { 785.782f, -20.400f, 48.812f };
+inline Position const TELONICUS_SPAWN_POSITION =   { 792.725f,  12.775f, 48.812f };
+inline Position const CAPERNIAN_SPAWN_POSITION =   { 792.408f, -13.242f, 48.812f };
+// In phase 1, bots without a position of their own wait here for Sanguinar, Capernian, and
+// Telonicus. Sanguinar casts Bellowing Roar within 2s of activating and can run 24 yd by then, and
+// this is 60 yd from his spawn point. It's also just out of the fear's range once he is tanked, and
+// the statue doesn't block line of sight to either tank position.
+inline Position const ADVISOR_WAIT_POSITION =      { 742.000f,  20.000f, 46.780f };
+inline constexpr float ADVISOR_WAIT_RADIUS = 4.0f;
 // Towards the front-center of the platform to ensure an open area for Gravity Lapse.
 inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
 
@@ -513,6 +527,21 @@ enum class KaelthasAdvisorDpsHold : uint8
     Sanguinar,
     Capernian,
     Telonicus,
+};
+
+// The advisor that activates next in phase 1, from when the one before it falls.
+enum class KaelthasNextAdvisor : uint8
+{
+    None,
+    Sanguinar,
+    Capernian,
+    Telonicus,
+};
+
+struct AdvisorWaitingPosition
+{
+    Position position;
+    float radius;
 };
 
 // The area around an advisor that kiting bots and the tank healers stay out of.
@@ -544,6 +573,12 @@ bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
 bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
+KaelthasNextAdvisor GetKaelthasNextAdvisor(Player* bot, Unit* kaelthas);
+Position GetPositionAroundAdvisor(
+    Player* bot, Position const& advisor, float angle, float distance);
+Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor);
+std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);
+std::optional<AdvisorWaitingPosition> GetAdvisorWaitingPosition(Player* bot, Unit* kaelthas);
 bool HasPhase3AdvisorJob(Player* bot);
 bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas);
 std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);
