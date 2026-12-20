@@ -257,8 +257,11 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
     if (!PlayerbotAI::IsRanged(bot))
         return false;
 
+    // During the phase 2-to-3 transition, Thaladred does nothing for the first 6s after Kael
+    // resurrects him, and ranged may have to run past him then to reach their waiting position.
     Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
-    if (!IsAdvisorActive(thaladred) || thaladred->GetVictim() == bot ||
+    if (!IsAdvisorActive(thaladred) || thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
+        thaladred->GetVictim() == bot ||
         bot->GetExactDist2d(thaladred) >= THALADRED_BYSTANDER_CLEARANCE)
     {
         return false;
