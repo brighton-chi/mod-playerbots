@@ -96,8 +96,8 @@ public:
         creators["kael'thas sunstrider move to approach waiting position"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_approach_waiting_position;
 
-        creators["kael'thas sunstrider move to advisor waiting position"] =
-            &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_advisor_waiting_position;
+        creators["kael'thas sunstrider move to next enemy waiting position"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_next_enemy_waiting_position;
 
         creators["kael'thas sunstrider move to revival waiting position"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_move_to_revival_waiting_position;
@@ -284,9 +284,9 @@ private:
     {
         return new KaelthasSunstriderMoveToApproachWaitingPositionAction(botAI);
     }
-    static Action* kaelthas_sunstrider_move_to_advisor_waiting_position(PlayerbotAI* botAI)
+    static Action* kaelthas_sunstrider_move_to_next_enemy_waiting_position(PlayerbotAI* botAI)
     {
-        return new KaelthasSunstriderMoveToAdvisorWaitingPositionAction(botAI);
+        return new KaelthasSunstriderMoveToNextEnemyWaitingPositionAction(botAI);
     }
     static Action* kaelthas_sunstrider_move_to_revival_waiting_position(PlayerbotAI* botAI)
     {

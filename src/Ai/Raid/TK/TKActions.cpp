@@ -1006,13 +1006,13 @@ bool KaelthasSunstriderMoveToApproachWaitingPositionAction::Execute(Event /*even
         true, false);
 }
 
-bool KaelthasSunstriderMoveToAdvisorWaitingPositionAction::Execute(Event /*event*/)
+bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
     if (IsWaitingForLastMove(priority))
         return false;
 
-    std::optional<AdvisorWaitingPosition> const waitingPosition = GetAdvisorWaitingPosition(
+    std::optional<NextEnemyWaitingPosition> const waitingPosition = GetNextEnemyWaitingPosition(
         bot, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
     if (!waitingPosition)
         return false;

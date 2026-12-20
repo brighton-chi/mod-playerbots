@@ -661,41 +661,32 @@ bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
         getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
 }
 
-KaelthasNextAdvisor GetKaelthasNextAdvisor(Player* bot, Unit* kaelthas)
+KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas)
 {
     if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
-        return KaelthasNextAdvisor::None;
+        return KaelthasNextEnemy::None;
 
     auto const hasFallen = [](Unit* advisor)
     {
         return advisor && advisor->HasAura(Id(TkSpells::SPELL_PERMANENT_FEIGN_DEATH));
     };
-    auto const hasActivated = [&hasFallen](Unit* advisor)
-    {
-        return IsAdvisorActive(advisor) || hasFallen(advisor);
-    };
+
+    Unit* telonicus = FindThreatTarget(bot, "master engineer telonicus");
+    if (hasFallen(telonicus))
+        return KaelthasNextEnemy::LegendaryWeapons;
 
     Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
     if (hasFallen(capernian))
-    {
-        return hasActivated(FindThreatTarget(bot, "master engineer telonicus")) ?
-            KaelthasNextAdvisor::None : KaelthasNextAdvisor::Telonicus;
-    }
+        return IsAdvisorActive(telonicus) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Telonicus;
 
     Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
     if (hasFallen(sanguinar))
-    {
-        return hasActivated(capernian) ?
-            KaelthasNextAdvisor::None : KaelthasNextAdvisor::Capernian;
-    }
+        return IsAdvisorActive(capernian) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Capernian;
 
     if (hasFallen(FindThreatTarget(bot, "thaladred the darkener")))
-    {
-        return hasActivated(sanguinar) ?
-            KaelthasNextAdvisor::None : KaelthasNextAdvisor::Sanguinar;
-    }
+        return IsAdvisorActive(sanguinar) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Sanguinar;
 
-    return KaelthasNextAdvisor::None;
+    return KaelthasNextEnemy::None;
 }
 
 Position GetPositionAroundAdvisor(
@@ -750,50 +741,52 @@ std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& cap
     return GetPositionAroundAdvisor(bot, capernian, angle, distance);
 }
 
-// Where the bot waits in phase 1 for the next advisor to activate. Sanguinar's and Telonicus's
-// tanks wait right in front of them. Healers and ranged DPS, Capernian's tank included, form their
-// arcs before she activates, so that she has little reason to move.
-std::optional<AdvisorWaitingPosition> GetAdvisorWaitingPosition(Player* bot, Unit* kaelthas)
+// Where the bot waits in phase 1 after an advisor falls. Sanguinar's and Telonicus's tanks wait
+// right in front of them. Healers and ranged DPS, Capernian's tank included, form their arcs before
+// she activates, so that she has little reason to move.
+std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot, Unit* kaelthas)
 {
-    switch (GetKaelthasNextAdvisor(bot, kaelthas))
+    switch (GetKaelthasNextEnemy(bot, kaelthas))
     {
-        case KaelthasNextAdvisor::Sanguinar:
+        case KaelthasNextEnemy::Sanguinar:
         {
             if (PlayerbotAI::IsMainTank(bot))
             {
-                return AdvisorWaitingPosition{
+                return NextEnemyWaitingPosition{
                     GetAdvisorTankWaitingPosition(bot, SANGUINAR_SPAWN_POSITION),
                     TK_ARRIVAL_DISTANCE };
             }
             break;
         }
-        case KaelthasNextAdvisor::Capernian:
+        case KaelthasNextEnemy::Capernian:
         {
             if (PlayerbotAI::IsRanged(bot))
             {
                 if (std::optional<Position> const position =
                         GetCapernianArcPosition(bot, CAPERNIAN_SPAWN_POSITION))
                 {
-                    return AdvisorWaitingPosition{ *position, CAPERNIAN_ARC_ARRIVAL_DISTANCE };
+                    return NextEnemyWaitingPosition{ *position, CAPERNIAN_ARC_ARRIVAL_DISTANCE };
                 }
             }
             break;
         }
-        case KaelthasNextAdvisor::Telonicus:
+        case KaelthasNextEnemy::Telonicus:
         {
             if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
             {
-                return AdvisorWaitingPosition{
+                return NextEnemyWaitingPosition{
                     GetAdvisorTankWaitingPosition(bot, TELONICUS_SPAWN_POSITION),
                     TK_ARRIVAL_DISTANCE };
             }
             break;
         }
-        case KaelthasNextAdvisor::None:
+        case KaelthasNextEnemy::LegendaryWeapons:
+            return NextEnemyWaitingPosition{ WEAPONS_WAIT_POSITION, GROUP_WAIT_RADIUS };
+        case KaelthasNextEnemy::None:
             return std::nullopt;
     }
 
-    return AdvisorWaitingPosition{ ADVISOR_WAIT_POSITION, ADVISOR_WAIT_RADIUS };
+    return NextEnemyWaitingPosition{ ADVISOR_WAIT_POSITION, GROUP_WAIT_RADIUS };
 }
 
 // The three advisor tanks and their healers, which have their own positions in phase 3.

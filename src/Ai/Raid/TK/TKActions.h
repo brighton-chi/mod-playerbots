@@ -251,11 +251,11 @@ public:
     bool Execute(Event event) override;
 };
 
-class KaelthasSunstriderMoveToAdvisorWaitingPositionAction : public MovementAction
+class KaelthasSunstriderMoveToNextEnemyWaitingPositionAction : public MovementAction
 {
 public:
-    KaelthasSunstriderMoveToAdvisorWaitingPositionAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "kael'thas sunstrider move to advisor waiting position") {}
+    KaelthasSunstriderMoveToNextEnemyWaitingPositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kael'thas sunstrider move to next enemy waiting position") {}
     bool Execute(Event event) override;
 };
 

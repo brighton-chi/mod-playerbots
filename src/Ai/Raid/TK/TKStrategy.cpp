@@ -90,8 +90,9 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to approach",
         { NextAction("kael'thas sunstrider move to approach waiting position", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for next advisor",
-        { NextAction("kael'thas sunstrider move to advisor waiting position", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for next enemy",
+        { NextAction(
+            "kael'thas sunstrider move to next enemy waiting position", ACTION_RAID + 1) }));
 
     // Below the legendary weapon looting, so that bots loot their weapons before they wait.
     triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to revive",

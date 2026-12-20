@@ -517,7 +517,11 @@ inline Position const CAPERNIAN_SPAWN_POSITION =   { 792.408f, -13.242f, 48.812f
 // this is 60 yd from his spawn point. It's also just out of the fear's range once he is tanked, and
 // the statue doesn't block line of sight to either tank position.
 inline Position const ADVISOR_WAIT_POSITION =      { 742.000f,  20.000f, 46.780f };
-inline constexpr float ADVISOR_WAIT_RADIUS = 4.0f;
+// The raid gathers here in the 3s between Telonicus falling and the legendary weapons spawning. The
+// weapons spawn in a half circle around the front of Kael, 22 to 42 yd from here, with Devastation
+// the closest.
+inline Position const WEAPONS_WAIT_POSITION =      { 756.000f,   0.000f, 46.780f };
+inline constexpr float GROUP_WAIT_RADIUS = 4.0f;
 // Towards the front-center of the platform to ensure an open area for Gravity Lapse.
 inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
 
@@ -529,16 +533,18 @@ enum class KaelthasAdvisorDpsHold : uint8
     Telonicus,
 };
 
-// The advisor that activates next in phase 1, from when the one before it falls.
-enum class KaelthasNextAdvisor : uint8
+// What the raid fights next, from when an advisor falls in phase 1 until the next one activates or
+// the legendary weapons spawn.
+enum class KaelthasNextEnemy : uint8
 {
     None,
     Sanguinar,
     Capernian,
     Telonicus,
+    LegendaryWeapons,
 };
 
-struct AdvisorWaitingPosition
+struct NextEnemyWaitingPosition
 {
     Position position;
     float radius;
@@ -573,12 +579,12 @@ bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
 bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
-KaelthasNextAdvisor GetKaelthasNextAdvisor(Player* bot, Unit* kaelthas);
+KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas);
 Position GetPositionAroundAdvisor(
     Player* bot, Position const& advisor, float angle, float distance);
 Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor);
 std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);
-std::optional<AdvisorWaitingPosition> GetAdvisorWaitingPosition(Player* bot, Unit* kaelthas);
+std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot, Unit* kaelthas);
 bool HasPhase3AdvisorJob(Player* bot);
 bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas);
 std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);

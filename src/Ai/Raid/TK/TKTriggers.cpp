@@ -227,10 +227,10 @@ bool KaelthasSunstriderShouldWaitForThaladredToApproachTrigger::IsActiveInEncoun
     return kaelthas && ShouldWaitForThaladredToApproach(kaelthas);
 }
 
-bool KaelthasSunstriderShouldWaitForNextAdvisorTrigger::IsActiveInEncounter()
+bool KaelthasSunstriderShouldWaitForNextEnemyTrigger::IsActiveInEncounter()
 {
-    std::optional<AdvisorWaitingPosition> const waitingPosition =
-        GetAdvisorWaitingPosition(bot, GetEncounterBoss());
+    std::optional<NextEnemyWaitingPosition> const waitingPosition =
+        GetNextEnemyWaitingPosition(bot, GetEncounterBoss());
     return waitingPosition &&
         bot->GetExactDist2d(waitingPosition->position) > waitingPosition->radius;
 }

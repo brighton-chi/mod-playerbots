@@ -583,7 +583,7 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Bots have no target while they wait for the next advisor in phase 1 or for Thaladred to revive.
+// Bots have no target while they wait for the next enemy in phase 1 or for Thaladred to revive.
 // That puts them in their non-combat engines, where they would leave to follow the master or loot.
 float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Action* action)
 {
@@ -594,7 +594,7 @@ float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Act
     if (!kaelthas)
         return 1.0f;
 
-    return GetKaelthasNextAdvisor(bot, kaelthas) != KaelthasNextAdvisor::None ||
+    return GetKaelthasNextEnemy(bot, kaelthas) != KaelthasNextEnemy::None ||
         ShouldWaitForThaladredToRevive(botAI, kaelthas) ? 0.0f : 1.0f;
 }
 
