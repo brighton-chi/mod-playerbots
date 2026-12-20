@@ -87,8 +87,8 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("high astromancer solarian target solarium priests", ACTION_RAID + 1) }));
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
-    triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred",
-        { NextAction("kael'thas sunstrider move to waiting position", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to approach",
+        { NextAction("kael'thas sunstrider move to approach waiting position", ACTION_RAID + 1) }));
 
     // Below the legendary weapon looting, so that bots loot their weapons before they wait.
     triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to revive",
@@ -135,8 +135,10 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider devastation should be tanked",
         { NextAction("kael'thas sunstrider move devastation away", ACTION_EMERGENCY + 1) }));
 
-    triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons are dead",
-        { NextAction("kael'thas sunstrider loot legendary weapons", ACTION_NORMAL) }));
+    // This is 42, to be above reach melee and the charges, which go up to 40 and would pull bots
+    // back to a weapon that is still alive.
+    triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons should be looted",
+        { NextAction("kael'thas sunstrider loot legendary weapons", ACTION_MOVE + 12) }));
 
     triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapon should be used",
         { NextAction("kael'thas sunstrider use legendary weapons", ACTION_EMERGENCY + 6) }));
@@ -194,7 +196,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
     multipliers.push_back(new KaelthasSunstriderHoldDpsMultiplier(botAI));
-    multipliers.push_back(new KaelthasSunstriderWaitForThaladredMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderWaitForThaladredToApproachMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderKiteThaladredMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderControlMisdirectionMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier(botAI));
@@ -203,8 +205,9 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderManageWeaponTankingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderSuppressEquipUpgradeMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderManageAssistTargetingMultiplier(botAI));
-    multipliers.push_back(new KaelthasSunstriderKeepMeleeInCombatMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderDisableNonHealerHealingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableDisperseMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderWaitForThaladredToReviveMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderPrepareForPhase3Multiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier(botAI));

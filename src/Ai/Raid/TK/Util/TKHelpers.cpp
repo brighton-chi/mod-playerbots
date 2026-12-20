@@ -651,14 +651,41 @@ float GetKaelthasDoorDepth(float x, float y)
 }
 
 // From the start of the encounter until shortly after Thaladred's second gaze.
-bool ShouldWaitForThaladred(Unit* kaelthas)
+bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
 {
     if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
         return false;
 
     TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
     return !state || !state->thaladredEngagedMs ||
-        getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_WAIT_MS;
+        getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
+}
+
+// The three advisor tanks and their healers, which have their own positions in phase 3.
+bool HasPhase3AdvisorJob(Player* bot)
+{
+    if (PlayerbotAI::IsHeal(bot))
+        return GetHealerAssignedTank(bot);
+
+    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
+        IsCapernianTank(bot);
+}
+
+// From the start of the phase 3 transition until Thaladred can be attacked. This leaves out the
+// bots with advisor jobs, which go to their own positions even if a legendary weapon is still up.
+// All other bots kill any remaining weapons before moving to their waiting positions.
+bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    Player* bot = botAI->GetBot();
+    uint32 const phase = GetKaelthasTkPhase(kaelthas);
+    if (phase != PHASE_TRANSITION && phase != PHASE_ALL_ADVISORS)
+        return false;
+
+    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    if (!thaladred || !thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+        return false;
+
+    return !HasLivingLegendaryWeapon(botAI) && !HasPhase3AdvisorJob(bot);
 }
 
 // Where the bot waits in phase 3 while Kael resurrects Thaladred, by its role. Every bot uses the
@@ -863,7 +890,7 @@ Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet)
 
     for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
     {
-        if (weapon.rangedDpsOnly)
+        if (weapon.rangedOnly)
             continue;
 
         if (Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.entry)))

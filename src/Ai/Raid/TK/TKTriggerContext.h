@@ -84,8 +84,9 @@ public:
             &RaidTempestKeepTriggerContext::high_astromancer_solarian_solarium_priests_spawned;
 
         // Kael'thas Sunstrider <Lord of the Blood Elves>
-        creators["kael'thas sunstrider should wait for thaladred"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_wait_for_thaladred;
+        creators["kael'thas sunstrider should wait for thaladred to approach"] =
+            &RaidTempestKeepTriggerContext::
+                kaelthas_sunstrider_should_wait_for_thaladred_to_approach;
 
         creators["kael'thas sunstrider should wait for thaladred to revive"] =
             &RaidTempestKeepTriggerContext::
@@ -130,8 +131,8 @@ public:
         creators["kael'thas sunstrider devastation should be tanked"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_devastation_should_be_tanked;
 
-        creators["kael'thas sunstrider legendary weapons are dead"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_are_dead;
+        creators["kael'thas sunstrider legendary weapons should be looted"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_should_be_looted;
 
         creators["kael'thas sunstrider legendary weapon should be used"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapon_should_be_used;
@@ -257,9 +258,9 @@ private:
     }
 
     // Kael'thas Sunstrider <Lord of the Blood Elves>
-    static Trigger* kaelthas_sunstrider_should_wait_for_thaladred(PlayerbotAI* botAI)
+    static Trigger* kaelthas_sunstrider_should_wait_for_thaladred_to_approach(PlayerbotAI* botAI)
     {
-        return new KaelthasSunstriderShouldWaitForThaladredTrigger(botAI);
+        return new KaelthasSunstriderShouldWaitForThaladredToApproachTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_should_wait_for_thaladred_to_revive(PlayerbotAI* botAI)
     {
@@ -313,9 +314,9 @@ private:
     {
         return new KaelthasSunstriderDevastationShouldBeTankedTrigger(botAI);
     }
-    static Trigger* kaelthas_sunstrider_legendary_weapons_are_dead(PlayerbotAI* botAI)
+    static Trigger* kaelthas_sunstrider_legendary_weapons_should_be_looted(PlayerbotAI* botAI)
     {
-        return new KaelthasSunstriderLegendaryWeaponsAreDeadTrigger(botAI);
+        return new KaelthasSunstriderLegendaryWeaponsShouldBeLootedTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_legendary_weapon_should_be_used(PlayerbotAI* botAI)
     {

@@ -274,12 +274,12 @@ protected:
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
-class KaelthasSunstriderShouldWaitForThaladredTrigger : public TempestKeepEncounterTrigger
+class KaelthasSunstriderShouldWaitForThaladredToApproachTrigger : public TempestKeepEncounterTrigger
 {
 public:
-    KaelthasSunstriderShouldWaitForThaladredTrigger(PlayerbotAI* botAI)
+    KaelthasSunstriderShouldWaitForThaladredToApproachTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider should wait for thaladred",
+            botAI, "kael'thas sunstrider should wait for thaladred to approach",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:
@@ -444,12 +444,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KaelthasSunstriderLegendaryWeaponsAreDeadTrigger : public TempestKeepEncounterTrigger
+class KaelthasSunstriderLegendaryWeaponsShouldBeLootedTrigger : public TempestKeepEncounterTrigger
 {
 public:
-    KaelthasSunstriderLegendaryWeaponsAreDeadTrigger(PlayerbotAI* botAI)
+    KaelthasSunstriderLegendaryWeaponsShouldBeLootedTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider legendary weapons are dead",
+            botAI, "kael'thas sunstrider legendary weapons should be looted",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:

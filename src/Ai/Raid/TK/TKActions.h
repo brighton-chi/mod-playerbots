@@ -243,11 +243,11 @@ private:
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
-class KaelthasSunstriderMoveToWaitingPositionAction : public MovementAction
+class KaelthasSunstriderMoveToApproachWaitingPositionAction : public MovementAction
 {
 public:
-    KaelthasSunstriderMoveToWaitingPositionAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "kael'thas sunstrider move to waiting position") {}
+    KaelthasSunstriderMoveToApproachWaitingPositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "kael'thas sunstrider move to approach waiting position") {}
     bool Execute(Event event) override;
 };
 

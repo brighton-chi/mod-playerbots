@@ -218,41 +218,23 @@ bool HighAstromancerSolarianSolariumPriestsSpawnedTrigger::IsActiveInEncounter()
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
-bool KaelthasSunstriderShouldWaitForThaladredTrigger::IsActiveInEncounter()
+bool KaelthasSunstriderShouldWaitForThaladredToApproachTrigger::IsActiveInEncounter()
 {
-    if (bot->GetExactDist2d(THALADRED_WAIT_POSITION) <= THALADRED_WAIT_RADIUS)
+    if (bot->GetExactDist2d(THALADRED_APPROACH_WAIT_POSITION) <= THALADRED_APPROACH_WAIT_RADIUS)
         return false;
 
     Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && ShouldWaitForThaladred(kaelthas);
+    return kaelthas && ShouldWaitForThaladredToApproach(kaelthas);
 }
 
-// From the start of the phase 3 transition until Thaladred can be attacked. The bots with advisor
-// jobs go to their own positions, and while a legendary weapon is still up, the raid fights it.
 bool KaelthasSunstriderShouldWaitForThaladredToReviveTrigger::IsActiveInEncounter()
 {
-    if (PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
-        IsCapernianTank(bot))
-    {
-        return false;
-    }
-
     Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
+    if (!kaelthas || !ShouldWaitForThaladredToRevive(botAI, kaelthas))
         return false;
 
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (phase != PHASE_TRANSITION && phase != PHASE_ALL_ADVISORS)
-        return false;
-
-    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
-    if (!thaladred || !thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-        return false;
-
-    if (HasLivingLegendaryWeapon(botAI) || (PlayerbotAI::IsHeal(bot) && GetHealerAssignedTank(bot)))
-        return false;
-
-    std::optional<Position> const position = GetThaladredRevivalWaitPosition(bot, thaladred);
+    std::optional<Position> const position =
+        GetThaladredRevivalWaitPosition(bot, FindThreatTarget(bot, "thaladred the darkener"));
     return position && bot->GetExactDist2d(*position) > TK_ARRIVAL_DISTANCE;
 }
 
@@ -441,7 +423,11 @@ bool KaelthasSunstriderDevastationShouldBeTankedTrigger::IsActiveInEncounter()
     return GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_DEVASTATION));
 }
 
-bool KaelthasSunstriderLegendaryWeaponsAreDeadTrigger::IsActiveInEncounter()
+// Nobody loots until every weapon is dead or the phase 3 transition starts, whichever is first.
+// Otherwise, melee would be pulled back and forth between the loot and their targets. Looting ends
+// when the advisors can be attacked, or for bots with advisor jobs, when the transition ends, so
+// that they have time to get to their positions.
+bool KaelthasSunstriderLegendaryWeaponsShouldBeLootedTrigger::IsActiveInEncounter()
 {
     Unit* kaelthas = GetEncounterBoss();
     if (!kaelthas)
@@ -450,6 +436,20 @@ bool KaelthasSunstriderLegendaryWeaponsAreDeadTrigger::IsActiveInEncounter()
     uint32 const phase = GetKaelthasTkPhase(kaelthas);
     if (phase < PHASE_WEAPONS || phase > PHASE_ALL_ADVISORS)
         return false;
+
+    if (phase == PHASE_WEAPONS && HasLivingLegendaryWeapon(botAI))
+        return false;
+
+    if (phase == PHASE_ALL_ADVISORS)
+    {
+        // All four advisors revive together, so any of them would do here.
+        Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+        if (!thaladred || !thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+            return false;
+
+        if (HasPhase3AdvisorJob(bot))
+            return false;
+    }
 
     Unit* axe = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_DEVASTATION));
     if (axe && axe->GetVictim() == bot)

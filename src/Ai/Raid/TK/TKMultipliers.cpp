@@ -356,7 +356,7 @@ float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
 
 // Bots can attack Thaladred from where they wait but can't move in on him. Pets can go right in
 // because he never targets them.
-float KaelthasSunstriderWaitForThaladredMultiplier::GetValueInEncounter(Action* action)
+float KaelthasSunstriderWaitForThaladredToApproachMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action) &&
@@ -366,7 +366,7 @@ float KaelthasSunstriderWaitForThaladredMultiplier::GetValueInEncounter(Action* 
     }
 
     if (dynamic_cast<AttackAction*>(action) ||
-        dynamic_cast<KaelthasSunstriderMoveToWaitingPositionAction*>(action) ||
+        dynamic_cast<KaelthasSunstriderMoveToApproachWaitingPositionAction*>(action) ||
         dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action) ||
         dynamic_cast<KaelthasSunstriderRangedMoveAwayFromThaladredAction*>(action))
     {
@@ -374,7 +374,7 @@ float KaelthasSunstriderWaitForThaladredMultiplier::GetValueInEncounter(Action* 
     }
 
     Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && ShouldWaitForThaladred(kaelthas) ? 0.0f : 1.0f;
+    return kaelthas && ShouldWaitForThaladredToApproach(kaelthas) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* action)
@@ -473,10 +473,10 @@ float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter
 }
 
 // Melee have nothing to do while Capernian is active in phase 1. Keeping them from targeting her
-// leaves them in their non-combat engines, so they can rebuff. Healing would just waste their mana.
+// leaves them in their non-combat engines, so they can rebuff.
 float KaelthasSunstriderKeepMeleeOffCapernianMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<AttackAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action))
+    if (!dynamic_cast<AttackAction*>(action))
         return 1.0f;
 
     if (!PlayerbotAI::IsMelee(bot))
@@ -522,6 +522,7 @@ float KaelthasSunstriderSuppressEquipUpgradeMultiplier::GetValueInEncounter(Acti
         dynamic_cast<EquipUpgradesPacketAction*>(action) ? 0.0f : 1.0f;
 }
 
+// Raid actions give DPS and healers all of their targets, so only tanks use assist.
 float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     bool const isDpsAssist = dynamic_cast<DpsAssistAction*>(action);
@@ -536,36 +537,35 @@ float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Act
     if (phase == PHASE_NONE)
         return 1.0f;
 
-    // Kael drops every attacker when he becomes unattackable for his RP scene.
+    if (isDpsAssist)
+        return 0.0f;
+
+    // Kael drops every attacker when he becomes unattackable for his roleplay scene.
     if (botAI->GetState() == BOT_STATE_NON_COMBAT &&
         !(phase == PHASE_FINAL && kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE)))
     {
         return 1.0f;
     }
 
-    if (isDpsAssist)
-        return 0.0f;
-
     // TankAssistAction: all tanks are blocked during advisor and final phases.
     if (phase == PHASE_SINGLE_ADVISOR || phase == PHASE_ALL_ADVISORS || phase == PHASE_FINAL)
         return 0.0f;
 
-    // Only main tank is blocked during weapons/transition phases.
+    // Only the main tank's tank assist is blocked during the weapons and transition phases.
     return PlayerbotAI::IsMainTank(bot) ? 0.0f : 1.0f;
 }
 
-// Stop melee from dropping to their non-combat engines during the weapon phase (in the event that
-// the only weapons remaining are in range of the axe).
-float KaelthasSunstriderKeepMeleeInCombatMultiplier::GetValueInEncounter(Action* action)
+// Bots without a target drop to their non-combat engines, where DPS and tanks would waste mana on
+// healing.
+float KaelthasSunstriderDisableNonHealerHealingMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<DropTargetAction*>(action))
+    if (!dynamic_cast<CastHealingSpellAction*>(action))
         return 1.0f;
 
-    if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot))
+    if (botAI->GetState() != BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_WEAPONS ? 0.0f : 1.0f;
+    return PlayerbotAI::IsHeal(bot) ? 1.0f : 0.0f;
 }
 
 float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* action)
@@ -574,6 +574,17 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
         return 1.0f;
 
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
+}
+
+// Bots have no target while they wait for Thaladred to revive, so they are in their non-combat
+// engines, where they would leave their waiting positions to follow the master or loot.
+float KaelthasSunstriderWaitForThaladredToReviveMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<FollowAction*>(action) && !dynamic_cast<MoveToLootAction*>(action))
+        return 1.0f;
+
+    Unit* kaelthas = GetEncounterBoss();
+    return kaelthas && ShouldWaitForThaladredToRevive(botAI, kaelthas) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* action)

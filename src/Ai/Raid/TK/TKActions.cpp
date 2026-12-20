@@ -985,7 +985,7 @@ Unit* HighAstromancerSolarianTargetSolariumPriestsAction::AssignSolariumPriestsT
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
-bool KaelthasSunstriderMoveToWaitingPositionAction::Execute(Event /*event*/)
+bool KaelthasSunstriderMoveToApproachWaitingPositionAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
     if (IsWaitingForLastMove(priority))
@@ -994,7 +994,8 @@ bool KaelthasSunstriderMoveToWaitingPositionAction::Execute(Event /*event*/)
     float stepX;
     float stepY;
     if (!GetPathStepTowardPoint(
-            bot, THALADRED_WAIT_POSITION, THALADRED_WAIT_RADIUS, PATH_STEP_DISTANCE, stepX, stepY))
+            bot, THALADRED_APPROACH_WAIT_POSITION, THALADRED_APPROACH_WAIT_RADIUS,
+            PATH_STEP_DISTANCE, stepX, stepY))
     {
         return false;
     }
@@ -1678,7 +1679,7 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
         IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian"));
 
     Unit* target = nullptr;
-    // Target priority 1: Thaladred, except Capernian tank in phase 3 until Capernian is dead
+    // Target priority 1: Thaladred, except Capernian tank in phase 3 until Capernian is dead.
     if (!isActiveCapernianTank)
     {
         Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
@@ -1689,8 +1690,11 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
                 return true;
         }
     }
-    // Target priority 2: Capernian for ranged only (excluding debuff Hunter in phase 3)
-    if (!target && PlayerbotAI::IsRangedDps(bot) && (isPhase1 || !IsSanguinarDebuffHunter(bot)))
+    // Target priority 2: Capernian for ranged only. In phase 3, the debuff Hunter leaves her last.
+    bool const isDebuffHunterBusy = !isPhase1 && IsSanguinarDebuffHunter(bot) &&
+        (IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar")) ||
+         IsAdvisorActive(FindThreatTarget(bot, "master engineer telonicus")));
+    if (!target && PlayerbotAI::IsRanged(bot) && !isDebuffHunterBusy)
     {
         Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
         if (IsAdvisorActive(capernian))
@@ -1700,7 +1704,7 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
                 return true;
         }
     }
-    // Target priority 3: Sanguinar (debuff Hunter and melee move here after Thaladred)
+    // Target priority 3: Sanguinar (debuff Hunter and melee move here after Thaladred).
     if (!target)
     {
         Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
@@ -1711,7 +1715,7 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
                 return true;
         }
     }
-    // Target priority 4: Telonicus; initialized as nullptr for melee positioning below
+    // Target priority 4: Telonicus; initialized as nullptr for melee positioning below.
     Unit* telonicus = nullptr;
     if (!target)
     {
@@ -1800,7 +1804,7 @@ bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*e
     Unit* sword = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_WARP_SLICER));
 
     bool const isTank = PlayerbotAI::IsTank(bot);
-    bool const isRangedDps = PlayerbotAI::IsRangedDps(bot);
+    bool const isRanged = PlayerbotAI::IsRanged(bot);
     bool const isMeleeDps = PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot);
 
     // Everybody stays clear of the axe, except tanks not yet holding the mace, dagger, or sword.
@@ -1823,7 +1827,7 @@ bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*e
     bool skippedForAxe = false;
     for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
     {
-        if (weapon.rangedDpsOnly && !isRangedDps)
+        if (weapon.rangedOnly && !isRanged)
             continue;
 
         Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.entry));
@@ -2033,16 +2037,21 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(uint32 weaponEntry
         float const targetX = weapon->GetPositionX() + std::cos(angle) * targetDist;
         float const targetY = weapon->GetPositionY() + std::sin(angle) * targetDist;
 
-        return MoveTo(
+        // MoveTo returns false for a repeat of the same move, even with the bot still on its way.
+        // Returning false would let follow or the move to the revival waiting position take over.
+        bool const moved = MoveTo(
             MAP_TEMPEST_KEEP, targetX, targetY, bot->GetPositionZ(), false, false, false, false,
             MovementPriority::MOVEMENT_COMBAT, true, false);
+
+        return moved || bot->isMoving();
     }
 
-    // OpenLootAction returns true for a bare stop without opening the loot.
+    // OpenLootAction returns true for a bare stop without opening the loot, so the bot stops here
+    // and opens it on the next tick. This returns true so that no other move starts in between.
     if (bot->isMoving())
     {
         bot->StopMoving();
-        return false;
+        return true;
     }
 
     OpenLootAction open(botAI);

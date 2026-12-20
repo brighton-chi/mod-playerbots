@@ -383,12 +383,12 @@ inline constexpr float THALADRED_KITE_LOOP_RADIUS = 36.0f;
 inline constexpr float THALADRED_KITE_SAFE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
 // In phase 1, the raid waits for Thaladred at the center of the loop, so that he dies and later
 // revives far from the other advisors. He activates about 28s into the encounter, 88 yd away.
-inline Position const THALADRED_WAIT_POSITION = THALADRED_KITE_LOOP_CENTER;
-inline constexpr float THALADRED_WAIT_RADIUS = 8.0f;
+inline Position const THALADRED_APPROACH_WAIT_POSITION = THALADRED_KITE_LOOP_CENTER;
+inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // Thaladred gazes at a new target as he engages and every 10s after that. Bots stop waiting right
 // after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
 // melee get to him with most of the 10s left before he can pick one of them.
-inline constexpr uint32 THALADRED_WAIT_MS = 10500;
+inline constexpr uint32 THALADRED_APPROACH_WAIT_MS = 10500;
 // In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies, on the
 // side away from Kael. Melee wait 12 yd from him. If he picks one of them, he closes about 3 yd
 // before it starts to run, which still leaves it out of his 7.3 yd melee reach.
@@ -525,10 +525,9 @@ struct AdvisorHazard
 struct LegendaryWeaponPriority
 {
     TkNpcs entry;
-    // The axe is marked with a cross instead of skull as it is outside the full priority chain
-    // (only ranged DPS attacks it).
+    // The axe is marked with cross as it is outside the full priority chain (ranged only).
     bool markWithCross;
-    bool rangedDpsOnly;
+    bool rangedOnly;
 };
 inline constexpr std::array LEGENDARY_WEAPON_PRIORITIES = {
     LegendaryWeaponPriority{ TkNpcs::NPC_STAFF_OF_DISINTEGRATION, false, false },
@@ -544,7 +543,9 @@ uint32 GetKaelthasTkPhase(Unit* kaelthas);
 bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
-bool ShouldWaitForThaladred(Unit* kaelthas);
+bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
+bool HasPhase3AdvisorJob(Player* bot);
+bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas);
 std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
 std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);

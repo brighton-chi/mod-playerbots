@@ -205,12 +205,12 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class KaelthasSunstriderWaitForThaladredMultiplier : public TempestKeepEncounterMultiplier
+class KaelthasSunstriderWaitForThaladredToApproachMultiplier : public TempestKeepEncounterMultiplier
 {
 public:
-    KaelthasSunstriderWaitForThaladredMultiplier(PlayerbotAI* botAI)
+    KaelthasSunstriderWaitForThaladredToApproachMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
-            botAI, "kael'thas sunstrider wait for thaladred",
+            botAI, "kael'thas sunstrider wait for thaladred to approach",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:
@@ -314,12 +314,12 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class KaelthasSunstriderKeepMeleeInCombatMultiplier : public TempestKeepEncounterMultiplier
+class KaelthasSunstriderDisableNonHealerHealingMultiplier : public TempestKeepEncounterMultiplier
 {
 public:
-    KaelthasSunstriderKeepMeleeInCombatMultiplier(PlayerbotAI* botAI)
+    KaelthasSunstriderDisableNonHealerHealingMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
-            botAI, "kael'thas sunstrider keep melee in combat",
+            botAI, "kael'thas sunstrider disable non-healer healing",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:
@@ -332,6 +332,18 @@ public:
     KaelthasSunstriderDisableDisperseMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
             botAI, "kael'thas sunstrider disable disperse",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class KaelthasSunstriderWaitForThaladredToReviveMultiplier : public TempestKeepEncounterMultiplier
+{
+public:
+    KaelthasSunstriderWaitForThaladredToReviveMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(
+            botAI, "kael'thas sunstrider wait for thaladred to revive",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:
