@@ -1488,7 +1488,7 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
             return false;
 
         position = GetPositionAroundAdvisor(
-            bot, capernian->GetPosition(), CAPERNIAN_ARC_CENTER_ANGLE,
+            bot, capernian->GetPosition(), CAPERNIAN_TANK_WAIT_ANGLE,
             CAPERNIAN_RANGED_DPS_DISTANCE);
     }
     else

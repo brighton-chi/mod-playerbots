@@ -415,12 +415,20 @@ inline constexpr float CONFLAGRATION_SPLASH_CLEARANCE = CONFLAGRATION_SPLASH_RAD
 inline constexpr float ARCANE_BURST_TARGET_RANGE = 14.0f;
 inline constexpr float ARCANE_BURST_TARGET_CLEARANCE = ARCANE_BURST_TARGET_RANGE + 2.0f;
 // How far healers and ranged DPS stand from Capernian in phase 1, center to center. Healers are out
-// of Conflagration's target range. Ranged DPS can't be, since they have to reach her: 34 yd is
-// 28 yd edge to edge, which leaves some margin under 30 yd, the most common spell range.
-inline constexpr float CAPERNIAN_HEALER_DISTANCE = 42.0f;
+// of Conflagration's target range. Ranged DPS stay inside it, so that her warlock tank is only one
+// of many targets. The outer row is at 34 yd, which is 28 yd edge to edge. That leaves some margin
+// under 30 yd, the most common spell range.
+inline constexpr float CAPERNIAN_HEALER_DISTANCE = 44.0f;
 inline constexpr float CAPERNIAN_RANGED_DPS_DISTANCE = 34.0f;
-// The middle of the arcs that healers and ranged DPS form, which faces the rest of the room.
-inline constexpr float CAPERNIAN_ARC_CENTER_ANGLE = 2.9f;
+inline constexpr float CAPERNIAN_RANGED_DPS_INNER_DISTANCE = 24.0f;
+// Ranged DPS past this many form the inner row. If they all stood in the outer one, Conflagration
+// would hit several of them at once.
+inline constexpr size_t CAPERNIAN_OUTER_ROW_SIZE = 7;
+// The middle of the arcs that healers and ranged DPS form. Any farther east, and the last healer
+// would stand against the east statue.
+inline constexpr float CAPERNIAN_ARC_CENTER_ANGLE = 2.7f;
+// In phase 3, her warlock tank waits for her to revive in this direction from her.
+inline constexpr float CAPERNIAN_TANK_WAIT_ANGLE = 2.9f;
 // Bots have to stop closer than usual to their places in the arcs. If her warlock tank stopped 2 yd
 // short, it would barely be in range to open with Searing Pain.
 inline constexpr float CAPERNIAN_ARC_ARRIVAL_DISTANCE = 1.0f;

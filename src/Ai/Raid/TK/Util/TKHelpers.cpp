@@ -706,7 +706,9 @@ Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor)
         bot, advisor, advisor.GetAngle(&THALADRED_KITE_LOOP_CENTER), ADVISOR_TANK_WAIT_DISTANCE);
 }
 
-// Healers and ranged DPS each form an arc in front of Capernian. Empty if the bot isn't ranged.
+// Healers form a 90° arc in front of Capernian, and ranged DPS form two 100° arcs closer to her.
+// Her warlock tank gets the middle of the outer one, where every healer can reach it. Empty if the
+// bot isn't ranged.
 std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian)
 {
     Group* group = bot->GetGroup();
@@ -725,15 +727,30 @@ std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& cap
         }
     }
 
+    size_t const outerCount =
+        isHeal ? arc.size() : std::min(arc.size(), CAPERNIAN_OUTER_ROW_SIZE);
+    if (!isHeal)
+    {
+        auto const tankIt = std::ranges::find(arc, GetCapernianTank(bot));
+        if (tankIt != arc.end())
+            std::iter_swap(tankIt, arc.begin() + outerCount / 2);
+    }
+
     auto const findIt = std::ranges::find(arc, bot);
     if (findIt == arc.end())
         return std::nullopt;
 
-    // The arc is 90° for healers and 120° for ranged DPS.
-    float const arcSpan = static_cast<float>(isHeal ? M_PI / 2.0 : 2.0 * M_PI / 3.0);
-    float const distance = isHeal ? CAPERNIAN_HEALER_DISTANCE : CAPERNIAN_RANGED_DPS_DISTANCE;
-    size_t const count = arc.size();
-    size_t const botIndex = std::distance(arc.begin(), findIt);
+    size_t botIndex = std::distance(arc.begin(), findIt);
+    size_t count = outerCount;
+    float distance = isHeal ? CAPERNIAN_HEALER_DISTANCE : CAPERNIAN_RANGED_DPS_DISTANCE;
+    if (botIndex >= outerCount)
+    {
+        botIndex -= outerCount;
+        count = arc.size() - outerCount;
+        distance = CAPERNIAN_RANGED_DPS_INNER_DISTANCE;
+    }
+
+    float const arcSpan = static_cast<float>(isHeal ? M_PI / 2.0 : 5.0 * M_PI / 9.0);
     float const angle = count == 1 ? CAPERNIAN_ARC_CENTER_ANGLE :
         CAPERNIAN_ARC_CENTER_ANGLE - arcSpan / 2.0f +
             arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1);
