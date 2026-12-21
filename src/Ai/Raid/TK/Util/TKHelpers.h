@@ -456,6 +456,9 @@ inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
 // for 6s.
 inline constexpr float DEVASTATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float DEVASTATION_CLEARANCE = DEVASTATION_HAZARD_RADIUS + 4.0f;
+// The main tank holds the axe farther from the raid than bots have to stay from it. Any closer, and
+// the axe tends to be in the way of melee DPS's path to the bow.
+inline constexpr float DEVASTATION_TANK_CLEARANCE = DEVASTATION_CLEARANCE + 3.0f;
 // Flame Strike (36731) goes off 5s after its marker appears. The blast hits everybody within 6 yd
 // of the marker, center to center, for 115,625 to 134,375 fire damage. The fire it leaves burns
 // everybody within 10 yd plus their 1.5 yd combat reach (1.95 yd with Bloodlust) for 3000 a second,

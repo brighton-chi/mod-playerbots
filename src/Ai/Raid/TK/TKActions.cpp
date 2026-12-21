@@ -1955,7 +1955,7 @@ bool KaelthasSunstriderMoveDevastationAwayAction::Execute(Event /*event*/)
 
     // The axe follows a little behind the tank, toward the group, so add that gap.
     float const leadDistance = CONTACT_DISTANCE + axe->GetCombatReach() + bot->GetCombatReach();
-    float const safeDistance = DEVASTATION_CLEARANCE + leadDistance;
+    float const safeDistance = DEVASTATION_TANK_CLEARANCE + leadDistance;
     if (!GetNearestNonTankPlayerInRadius(bot, safeDistance))
         return false;
 
