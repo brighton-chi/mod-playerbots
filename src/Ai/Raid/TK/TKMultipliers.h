@@ -326,6 +326,18 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class KaelthasSunstriderKeepBearTanksInFormMultiplier : public TempestKeepEncounterMultiplier
+{
+public:
+    KaelthasSunstriderKeepBearTanksInFormMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(
+            botAI, "kael'thas sunstrider keep bear tanks in form",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class KaelthasSunstriderDisableDisperseMultiplier : public TempestKeepEncounterMultiplier
 {
 public:

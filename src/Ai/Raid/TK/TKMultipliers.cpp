@@ -8,6 +8,7 @@
 #include "ChooseTargetActions.h"
 #include "DruidActions.h"
 #include "DruidBearActions.h"
+#include "DruidShapeshiftActions.h"
 #include "EncounterHelpers.h"
 #include "EquipAction.h"
 #include "FollowActions.h"
@@ -653,22 +654,38 @@ float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Act
 }
 
 // Bots without a target drop to their non-combat engines, where DPS and tanks would waste mana on
-// healing. Feral druids are exempted since they do not need their mana. As usual, check the
-// strategy because checking the spec is very expensive.
+// healing. Cat druids are exempted since they do not need their mana (bears don't either, but they
+// stay in form to always be ready to pick up their target). As usual, check the strategy because
+// checking the spec is very expensive.
 float KaelthasSunstriderDisableNonHealerHealingMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<CastHealingSpellAction*>(action))
+    if (botAI->GetState() != BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    if (botAI->GetState() != BOT_STATE_NON_COMBAT)
+    if (!dynamic_cast<CastHealingSpellAction*>(action))
         return 1.0f;
 
     if (PlayerbotAI::IsHeal(bot))
         return 1.0f;
 
-    return bot->getClass() == CLASS_DRUID &&
-        (botAI->HasStrategy("bear", BOT_STATE_COMBAT) ||
-         botAI->HasStrategy("cat", BOT_STATE_COMBAT)) ? 1.0f : 0.0f;
+    return bot->getClass() == CLASS_DRUID && botAI->HasStrategy("cat", BOT_STATE_COMBAT) ?
+        1.0f : 0.0f;
+}
+
+// Bear tanks stay in form for the whole encounter, or the next enemy may get to somebody else while
+// they shift. Nearly every spell a druid casts from its non-combat engine takes it out of form.
+float KaelthasSunstriderKeepBearTanksInFormMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!IsBearTank(botAI) || botAI->GetState() != BOT_STATE_NON_COMBAT)
+        return 1.0f;
+
+    if (!dynamic_cast<CastSpellAction*>(action) || dynamic_cast<CastDireBearFormAction*>(action) ||
+        dynamic_cast<CastBearFormAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    return 0.0f;
 }
 
 float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* action)

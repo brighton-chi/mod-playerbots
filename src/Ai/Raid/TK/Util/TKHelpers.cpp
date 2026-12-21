@@ -701,6 +701,13 @@ KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas)
     return KaelthasNextEnemy::None;
 }
 
+// As usual, check the strategy because checking the spec is very expensive.
+bool IsBearTank(PlayerbotAI* botAI)
+{
+    return botAI->GetBot()->getClass() == CLASS_DRUID &&
+        botAI->HasStrategy("bear", BOT_STATE_COMBAT);
+}
+
 Position GetPositionAroundAdvisor(
     Player* bot, Position const& advisor, float angle, float distance)
 {

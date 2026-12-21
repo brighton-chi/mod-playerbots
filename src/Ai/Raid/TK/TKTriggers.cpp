@@ -237,6 +237,15 @@ bool KaelthasSunstriderShouldWaitForNextEnemyTrigger::IsActiveInEncounter()
         bot->GetExactDist2d(waitingPosition->position) > waitingPosition->radius;
 }
 
+// Druids have nothing in their non-combat engines that puts them in bear form, and in combat, they
+// would cast Nature's Grasp first. KaelthasSunstriderKeepBearTanksInFormMultiplier then keeps them
+// in form between enemies.
+bool KaelthasSunstriderBearTankShouldShiftTrigger::IsActiveInEncounter()
+{
+    return IsBearTank(botAI) &&
+        !botAI->HasAnyAuraOf(bot, "bear form", "dire bear form", nullptr);
+}
+
 bool KaelthasSunstriderShouldWaitForThaladredToReviveTrigger::IsActiveInEncounter()
 {
     Unit* kaelthas = GetEncounterBoss();

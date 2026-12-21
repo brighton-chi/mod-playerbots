@@ -91,6 +91,9 @@ public:
         creators["kael'thas sunstrider should wait for next enemy"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_wait_for_next_enemy;
 
+        creators["kael'thas sunstrider bear tank should shift"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_bear_tank_should_shift;
+
         creators["kael'thas sunstrider should wait for thaladred to revive"] =
             &RaidTempestKeepTriggerContext::
                 kaelthas_sunstrider_should_wait_for_thaladred_to_revive;
@@ -271,6 +274,10 @@ private:
     static Trigger* kaelthas_sunstrider_should_wait_for_next_enemy(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderShouldWaitForNextEnemyTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_bear_tank_should_shift(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderBearTankShouldShiftTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_should_wait_for_thaladred_to_revive(PlayerbotAI* botAI)
     {

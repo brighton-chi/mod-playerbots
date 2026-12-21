@@ -298,6 +298,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class KaelthasSunstriderBearTankShouldShiftTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderBearTankShouldShiftTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider bear tank should shift",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class KaelthasSunstriderShouldWaitForThaladredToReviveTrigger : public TempestKeepEncounterTrigger
 {
 public:

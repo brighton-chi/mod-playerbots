@@ -620,6 +620,7 @@ float GetKaelthasDoorDepth(float x, float y);
 bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
 bool IsOnlyKaelthasLeftDuringScene(Player* bot, Unit* kaelthas);
 KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas);
+bool IsBearTank(PlayerbotAI* botAI);
 Position GetPositionAroundAdvisor(
     Player* bot, Position const& advisor, float angle, float distance);
 Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor);

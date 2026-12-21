@@ -96,6 +96,9 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction(
             "kael'thas sunstrider move to next enemy waiting position", ACTION_RAID + 1) }));
 
+    triggers.push_back(new TriggerNode("kael'thas sunstrider bear tank should shift",
+        { NextAction("dire bear form", ACTION_EMERGENCY + 7) }));
+
     // Below the legendary weapon looting, so that bots loot their weapons before they wait.
     triggers.push_back(new TriggerNode("kael'thas sunstrider should wait for thaladred to revive",
         { NextAction(
@@ -216,6 +219,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderSuppressEquipUpgradeMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderManageAssistTargetingMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableNonHealerHealingMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderKeepBearTanksInFormMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderDisableDisperseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStayAtWaitingPositionMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderPrepareForPhase3Multiplier(botAI));
