@@ -393,10 +393,10 @@ inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
 // melee get to him with most of the 10s left before he can pick one of them.
 inline constexpr uint32 THALADRED_APPROACH_WAIT_MS = 10500;
-// In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies, on the
-// side away from Kael. The distance is calibrated so that the raid is (1) close enough for ranged
-// to hit Thaladred without increased reach talents and (2) farther from him than the 25 yd kite
-// threshold, so a caster finishes its initial cast follow advisor revival.
+// In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies. The
+// distance is calibrated so that the raid is (1) close enough for ranged to hit Thaladred without
+// increased reach talents and (2) farther from him than the 25 yd kite threshold, so a caster
+// finishes its initial cast following advisor revival.
 inline constexpr float THALADRED_REVIVAL_WAIT_DISTANCE = 29.0f;
 inline constexpr float THALADRED_REVIVAL_WAIT_RADIUS = 3.0f;
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat

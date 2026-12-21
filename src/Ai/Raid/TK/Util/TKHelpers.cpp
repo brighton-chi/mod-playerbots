@@ -549,38 +549,27 @@ bool IsThaladredRevivalWaitClear(Unit* thaladred, float angle)
 }
 
 // Straight away from Kael, so that Thaladred's first targets run away from the other advisors. If
-// that puts the ranged south of the kite loop, where the room narrows and a bot he picks gets
-// cornered, it turns 45° toward his side of the room. If either position isn't clear, it turns
-// further in 22.5° steps either way. Empty if no direction is clear (in the far south corners).
+// that puts the raid south of the kite loop, where the room narrows, the raid instead waits on the
+// side of him toward its phase 1 waiting position. If the position isn't clear, it turns in 22.5°
+// steps either way. Empty if no direction is clear.
 std::optional<float> FindThaladredRevivalWaitAngle(Unit* thaladred)
 {
-    constexpr float angleStep = static_cast<float>(M_PI) / 8.0f; // 22.5°
     float const awayAngle = KAELTHAS_SPAWN_POSITION.GetAngle(thaladred);
-    // A positive turn moves the positions toward the side of the room he lies on.
-    bool const isEastOfLoop = thaladred->GetPositionY() < THALADRED_KITE_LOOP_CENTER.GetPositionY();
-    float const sideSign = isEastOfLoop == (std::cos(awayAngle) < 0.0f) ? 1.0f : -1.0f;
     float const loopSouthEndX =
         THALADRED_KITE_LOOP_CENTER.GetPositionX() - THALADRED_KITE_LOOP_RADIUS;
     bool const isWaitSouthOfLoop = thaladred->GetPositionX() +
         THALADRED_REVIVAL_WAIT_DISTANCE * std::cos(awayAngle) < loopSouthEndX;
+    float const preferredAngle = isWaitSouthOfLoop ?
+        thaladred->GetAngle(&THALADRED_APPROACH_WAIT_POSITION) : awayAngle;
 
-    std::vector<int8> steps = isWaitSouthOfLoop ? std::vector<int8>{ 2, 1, 0 } :
-        std::vector<int8>{ 0 };
-    for (int8 step = 1; step <= 7; ++step)
+    constexpr float angleStep = static_cast<float>(M_PI) / 8.0f; // 22.5°
+    for (uint8 step = 0; step <= 8; ++step)
     {
-        for (int8 const turn : { static_cast<int8>(-step), step })
+        for (float const turn : { -angleStep * step, angleStep * step })
         {
-            if (std::ranges::find(steps, turn) == steps.end())
-                steps.push_back(turn);
+            if (IsThaladredRevivalWaitClear(thaladred, preferredAngle + turn))
+                return preferredAngle + turn;
         }
-    }
-    steps.push_back(8);
-
-    for (int8 const step : steps)
-    {
-        float const angle = awayAngle + sideSign * step * angleStep;
-        if (IsThaladredRevivalWaitClear(thaladred, angle))
-            return angle;
     }
 
     return std::nullopt;
