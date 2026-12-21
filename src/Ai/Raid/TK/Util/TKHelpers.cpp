@@ -525,33 +525,27 @@ std::optional<uint8> GetHealerBotIndex(Player* bot)
     return static_cast<uint8>(std::distance(healers.begin(), findIt));
 }
 
-// Both the melee and the ranged positions in this direction from Thaladred are on the floor, out of
-// the doorways, in his line of sight, and not behind a wall.
+// Whether the waiting position in this direction from Thaladred is on the floor, out of the
+// doorways, in his line of sight, and not behind a wall.
 bool IsThaladredRevivalWaitClear(Unit* thaladred, float angle)
 {
-    for (float const distance :
-        { THALADRED_REVIVAL_MELEE_DISTANCE, THALADRED_REVIVAL_RANGED_DISTANCE })
+    float x = thaladred->GetPositionX() + THALADRED_REVIVAL_WAIT_DISTANCE * std::cos(angle);
+    float y = thaladred->GetPositionY() + THALADRED_REVIVAL_WAIT_DISTANCE * std::sin(angle);
+    float z = thaladred->GetPositionZ();
+    if (GetKaelthasDoorDepth(x, y) > 0.0f)
+        return false;
+
+    // With failOnCollision off, a line that hits a wall is cut short there and still returns true.
+    // False means a bad point (no ground).
+    if (!thaladred->GetMap()->CanReachPositionAndGetValidCoords(
+            thaladred, thaladred->GetPositionX(), thaladred->GetPositionY(),
+            thaladred->GetPositionZ(), x, y, z, false, false))
     {
-        float x = thaladred->GetPositionX() + distance * std::cos(angle);
-        float y = thaladred->GetPositionY() + distance * std::sin(angle);
-        float z = thaladred->GetPositionZ();
-        if (GetKaelthasDoorDepth(x, y) > 0.0f)
-            return false;
-
-        // With failOnCollision off, a line that hits a wall is cut short there and still returns
-        // true. False means a bad point (no ground).
-        if (!thaladred->GetMap()->CanReachPositionAndGetValidCoords(
-                thaladred, thaladred->GetPositionX(), thaladred->GetPositionY(),
-                thaladred->GetPositionZ(), x, y, z, false, false))
-        {
-            return false;
-        }
-
-        if (thaladred->GetExactDist2d(x, y) < distance - 1.0f || !thaladred->IsWithinLOS(x, y, z))
-            return false;
+        return false;
     }
 
-    return true;
+    return thaladred->GetExactDist2d(x, y) >= THALADRED_REVIVAL_WAIT_DISTANCE - 1.0f &&
+        thaladred->IsWithinLOS(x, y, z);
 }
 
 // Straight away from Kael, so that Thaladred's first targets run away from the other advisors. If
@@ -567,10 +561,10 @@ std::optional<float> FindThaladredRevivalWaitAngle(Unit* thaladred)
     float const sideSign = isEastOfLoop == (std::cos(awayAngle) < 0.0f) ? 1.0f : -1.0f;
     float const loopSouthEndX =
         THALADRED_KITE_LOOP_CENTER.GetPositionX() - THALADRED_KITE_LOOP_RADIUS;
-    bool const isRangedSouthOfLoop = thaladred->GetPositionX() +
-        THALADRED_REVIVAL_RANGED_DISTANCE * std::cos(awayAngle) < loopSouthEndX;
+    bool const isWaitSouthOfLoop = thaladred->GetPositionX() +
+        THALADRED_REVIVAL_WAIT_DISTANCE * std::cos(awayAngle) < loopSouthEndX;
 
-    std::vector<int8> steps = isRangedSouthOfLoop ? std::vector<int8>{ 2, 1, 0 } :
+    std::vector<int8> steps = isWaitSouthOfLoop ? std::vector<int8>{ 2, 1, 0 } :
         std::vector<int8>{ 0 };
     for (int8 step = 1; step <= 7; ++step)
     {
@@ -698,6 +692,20 @@ Position GetPositionAroundAdvisor(
     return Position(x, y, z > INVALID_HEIGHT ? z : bot->GetPositionZ());
 }
 
+// Gives each bot its own position in a waiting area so that the raid doesn't stack. It comes from
+// the bot's GUID, so it stays the same on every tick and looks random across the raid.
+Position GetScatteredWaitingPosition(Player* bot, Position const& center, float radius)
+{
+    // The two factors have to be unrelated, or the positions would line up along a curve. The
+    // square root keeps the bots from bunching up in the middle.
+    double const guid = bot->GetGUID().GetCounter();
+    double const angleFraction = std::fmod(guid * 0.6180339887, 1.0);
+    double const distanceFraction = std::fmod(guid * 0.4142135624, 1.0);
+    return GetPositionAroundAdvisor(
+        bot, center, static_cast<float>(angleFraction * 2.0 * M_PI),
+        radius * static_cast<float>(std::sqrt(distanceFraction)));
+}
+
 // Where Sanguinar's or Telonicus's tank waits for him to activate in phase 1 or revive in phase 3.
 // It stands on the side of him toward the middle of the south half of the room.
 Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor)
@@ -798,12 +806,18 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot,
             break;
         }
         case KaelthasNextEnemy::LegendaryWeapons:
-            return NextEnemyWaitingPosition{ WEAPONS_WAIT_POSITION, GROUP_WAIT_RADIUS };
+        {
+            return NextEnemyWaitingPosition{
+                GetScatteredWaitingPosition(bot, WEAPONS_WAIT_POSITION, WEAPONS_WAIT_RADIUS),
+                WAITING_POSITION_ARRIVAL_DISTANCE };
+        }
         case KaelthasNextEnemy::None:
             return std::nullopt;
     }
 
-    return NextEnemyWaitingPosition{ ADVISOR_WAIT_POSITION, GROUP_WAIT_RADIUS };
+    return NextEnemyWaitingPosition{
+        GetScatteredWaitingPosition(bot, ADVISOR_WAIT_POSITION, ADVISOR_WAIT_RADIUS),
+        WAITING_POSITION_ARRIVAL_DISTANCE };
 }
 
 // The three advisor tanks and their healers, which have their own positions in phase 3.
@@ -851,11 +865,11 @@ std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thala
         return std::nullopt;
 
     float const angle = *state.thaladredRevivalWaitAngle;
-    float const distance = PlayerbotAI::IsRanged(bot) ? THALADRED_REVIVAL_RANGED_DISTANCE :
-        THALADRED_REVIVAL_MELEE_DISTANCE;
-    return Position(
-        thaladred->GetPositionX() + distance * std::cos(angle),
-        thaladred->GetPositionY() + distance * std::sin(angle), thaladred->GetPositionZ());
+    Position const center(
+        thaladred->GetPositionX() + THALADRED_REVIVAL_WAIT_DISTANCE * std::cos(angle),
+        thaladred->GetPositionY() + THALADRED_REVIVAL_WAIT_DISTANCE * std::sin(angle),
+        thaladred->GetPositionZ());
+    return GetScatteredWaitingPosition(bot, center, THALADRED_REVIVAL_WAIT_RADIUS);
 }
 
 // In phase 3, Sanguinar's and Telonicus's tanks stay with their advisors, but any other tank kites.

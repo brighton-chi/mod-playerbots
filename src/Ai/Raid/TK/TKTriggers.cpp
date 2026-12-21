@@ -220,11 +220,13 @@ bool HighAstromancerSolarianSolariumPriestsSpawnedTrigger::IsActiveInEncounter()
 
 bool KaelthasSunstriderShouldWaitForThaladredToApproachTrigger::IsActiveInEncounter()
 {
-    if (bot->GetExactDist2d(THALADRED_APPROACH_WAIT_POSITION) <= THALADRED_APPROACH_WAIT_RADIUS)
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || !ShouldWaitForThaladredToApproach(kaelthas))
         return false;
 
-    Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && ShouldWaitForThaladredToApproach(kaelthas);
+    Position const position = GetScatteredWaitingPosition(
+        bot, THALADRED_APPROACH_WAIT_POSITION, THALADRED_APPROACH_WAIT_RADIUS);
+    return bot->GetExactDist2d(position) > WAITING_POSITION_ARRIVAL_DISTANCE;
 }
 
 bool KaelthasSunstriderShouldWaitForNextEnemyTrigger::IsActiveInEncounter()
@@ -243,7 +245,7 @@ bool KaelthasSunstriderShouldWaitForThaladredToReviveTrigger::IsActiveInEncounte
 
     std::optional<Position> const position =
         GetThaladredRevivalWaitPosition(bot, FindThreatTarget(bot, "thaladred the darkener"));
-    return position && bot->GetExactDist2d(*position) > TK_ARRIVAL_DISTANCE;
+    return position && bot->GetExactDist2d(*position) > WAITING_POSITION_ARRIVAL_DISTANCE;
 }
 
 bool KaelthasSunstriderChasedByThaladredTrigger::IsActiveInEncounter()

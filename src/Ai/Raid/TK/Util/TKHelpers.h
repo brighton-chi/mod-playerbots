@@ -395,12 +395,10 @@ inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // melee get to him with most of the 10s left before he can pick one of them.
 inline constexpr uint32 THALADRED_APPROACH_WAIT_MS = 10500;
 // In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies, on the
-// side away from Kael. Melee wait 12 yd from him. If he picks one of them, he closes about 3 yd
-// before it starts to run, which still leaves it out of his 7.3 yd melee reach.
-inline constexpr float THALADRED_REVIVAL_MELEE_DISTANCE = 12.0f;
-// Ranged and the other healers wait 28 yd from him. If he picks one of them, it is past the 25 yd
-// at which his target starts to run, so it finishes its cast first. It can also hit him from there.
-inline constexpr float THALADRED_REVIVAL_RANGED_DISTANCE = 28.0f;
+// side away from Kael. If he picks one of them, it is past the 25 yd at which his target starts to
+// run, so a caster finishes its cast first. Ranged can also hit him from there.
+inline constexpr float THALADRED_REVIVAL_WAIT_DISTANCE = 29.0f;
+inline constexpr float THALADRED_REVIVAL_WAIT_RADIUS = 3.0f;
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
 // reach + a player's 1.5 yd.
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
@@ -542,13 +540,17 @@ inline Position const CAPERNIAN_SPAWN_POSITION =   { 792.408f, -13.242f, 48.812f
 // this is 60 yd from his spawn point. It's also just out of the fear's range once he is tanked, and
 // the statue doesn't block line of sight to either tank position.
 inline Position const ADVISOR_WAIT_POSITION =      { 742.000f,  20.000f, 46.780f };
+// Any larger, and more bots would be in reach of the fear or out of sight of Telonicus's tank.
+inline constexpr float ADVISOR_WAIT_RADIUS = 4.0f;
 // The raid gathers here in the 3s between Telonicus falling and the legendary weapons spawning. The
 // weapons spawn in a half circle around the front of Kael, 22 to 42 yd from here, with Devastation
 // the closest.
 inline Position const WEAPONS_WAIT_POSITION =      { 756.000f,   0.000f, 46.780f };
-inline constexpr float GROUP_WAIT_RADIUS = 4.0f;
+inline constexpr float WEAPONS_WAIT_RADIUS = 10.0f;
 // Towards the front-center of the platform to ensure an open area for Gravity Lapse.
 inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
+// Bots stop this close to their own positions within the waiting areas.
+inline constexpr float WAITING_POSITION_ARRIVAL_DISTANCE = 1.0f;
 
 enum class KaelthasAdvisorDpsHold : uint8
 {
@@ -608,6 +610,7 @@ KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas);
 Position GetPositionAroundAdvisor(
     Player* bot, Position const& advisor, float angle, float distance);
 Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor);
+Position GetScatteredWaitingPosition(Player* bot, Position const& center, float radius);
 std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);
 std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot, Unit* kaelthas);
 bool HasPhase3AdvisorJob(Player* bot);

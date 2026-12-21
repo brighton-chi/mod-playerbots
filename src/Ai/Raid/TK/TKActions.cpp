@@ -992,11 +992,12 @@ bool KaelthasSunstriderMoveToApproachWaitingPositionAction::Execute(Event /*even
     if (IsWaitingForLastMove(priority))
         return false;
 
+    Position const position = GetScatteredWaitingPosition(
+        bot, THALADRED_APPROACH_WAIT_POSITION, THALADRED_APPROACH_WAIT_RADIUS);
     float stepX;
     float stepY;
     if (!GetPathStepTowardPoint(
-            bot, THALADRED_APPROACH_WAIT_POSITION, THALADRED_APPROACH_WAIT_RADIUS,
-            PATH_STEP_DISTANCE, stepX, stepY))
+            bot, position, WAITING_POSITION_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, stepX, stepY))
     {
         return false;
     }
@@ -1047,7 +1048,7 @@ bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::Execute(Event /*event
     float stepX;
     float stepY;
     if (!GetPathStepTowardPoint(
-            bot, *position, TK_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, stepX, stepY))
+            bot, *position, WAITING_POSITION_ARRIVAL_DISTANCE, PATH_STEP_DISTANCE, stepX, stepY))
     {
         return false;
     }
