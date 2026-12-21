@@ -477,14 +477,11 @@ bool KaelthasSunstriderLegendaryWeaponsShouldBeLootedTrigger::IsActiveInEncounte
     return HasDeadLegendaryWeapon(botAI);
 }
 
-// Caster DPS keep up the staff's Mental Protection Field, and Kael's tank uses the bulwark's Arcane
-// Barrier just before his Pyroblast lands. Feral druids wear the staff only for its attack power.
+// Caster DPS and feral druids keep up the staff's Mental Protection Field, and Kael's tank uses the
+// bulwark's Arcane Barrier just before his Pyroblast lands.
 bool KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger::IsActiveInEncounter()
 {
     if (PlayerbotAI::IsHeal(bot))
-        return false;
-
-    if (PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot))
         return false;
 
     if (GetEquippedItemInSlot(
@@ -492,6 +489,9 @@ bool KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger::IsActiveInEncounter()
     {
         return !bot->HasAura(Id(TkSpells::SPELL_MENTAL_PROTECTION_FIELD));
     }
+
+    if (PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot))
+        return false;
 
     if (!GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_PHASESHIFT_BULWARK)))
         return false;
