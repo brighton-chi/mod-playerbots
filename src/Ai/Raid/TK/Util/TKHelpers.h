@@ -313,6 +313,10 @@ inline constexpr float VOID_REAVER_DRAG_ARRIVAL_DISTANCE = 0.05f;
 // The tank stops dragging once Void Reaver is this close to the center. If this were much smaller,
 // he could run past the center and out the other side, and the tank would drag him back and forth.
 inline constexpr float VOID_REAVER_BOSS_ARRIVAL_DISTANCE = 5.0f;
+// Bots usually start a pull in a clump (from whatever formation they're in). Immediate spreading is
+// chaotic with so many bots in close proximity, so don't start the bot-to-bot spread until after
+// this health, which allows bots to break off into small groups first from avoiding initial orbs.
+inline constexpr float VOID_REAVER_BEGIN_SPREAD_HEALTH_PCT = 90.0f;
 
 // Center of the room: the point with the most open floor (57 yd to the nearest navmesh edge).
 inline Position const VOID_REAVER_TANKING_POSITION = { 433.545f, 370.833f, 14.975f };

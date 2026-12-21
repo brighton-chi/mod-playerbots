@@ -584,7 +584,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::AvoidFlamePatch()
 
 // Al'ar is the one fight in TK with multiple ground AoEs active at once, so where to run has to be
 // specifically weighed, rather than just "run away to a generally sensible position," which is
-// essentially what FleePosition() does. This action searches rings going outward from the bot, with
+// essentially what FleePosition does. This action searches rings going outward from the bot, with
 // the first candidate clear of every patch that is reachable without crossing a patch being the
 // one selected (with a fallback to the nearest safe position, even if the path crosses a patch).
 Position AlarAvoidFlamePatchesAndDiveBombsAction::FindSafestNearbyPosition(
@@ -794,10 +794,10 @@ bool VoidReaverRangedBackOffAndSpreadAction::Execute(Event /*event*/)
     if (bot->GetExactDist2d(voidReaver) < minDistFromBoss)
         return FleePosition(voidReaver->GetPosition(), minDistFromBoss, minInterval);
 
-    if (voidReaver->GetHealthPct() > 90.0f)
+    if (voidReaver->GetHealthPct() > VOID_REAVER_BEGIN_SPREAD_HEALTH_PCT)
         return false;
 
-    // Maintain small spread after pull to discourage clumping from avoiding orbs.
+    // Maintain a small spread to discourage clumping that naturally results from avoiding orbs.
     constexpr float minDistFromPlayer = 3.0f;
     Player* nearestPlayer = GetNearestPlayerInRadius(bot, minDistFromPlayer);
     return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), minDistFromPlayer);
