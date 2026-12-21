@@ -149,9 +149,6 @@ public:
         creators["kael'thas sunstrider has entered the fight"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_has_entered_the_fight;
 
-        creators["kael'thas sunstrider should assign final phase target"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_assign_final_phase_target;
-
         creators["kael'thas sunstrider raid member is mind controlled"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_raid_member_is_mind_controlled;
 
@@ -340,10 +337,6 @@ private:
     static Trigger* kaelthas_sunstrider_has_entered_the_fight(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderHasEnteredTheFightTrigger(botAI);
-    }
-    static Trigger* kaelthas_sunstrider_should_assign_final_phase_target(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_raid_member_is_mind_controlled(PlayerbotAI* botAI)
     {

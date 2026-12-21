@@ -441,6 +441,7 @@ public:
     KaelthasSunstriderTanksPositionBossAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "kael'thas sunstrider tanks position boss") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KaelthasSunstriderAvoidFlameStrikeAction : public MovementAction
@@ -460,6 +461,7 @@ public:
     KaelthasSunstriderAssignFinalPhaseTargetAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "kael'thas sunstrider assign final phase target") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 
 private:
     Unit* GetAssignedPhoenix();

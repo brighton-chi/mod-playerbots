@@ -513,18 +513,6 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger : public TempestKeepEncounterTrigger
-{
-public:
-    KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger(PlayerbotAI* botAI)
-        : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider should assign final phase target",
-            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
 class KaelthasSunstriderRaidMemberIsMindControlledTrigger : public TempestKeepEncounterTrigger
 {
 public:

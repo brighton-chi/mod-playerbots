@@ -544,18 +544,6 @@ bool KaelthasSunstriderHasEnteredTheFightTrigger::IsActiveInEncounter()
     return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
 }
 
-bool KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger::IsActiveInEncounter()
-{
-    Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
-        return false;
-
-    if (PlayerbotAI::IsTank(bot) && (kaelthas->GetVictim() == bot || PlayerbotAI::IsMainTank(bot)))
-        return false;
-
-    return !IsAnyAdvisorActive(bot);
-}
-
 bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
 {
     if (PlayerbotAI::IsCaster(bot))

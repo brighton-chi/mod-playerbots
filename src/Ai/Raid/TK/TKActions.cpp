@@ -2385,9 +2385,6 @@ bool KaelthasSunstriderReequipGearAction::Execute(Event event)
 
 bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
     Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
     if (!kaelthas || kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
         return false;
@@ -2415,6 +2412,11 @@ bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
     return MoveTo(
         MAP_TEMPEST_KEEP, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
+}
+
+bool KaelthasSunstriderTanksPositionBossAction::isUseful()
+{
+    return PlayerbotAI::IsTank(bot);
 }
 
 bool KaelthasSunstriderAvoidFlameStrikeAction::Execute(Event /*event*/)
@@ -2525,6 +2527,18 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::Execute(Event /*event*/)
     }
 
     return NonTanksAssignTargetAndAvoidPhoenixes();
+}
+
+bool KaelthasSunstriderAssignFinalPhaseTargetAction::isUseful()
+{
+    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
+    if (!kaelthas)
+        return false;
+
+    if (PlayerbotAI::IsTank(bot) && (kaelthas->GetVictim() == bot || PlayerbotAI::IsMainTank(bot)))
+        return false;
+
+    return !IsAnyAdvisorActive(bot);
 }
 
 // If there is more than one Phoenix up, the assist tanks will each pick up one.
