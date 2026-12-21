@@ -1137,7 +1137,7 @@ KaelthasSunstriderKiteThaladredAction::FindKitePlan(
     Position const& center = THALADRED_KITE_LOOP_CENTER;
 
     // Aim for a point on the loop a little ahead of the bot, in the direction away from Thaladred.
-    constexpr float loopLeadAngle = 0.6f; // about 22 yd along the loop
+    constexpr float loopLeadAngle = 0.6f; // 15 yd along the loop
     float const botAngle = center.GetAngle(bot);
     float const fromThaladred = std::remainder(botAngle - center.GetAngle(thaladred), 2.0f * pi);
     float const aimAngle = botAngle + (fromThaladred >= 0.0f ? loopLeadAngle : -loopLeadAngle);

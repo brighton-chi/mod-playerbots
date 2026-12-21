@@ -379,16 +379,15 @@ inline constexpr float THALADRED_SILENCE_HAZARD_RADIUS = 10.0f;
 inline constexpr float THALADRED_SILENCE_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 15.0f;
 // Ranged bots he isn't chasing stay this far away so that they don't get silenced too.
 inline constexpr float THALADRED_BYSTANDER_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 5.0f;
-// Bots kite Thaladred around a loop in the south half of the room, away from the other advisors. A
-// larger loop would come too close to the doors.
-inline Position const THALADRED_KITE_LOOP_CENTER = { 700.0f, 0.0f, 46.8f };
-inline constexpr float THALADRED_KITE_LOOP_RADIUS = 36.0f;
+// Bots kite Thaladred around a loop in the south half of the room, away from the other advisors.
+inline Position const THALADRED_KITE_LOOP_CENTER = { 680.0f, 0.0f, 46.8f };
+inline constexpr float THALADRED_KITE_LOOP_RADIUS = 25.0f;
 // When a bot picks which way to run from Thaladred, any direction that keeps him at least this far
 // away the whole time is safe enough.
 inline constexpr float THALADRED_KITE_SAFE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
-// In phase 1, the raid waits for Thaladred at the center of the loop, so that he dies and later
-// revives far from the other advisors. He activates about 28s into the encounter, 88 yd away.
-inline Position const THALADRED_APPROACH_WAIT_POSITION = THALADRED_KITE_LOOP_CENTER;
+// In phase 1, the raid waits here for Thaladred, so that he dies and later revives far from the
+// other advisors. He activates about 28s into the encounter, 88 yd away.
+inline Position const THALADRED_APPROACH_WAIT_POSITION = { 700.0f, 0.0f, 46.8f };
 inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // Thaladred gazes at a new target as he engages and every 10s after that. Bots stop waiting right
 // after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
