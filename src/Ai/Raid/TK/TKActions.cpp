@@ -1034,6 +1034,15 @@ bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::Execute(Event /*eve
         true, false);
 }
 
+// The next enemy in phase 1 comes too soon to let a bot finish a channel first, but Kael's scene is
+// long enough.
+bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::isUseful()
+{
+    return !bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) ||
+        GetKaelthasNextEnemy(bot, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER)) !=
+            KaelthasNextEnemy::Kaelthas;
+}
+
 bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;

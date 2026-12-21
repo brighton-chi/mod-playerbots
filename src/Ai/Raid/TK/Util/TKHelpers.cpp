@@ -655,9 +655,27 @@ bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
         getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
 }
 
+// True if nothing but Kael is left to kill while he can't be attacked for his roleplay scene.
+bool IsOnlyKaelthasLeftDuringScene(Player* bot, Unit* kaelthas)
+{
+    if (!kaelthas || !kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+    return botAI && !GetPhoenixEgg(bot) && GetActivePhoenixes(botAI).empty() &&
+        !IsAnyAdvisorActive(bot);
+}
+
 KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas)
 {
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
+    uint32 const phase = GetKaelthasTkPhase(kaelthas);
+    if (phase == PHASE_FINAL)
+    {
+        return IsOnlyKaelthasLeftDuringScene(bot, kaelthas) ? KaelthasNextEnemy::Kaelthas :
+            KaelthasNextEnemy::None;
+    }
+
+    if (phase != PHASE_SINGLE_ADVISOR)
         return KaelthasNextEnemy::None;
 
     auto const hasFallen = [](Unit* advisor)
@@ -809,6 +827,16 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot,
         {
             return NextEnemyWaitingPosition{
                 GetScatteredWaitingPosition(bot, WEAPONS_WAIT_POSITION, WEAPONS_WAIT_RADIUS),
+                WAITING_POSITION_ARRIVAL_DISTANCE };
+        }
+        case KaelthasNextEnemy::Kaelthas:
+        {
+            if (PlayerbotAI::IsMainTank(bot))
+                return NextEnemyWaitingPosition{ KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE };
+
+            return NextEnemyWaitingPosition{
+                GetScatteredWaitingPosition(
+                    bot, KAELTHAS_SCENE_WAIT_POSITION, KAELTHAS_SCENE_WAIT_RADIUS),
                 WAITING_POSITION_ARRIVAL_DISTANCE };
         }
         case KaelthasNextEnemy::None:

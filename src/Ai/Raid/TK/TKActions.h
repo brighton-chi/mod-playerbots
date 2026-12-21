@@ -261,6 +261,7 @@ public:
     KaelthasSunstriderMoveToNextEnemyWaitingPositionAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kael'thas sunstrider move to next enemy waiting position") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KaelthasSunstriderMoveToRevivalWaitingPositionAction : public MovementAction

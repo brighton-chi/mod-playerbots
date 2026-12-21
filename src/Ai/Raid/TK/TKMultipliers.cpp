@@ -676,8 +676,9 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Bots have no target while they wait for the next enemy in phase 1 or for Thaladred to revive.
-// That puts them in their non-combat engines, where they would leave to follow the master or loot.
+// Bots have no target while they wait for the next enemy in phase 1, for Thaladred to revive, or
+// for Kael during his scene at 50% health. That puts them in their non-combat engines, where they
+// would leave to follow the master or loot.
 float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<FollowAction*>(action) && !dynamic_cast<MoveToLootAction*>(action))

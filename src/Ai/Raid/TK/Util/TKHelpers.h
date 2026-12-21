@@ -549,6 +549,11 @@ inline Position const WEAPONS_WAIT_POSITION =      { 756.000f,   0.000f, 46.780f
 inline constexpr float WEAPONS_WAIT_RADIUS = 10.0f;
 // Towards the front-center of the platform to ensure an open area for Gravity Lapse.
 inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
+// At 50% health, Kael goes back to his spawn point and can't be attacked for about 45s. Once every
+// Phoenix and egg is dead, the raid waits here, 29 yd in front of him, so that nobody is under him
+// when he lands. Ranged can reach him from here. The main tank waits at its usual position.
+inline Position const KAELTHAS_SCENE_WAIT_POSITION = { 766.000f, -1.000f, 48.530f };
+inline constexpr float KAELTHAS_SCENE_WAIT_RADIUS = 10.0f;
 // Bots stop this close to their own positions within the waiting areas.
 inline constexpr float WAITING_POSITION_ARRIVAL_DISTANCE = 1.0f;
 // Assist tanks hold threat until this long after Kael first targets a player, so the main tank can
@@ -564,7 +569,7 @@ enum class KaelthasAdvisorDpsHold : uint8
 };
 
 // What the raid fights next, from when an advisor falls in phase 1 until the next one activates or
-// the legendary weapons spawn.
+// the legendary weapons spawn, and during Kael's roleplay scene at 50% health.
 enum class KaelthasNextEnemy : uint8
 {
     None,
@@ -572,6 +577,7 @@ enum class KaelthasNextEnemy : uint8
     Capernian,
     Telonicus,
     LegendaryWeapons,
+    Kaelthas,
 };
 
 struct NextEnemyWaitingPosition
@@ -609,6 +615,7 @@ bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorActive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
 bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
+bool IsOnlyKaelthasLeftDuringScene(Player* bot, Unit* kaelthas);
 KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas);
 Position GetPositionAroundAdvisor(
     Player* bot, Position const& advisor, float angle, float distance);
