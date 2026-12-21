@@ -134,10 +134,6 @@ bool AlarMisdirectBossToMainTankAction::Execute(Event /*event*/)
 
 bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
 {
-    bool const isFirstAlarTank = IsFirstAlarTank(bot);
-    if (!isFirstAlarTank && !IsSecondAlarTank(bot))
-        return false;
-
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
     if (!alar)
         return false;
@@ -150,7 +146,7 @@ bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
         return false;
 
     int8 tankPlatformIndex; // Determine which platform the tank goes to based on Al'ar's platform.
-    if (isFirstAlarTank)
+    if (IsFirstAlarTank(bot))
     {
         tankPlatformIndex =
             (alarPlatformIndex == PLATFORM_0_IDX || alarPlatformIndex == PLATFORM_3_IDX) ?
@@ -177,14 +173,13 @@ bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+bool AlarBossTanksMoveBetweenPlatformsAction::isUseful()
+{
+    return IsFirstAlarTank(bot) || IsSecondAlarTank(bot);
+}
+
 bool AlarMeleeDpsMoveBetweenPlatformsAction::Execute(Event /*event*/)
 {
-    if (!PlayerbotAI::IsMelee(bot) || IsFirstAlarTank(bot) || IsSecondAlarTank(bot) ||
-        IsPrimaryEmberTank(bot))
-    {
-        return false;
-    }
-
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
     if (!alar || alar->GetHealthPct() <= 5.0f)
         return false;
@@ -203,13 +198,14 @@ bool AlarMeleeDpsMoveBetweenPlatformsAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+bool AlarMeleeDpsMoveBetweenPlatformsAction::isUseful()
+{
+    return PlayerbotAI::IsMelee(bot) && !IsFirstAlarTank(bot) && !IsSecondAlarTank(bot) &&
+        !IsPrimaryEmberTank(bot);
+}
+
 bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
 {
-    bool const isRanged = PlayerbotAI::IsRanged(bot);
-    bool const isEmberTank = IsPrimaryEmberTank(bot);
-    if (!isRanged && !isEmberTank)
-        return false;
-
     // It's easiest to keep ranged and the ember tank below the starting platform with nc +stay.
     // However, if you pull up top with the whole raid on follow, this action will make them jump
     // off instead of pathing down and around the ramp to get into position.
@@ -231,10 +227,11 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
 
     Position const& position = ALAR_GROUND_POSITIONS[platformIndex];
 
+    bool const isRanged = PlayerbotAI::IsRanged(bot);
     float distFromTarget = 0.0f;
     if (isRanged)
         distFromTarget = 8.0f;
-    else if (isEmberTank && GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR).empty())
+    else if (GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR).empty()) // Primary ember tank
         distFromTarget = 20.0f;
     else
         return false;
@@ -249,6 +246,11 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
     return MoveInside(
         MAP_TEMPEST_KEEP, position.GetPositionX(), position.GetPositionY(),
         position.GetPositionZ(), distFromTarget, priority);
+}
+
+bool AlarRangedAndEmberTankMoveUnderPlatformsAction::isUseful()
+{
+    return PlayerbotAI::IsRanged(bot) || IsPrimaryEmberTank(bot);
 }
 
 bool AlarAssistTanksPickUpEmbersAction::Execute(Event event)
@@ -500,14 +502,8 @@ bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
 
 bool AlarSwapTanksOnBossAction::Execute(Event event)
 {
-    if (!IsFirstAlarTank(bot) && !IsSecondAlarTank(bot))
-        return false;
-
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
     if (!alar)
-        return false;
-
-    if (GetSecondaryEmberTank(bot) == bot)
         return false;
 
     if (AI_VALUE(Unit*, "current target") != alar)
@@ -517,6 +513,11 @@ bool AlarSwapTanksOnBossAction::Execute(Event event)
         return false;
 
     return botAI->DoSpecificAction("taunt spell", event, true);
+}
+
+bool AlarSwapTanksOnBossAction::isUseful()
+{
+    return (IsFirstAlarTank(bot) || IsSecondAlarTank(bot)) && GetSecondaryEmberTank(bot) != bot;
 }
 
 bool AlarAvoidFlamePatchesAndDiveBombsAction::Execute(Event /*event*/)

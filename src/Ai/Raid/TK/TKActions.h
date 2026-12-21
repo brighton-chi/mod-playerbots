@@ -85,6 +85,7 @@ public:
     AlarBossTanksMoveBetweenPlatformsAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "al'ar boss tanks move between platforms") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class AlarMeleeDpsMoveBetweenPlatformsAction : public MovementAction
@@ -93,6 +94,7 @@ public:
     AlarMeleeDpsMoveBetweenPlatformsAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "al'ar melee dps move between platforms") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class AlarRangedAndEmberTankMoveUnderPlatformsAction : public MovementAction
@@ -101,6 +103,7 @@ public:
     AlarRangedAndEmberTankMoveUnderPlatformsAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "al'ar ranged and ember tank move under platforms") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class AlarAssistTanksPickUpEmbersAction : public AttackAction
@@ -146,6 +149,7 @@ public:
     AlarSwapTanksOnBossAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "al'ar swap tanks on boss") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class AlarAvoidFlamePatchesAndDiveBombsAction : public MovementAction
