@@ -1344,6 +1344,8 @@ bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/
     {
         advisor = FindThreatTarget(bot, "master engineer telonicus");
         position = TELONICUS_TANK_POSITION;
+        if (advisor && advisor->GetPositionY() > TELONICUS_TANK_POSITION.GetPositionY())
+            position = TELONICUS_TURN_POSITION;
     }
 
     if (!advisor)
@@ -1743,20 +1745,29 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
     if (isDpsHeld || target != telonicus || telonicus->GetVictim() == bot)
         return false;
 
-    // Melee DPS need to stay at max-ish melee range behind Telonicus to avoid bombs.
     return MeleeDpsPositionOutsideBombRange(telonicus);
 }
 
+// Melee DPS need to stay at max-ish melee range behind Telonicus to avoid Bombs. They take the
+// nearest position within 75° of directly behind him, so that they don't run past his tank and
+// through the Bombs to get there. Past 90°, he could parry and block their attacks.
 bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::MeleeDpsPositionOutsideBombRange(
     Unit* telonicus)
 {
     if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot))
         return false;
 
+    constexpr float pi = static_cast<float>(M_PI);
+    constexpr float maxAngleFromBehind = 5.0f * pi / 12.0f; // 75°
+    float const behindAngle = telonicus->GetOrientation() + pi;
+    float const angleFromBehind =
+        std::remainder(telonicus->GetAngle(bot) - behindAngle, 2.0f * pi);
+    float const targetAngle =
+        behindAngle + std::clamp(angleFromBehind, -maxAngleFromBehind, maxAngleFromBehind);
+
     float const desiredDist = bot->GetMeleeRange(telonicus) - 0.5f;
-    float const behindAngle = Position::NormalizeOrientation(telonicus->GetOrientation() + M_PI);
-    float const targetX = telonicus->GetPositionX() + desiredDist * std::cos(behindAngle);
-    float const targetY = telonicus->GetPositionY() + desiredDist * std::sin(behindAngle);
+    float const targetX = telonicus->GetPositionX() + desiredDist * std::cos(targetAngle);
+    float const targetY = telonicus->GetPositionY() + desiredDist * std::sin(targetAngle);
 
     // This has to be less than the 0.5 yd taken off above, or the bot could end up out of melee
     // range.

@@ -521,6 +521,10 @@ inline Position const SANGUINAR_TANK_POSITION    = { 782.000f,  36.000f, 47.200f
 // Next to Sanguinar, but 11 yd from his tank, outside the 5 yd radius of Telonicus's Bomb (37036).
 // Any farther south, and the statue would block line of sight to more of the raid.
 inline Position const TELONICUS_TANK_POSITION    = { 773.717f,  44.091f, 46.780f };
+// After Sanguinar's fear, Telonicus often ends up between his tank and the west wall (+Y is west).
+// Melee would then have to run through his Bombs to get behind him, so his tank pulls him toward
+// this position, 15 yd into the room, until he is east of the tank position again.
+inline Position const TELONICUS_TURN_POSITION    = { 762.000f,  34.000f, 46.780f };
 // Sanguinar's and Telonicus's tanks wait this far in front of them. Much farther, and the statue
 // could block Telonicus's tank if he fell where he was tanked in phase 1.
 inline constexpr float ADVISOR_TANK_WAIT_DISTANCE = 10.0f;
