@@ -511,6 +511,7 @@ public:
 private:
     bool DropToGround();
     bool HoverAndSpread();
+    bool IsOverRoomFloor(float x, float y, float floorZ, float kaelthasZ) const;
 };
 
 class KaelthasSunstriderSetPetStanceAction : public Action

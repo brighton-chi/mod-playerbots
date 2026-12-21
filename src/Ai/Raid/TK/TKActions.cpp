@@ -10,6 +10,8 @@
 #include "ItemPackets.h"
 #include "LootAction.h"
 #include "LootObjectStack.h"
+#include "MapCollisionData.h"
+#include "MapDefines.h"
 #include "MotionMaster.h"
 #include "MoveSpline.h"
 #include "Playerbots.h"
@@ -2888,10 +2890,11 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     uint32 const seed = bot->GetGUID().GetCounter() ^ static_cast<uint32>(lapse->GetApplyTime());
 
     // Each bot hovers at its own height above the floor, so that bots spread out up and down too.
-    // Until a Nether Vapor flies at a player, it stays 5 yd above the floor and hits up to 13 yd
-    // above it, so bots hover higher than that.
-    constexpr float minHoverHeight = 14.0f;
-    constexpr float maxHoverHeight = 35.0f;
+    // A player near the floor during Gravity Lapse is thrown back up (35938, not yet implemented in
+    // AC), so bots stay well above it. The band is 18 yd wide, the push distance between bots, and
+    // a lower top means less fall damage.
+    constexpr float minHoverHeight = 10.0f;
+    constexpr float maxHoverHeight = 28.0f;
     constexpr uint32 heightSalt = 1u;
     float const desiredHeight =
         minHoverHeight + roll(seed, heightSalt) * (maxHoverHeight - minHoverHeight);
@@ -3028,8 +3031,11 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
 
     float const targetFloorZ = bot->GetMapHeight(
         targetX, targetY, targetZ, true, MAX_FALL_DISTANCE);
-    if (targetFloorZ <= INVALID_HEIGHT)
+    if (targetFloorZ <= INVALID_HEIGHT ||
+        !IsOverRoomFloor(targetX, targetY, targetFloorZ, kaelthas->GetPositionZ()))
+    {
         return false;
+    }
 
     targetZ = std::clamp(targetZ, targetFloorZ + minHoverHeight, targetFloorZ + maxHoverHeight);
 
@@ -3045,6 +3051,35 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     return MoveTo(
         MAP_TEMPEST_KEEP, targetX, targetY, targetZ, false, false, false, true,
         MovementPriority::MOVEMENT_FORCED, false, false);
+}
+
+// Kael's room has walkable ledges along its walls and outside its windows that players can't reach,
+// and the windows slope up from the north edge of the floor. A bot over them lands on them when
+// Gravity Lapse ends. So bots hover only over the navmesh at about Kael's height.
+bool KaelthasSunstriderSpreadOutInMidairAction::IsOverRoomFloor(
+    float x, float y, float floorZ, float kaelthasZ) const
+{
+    // The floor is 1.9 yd below Kael's dais to 2.3 yd above it, and the ledges are at least 10 yd
+    // above the dais.
+    constexpr float maxFloorHeightFromKaelthas = 3.0f;
+    if (std::fabs(floorZ - kaelthasZ) > maxFloorHeightFromKaelthas)
+        return false;
+
+    dtNavMeshQuery const* query =
+        bot->GetMap()->GetMapCollisionData().GetMMapData().GetNavMeshQuery();
+    if (!query)
+        return true;  // Without mmaps, only the height check applies.
+
+    dtQueryFilter filter;
+    filter.setIncludeFlags(NAV_GROUND);
+
+    // The navmesh takes points as (y, z, x), because its up axis is y.
+    float const point[3] = {y, floorZ, x};
+    float const extents[3] = {1.0f, 1.0f, 1.0f};
+    float nearest[3];
+    dtPolyRef polyRef = 0;
+    return dtStatusSucceed(query->findNearestPoly(point, extents, &filter, &polyRef, nearest)) &&
+        polyRef;
 }
 
 bool KaelthasSunstriderSetPetStanceAction::Execute(Event /*event*/)
