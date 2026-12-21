@@ -110,6 +110,9 @@ Player* GetClassRolePlayer(Player* bot, ClassRoleAssignment const& assignment);
 // Unlike GetClassRolePlayer, returns the GUID even while the player is dead or out of the instance.
 ObjectGuid GetClassRolePlayerGuid(ClassRoleAssignment const& assignment);
 bool IsClassRolePlayer(Player* bot, ClassRoleAssignment const& assignment);
+// An individual role that can be filled by any class. The first living bot in the applicable
+// instance, for giving one bot a job such as managing shared containers or marking targets.
+bool IsMechanicTrackerBot(Player* bot, uint32 mapId);
 
 // Instance Object Lists
 
@@ -145,6 +148,8 @@ GuidVector FindCreatureGuidsAround(
 // The same for GameObjects, spawned or not; readers check isSpawned.
 GuidVector FindGameObjectGuidsAround(
     Player* bot, Position const& center, float radius, std::vector<uint32> const& entries);
+// Grid search for dynamic objects for methods to avoid dynobj-based AoE hazards.
+std::vector<Position> GetDynamicObjectPositions(Player* bot, float searchRadius, uint32 spellId);
 
 // Raid Target Icons (RTI)
 
@@ -388,13 +393,8 @@ bool ResetIfSet(std::optional<T>& field)
     return wasSet;
 }
 
-// Miscellaneous
+// Spell Categories
 
-// True if this bot is on mapId and is the first living bot in the group in its instance, for giving
-// one bot a job such as managing shared containers or marking targets.
-bool IsMechanicTrackerBot(Player* bot, uint32 mapId);
-// Grid search for dynamic objects for methods to avoid dynobj-based AoE hazards.
-std::vector<Position> GetDynamicObjectPositions(Player* bot, float searchRadius, uint32 spellId);
 // Ice Block, Divine Shield, and/or Cloak of Shadows can be used to nullify or ignore several
 // dangerous boss mechanics.
 uint32 GetSelfImmunitySpell(Player* bot);

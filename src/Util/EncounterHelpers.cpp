@@ -309,6 +309,24 @@ bool IsClassRolePlayer(Player* bot, ClassRoleAssignment const& assignment)
     return !guid.IsEmpty() && guid == bot->GetGUID();
 }
 
+bool IsMechanicTrackerBot(Player* bot, uint32 mapId)
+{
+    Group* group = bot->GetGroup();
+    if (!group || bot->GetMapId() != mapId)
+        return false;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !bot->IsInMap(member) || !GET_PLAYERBOT_AI(member))
+            continue;
+
+        return member == bot;
+    }
+
+    return false;
+}
+
 // Instance Object Lists
 
 GuidVector const& GetInstanceObjectList(
@@ -408,6 +426,31 @@ GuidVector FindGameObjectGuidsAround(
         guids.push_back(gameObject->GetGUID());
 
     return guids;
+}
+
+std::vector<Position> GetDynamicObjectPositions(Player* bot, float searchRadius, uint32 spellId)
+{
+    std::list<WorldObject*> objs;
+    Acore::AllWorldObjectsInRange check(bot, searchRadius);
+    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
+        bot, objs, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
+    Cell::VisitObjects(bot, searcher, searchRadius);
+
+    std::vector<Position> dynObjs;
+    for (WorldObject* obj : objs)
+    {
+        if (obj->GetTypeId() != TYPEID_DYNAMICOBJECT)
+            continue;
+
+        DynamicObject* dynObj = static_cast<DynamicObject*>(obj);
+        if (dynObj->GetSpellId() == spellId)
+        {
+            dynObjs.emplace_back(
+                dynObj->GetPositionX(), dynObj->GetPositionY(), dynObj->GetPositionZ());
+        }
+    }
+
+    return dynObjs;
 }
 
 // Raid Target Icons (RTI)
@@ -1402,60 +1445,19 @@ bool MisdirectToTank(PlayerbotAI* botAI, Unit* enemy, Player* tank)
         botAI->CastSpell(steadyShot, enemy);
 }
 
-// Miscellaneous
+// Spell Categories
 
-bool IsMechanicTrackerBot(Player* bot, uint32 mapId)
+namespace
 {
-    Group* group = bot->GetGroup();
-    if (!group || bot->GetMapId() != mapId)
-        return false;
 
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (!member || !member->IsAlive() || !bot->IsInMap(member) ||
-            !GET_PLAYERBOT_AI(member))
-        {
-            continue;
-        }
+constexpr uint32 SPELL_ICE_BLOCK = 45438;
+constexpr uint32 SPELL_DIVINE_SHIELD = 642;
+constexpr uint32 SPELL_CLOAK_OF_SHADOWS = 31224;
 
-        return member == bot;
-    }
-
-    return false;
-}
-
-std::vector<Position> GetDynamicObjectPositions(Player* bot, float searchRadius, uint32 spellId)
-{
-    std::list<WorldObject*> objs;
-    Acore::AllWorldObjectsInRange check(bot, searchRadius);
-    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
-        bot, objs, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
-    Cell::VisitObjects(bot, searcher, searchRadius);
-
-    std::vector<Position> dynObjs;
-    for (WorldObject* obj : objs)
-    {
-        if (obj->GetTypeId() != TYPEID_DYNAMICOBJECT)
-            continue;
-
-        DynamicObject* dynObj = static_cast<DynamicObject*>(obj);
-        if (dynObj->GetSpellId() == spellId)
-        {
-            dynObjs.emplace_back(
-                dynObj->GetPositionX(), dynObj->GetPositionY(), dynObj->GetPositionZ());
-        }
-    }
-
-    return dynObjs;
-}
+} // end anonymous namespace (Spell Categories)
 
 uint32 GetSelfImmunitySpell(Player* bot)
 {
-    constexpr uint32 SPELL_ICE_BLOCK = 45438;
-    constexpr uint32 SPELL_DIVINE_SHIELD = 642;
-    constexpr uint32 SPELL_CLOAK_OF_SHADOWS = 31224;
-
     switch (bot->getClass())
     {
         case CLASS_MAGE:
