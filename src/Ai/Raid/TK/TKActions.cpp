@@ -1356,6 +1356,8 @@ bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/
     {
         advisor = FindThreatTarget(bot, "lord sanguinar");
         position = SANGUINAR_TANK_POSITION;
+        if (advisor && advisor->GetPositionY() > SANGUINAR_TANK_POSITION.GetPositionY())
+            position = SANGUINAR_TURN_POSITION;
     }
     else // PlayerbotAI::IsAssistTankOfIndex(bot, 0, true)
     {

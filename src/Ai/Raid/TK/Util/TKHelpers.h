@@ -529,6 +529,10 @@ inline Position const KAELTHAS_SPAWN_POSITION =    { 795.408f, -1.605f, 48.812f 
 // often runs toward the raid at the start of phase 3. Any closer to her, and Conflagration would
 // hit Sanguinar's melee more often. Farther south, and Telonicus's Bombs could hit them.
 inline Position const SANGUINAR_TANK_POSITION    = { 788.000f,  40.000f, 46.780f };
+// After his fear, Sanguinar can end up between his tank and the west wall, with little room behind
+// him for melee. His tank then pulls him toward this position on the dais, 15 yd east, until he is
+// east of the tank position again. A turn south would take his melee into Telonicus's Bombs.
+inline Position const SANGUINAR_TURN_POSITION    = { 784.000f,  26.000f, 48.729f };
 // Next to Sanguinar, but 15 yd from his tank, outside the 5 yd radius of Telonicus's Bomb (37036).
 // Any farther south, and the statue would block line of sight to more of the raid.
 inline Position const TELONICUS_TANK_POSITION    = { 773.717f,  44.091f, 46.780f };
