@@ -1652,7 +1652,9 @@ void PlayerbotAI::ChangeEngineOnNonCombat()
 
 void PlayerbotAI::DoNextAction(bool min)
 {
-    if (!bot->IsInWorld() || bot->IsBeingTeleported() || (GetMaster() && GetMaster()->IsBeingTeleported()))
+    // Only far teleports of the master count. Near teleports include spells such as Blink and Killing Spree, which
+    // must not pause its bots.
+    if (!bot->IsInWorld() || bot->IsBeingTeleported() || (GetMaster() && GetMaster()->IsBeingTeleportedFar()))
     {
         SetNextCheckDelay(sPlayerbotAIConfig.GlobalCoolDown);
         return;
