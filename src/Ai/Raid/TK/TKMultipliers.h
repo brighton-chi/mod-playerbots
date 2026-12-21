@@ -375,12 +375,12 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier : public TempestKeepEncounterMultiplier
+class KaelthasSunstriderHoldMeleeNearHazardsMultiplier : public TempestKeepEncounterMultiplier
 {
 public:
-    KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier(PlayerbotAI* botAI)
+    KaelthasSunstriderHoldMeleeNearHazardsMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
-            botAI, "kael'thas sunstrider hold melee near nether vapor",
+            botAI, "kael'thas sunstrider hold melee near hazards",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:

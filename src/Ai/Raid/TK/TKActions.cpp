@@ -2424,8 +2424,89 @@ bool KaelthasSunstriderAvoidFlameStrikeAction::Execute(Event /*event*/)
         return false;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+
+    // FleePosition moves melee only sideways around their target or toward it, unless they are
+    // tanking it. Melee close to Kael's center would circle him without ever getting clear and end
+    // up back where they started when the blast goes off.
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (PlayerbotAI::IsMelee(bot) && (!target || target->GetVictim() != bot))
+    {
+        std::optional<Position> const exitPosition = FindMeleeExit(flameStrike);
+        float stepX;
+        float stepY;
+        float stepZ;
+        if (exitPosition &&
+            CanTakeStepTowards(
+                bot, exitPosition->GetPositionX(), exitPosition->GetPositionY(),
+                PATH_STEP_DISTANCE, stepX, stepY, stepZ))
+        {
+            // The priority is forced so that no other move replaces this one before the bot is out.
+            return MoveTo(
+                MAP_TEMPEST_KEEP, stepX, stepY, stepZ, false, false, false, false,
+                MovementPriority::MOVEMENT_FORCED, true, false);
+        }
+    }
+
     constexpr uint32 minInterval = 0;
     return FleePosition(flameStrike->GetPosition(), FLAME_STRIKE_CLEARANCE, minInterval);
+}
+
+// The nearest clear position in melee range of Kael that the bot can get to at least 1s before the
+// blast, because the way there can go through the Flame Strike. Otherwise, the nearest clear
+// position anywhere.
+std::optional<Position> KaelthasSunstriderAvoidFlameStrikeAction::FindMeleeExit(Unit* flameStrike)
+{
+    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
+    float const maxKaelthasDistance =
+        kaelthas ? bot->GetMeleeRange(kaelthas) - KAELTHAS_MELEE_RANGE_INSET : 0.0f;
+
+    Aura const* countdown = flameStrike->GetAura(Id(TkSpells::SPELL_FLAME_STRIKE_COUNTDOWN));
+    float const secondsToBlast =
+        countdown ? static_cast<float>(countdown->GetDuration()) / IN_MILLISECONDS : 0.0f;
+    float const maxRunDistance = bot->GetSpeed(MOVE_RUN) * (secondsToBlast - 1.0f);
+
+    std::optional<Position> nearest;
+    std::optional<Position> nearestInMelee;
+    float nearestDistance = std::numeric_limits<float>::max();
+    float nearestInMeleeDistance = std::numeric_limits<float>::max();
+    constexpr uint8 numAngles = 32;
+    constexpr float angleStep = 2.0f * static_cast<float>(M_PI) / numAngles;
+    for (uint8 i = 0; i < numAngles; ++i)
+    {
+        float const angle = i * angleStep;
+        float const x =
+            flameStrike->GetPositionX() + FLAME_STRIKE_MELEE_EXIT_DISTANCE * std::cos(angle);
+        float const y =
+            flameStrike->GetPositionY() + FLAME_STRIKE_MELEE_EXIT_DISTANCE * std::sin(angle);
+
+        float const distance = bot->GetExactDist2d(x, y);
+        bool const isNearest = distance < nearestDistance;
+        bool const isNearestInMelee = distance < nearestInMeleeDistance &&
+            distance <= maxRunDistance && kaelthas &&
+            kaelthas->GetExactDist2d(x, y) <= maxKaelthasDistance;
+        if (!isNearest && !isNearestInMelee)
+            continue;
+
+        float exitX;
+        float exitY;
+        float exitZ;
+        if (!CanTakeStepTowards(bot, x, y, distance, exitX, exitY, exitZ))
+            continue;
+
+        if (isNearest)
+        {
+            nearest = Position(exitX, exitY, exitZ);
+            nearestDistance = distance;
+        }
+
+        if (isNearestInMelee)
+        {
+            nearestInMelee = Position(exitX, exitY, exitZ);
+            nearestInMeleeDistance = distance;
+        }
+    }
+
+    return nearestInMelee ? nearestInMelee : nearest;
 }
 
 bool KaelthasSunstriderAssignFinalPhaseTargetAction::Execute(Event /*event*/)

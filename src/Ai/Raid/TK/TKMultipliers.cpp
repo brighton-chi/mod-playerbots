@@ -6,15 +6,19 @@
 
 #include "TKMultipliers.h"
 #include "ChooseTargetActions.h"
+#include "DruidActions.h"
 #include "DruidBearActions.h"
 #include "EncounterHelpers.h"
 #include "EquipAction.h"
 #include "FollowActions.h"
 #include "HunterActions.h"
+#include "MageActions.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
+#include "PaladinActions.h"
 #include "PriestActions.h"
 #include "ReachTargetActions.h"
+#include "RogueActions.h"
 #include "ShamanActions.h"
 #include "TKActions.h"
 #include "TKHelpers.h"
@@ -366,8 +370,7 @@ float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
 float KaelthasSunstriderWaitForThaladredToApproachMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action) &&
-        !IsBlinkOrDisengage(bot, action))
+        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action))
     {
         return 1.0f;
     }
@@ -386,17 +389,104 @@ float KaelthasSunstriderWaitForThaladredToApproachMultiplier::GetValueInEncounte
 
 float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action) &&
-        !IsBlinkOrDisengage(bot, action))
+    bool const isMovementAction = dynamic_cast<MovementAction*>(action);
+
+    // When gazed by Thaladred, melee can only kite, call Attack to stay in the combat engine, or
+    // break Sanguinar's fear.
+    if (PlayerbotAI::IsMelee(bot))
     {
-        return 1.0f;
+        if (!isMovementAction && !dynamic_cast<CastSpellAction*>(action))
+            return 1.0f;
+
+        if (dynamic_cast<CastWillOfTheForsakenAction*>(action) ||
+            dynamic_cast<CastEveryManForHimselfAction*>(action) ||
+            (bot->getClass() == CLASS_WARRIOR && dynamic_cast<CastBerserkerRageAction*>(action)))
+        {
+            return 1.0f;
+        }
+    }
+    // For ranged, block movement (other than kiting) but allow casting generally, excluding threat
+    // drop spells (makes Thaladred switch immediately to another player) and survivability spells
+    // (waste of cooldown since Thaladred is not supposed to catch the bot).
+    else
+    {
+        switch (bot->getClass())
+        {
+            case CLASS_DRUID:
+            {
+                if (!isMovementAction && !dynamic_cast<CastBarkskinAction*>(action))
+                    return 1.0f;
+                break;
+            }
+            case CLASS_HUNTER:
+            {
+                if (!isMovementAction && !dynamic_cast<CastFeignDeathAction*>(action) &&
+                    !dynamic_cast<CastDeterrenceAction*>(action))
+                {
+                    return 1.0f;
+                }
+                break;
+            }
+            case CLASS_MAGE:
+            {
+                if (!isMovementAction && !dynamic_cast<CastIceBlockAction*>(action) &&
+                    !dynamic_cast<CastInvisibilityAction*>(action) &&
+                    !dynamic_cast<CastMirrorImageAction*>(action))
+                {
+                    return 1.0f;
+                }
+                break;
+            }
+            case CLASS_PALADIN:
+            {
+                if (!isMovementAction && !dynamic_cast<CastDivineShieldAction*>(action) &&
+                    !dynamic_cast<CastDivineProtectionAction*>(action))
+                {
+                    return 1.0f;
+                }
+                break;
+            }
+            case CLASS_PRIEST:
+            {
+                if (!isMovementAction && !dynamic_cast<CastFadeAction*>(action) &&
+                    !dynamic_cast<CastDispersionAction*>(action))
+                {
+                    return 1.0f;
+                }
+                break;
+            }
+            case CLASS_SHAMAN:
+            {
+                if (!isMovementAction)
+                    return 1.0f;
+                break;
+            }
+            case CLASS_WARLOCK:
+            {
+                if (!isMovementAction && !dynamic_cast<CastSoulshatterAction*>(action))
+                    return 1.0f;
+                break;
+            }
+            default:
+                return 1.0f;
+        }
     }
 
     // Thaladred picks his first target right as he activates, before that bot can target him. If
     // AttackAction were blocked, the bot couldn't attack him until he picked somebody else.
     if (dynamic_cast<AttackAction*>(action) ||
         dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    // At critical health, Thaladred has probably cornered the bot and is about to kill it. He would
+    // then switch to another player anyway, so the bot may as well save itself with an immunity.
+    bool const isImmunity =
+        (bot->getClass() == CLASS_MAGE && dynamic_cast<CastIceBlockAction*>(action)) ||
+        (bot->getClass() == CLASS_PALADIN && dynamic_cast<CastDivineShieldAction*>(action));
+    if (isImmunity &&
+        AI_VALUE2(uint8, "health", "self target") < sPlayerbotAIConfig.CriticalHealth)
     {
         return 1.0f;
     }
@@ -577,9 +667,12 @@ float KaelthasSunstriderDisableNonHealerHealingMultiplier::GetValueInEncounter(A
 
 float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<CombatFormationMoveAction*>(action))
+    if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action))
         return 1.0f;
 
+    // Tank face is deliberately not exempted. Tanks have fixed positions in most phases. They don't
+    // in the weapons phase, but with the axe using Whirlwind and the bow blinking around, trying to
+    // turn weapons away from the raid causes more trouble than it prevents.
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
@@ -648,20 +741,39 @@ float KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier::GetValueInEncoun
         return 1.0f;
     }
 
-    if (PlayerbotAI::IsRanged(bot) && dynamic_cast<AttackAction*>(action))
+    if (dynamic_cast<AttackAction*>(action))
         return 1.0f;
 
     return dynamic_cast<KaelthasSunstriderSpreadOutInMidairAction*>(action) ? 1.0f : 0.0f;
 }
 
-float KaelthasSunstriderHoldMeleeNearNetherVaporMultiplier::GetValueInEncounter(Action* action)
+float KaelthasSunstriderHoldMeleeNearHazardsMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<ReachTargetAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action) &&
-        !dynamic_cast<CombatFormationMoveAction*>(action) && !IsKillingSpree(bot, action))
+    bool const isChargeOrKillingSpree =
+        dynamic_cast<CastReachTargetSpellAction*>(action) || IsKillingSpree(bot, action);
+    // Don't exempt set behind, which could take melee DPS that got clear of a Flame Strike back in.
+    if (!isChargeOrKillingSpree && !dynamic_cast<ReachTargetAction*>(action) &&
+        !dynamic_cast<SetBehindTargetAction*>(action))
     {
         return 1.0f;
     }
 
-    return ShouldHoldMeleeForNetherVapor(botAI, GetEncounterBoss()) ? 0.0f : 1.0f;
+    if (!PlayerbotAI::IsMelee(bot))
+        return 1.0f;
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
+        return 1.0f;
+
+    // For 6s after Gravity Lapse ends, Nether Vapors have not yet despawned, so melee stays back.
+    if (ShouldHoldMeleeForNetherVapor(botAI, kaelthas))
+        return 0.0f;
+
+    // Tanks can run toward a target near a Flame Strike, because they avoid it on the way, but
+    // nobody can avoid it in the middle of a charge.
+    if (isChargeOrKillingSpree && CouldLandInFlameStrike(bot, action->GetTarget()))
+        return 0.0f;
+
+    return PlayerbotAI::IsDps(bot) &&
+        GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_BUFFER_DISTANCE) ? 0.0f : 1.0f;
 }

@@ -409,10 +409,7 @@ bool KaelthasSunstriderShouldManageAdvisorDpsTimerTrigger::IsActiveInEncounter()
 bool KaelthasSunstriderLegendaryWeaponsAreAliveTrigger::IsActiveInEncounter()
 {
     Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return false;
-
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
         return false;
 
     return !PlayerbotAI::IsMainTank(bot);
@@ -549,14 +546,14 @@ bool KaelthasSunstriderHasEnteredTheFightTrigger::IsActiveInEncounter()
 
 bool KaelthasSunstriderShouldAssignFinalPhaseTargetTrigger::IsActiveInEncounter()
 {
-    if (PlayerbotAI::IsMainTank(bot))
-        return false;
-
     Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas || kaelthas->GetVictim() == bot)
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
         return false;
 
-    return GetKaelthasTkPhase(kaelthas) == PHASE_FINAL && !IsAnyAdvisorActive(bot);
+    if (PlayerbotAI::IsTank(bot) && (kaelthas->GetVictim() == bot || PlayerbotAI::IsMainTank(bot)))
+        return false;
+
+    return !IsAnyAdvisorActive(bot);
 }
 
 bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()

@@ -57,18 +57,18 @@ GuidVector SortOldestFirst(GuidVector guids)
     return guids;
 }
 
-// The nearest living creature in the list within radius of the bot.
-Creature* GetNearestInList(Player* bot, GuidVector const& guids, float radius)
+// The nearest living creature in the list within radius of the center.
+Creature* GetNearestInList(Unit* center, GuidVector const& guids, float radius)
 {
     Creature* nearest = nullptr;
     float nearestDistance = radius;
     for (ObjectGuid const& guid : guids)
     {
-        Creature* creature = ObjectAccessor::GetCreature(*bot, guid);
+        Creature* creature = ObjectAccessor::GetCreature(*center, guid);
         if (!creature || !creature->IsAlive())
             continue;
 
-        float const distance = bot->GetExactDist2d(creature);
+        float const distance = center->GetExactDist2d(creature);
         if (distance <= nearestDistance)
         {
             nearestDistance = distance;
@@ -1233,12 +1233,24 @@ GuidVector FindFlameStrikeGuids(Player* bot)
         { Id(TkNpcs::NPC_FLAME_STRIKE_TRIGGER) });
 }
 
-Creature* GetNearestFlameStrikeInRadius(Player* bot, float radius)
+// Measured from the bot unless a center is given.
+Creature* GetNearestFlameStrikeInRadius(Player* bot, float radius, Unit* center)
 {
     GuidVector const& guids = GetInstanceObjectList(
         TkState(bot->GetInstanceId()).kaelthasFlameStrikes, TK_CACHE_INTERVAL_MS, bot,
         FindFlameStrikeGuids);
-    return GetNearestInList(bot, guids, radius);
+    return GetNearestInList(center ? center : bot, guids, radius);
+}
+
+// Whether a charge or Killing Spree could leave the bot too close to a Flame Strike. Warriors and
+// bears land in front of the target, but cats land behind it, so this covers every side.
+bool CouldLandInFlameStrike(Player* bot, Unit* target)
+{
+    if (!target)
+        return false;
+
+    float const landingDistance = target->GetCombatReach() + bot->GetCombatReach();
+    return GetNearestFlameStrikeInRadius(bot, landingDistance + FLAME_STRIKE_CLEARANCE, target);
 }
 
 GuidVector FindPhoenixEggGuids(Player* bot)

@@ -449,6 +449,9 @@ public:
     KaelthasSunstriderAvoidFlameStrikeAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kael'thas sunstrider avoid flame strike") {}
     bool Execute(Event event) override;
+
+private:
+    std::optional<Position> FindMeleeExit(Unit* flameStrike);
 };
 
 class KaelthasSunstriderAssignFinalPhaseTargetAction : public AttackAction

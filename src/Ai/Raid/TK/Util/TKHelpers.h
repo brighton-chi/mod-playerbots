@@ -67,6 +67,7 @@ enum class TkSpells : uint32
     SPELL_EMBER_BLAST               = 34341, // For Phoenixes. Al'ar has this same aura.
     SPELL_MENTAL_PROTECTION_FIELD   = 36480, // Staff of Disintegration
     SPELL_ARCANE_BARRIER            = 36481, // Phaseshift Bulwark
+    SPELL_FLAME_STRIKE_COUNTDOWN    = 36730, // On the marker for the 5s before the blast
     SPELL_KAELTHAS_MIND_CONTROL     = 36797,
     SPELL_SHOCK_BARRIER             = 36815,
     SPELL_PYROBLAST                 = 36819,
@@ -458,8 +459,14 @@ inline constexpr float DEVASTATION_CLEARANCE = DEVASTATION_HAZARD_RADIUS + 4.0f;
 // until the marker despawns 2s later.
 inline constexpr float FLAME_STRIKE_HAZARD_RADIUS = 11.5f;
 inline constexpr float FLAME_STRIKE_CLEARANCE = FLAME_STRIKE_HAZARD_RADIUS + 2.0f;
-// Bots this close to a Flame Strike don't move away from a Phoenix. The blast kills outright, so
-// the margin is generous, to keep that move or any other from carrying a bot into it.
+// Melee move a little past the clearance so that they don't keep making tiny moves.
+inline constexpr float FLAME_STRIKE_MELEE_EXIT_DISTANCE = FLAME_STRIKE_CLEARANCE + 0.5f;
+// Melee moving away from a Flame Strike stay this far inside Kael's melee range if they can, so
+// that rounding and drift can't leave them just out of reach.
+inline constexpr float KAELTHAS_MELEE_RANGE_INSET = 1.0f;
+// Bots this close to a Flame Strike don't move away from a Phoenix, and melee DPS don't move toward
+// or around Kael. The blast kills outright, so the margin is generous, to keep those moves or any
+// other from carrying a bot into it.
 inline constexpr float FLAME_STRIKE_BUFFER_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
 // A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
 inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
@@ -622,7 +629,8 @@ bool IsLegendaryWeaponItem(uint32 itemId);
 bool HasEquippableItemForSlot(Player* bot, uint8 slot);
 Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId);
 GuidVector FindFlameStrikeGuids(Player* bot);
-Creature* GetNearestFlameStrikeInRadius(Player* bot, float radius);
+Creature* GetNearestFlameStrikeInRadius(Player* bot, float radius, Unit* center = nullptr);
+bool CouldLandInFlameStrike(Player* bot, Unit* target);
 GuidVector FindPhoenixEggGuids(Player* bot);
 Creature* GetPhoenixEgg(Player* bot);
 std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI);
