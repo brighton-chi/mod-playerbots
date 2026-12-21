@@ -2408,7 +2408,7 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::Execute(Event /*event*/)
             return UseNetherstrandLongbow();
         case CLASS_PALADIN:
         case CLASS_WARRIOR:
-            return PlayerbotAI::IsTank(bot) && UsePhaseshiftBulwark();
+            return UsePhaseshiftBulwark();
         case CLASS_DRUID:
         case CLASS_MAGE:
         case CLASS_PRIEST:
