@@ -1959,14 +1959,95 @@ bool KaelthasSunstriderMoveDevastationAwayAction::Execute(Event /*event*/)
     if (axe->GetVictim() != bot || !bot->IsWithinMeleeRange(axe))
         return false;
 
-    // The axe follows a little behind the tank, toward the group, so add that gap.
+    Unit* bow = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_NETHERSTRAND_LONGBOW));
+
+    // The axe follows a little behind the tank, so add that gap.
     float const leadDistance = CONTACT_DISTANCE + axe->GetCombatReach() + bot->GetCombatReach();
-    float const safeDistance = DEVASTATION_TANK_CLEARANCE + leadDistance;
-    if (!GetNearestNonTankPlayerInRadius(bot, safeDistance))
+    bool const isAxeNearBow = bow && axe->GetExactDist2d(bow) < DEVASTATION_BOW_CLEARANCE;
+    if (!isAxeNearBow &&
+        !GetNearestNonTankPlayerInRadius(bot, DEVASTATION_TANK_CLEARANCE + leadDistance))
+    {
+        return false;
+    }
+
+    std::optional<Position> const step = FindStep(bow, leadDistance);
+    if (!step)
         return false;
 
-    // MoveFromGroup measures edge to edge, while safeDistance is center to center.
-    return MoveFromGroup(safeDistance - bot->GetCombatReach() - DEFAULT_COMBAT_REACH);
+    return MoveTo(
+        MAP_TEMPEST_KEEP, step->GetPositionX(), step->GetPositionY(), step->GetPositionZ(), false,
+        false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
+}
+
+std::optional<Position> KaelthasSunstriderMoveDevastationAwayAction::FindStep(
+    Unit* bow, float leadDistance)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return std::nullopt;
+
+    std::vector<Player*> nonTanks;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && bot->IsInMap(member) &&
+            !PlayerbotAI::IsTank(member))
+        {
+            nonTanks.push_back(member);
+        }
+    }
+
+    auto const getSpareRoom = [&](float x, float y)
+    {
+        float spareRoom = std::numeric_limits<float>::max();
+        if (bow)
+        {
+            spareRoom =
+                bow->GetExactDist2d(x, y) - (DEVASTATION_BOW_CLEARANCE + leadDistance);
+        }
+
+        for (Player* nonTank : nonTanks)
+        {
+            spareRoom = std::min(
+                spareRoom,
+                nonTank->GetExactDist2d(x, y) - (DEVASTATION_TANK_CLEARANCE + leadDistance));
+        }
+
+        return spareRoom;
+    };
+
+    constexpr float pi = static_cast<float>(M_PI);
+    constexpr uint8 numAngles = 16;
+    constexpr float lookaheadDistance = PATH_STEP_DISTANCE * 3.0f;
+    constexpr float minGain = 0.5f;
+
+    std::optional<Position> best;
+    float bestSpareRoom = getSpareRoom(bot->GetPositionX(), bot->GetPositionY()) + minGain;
+    for (uint8 i = 0; i < numAngles; ++i)
+    {
+        float const angle = i * 2.0f * pi / numAngles;
+        float const dx = std::cos(angle);
+        float const dy = std::sin(angle);
+        float const runDistance = GetThaladredKiteDistance(bot, angle, lookaheadDistance, {});
+        float const spareRoom = getSpareRoom(
+            bot->GetPositionX() + runDistance * dx, bot->GetPositionY() + runDistance * dy);
+        if (spareRoom <= bestSpareRoom)
+            continue;
+
+        float stepX;
+        float stepY;
+        float stepZ;
+        if (CanTakeStepTowards(
+                bot, bot->GetPositionX() + PATH_STEP_DISTANCE * dx,
+                bot->GetPositionY() + PATH_STEP_DISTANCE * dy, PATH_STEP_DISTANCE, stepX, stepY,
+                stepZ))
+        {
+            best = Position(stepX, stepY, stepZ);
+            bestSpareRoom = spareRoom;
+        }
+    }
+
+    return best;
 }
 
 bool KaelthasSunstriderLootLegendaryWeaponsAction::Execute(Event /*event*/)

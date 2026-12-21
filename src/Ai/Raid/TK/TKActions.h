@@ -398,6 +398,9 @@ public:
     KaelthasSunstriderMoveDevastationAwayAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "kael'thas sunstrider move devastation away") {}
     bool Execute(Event event) override;
+
+private:
+    std::optional<Position> FindStep(Unit* bow, float leadDistance);
 };
 
 class KaelthasSunstriderLootLegendaryWeaponsAction : public MovementAction
