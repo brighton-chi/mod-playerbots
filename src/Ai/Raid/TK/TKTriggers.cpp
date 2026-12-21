@@ -546,6 +546,28 @@ bool KaelthasSunstriderHasEnteredTheFightTrigger::IsActiveInEncounter()
     return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
 }
 
+bool KaelthasSunstriderShouldRecordPullTrigger::IsActiveInEncounter()
+{
+    if (!IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP))
+        return false;
+
+    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
+    if (state && state->kaelthasPullMs)
+        return false;
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
+        return false;
+
+    Unit* victim = kaelthas->GetVictim();
+    return victim && victim->IsPlayer();
+}
+
+bool KaelthasSunstriderAssistTankPullHoldIsActiveTrigger::IsActiveInEncounter()
+{
+    return IsKaelthasAssistTankPullHoldActive(bot, GetEncounterBoss());
+}
+
 bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
 {
     if (PlayerbotAI::IsCaster(bot))

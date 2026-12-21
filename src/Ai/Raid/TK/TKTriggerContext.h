@@ -149,6 +149,12 @@ public:
         creators["kael'thas sunstrider has entered the fight"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_has_entered_the_fight;
 
+        creators["kael'thas sunstrider should record pull"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_record_pull;
+
+        creators["kael'thas sunstrider assist tank pull hold is active"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_assist_tank_pull_hold_is_active;
+
         creators["kael'thas sunstrider raid member is mind controlled"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_raid_member_is_mind_controlled;
 
@@ -337,6 +343,14 @@ private:
     static Trigger* kaelthas_sunstrider_has_entered_the_fight(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderHasEnteredTheFightTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_should_record_pull(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderShouldRecordPullTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_assist_tank_pull_hold_is_active(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderAssistTankPullHoldIsActiveTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_raid_member_is_mind_controlled(PlayerbotAI* botAI)
     {

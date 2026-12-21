@@ -1119,6 +1119,22 @@ GuidVector FindNetherVaporGuids(Player* bot)
         { Id(TkNpcs::NPC_NETHER_VAPOR) }));
 }
 
+// Advisors who outlive phase 3 are still up when Kael joins, and assist tanks deal with them first.
+bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas)
+{
+    if (!PlayerbotAI::IsAssistTank(bot) || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
+        return false;
+
+    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
+    if (state && state->kaelthasPullMs &&
+        getMSTimeDiff(*state->kaelthasPullMs, getMSTime()) >= ASSIST_TANK_PULL_HOLD_MS)
+    {
+        return false;
+    }
+
+    return !IsAnyAdvisorActive(bot);
+}
+
 // Kael doesn't drop threat during Gravity Lapse, so his tank can wait out of melee range with the
 // other melee bots until the vapors near them are gone.
 bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas)
@@ -1322,7 +1338,7 @@ bool TkResetInstance(uint32 instanceId)
     bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
         !state.alarFlameQuillsEmbers.empty() || !state.voidReaverArcaneOrbs.empty() ||
         state.advisorDpsHoldStartMs || !state.thaladredTarget.IsEmpty() ||
-        state.thaladredEngagedMs || state.isThaladredRevivalWaitChecked;
+        state.thaladredEngagedMs || state.isThaladredRevivalWaitChecked || state.kaelthasPullMs;
 
     // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
     TkInstanceState kept;

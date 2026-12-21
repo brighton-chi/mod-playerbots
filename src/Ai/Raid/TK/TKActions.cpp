@@ -2396,6 +2396,16 @@ bool KaelthasSunstriderReequipGearAction::Execute(Event event)
     return botAI->DoSpecificAction("equip upgrade", event, true);
 }
 
+bool KaelthasSunstriderRecordPullAction::Execute(Event /*event*/)
+{
+    return EmplaceIfUnset(TkState(bot->GetInstanceId()).kaelthasPullMs, getMSTime());
+}
+
+bool KaelthasSunstriderAssistTankSelectBossAction::Execute(Event /*event*/)
+{
+    return SelectTarget(botAI, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
+}
+
 bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
 {
     Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);

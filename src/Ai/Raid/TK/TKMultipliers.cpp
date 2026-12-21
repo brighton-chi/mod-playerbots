@@ -730,6 +730,14 @@ float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* 
         IsCapernianTank(bot) ? 0.0f : 1.0f;
 }
 
+float KaelthasSunstriderSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<AttackAction*>(action))
+        return 1.0f;
+
+    return IsKaelthasAssistTankPullHoldActive(bot, GetEncounterBoss()) ? 0.0f : 1.0f;
+}
+
 float KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier::GetValueInEncounter(Action* action)
 {
     if (!bot->HasAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA)))

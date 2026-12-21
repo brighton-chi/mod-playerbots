@@ -147,6 +147,12 @@ public:
         creators["kael'thas sunstrider reequip gear"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_reequip_gear;
 
+        creators["kael'thas sunstrider record pull"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_record_pull;
+
+        creators["kael'thas sunstrider assist tank select boss"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_assist_tank_select_boss;
+
         creators["kael'thas sunstrider tanks position boss"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_tanks_position_boss;
 
@@ -351,6 +357,14 @@ private:
     static Action* kaelthas_sunstrider_reequip_gear(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderReequipGearAction(botAI);
+    }
+    static Action* kaelthas_sunstrider_record_pull(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderRecordPullAction(botAI);
+    }
+    static Action* kaelthas_sunstrider_assist_tank_select_boss(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderAssistTankSelectBossAction(botAI);
     }
     static Action* kaelthas_sunstrider_tanks_position_boss(PlayerbotAI* botAI)
     {

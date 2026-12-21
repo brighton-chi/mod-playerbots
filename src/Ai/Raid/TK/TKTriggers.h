@@ -513,6 +513,30 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class KaelthasSunstriderShouldRecordPullTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderShouldRecordPullTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider should record pull",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class KaelthasSunstriderAssistTankPullHoldIsActiveTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderAssistTankPullHoldIsActiveTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider assist tank pull hold is active",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class KaelthasSunstriderRaidMemberIsMindControlledTrigger : public TempestKeepEncounterTrigger
 {
 public:

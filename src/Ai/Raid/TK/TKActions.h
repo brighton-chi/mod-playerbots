@@ -439,6 +439,22 @@ public:
     bool Execute(Event event) override;
 };
 
+class KaelthasSunstriderRecordPullAction : public Action
+{
+public:
+    KaelthasSunstriderRecordPullAction(PlayerbotAI* botAI)
+        : Action(botAI, "kael'thas sunstrider record pull") {}
+    bool Execute(Event event) override;
+};
+
+class KaelthasSunstriderAssistTankSelectBossAction : public Action
+{
+public:
+    KaelthasSunstriderAssistTankSelectBossAction(PlayerbotAI* botAI)
+        : Action(botAI, "kael'thas sunstrider assist tank select boss") {}
+    bool Execute(Event event) override;
+};
+
 class KaelthasSunstriderTanksPositionBossAction : public AttackAction
 {
 public:

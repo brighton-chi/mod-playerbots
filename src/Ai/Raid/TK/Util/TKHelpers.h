@@ -551,6 +551,9 @@ inline constexpr float WEAPONS_WAIT_RADIUS = 10.0f;
 inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
 // Bots stop this close to their own positions within the waiting areas.
 inline constexpr float WAITING_POSITION_ARRIVAL_DISTANCE = 1.0f;
+// Assist tanks hold threat until this long after Kael first targets a player, so the main tank can
+// build threat.
+inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
 enum class KaelthasAdvisorDpsHold : uint8
 {
@@ -632,6 +635,7 @@ bool IsCapernianTank(Player* bot);
 bool IsSanguinarDebuffHunter(Player* bot);
 GuidVector FindPhoenixGuids(Player* bot);
 GuidVector FindNetherVaporGuids(Player* bot);
+bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas);
 bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas);
 GuidVector FindLegendaryWeaponGuids(Player* bot);
 Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
@@ -669,6 +673,8 @@ struct TkInstanceState
     // direction has room for the raid to wait.
     bool isThaladredRevivalWaitChecked = false;
     std::optional<float> thaladredRevivalWaitAngle;
+    // When Kael first targeted a player after joining the fight.
+    std::optional<uint32> kaelthasPullMs;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasNetherVapors;
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
