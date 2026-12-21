@@ -284,7 +284,7 @@ struct ArcaneOrbData
 // Void Reaver's Arcane Orb (34172) flies at 7 yd/s to where its target stood when he cast it. Bots
 // count an orb as incoming for 7s, long enough for it to reach ranged at their farthest: 28 yd from
 // him edge to edge, or 44.5 yd center to center with his 15 yd combat reach and a player's 1.5 yd.
-inline constexpr uint32 ARCANE_ORB_DURATION_MS = 7000;
+inline constexpr uint32 ARCANE_ORB_DURATION_MS = 7 * IN_MILLISECONDS;
 // Where the orb lands (34190), it hits everybody within 20 yd, center to center, for 4,675 to 6,325
 // arcane damage and silences them for 6s.
 inline constexpr float ARCANE_ORB_HAZARD_RADIUS = 20.0f;
@@ -395,8 +395,9 @@ inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // melee get to him with most of the 10s left before he can pick one of them.
 inline constexpr uint32 THALADRED_APPROACH_WAIT_MS = 10500;
 // In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies, on the
-// side away from Kael. If he picks one of them, it is past the 25 yd at which his target starts to
-// run, so a caster finishes its cast first. Ranged can also hit him from there.
+// side away from Kael. The distance is calibrated so that the raid is (1) close enough for ranged
+// to hit Thaladred without increased reach talents and (2) farther from him than the 25 yd kite
+// threshold, so a caster finishes its initial cast follow advisor revival.
 inline constexpr float THALADRED_REVIVAL_WAIT_DISTANCE = 29.0f;
 inline constexpr float THALADRED_REVIVAL_WAIT_RADIUS = 3.0f;
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
@@ -485,7 +486,7 @@ inline constexpr float NETHER_VAPOR_MELEE_HOLD_DISTANCE = NETHER_VAPOR_HAZARD_RA
 // Pyroblast (36819) is a 4s cast that hits only Kael's current target, for 45,000 to 55,000 fire
 // damage. The Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s, so his
 // tank uses it once 3s or less of the cast is left, and the barrier is still up when it lands.
-inline constexpr int32 PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS = 3000;
+inline constexpr int32 PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS = 3 * IN_MILLISECONDS;
 // The Netherstrand Longbow makes a Bundle of Nether Spikes, which hunters open on their own for
 // 1,200 Nether Spikes. They check every 10s and make a bundle when fewer than 200 are left, so they
 // don't run out while the next one is made and opened.

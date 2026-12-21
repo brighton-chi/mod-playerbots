@@ -653,7 +653,8 @@ float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Act
 }
 
 // Bots without a target drop to their non-combat engines, where DPS and tanks would waste mana on
-// healing.
+// healing. Feral druids are exempted since they do not need their mana. As usual, check the
+// strategy because checking the spec is very expensive.
 float KaelthasSunstriderDisableNonHealerHealingMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CastHealingSpellAction*>(action))
@@ -662,7 +663,12 @@ float KaelthasSunstriderDisableNonHealerHealingMultiplier::GetValueInEncounter(A
     if (botAI->GetState() != BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    return PlayerbotAI::IsHeal(bot) ? 1.0f : 0.0f;
+    if (PlayerbotAI::IsHeal(bot))
+        return 1.0f;
+
+    return bot->getClass() == CLASS_DRUID &&
+        (botAI->HasStrategy("bear", BOT_STATE_COMBAT) ||
+         botAI->HasStrategy("cat", BOT_STATE_COMBAT)) ? 1.0f : 0.0f;
 }
 
 float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* action)
@@ -676,9 +682,9 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Bots have no target while they wait for the next enemy in phase 1, for Thaladred to revive, or
-// for Kael during his scene at 50% health. That puts them in their non-combat engines, where they
-// would leave to follow the master or loot.
+// Bots have no target while they wait for the next enemy in phase 1, for advisors to revive before
+// phase 3, or for Kael to finish his scene at 50% health. That puts them in their non-combat
+// engines, which is fine in this case, but they should not follow the master or loot.
 float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<FollowAction*>(action) && !dynamic_cast<MoveToLootAction*>(action))

@@ -655,15 +655,15 @@ bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
         getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
 }
 
-// True if nothing but Kael is left to kill while he can't be attacked for his roleplay scene.
+// True if no Phoenixes or Phoenix Eggs are left to kill during Kael's roleplay scene. Advisors are
+// not checked because it is implausible for Kael to reach 50% with any advisors still up.
 bool IsOnlyKaelthasLeftDuringScene(Player* bot, Unit* kaelthas)
 {
     if (!kaelthas || !kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
         return false;
 
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-    return botAI && !GetPhoenixEgg(bot) && GetActivePhoenixes(botAI).empty() &&
-        !IsAnyAdvisorActive(bot);
+    return botAI && !GetPhoenixEgg(bot) && GetActivePhoenixes(botAI).empty();
 }
 
 KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas)
