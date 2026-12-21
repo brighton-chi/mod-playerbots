@@ -387,6 +387,19 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class KaelthasSunstriderSuppressAdvisorTankAoeThreatMultiplier
+    : public TempestKeepEncounterMultiplier
+{
+public:
+    KaelthasSunstriderSuppressAdvisorTankAoeThreatMultiplier(PlayerbotAI* botAI)
+        : TempestKeepEncounterMultiplier(
+            botAI, "kael'thas sunstrider suppress advisor tank aoe threat",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier
     : public TempestKeepEncounterMultiplier
 {

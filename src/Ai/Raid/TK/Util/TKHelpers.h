@@ -539,6 +539,10 @@ inline Position const TELONICUS_TURN_POSITION    = { 762.000f,  34.000f, 46.780f
 // Sanguinar's and Telonicus's tanks wait this far in front of them. Much farther, and the statue
 // could block Telonicus's tank if he fell where he was tanked in phase 1.
 inline constexpr float ADVISOR_TANK_WAIT_DISTANCE = 10.0f;
+// Sanguinar's and Telonicus's tanks use no AoE threat while the other tank's advisor is this close
+// to the tank or its target, edge to edge. Tanks' AoE threat spells reach 10 yd or less from one
+// of them, except Pestilence with its glyph (15 yd) and bounces through a third enemy.
+inline constexpr float ADVISOR_AOE_THREAT_CLEARANCE = 10.0f;
 inline Position const SANGUINAR_SPAWN_POSITION =   { 785.782f, -20.400f, 48.812f };
 inline Position const TELONICUS_SPAWN_POSITION =   { 792.725f,  12.775f, 48.812f };
 inline Position const CAPERNIAN_SPAWN_POSITION =   { 792.408f, -13.242f, 48.812f };

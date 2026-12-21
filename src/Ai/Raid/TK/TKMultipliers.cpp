@@ -762,6 +762,42 @@ float KaelthasSunstriderSuppressAssistTankPullThreatMultiplier::GetValueInEncoun
     return IsKaelthasAssistTankPullHoldActive(bot, GetEncounterBoss()) ? 0.0f : 1.0f;
 }
 
+// Sanguinar and Telonicus revive where they fell in phase 1, which can be close together. Their
+// tanks use no AoE threat near the other tank's advisor, so that each tank keeps its own advisor.
+float KaelthasSunstriderSuppressAdvisorTankAoeThreatMultiplier::GetValueInEncounter(Action* action)
+{
+    // While Berserk is active, Mangle (Bear) hits up to 3 targets.
+    bool const isChainedMangle =
+        dynamic_cast<CastMangleBearAction*>(action) && botAI->HasAura("berserk", bot);
+    if (!isChainedMangle && !IsAoeThreatAction(bot, action))
+        return 1.0f;
+
+    Unit* kaelthas = GetEncounterBoss();
+    if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
+        return 1.0f;
+
+    char const* otherAdvisorName = nullptr;
+    if (PlayerbotAI::IsMainTank(bot))
+        otherAdvisorName = "master engineer telonicus";
+    else if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
+        otherAdvisorName = "lord sanguinar";
+    else
+        return 1.0f;
+
+    Unit* otherAdvisor = FindThreatTarget(bot, otherAdvisorName);
+    if (!IsAdvisorActive(otherAdvisor))
+        return 1.0f;
+
+    auto const isNearOtherAdvisor = [otherAdvisor](Unit* unit)
+    {
+        return unit && unit->GetDistance(otherAdvisor) < ADVISOR_AOE_THREAT_CLEARANCE;
+    };
+
+    // Berserk targets the bot, but the Mangles it enables jump from the bot's target.
+    return isNearOtherAdvisor(bot) || isNearOtherAdvisor(action->GetTarget()) ||
+        isNearOtherAdvisor(AI_VALUE(Unit*, "current target")) ? 0.0f : 1.0f;
+}
+
 float KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier::GetValueInEncounter(Action* action)
 {
     if (!bot->HasAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA)))
