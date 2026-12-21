@@ -1012,15 +1012,20 @@ KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelt
         return KaelthasAdvisorDpsHold::None;
 
     TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
-    if (state && state->advisorDpsHoldStartMs &&
-        getMSTimeDiff(*state->advisorDpsHoldStartMs, getMSTime()) >= ADVISOR_DPS_HOLD_MS)
-    {
+    uint32 const elapsedMs = state && state->advisorDpsHoldStartMs ?
+        getMSTimeDiff(*state->advisorDpsHoldStartMs, getMSTime()) : 0;
+    if (elapsedMs >= std::max(SANGUINAR_DPS_HOLD_MS, CAPERNIAN_TELONICUS_DPS_HOLD_MS))
         return KaelthasAdvisorDpsHold::None;
-    }
 
     Player* bot = botAI->GetBot();
     if (IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar")))
-        return KaelthasAdvisorDpsHold::Sanguinar;
+    {
+        return elapsedMs < SANGUINAR_DPS_HOLD_MS ? KaelthasAdvisorDpsHold::Sanguinar :
+            KaelthasAdvisorDpsHold::None;
+    }
+
+    if (elapsedMs >= CAPERNIAN_TELONICUS_DPS_HOLD_MS)
+        return KaelthasAdvisorDpsHold::None;
 
     if (IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")))
     {

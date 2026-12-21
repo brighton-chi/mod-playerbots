@@ -366,7 +366,9 @@ inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 170.0f;
 // phase 4 (Kael active and above 50% health) into PHASE_FINAL.
 inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
 
-inline constexpr uint32 ADVISOR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
+// In phase 1, DPS and pets hold for this long after the advisor first takes damage (from the tank).
+inline constexpr uint32 SANGUINAR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
+inline constexpr uint32 CAPERNIAN_TELONICUS_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
 // The active warlock tank uses Life Tap when below this percent mana and above this percent health.
 inline constexpr float CAPERNIAN_LIFE_TAP_MANA_PCT = 20.0f;
 inline constexpr float CAPERNIAN_LIFE_TAP_HEALTH_PCT = 75.0f;
