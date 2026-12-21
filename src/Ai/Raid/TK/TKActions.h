@@ -283,7 +283,7 @@ public:
 private:
     struct KitePlan
     {
-        float angle;
+        Position step;
         float closestDistance;
     };
     std::optional<KitePlan> FindKitePlan(

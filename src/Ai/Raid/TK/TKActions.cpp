@@ -1119,25 +1119,16 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
     if (!plan)
         return false;
 
-    float stepX;
-    float stepY;
-    float stepZ;
-    if (!CanTakeStepTowards(
-            bot, bot->GetPositionX() + PATH_STEP_DISTANCE * std::cos(plan->angle),
-            bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(plan->angle), PATH_STEP_DISTANCE,
-            stepX, stepY, stepZ))
-    {
-        return false;
-    }
-
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
-        MAP_TEMPEST_KEEP, stepX, stepY, stepZ, false, false, false, false, priority, true, false);
+        MAP_TEMPEST_KEEP, plan->step.GetPositionX(), plan->step.GetPositionY(),
+        plan->step.GetPositionZ(), false, false, false, false, priority, true, false);
 }
 
 // Tries 16 directions and works out where the bot and Thaladred would be after 5s of running. From
 // most to least important, the best direction (1) keeps him out of Silence range the whole way, (2)
-// leaves him well behind at the end, and (3) follows the kiting loop.
+// leaves him well behind at the end, and (3) follows the kiting loop. Directions that the bot can't
+// take a step in are left out.
 std::optional<KaelthasSunstriderKiteThaladredAction::KitePlan>
 KaelthasSunstriderKiteThaladredAction::FindKitePlan(
     Unit* thaladred, std::vector<AdvisorHazard> const& hazards)
@@ -1162,6 +1153,9 @@ KaelthasSunstriderKiteThaladredAction::FindKitePlan(
     float const botStep = bot->GetSpeed(MOVE_RUN) * timeStep;
     float const thaladredStep = thaladred->GetSpeed(MOVE_RUN) * timeStep;
     float const startDistance = bot->GetExactDist2d(thaladred);
+    // Another direction has to leave Thaladred this much farther behind for the bot to turn from
+    // the way it is running. Otherwise, a bot against a wall could turn back and forth in place.
+    constexpr float turnMargin = 2.0f;
 
     std::optional<KitePlan> best;
     std::tuple<float, float, float> bestScore;
@@ -1197,13 +1191,25 @@ KaelthasSunstriderKiteThaladredAction::FindKitePlan(
             closestDistance = std::min(closestDistance, distance);
         }
 
+        bool const isCurrentDirection = bot->isMoving() &&
+            std::abs(std::remainder(angle - bot->GetOrientation(), 2.0f * pi)) < angleStep / 2.0f;
+        float const bonus = isCurrentDirection ? turnMargin : 0.0f;
         std::tuple<float, float, float> const score = {
-            std::min(closestDistance, THALADRED_KITE_SAFE_DISTANCE),
-            std::min(distance, enoughEndDistance),
+            std::min(closestDistance + bonus, THALADRED_KITE_SAFE_DISTANCE),
+            std::min(distance + bonus, enoughEndDistance),
             -std::abs(std::remainder(angle - loopAngle, 2.0f * pi)) };
-        if (!best || score > bestScore)
+        if (best && score <= bestScore)
+            continue;
+
+        float stepX;
+        float stepY;
+        float stepZ;
+        if (CanTakeStepTowards(
+                bot, bot->GetPositionX() + PATH_STEP_DISTANCE * std::cos(angle),
+                bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(angle), PATH_STEP_DISTANCE,
+                stepX, stepY, stepZ))
         {
-            best = { angle, closestDistance };
+            best = { Position(stepX, stepY, stepZ), closestDistance };
             bestScore = score;
         }
     }
