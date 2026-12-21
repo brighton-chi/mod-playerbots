@@ -5,11 +5,13 @@
  */
 
 #include "TKStrategy.h"
+#include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "TKHelpers.h"
 #include "TKMultipliers.h"
 
 using namespace TkHelpers;
+using namespace EncounterHelpers;
 
 void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
@@ -223,12 +225,49 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderHoldMeleeNearHazardsMultiplier(botAI));
 }
 
-// In Al'ar phase 1, the primary ember tank stays off Al'ar so that it is ready for each Ember.
-void RaidTempestKeepStrategy::AppendTargetExclusions(
-    GuidSet& exclusions, TargetValueExclusionType /*type*/)
+namespace
 {
-    Player* bot = botAI->GetBot();
+
+// In Al'ar phase 1, the primary ember tank stays off Al'ar so that it is ready for each Ember.
+void AppendAlarEmberTankExclusion(Player* bot, GuidSet& exclusions)
+{
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
     if (alar && !IsAlarInPhase2(alar->GetInstanceId()) && IsPrimaryEmberTank(bot))
         exclusions.insert(alar->GetGUID());
+}
+
+// The main tank holds Devastation, so assist tanks ignore it until it is the last weapon alive. If
+// the main tank dies, they can pick it up.
+void AppendDevastationAssistTankExclusion(PlayerbotAI* botAI, GuidSet& exclusions)
+{
+    Player* bot = botAI->GetBot();
+    uint32 const phase = GetKaelthasTkPhase(GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
+    if (phase != PHASE_WEAPONS && phase != PHASE_TRANSITION)
+        return;
+
+    // GetGroupMainTank returns only a living main tank.
+    if (!PlayerbotAI::IsAssistTank(bot) || !GetGroupMainTank(bot))
+        return;
+
+    Unit* axe = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_DEVASTATION));
+    if (!axe)
+        return;
+
+    for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
+    {
+        if (weapon.entry != TkNpcs::NPC_DEVASTATION && GetLegendaryWeapon(botAI, Id(weapon.entry)))
+        {
+            exclusions.insert(axe->GetGUID());
+            return;
+        }
+    }
+}
+
+} // end anonymous namespace
+
+void RaidTempestKeepStrategy::AppendTargetExclusions(
+    GuidSet& exclusions, TargetValueExclusionType /*type*/)
+{
+    AppendAlarEmberTankExclusion(botAI->GetBot(), exclusions);
+    AppendDevastationAssistTankExclusion(botAI, exclusions);
 }
