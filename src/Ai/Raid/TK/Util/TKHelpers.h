@@ -471,20 +471,19 @@ inline constexpr float FLAME_STRIKE_MELEE_EXIT_DISTANCE = FLAME_STRIKE_CLEARANCE
 // that rounding and drift can't leave them just out of reach.
 inline constexpr float KAELTHAS_MELEE_RANGE_INSET = 1.0f;
 // Bots this close to a Flame Strike don't move away from a Phoenix, and melee DPS don't move toward
-// or around Kael. The blast kills outright, so the margin is generous, to keep those moves or any
-// other from carrying a bot into it.
+// or around Kael. The Flame Strike blast is a one-shot, so the margin is generous to keep any moves
+// from causing a bot to walk back into the Flame Strike.
 inline constexpr float FLAME_STRIKE_BUFFER_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
 // A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
 inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
 inline constexpr float PHOENIX_CLEARANCE = PHOENIX_HAZARD_RADIUS + 4.0f;
-// A Nether Vapor's Nether Vapor (35859) hits everybody within 8 yd of it, center to center in 3D,
-// every 2s. Each hit deals 875 shadow damage and cuts max health by 10% for 60s, up to 9 stacks.
-// Vapors fly at random players at 3 yd/s, and bots can't move while they cast, so the margin gives
-// them time to get away.
+// Nether Vapor (35859) hits everybody within 8 yd of the object, center to center in 3D, every 2s.
+// Each hit deals 875 shadow damage and cuts max health by 10% for 60s, up to 9 stacks. Vapors fly
+// at random players at 3 yd/s, so the margin gives bots time to move in lieu of a spell interrupt.
 inline constexpr float NETHER_VAPOR_HAZARD_RADIUS = 8.0f;
 inline constexpr float NETHER_VAPOR_CLEARANCE = NETHER_VAPOR_HAZARD_RADIUS + 4.0f;
 // Vapors despawn about 6s after Gravity Lapse ends. Until then, melee bots this close to one,
-// measured flat, don't move toward Kael.
+// measured in 2D, don't move toward Kael.
 inline constexpr float NETHER_VAPOR_MELEE_HOLD_DISTANCE = NETHER_VAPOR_HAZARD_RADIUS + 2.0f;
 // Pyroblast (36819) is a 4s cast that hits only Kael's current target, for 45,000 to 55,000 fire
 // damage. The Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s, so his
