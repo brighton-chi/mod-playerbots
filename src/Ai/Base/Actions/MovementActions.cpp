@@ -2042,6 +2042,11 @@ bool MovementAction::StepOutOfArea(Position const& centre, float radius, std::ve
         if (spot.GetExactDist(centre) < radius || !fits(spot))
             continue;
 
+        // Without this check, a bot already heading for this spot would turn toward the next one every other tick,
+        // because MoveTo refuses the same destination twice. The bot then takes longer to get out of the area.
+        if (bot->isMoving() && IsDuplicateMove(x, y, z))
+            return true;
+
         if (MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_COMBAT))
         {
             RecordFlee(centre, radius, bot->GetAngle(&spot));

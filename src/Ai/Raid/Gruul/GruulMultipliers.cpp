@@ -229,8 +229,9 @@ float GruulTheDragonkillerControlAvoidanceMultiplier::GetValueInEncounter(Action
     return IsNearCaveIn(botAI, CAVE_IN_CONTROL_RADIUS) ? 0.0f : 1.0f;
 }
 
-// MoveTo does not check speed. With a snare of -100% or more, MoveTo starts a spline that does not
-// advance. While that spline is active, CanOverrideMovement blocks all moves of a lower priority.
+// At run speed 0 (a snare of -100% or more), the core does not start a spline, because
+// MoveSplineInitArgs::Validate rejects any speed of 0.01 or less. MoveTo still records the move and
+// returns true.
 float GruulTheDragonkillerHoldWhileSnaredMultiplier::GetValueInEncounter(Action* action)
 {
     return bot->GetSpeed(MOVE_RUN) <= 0.0f && dynamic_cast<MovementAction*>(action) ? 0.0f : 1.0f;
