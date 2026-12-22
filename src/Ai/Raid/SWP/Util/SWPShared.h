@@ -10,6 +10,7 @@
 #include "Common.h"
 #include "ObjectGuid.h"
 #include "Position.h"
+#include <optional>
 #include <type_traits>
 
 class Creature;
@@ -234,6 +235,7 @@ bool GetTankPathStep(
     float& stepY, bool& backwards);
 Position ClosestPointOnSegment(
     Position const& position, Position const& start, Position const& end);
+bool IsLastStepInProgress(Player* bot, std::optional<uint32> const& lastStepMs);
 
 // Trash
 
