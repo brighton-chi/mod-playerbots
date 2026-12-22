@@ -496,15 +496,25 @@ bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
     }
 
     // Al'ar stays at its platform for the first 8s of its fake death and is only then moved to the
-    // middle for Rebirth, so move away from the middle, not Al'ar.
-    if (bot->GetExactDist2d(ALAR_POINT_MIDDLE) >= ALAR_REBIRTH_CLEARANCE)
+    // middle for Rebirth, so move away from the middle, not Al'ar. The main tank waits closer than
+    // everybody else, ready to pick up Al'ar.
+    float const distance = bot->GetExactDist2d(ALAR_POINT_MIDDLE);
+    float radius = ALAR_REBIRTH_CLEARANCE;
+    if (IsFirstAlarTank(bot))
+    {
+        if (std::abs(distance - ALAR_REBIRTH_MAIN_TANK_RADIUS) <= ALAR_REBIRTH_MAIN_TANK_TOLERANCE)
+            return false;
+
+        radius = ALAR_REBIRTH_MAIN_TANK_RADIUS;
+    }
+    else if (distance >= ALAR_REBIRTH_CLEARANCE)
+    {
         return false;
+    }
 
     float const angle = ALAR_POINT_MIDDLE.GetAngle(bot);
-    float const targetX =
-        ALAR_POINT_MIDDLE.GetPositionX() + std::cos(angle) * ALAR_REBIRTH_CLEARANCE;
-    float const targetY =
-        ALAR_POINT_MIDDLE.GetPositionY() + std::sin(angle) * ALAR_REBIRTH_CLEARANCE;
+    float const targetX = ALAR_POINT_MIDDLE.GetPositionX() + std::cos(angle) * radius;
+    float const targetY = ALAR_POINT_MIDDLE.GetPositionY() + std::sin(angle) * radius;
 
     return MoveTo(
         MAP_TEMPEST_KEEP, targetX, targetY, bot->GetPositionZ(), false, false, false, false,

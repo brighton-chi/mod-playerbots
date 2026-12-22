@@ -206,6 +206,14 @@ inline constexpr float DIVE_BOMB_CLEARANCE = DIVE_BOMB_HAZARD_RADIUS + 5.0f;
 // center to center, for 4,375 to 5,625 fire damage and knocks them back.
 inline constexpr float ALAR_REBIRTH_HAZARD_RADIUS = 15.0f;
 inline constexpr float ALAR_REBIRTH_CLEARANCE = ALAR_REBIRTH_HAZARD_RADIUS + 10.0f;
+// At the phase change, the main tank waits this far from the middle, center to center. That is
+// outside Rebirth and inside Al'ar's melee range of about 17.8 yd, so the tank can pick up Al'ar
+// as soon as it becomes attackable. In phase 2, Al'ar casts Flame Buffet on the whole raid
+// whenever its target is out of melee range.
+inline constexpr float ALAR_REBIRTH_MAIN_TANK_RADIUS = 16.5f;
+// The main tank moves back to its waiting distance only when it is farther off it than this, which
+// keeps it at least 0.75 yd from Rebirth and from the edge of melee range.
+inline constexpr float ALAR_REBIRTH_MAIN_TANK_TOLERANCE = 0.75f;
 
 // In phase 1, ranged wait within this distance of the ground position under Al'ar's platform. With
 // each Ember held 26 yd from that position, they stay at least 18 yd from it, outside Ember Blast.
