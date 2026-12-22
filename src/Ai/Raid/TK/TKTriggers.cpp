@@ -243,8 +243,8 @@ bool KaelthasSunstriderShouldWaitForThaladredToReviveTrigger::IsActiveInEncounte
     if (!kaelthas || !ShouldWaitForThaladredToRevive(botAI, kaelthas))
         return false;
 
-    std::optional<Position> const position =
-        GetThaladredRevivalWaitPosition(bot, FindThreatTarget(bot, "thaladred the darkener"));
+    Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
+    std::optional<Position> const position = GetThaladredRevivalWaitPosition(bot, thaladred);
     return position && bot->GetExactDist2d(*position) > WAITING_POSITION_ARRIVAL_DISTANCE;
 }
 
@@ -259,9 +259,9 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
     if (!PlayerbotAI::IsRanged(bot))
         return false;
 
-    // During the phase 2-to-3 transition, Thaladred does nothing for the first 6s after Kael
-    // resurrects him, and ranged may have to run past him then to reach their waiting position.
-    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    // During the transition into phase 3, Thaladred does nothing for the first 6s after Kael
+    // resurrects him, and ranged may have to run past Thaladred to reach their waiting position.
+    Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
     if (!IsAdvisorActive(thaladred) || thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
         thaladred->GetVictim() == bot ||
         bot->GetExactDist2d(thaladred) >= THALADRED_BYSTANDER_CLEARANCE)
@@ -275,8 +275,7 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
 
     // In phase 3, Capernian's tank and the tank healers no longer step out of Thaladred's path,
     // though they will still run if they get gazed (KaelthasSunstriderChasedByThaladredTrigger).
-    return GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR ||
-        (!IsCapernianTank(bot) && !GetHealerAssignedTank(bot));
+    return GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR || !HasPhase3AdvisorJob(bot);
 }
 
 bool KaelthasSunstriderSanguinarOrTelonicusShouldBeTankedTrigger::IsActiveInEncounter()
@@ -321,10 +320,8 @@ bool KaelthasSunstriderShouldStandBackFromCapernianTrigger::IsActiveInEncounter(
     if (PlayerbotAI::IsMelee(bot))
         return false;
 
-    // In phase 3, the staff's Mental Protection Field makes players within 30 yd of its holder
-    // immune to Conflagration's disorient, and the mace's Infernal Protection halves the fire
-    // damage taken by players its wielder heals. Kiting Thaladred matters more, so ranged don't
-    // spread out for Conflagration until he is dead.
+    // In phase 3, kiting Thaladred matters more than Conflagration (see
+    // CONFLAGRATION_HAZARD_RADIUS), so ranged don't spread out for it until he is dead.
     return !GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
 }
 

@@ -505,28 +505,31 @@ inline constexpr float WAITING_POSITION_ARRIVAL_DISTANCE = 1.0f;
 // Silence (30225) hits everybody within 10 yd of Thaladred, center to center. He casts it only if
 // the player he is chasing is casting or channeling.
 inline constexpr float THALADRED_SILENCE_HAZARD_RADIUS = 10.0f;
-// The bot Thaladred is chasing runs until it is this far from him. He runs at 5.5 yd/s, so it can
-// then finish a 2.5s cast before he is close enough to silence it.
+// The bot that Thaladred is chasing runs until it is this far from him. He runs at 5.5 yd/s, so it
+// can then finish a 2.5s cast before he is close enough to silence it.
 inline constexpr float THALADRED_SILENCE_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 15.0f;
-// Ranged bots he isn't chasing stay this far away so that they don't get silenced too.
+// Ranged bots that Thaladred isn't chasing stay this far away so they don't get silenced either.
 inline constexpr float THALADRED_BYSTANDER_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 5.0f;
 // Kiting bots aim for a circle this far from the loop center, unless another direction keeps them
 // safer from Thaladred.
 inline constexpr float THALADRED_KITE_LOOP_RADIUS = 25.0f;
-// When a bot picks which way to run from Thaladred, any direction that keeps him at least this far
-// away the whole time is safe enough.
-inline constexpr float THALADRED_KITE_SAFE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
+// Thaladred hits a running bot within 10 yd of him, center to center: 4.5 + 1.5 + 4/3 yd of
+// melee range, plus 8/3 yd because both are moving.
+inline constexpr float THALADRED_MELEE_REACH = 10.0f;
+// A kiting bot treats any direction that keeps Thaladred at least this far away for the next 5s
+// as safe. It goes into Sanguinar's fear range only if staying out would let Thaladred closer.
+inline constexpr float THALADRED_KITE_SAFE_DISTANCE = THALADRED_MELEE_REACH + 2.0f;
 // In phase 1, the raid spreads out within this distance of where it waits for Thaladred.
 inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // Thaladred gazes at a new target as he engages and every 10s after that. Bots stop waiting right
 // after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
 // melee get to him with most of the 10s left before he can pick one of them.
 inline constexpr uint32 THALADRED_APPROACH_WAIT_MS = 10500;
-// In phase 3, while Kael resurrects the advisors, the raid waits near where Thaladred lies. The
-// distance is calibrated so that the raid is (1) close enough for ranged to hit Thaladred without
-// increased reach talents and (2) farther from him than the 25 yd kite threshold, so a caster
-// finishes its initial cast following advisor revival.
+// In phase 3, while Kael resurrects the advisors, the raid waits this far from where Thaladred
+// lies. Ranged can reach him from there without talents that add range. Every bot waits outside
+// the 25 yd at which his target starts to run, so the first one he gazes at gets a cast off.
 inline constexpr float THALADRED_REVIVAL_WAIT_DISTANCE = 29.0f;
+// The raid spreads out within this distance of where it waits for Thaladred to revive.
 inline constexpr float THALADRED_REVIVAL_WAIT_RADIUS = 3.0f;
 
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
@@ -534,7 +537,9 @@ inline constexpr float THALADRED_REVIVAL_WAIT_RADIUS = 3.0f;
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
 inline constexpr float CONFLAGRATION_TARGET_CLEARANCE = CONFLAGRATION_TARGET_RANGE + 2.0f;
 // Conflagration (37018) hits everybody within 8 yd of its target, center to center, and disorients
-// them for 10s.
+// them for 10s. In phase 3, the staff's Mental Protection Field makes players within 30 yd of its
+// holder immune to the disorient, and the mace's Infernal Protection halves the fire damage taken
+// by players its wielder heals. Therefore, bots deprioritize Conflagration avoidance in phase 3.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
 // Every second for 10s, a player with Conflagration deals splash damage (37019) to everybody within
@@ -752,7 +757,7 @@ bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
 bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas);
 std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
-float GetThaladredKiteDistance(
+float GetClearRunDistance(
     Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards);
 
 std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);

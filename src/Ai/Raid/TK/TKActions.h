@@ -283,12 +283,12 @@ public:
     bool Execute(Event event) override;
 
 private:
-    struct KitePlan
+    struct KiteStep
     {
-        Position step;
+        Position position;
         float closestDistance;
     };
-    std::optional<KitePlan> FindKitePlan(
+    std::optional<KiteStep> FindKiteStep(
         Unit* thaladred, std::vector<TkHelpers::AdvisorHazard> const& hazards);
 };
 

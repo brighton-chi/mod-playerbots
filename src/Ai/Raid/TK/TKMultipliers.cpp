@@ -399,8 +399,8 @@ float KaelthasSunstriderKiteThaladredMultiplier::GetValueInEncounter(Action* act
         }
     }
     // For ranged, block movement (other than kiting) but allow casting generally, excluding threat
-    // drop spells (makes Thaladred switch immediately to another player) and survivability spells
-    // (waste of cooldown since Thaladred is not supposed to catch the bot).
+    // drop spells (they make Thaladred switch immediately to another player) and survivability
+    // spells (using them wastes the cooldowns because Thaladred is not supposed to catch the bot).
     else
     {
         switch (bot->getClass())

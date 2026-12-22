@@ -554,14 +554,16 @@ bool IsThaladredRevivalWaitClear(Unit* thaladred, float angle)
         return false;
     }
 
+    // A line stops more than 1 yd short of the waiting position only when it hits a wall. The 1 yd
+    // allows for rounding, which can make even a clear line measure slightly short.
     return thaladred->GetExactDist2d(x, y) >= THALADRED_REVIVAL_WAIT_DISTANCE - 1.0f &&
         thaladred->IsWithinLOS(x, y, z);
 }
 
-// Straight away from Kael, so that Thaladred's first targets run away from the other advisors. If
-// that puts the raid south of the kite loop, where the room narrows, the raid instead waits on the
-// side of him toward its phase 1 waiting position. If the position isn't clear, it turns in 22.5°
-// steps either way. Empty if no direction is clear.
+// The raid waits south of Thaladred, on the side away from Kael, so that his first targets run away
+// from the other advisors. If he lies so far south that this would put the raid past the south end
+// of the kite loop, where the room narrows, the raid waits north of him instead, toward the middle
+// of the room. If the position isn't clear, the direction turns in 22.5° steps either way.
 std::optional<float> FindThaladredRevivalWaitAngle(Unit* thaladred)
 {
     float const awayAngle = KAELTHAS_SPAWN_POSITION.GetAngle(thaladred);
@@ -1000,19 +1002,12 @@ bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
 bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas)
 {
     Player* bot = botAI->GetBot();
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (phase != PHASE_TRANSITION && phase != PHASE_ALL_ADVISORS)
-        return false;
-
-    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
-    if (!thaladred || !thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-        return false;
-
-    return !HasLivingLegendaryWeapon(botAI) && !HasPhase3AdvisorJob(bot);
+    return AreAdvisorsReviving(bot, kaelthas) && !HasLivingLegendaryWeapon(botAI) &&
+        !HasPhase3AdvisorJob(bot);
 }
 
-// Where the bot waits in phase 3 while Kael resurrects Thaladred, by its role. Every bot uses the
-// same direction from him, so the melee stand between him and the ranged.
+// Where the bot waits in phase 3 while Kael resurrects Thaladred. The whole raid waits on the same
+// side of Thaladred.
 std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred)
 {
     if (!thaladred)
@@ -1036,10 +1031,11 @@ std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thala
     return GetScatteredWaitingPosition(bot, center, THALADRED_REVIVAL_WAIT_RADIUS);
 }
 
-// In phase 3, Sanguinar's and Telonicus's tanks stay with their advisors, but any other tank kites.
+// Every bot Thaladred is chasing kites him, except Sanguinar's and Telonicus's tanks in phase 3,
+// which stay with their advisors.
 bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
 {
-    Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+    Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
     if (!thaladred || thaladred->GetVictim() != bot)
         return false;
 
@@ -1047,13 +1043,12 @@ bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
     if (phase == PHASE_NONE)
         return false;
 
-    return phase != PHASE_ALL_ADVISORS ||
-        (!PlayerbotAI::IsMainTank(bot) && !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true));
+    return phase != PHASE_ALL_ADVISORS || (!IsSanguinarTank(bot) && !IsTelonicusTank(bot));
 }
 
 // How far the bot can run in a straight line before it hits a wall or gets into a doorway or
 // hazard. If it's already in a doorway or hazard, it can still run out of it.
-float GetThaladredKiteDistance(
+float GetClearRunDistance(
     Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards)
 {
     float const botX = bot->GetPositionX();
