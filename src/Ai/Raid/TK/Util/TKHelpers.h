@@ -417,20 +417,90 @@ enum KTPhases
     PHASE_FINAL          = 5 // Includes what players refer to as phases 4 and 5 (before/after 50%)
 };
 
-// Measured from Kael's spawn point. The doors to his room are about 125 yd away, but the room goes
-// on past them to the south wall, about 169 yd away.
-inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 170.0f;
-// At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
-// phase 4 (Kael active and above 50% health) into PHASE_FINAL.
-inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
+enum class KaelthasAdvisorDpsHold : uint8
+{
+    None,
+    Sanguinar,
+    Capernian,
+    Telonicus,
+};
+
+// What the raid fights next, from when an advisor falls in phase 1 until the next one activates or
+// the legendary weapons spawn, and during Kael's roleplay scene at 50% health.
+enum class KaelthasNextEnemy : uint8
+{
+    None,
+    Sanguinar,
+    Capernian,
+    Telonicus,
+    LegendaryWeapons,
+    Kaelthas,
+};
+
+struct NextEnemyWaitingPosition
+{
+    Position position;
+    float arrivalDistance;
+};
+
+// The area around an advisor that kiting bots and the tank healers stay out of.
+struct AdvisorHazard
+{
+    Position position;
+    float radius;
+};
+
+struct LegendaryWeaponPriority
+{
+    TkNpcs entry;
+    // The axe is marked with cross as it is outside the full priority chain (ranged only).
+    bool markWithCross;
+    bool rangedOnly;
+};
+
+// Measured from Kael's spawn point, for finding his adds and the legendary weapons. His room goes
+// on past its doors, about 125 yd away, to the south wall, about 169 yd away.
+inline constexpr float KAELTHAS_ROOM_SEARCH_RADIUS = 170.0f;
+// The standard forward step, as in GetStepToPosition: five 100ms AI ticks at the base run speed of
+// 7 yd/s, which allows for speed boosts, latency, and longer configured ticks.
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 
 // In phase 1, DPS and pets hold for this long after the advisor first takes damage (from the tank).
 inline constexpr uint32 SANGUINAR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;
 inline constexpr uint32 CAPERNIAN_TELONICUS_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
-// The active warlock tank uses Life Tap when below this percent mana and above this percent health.
-inline constexpr float CAPERNIAN_LIFE_TAP_MANA_PCT = 20.0f;
-inline constexpr float CAPERNIAN_LIFE_TAP_HEALTH_PCT = 75.0f;
+
+inline constexpr EncounterHelpers::ClassRole CAPERNIAN_TANK_ROLE = {
+    .playerClass = CLASS_WARLOCK,
+    .preferredSpec = WARLOCK_TAB_DEMONOLOGY,
+    .role = { "class_role_capernian_warlock_tank", "Capernian warlock tank" },
+    .candidate = { "class_role_class_warlock", "Warlock" },
+    .preferredCandidate = { "class_role_class_demonology_warlock", "Demonology Warlock" },
+};
+inline constexpr EncounterHelpers::ClassRole SANGUINAR_DEBUFF_HUNTER_ROLE = {
+    .playerClass = CLASS_HUNTER,
+    .role = { "class_role_sanguinar_debuff_hunter", "Sanguinar debuff hunter" },
+    .candidate = { "class_role_class_hunter", "Hunter" },
+};
+// 125 yd is about the distance from Kael to the doors to his room.
+inline constexpr float KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
+// 200 yd extends to the tops of the ramps leading to Kael's room's entrances.
+inline constexpr float KAELTHAS_CLASS_ROLE_REARM_DISTANCE = 200.0f;
+
+// Sanguinar's and Telonicus's tanks wait this far in front of them. Much farther, and Telonicus's
+// tank risks running into the west statue.
+inline constexpr float ADVISOR_TANK_WAIT_DISTANCE = 10.0f;
+// In phase 1, bots without a position of their own spread out within this distance of where they
+// wait for Sanguinar, Capernian, and Telonicus. Any larger, and more bots would be in reach of
+// Sanguinar's fear or out of sight of Telonicus's tank.
+inline constexpr float ADVISOR_WAIT_RADIUS = 4.0f;
+// The raid spreads out within this distance of where it waits for the legendary weapons.
+inline constexpr float WEAPONS_WAIT_RADIUS = 10.0f;
+// During Kael's scene at 50% health, the raid spreads out within this distance of where it waits.
+inline constexpr float KAELTHAS_SCENE_WAIT_RADIUS = 10.0f;
+// Bots stop this close to their own positions within the waiting areas. Any farther, and a bot
+// waiting for Thaladred to revive could stop inside the 25 yd at which his target runs from him.
+// The first bot he gazes at should get one cast off before it runs.
+inline constexpr float WAITING_POSITION_ARRIVAL_DISTANCE = 1.0f;
 
 // Silence (30225) hits everybody within 10 yd of Thaladred, center to center. He casts it only if
 // the player he is chasing is casting or channeling.
@@ -440,15 +510,13 @@ inline constexpr float THALADRED_SILENCE_HAZARD_RADIUS = 10.0f;
 inline constexpr float THALADRED_SILENCE_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 15.0f;
 // Ranged bots he isn't chasing stay this far away so that they don't get silenced too.
 inline constexpr float THALADRED_BYSTANDER_CLEARANCE = THALADRED_SILENCE_HAZARD_RADIUS + 5.0f;
-// Bots kite Thaladred around a loop in the south half of the room, away from the other advisors.
-inline Position const THALADRED_KITE_LOOP_CENTER = { 680.0f, 0.0f, 46.8f };
+// Kiting bots aim for a circle this far from the loop center, unless another direction keeps them
+// safer from Thaladred.
 inline constexpr float THALADRED_KITE_LOOP_RADIUS = 25.0f;
 // When a bot picks which way to run from Thaladred, any direction that keeps him at least this far
 // away the whole time is safe enough.
 inline constexpr float THALADRED_KITE_SAFE_DISTANCE = THALADRED_SILENCE_HAZARD_RADIUS + 2.0f;
-// In phase 1, the raid waits here for Thaladred, so that he dies and later revives far from the
-// other advisors. He activates about 28s into the encounter, 88 yd away.
-inline Position const THALADRED_APPROACH_WAIT_POSITION = { 700.0f, 0.0f, 46.8f };
+// In phase 1, the raid spreads out within this distance of where it waits for Thaladred.
 inline constexpr float THALADRED_APPROACH_WAIT_RADIUS = 8.0f;
 // Thaladred gazes at a new target as he engages and every 10s after that. Bots stop waiting right
 // after the second gaze, when he is about 33 yd away. Ranged can already reach him from there, and
@@ -460,6 +528,7 @@ inline constexpr uint32 THALADRED_APPROACH_WAIT_MS = 10500;
 // finishes its initial cast following advisor revival.
 inline constexpr float THALADRED_REVIVAL_WAIT_DISTANCE = 29.0f;
 inline constexpr float THALADRED_REVIVAL_WAIT_RADIUS = 3.0f;
+
 // Capernian picks Conflagration targets within 36 yd, center to center: 30 yd + her 4.5 yd combat
 // reach + a player's 1.5 yd.
 inline constexpr float CONFLAGRATION_TARGET_RANGE = 36.0f;
@@ -501,9 +570,17 @@ inline constexpr float CAPERNIAN_ARC_ARRIVAL_DISTANCE = 1.0f;
 inline constexpr float CAPERNIAN_MELEE_CLEARANCE = 50.0f;
 inline constexpr float CAPERNIAN_MELEE_DISTANCE = CAPERNIAN_MELEE_CLEARANCE + 2.0f;
 
+// The active warlock tank uses Life Tap when below this percent mana and above this percent health.
+inline constexpr float CAPERNIAN_LIFE_TAP_MANA_PCT = 20.0f;
+inline constexpr float CAPERNIAN_LIFE_TAP_HEALTH_PCT = 75.0f;
+
 // Bellowing Roar (44863) fears everybody within 35 yd of Sanguinar, center to center, for 4s.
 inline constexpr float BELLOWING_ROAR_HAZARD_RADIUS = 35.0f;
 inline constexpr float BELLOWING_ROAR_CLEARANCE = BELLOWING_ROAR_HAZARD_RADIUS + 1.0f;
+// Sanguinar's and Telonicus's tanks use no AoE threat while the other tank's advisor is this close
+// to the tank or its target, edge to edge. Tanks' AoE threat spells reach 10 yd or less from one
+// of them, except Pestilence with its glyph (15 yd) and bounces through a third enemy.
+inline constexpr float ADVISOR_AOE_THREAT_CLEARANCE = 10.0f;
 // In phase 3, Sanguinar's, Telonicus's, and Capernian's tanks each get a healer. If the healer is
 // farther than the maximum from its tank, it moves in to 40 yd. Heals reach 43 yd center to center
 // (43.9 yd with Bloodlust). Sanguinar often stands about 7 yd in front of his tank, so if the
@@ -511,6 +588,16 @@ inline constexpr float BELLOWING_ROAR_CLEARANCE = BELLOWING_ROAR_HAZARD_RADIUS +
 inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
 inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
 inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
+
+inline constexpr std::array LEGENDARY_WEAPON_PRIORITIES = {
+    LegendaryWeaponPriority{ TkNpcs::NPC_STAFF_OF_DISINTEGRATION, false, false },
+    LegendaryWeaponPriority{ TkNpcs::NPC_COSMIC_INFUSER,          false, false },
+    LegendaryWeaponPriority{ TkNpcs::NPC_NETHERSTRAND_LONGBOW,    false, false },
+    LegendaryWeaponPriority{ TkNpcs::NPC_DEVASTATION,             true,  true  },
+    LegendaryWeaponPriority{ TkNpcs::NPC_INFINITY_BLADES,         false, false },
+    LegendaryWeaponPriority{ TkNpcs::NPC_WARP_SLICER,             false, false },
+    LegendaryWeaponPriority{ TkNpcs::NPC_PHASESHIFT_BULWARK,      false, false },
+};
 
 // Devastation's Whirlwind (36981) hits everybody within 8 yd of the axe, center to center, every 2s
 // for 6s.
@@ -522,6 +609,21 @@ inline constexpr float DEVASTATION_TANK_CLEARANCE = DEVASTATION_CLEARANCE + 3.0f
 // The main tank also holds the axe this far from the bow. Melee stand up to 6 yd from the bow, so
 // they can attack it from any side without getting too close to the axe.
 inline constexpr float DEVASTATION_BOW_CLEARANCE = DEVASTATION_CLEARANCE + 6.0f;
+
+// Pyroblast (36819) is a 4s cast that hits Kael's victim for 45,000 to 55,000 fire damage. The
+// Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s. Kael's tank uses the
+// shield with 3s or less of the cast left so the barrier can absorb Pyroblast.
+inline constexpr int32 PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS = 3 * IN_MILLISECONDS;
+// The Netherstrand Longbow makes a Bundle of Nether Spikes, which hunters open on their own for
+// 1,200 Nether Spikes. They check every 10s and make a bundle when fewer than 200 are left, so they
+// don't run out while the next one is made and opened.
+inline constexpr int32 NETHER_SPIKES_CHECK_INTERVAL_MS = 10 * IN_MILLISECONDS;
+inline constexpr uint32 NETHER_SPIKES_REFILL_COUNT = 200;
+
+// Assist tanks hold threat until this long after Kael first targets a player, so the main tank can
+// build threat.
+inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
+
 // Flame Strike (36731) goes off 5s after its marker appears. The blast hits everybody within 6 yd
 // of the marker, center to center, for 115,625 to 134,375 fire damage. The fire it leaves burns
 // everybody within 10 yd plus their 1.5 yd combat reach (1.95 yd with Bloodlust) for 3000 a second,
@@ -537,9 +639,16 @@ inline constexpr float KAELTHAS_MELEE_RANGE_INSET = 1.0f;
 // or around Kael. The Flame Strike blast is a one-shot, so the margin is generous to keep any moves
 // from causing a bot to walk back into the Flame Strike.
 inline constexpr float FLAME_STRIKE_BUFFER_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
+
 // A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
 inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
 inline constexpr float PHOENIX_CLEARANCE = PHOENIX_HAZARD_RADIUS + 4.0f;
+// Ranged bots attack the nearest Phoenix Egg within this distance of them.
+inline constexpr float PHOENIX_EGG_SEARCH_DISTANCE = 75.0f;
+
+// At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
+// what is typically called phase 4 (Kael active and above 50% health) into PHASE_FINAL.
+inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
 // Nether Vapor (35859) hits everybody within 8 yd of the object, center to center in 3D, every 2s.
 // Each hit deals 875 shadow damage and cuts max health by 10% for 60s, up to 9 stacks. Vapors fly
 // at random players at 3 yd/s, so the margin gives bots time to move in lieu of a spell interrupt.
@@ -548,34 +657,6 @@ inline constexpr float NETHER_VAPOR_CLEARANCE = NETHER_VAPOR_HAZARD_RADIUS + 4.0
 // Vapors despawn about 6s after Gravity Lapse ends. Until then, melee bots this close to one,
 // measured in 2D, don't move toward Kael.
 inline constexpr float NETHER_VAPOR_MELEE_HOLD_DISTANCE = NETHER_VAPOR_HAZARD_RADIUS + 2.0f;
-// Pyroblast (36819) is a 4s cast that hits only Kael's current target, for 45,000 to 55,000 fire
-// damage. The Phaseshift Bulwark's Arcane Barrier (36481) absorbs 100,000 damage for 4s, so his
-// tank uses it once 3s or less of the cast is left, and the barrier is still up when it lands.
-inline constexpr int32 PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS = 3 * IN_MILLISECONDS;
-// The Netherstrand Longbow makes a Bundle of Nether Spikes, which hunters open on their own for
-// 1,200 Nether Spikes. They check every 10s and make a bundle when fewer than 200 are left, so they
-// don't run out while the next one is made and opened.
-inline constexpr int32 NETHER_SPIKES_CHECK_INTERVAL_MS = 10 * IN_MILLISECONDS;
-inline constexpr uint32 NETHER_SPIKES_REFILL_COUNT = 200;
-// Ranged bots attack the nearest Phoenix Egg within this distance of them.
-inline constexpr float PHOENIX_EGG_SEARCH_DISTANCE = 75.0f;
-
-inline constexpr EncounterHelpers::ClassRole CAPERNIAN_TANK_ROLE = {
-    .playerClass = CLASS_WARLOCK,
-    .preferredSpec = WARLOCK_TAB_DEMONOLOGY,
-    .role = { "class_role_capernian_warlock_tank", "Capernian warlock tank" },
-    .candidate = { "class_role_class_warlock", "Warlock" },
-    .preferredCandidate = { "class_role_class_demonology_warlock", "Demonology Warlock" },
-};
-inline constexpr EncounterHelpers::ClassRole SANGUINAR_DEBUFF_HUNTER_ROLE = {
-    .playerClass = CLASS_HUNTER,
-    .role = { "class_role_sanguinar_debuff_hunter", "Sanguinar debuff hunter" },
-    .candidate = { "class_role_class_hunter", "Hunter" },
-};
-// 125 yd is about the distance from Kael to the doors to his room.
-inline constexpr float KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
-// 200 yards extends to the tops of the ramps leading to Kael's room's entrances.
-inline constexpr float KAELTHAS_CLASS_ROLE_REARM_DISTANCE = 200.0f;
 
 // The doors to Kael's room (184324 and 184325), facing out of it. They are closed during the
 // encounter, but bots can path through them into the halls because they're gameobjects.
@@ -584,155 +665,110 @@ inline std::array const KAELTHAS_DOOR_POSITIONS = {
     Position{ 676.517f, -44.523f, 48.281f, 4.102f }, // southeast
 };
 inline Position const KAELTHAS_SPAWN_POSITION =    { 795.408f, -1.605f, 48.812f };
-// To the left of the advisors' starting position (when facing them), up against the wall. Capernian
-// often runs toward the raid at the start of phase 3. Any closer to her, and Conflagration would
-// hit Sanguinar's melee more often. Farther south, and Telonicus's Bombs could hit them.
-inline Position const SANGUINAR_TANK_POSITION    = { 788.000f,  40.000f, 46.780f };
-// After his fear, Sanguinar can end up between his tank and the west wall, with little room behind
-// him for melee. His tank then pulls him toward this position on the dais, 15 yd east, until he is
-// east of the tank position again. A turn south would take his melee into Telonicus's Bombs.
-inline Position const SANGUINAR_TURN_POSITION    = { 784.000f,  26.000f, 48.729f };
-// Next to Sanguinar, but 15 yd from his tank, outside the 5 yd radius of Telonicus's Bomb (37036).
-// Any farther south, and the statue would block line of sight to more of the raid.
-inline Position const TELONICUS_TANK_POSITION    = { 773.717f,  44.091f, 46.780f };
-// After Sanguinar's fear, Telonicus often ends up between his tank and the west wall (+Y is west).
-// Melee would then have to run through his Bombs to get behind him, so his tank pulls him toward
-// this position, 15 yd into the room, until he is east of the tank position again.
-inline Position const TELONICUS_TURN_POSITION    = { 762.000f,  34.000f, 46.780f };
-// Sanguinar's and Telonicus's tanks wait this far in front of them. Much farther, and the statue
-// could block Telonicus's tank if he fell where he was tanked in phase 1.
-inline constexpr float ADVISOR_TANK_WAIT_DISTANCE = 10.0f;
-// Sanguinar's and Telonicus's tanks use no AoE threat while the other tank's advisor is this close
-// to the tank or its target, edge to edge. Tanks' AoE threat spells reach 10 yd or less from one
-// of them, except Pestilence with its glyph (15 yd) and bounces through a third enemy.
-inline constexpr float ADVISOR_AOE_THREAT_CLEARANCE = 10.0f;
 inline Position const SANGUINAR_SPAWN_POSITION =   { 785.782f, -20.400f, 48.812f };
-inline Position const TELONICUS_SPAWN_POSITION =   { 792.725f,  12.775f, 48.812f };
 inline Position const CAPERNIAN_SPAWN_POSITION =   { 792.408f, -13.242f, 48.812f };
+inline Position const TELONICUS_SPAWN_POSITION =   { 792.725f,  12.775f, 48.812f };
+
 // In phase 1, bots without a position of their own wait here for Sanguinar, Capernian, and
 // Telonicus. Sanguinar casts Bellowing Roar within 2s of activating and can run 24 yd by then, and
 // this is 60 yd from his spawn point. It's also just out of the fear's range once he is tanked, and
 // the statue doesn't block line of sight to either tank position.
 inline Position const ADVISOR_WAIT_POSITION =      { 742.000f,  20.000f, 46.780f };
-// Any larger, and more bots would be in reach of the fear or out of sight of Telonicus's tank.
-inline constexpr float ADVISOR_WAIT_RADIUS = 4.0f;
 // The raid gathers here in the 3s between Telonicus falling and the legendary weapons spawning. The
 // weapons spawn in a half circle around the front of Kael, 22 to 42 yd from here, with Devastation
 // the closest.
 inline Position const WEAPONS_WAIT_POSITION =      { 756.000f,   0.000f, 46.780f };
-inline constexpr float WEAPONS_WAIT_RADIUS = 10.0f;
-// Towards the front-center of the platform to ensure an open area for Gravity Lapse.
-inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
 // At 50% health, Kael goes back to his spawn point and can't be attacked for about 45s. Once every
 // Phoenix and egg is dead, the raid waits here, 29 yd in front of him, so that nobody is under him
 // when he lands. Ranged can reach him from here. The main tank waits at its usual position.
 inline Position const KAELTHAS_SCENE_WAIT_POSITION = { 766.000f, -1.000f, 48.530f };
-inline constexpr float KAELTHAS_SCENE_WAIT_RADIUS = 10.0f;
-// Bots stop this close to their own positions within the waiting areas.
-inline constexpr float WAITING_POSITION_ARRIVAL_DISTANCE = 1.0f;
-// Assist tanks hold threat until this long after Kael first targets a player, so the main tank can
-// build threat.
-inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
-enum class KaelthasAdvisorDpsHold : uint8
-{
-    None,
-    Sanguinar,
-    Capernian,
-    Telonicus,
-};
+// In phase 1, the raid waits here for Thaladred, so that he dies and later revives far from the
+// other advisors. He activates about 28s into the encounter, 88 yd away.
+inline Position const THALADRED_APPROACH_WAIT_POSITION = { 700.0f, 0.0f, 46.8f };
+// Bots kite Thaladred around a loop centered here, in the south half of the room, away from the
+// other advisors.
+inline Position const THALADRED_KITE_LOOP_CENTER = { 680.0f, 0.0f, 46.8f };
 
-// What the raid fights next, from when an advisor falls in phase 1 until the next one activates or
-// the legendary weapons spawn, and during Kael's roleplay scene at 50% health.
-enum class KaelthasNextEnemy : uint8
-{
-    None,
-    Sanguinar,
-    Capernian,
-    Telonicus,
-    LegendaryWeapons,
-    Kaelthas,
-};
+// To the left of the advisors' starting position (when facing them), up against the wall. Capernian
+// often runs toward the raid at the start of phase 3. Any closer to her, and Conflagration would
+// hit Sanguinar's melee more often. Farther south, and Telonicus's Bombs could hit them.
+inline Position const SANGUINAR_TANK_POSITION    = { 788.000f,  40.000f, 46.780f };
+// After his fear, Sanguinar can end up between his tank and the west wall, with little room behind
+// him for melee. His tank then pulls him toward this position, 15 yd east, until he is east of the
+// tank position again, and then returns to it.
+inline Position const SANGUINAR_TURN_POSITION    = { 784.000f,  26.000f, 48.729f };
+// Next to Sanguinar, but 15 yd from his tank, outside the 5 yd radius of Telonicus's Bomb (37036).
+// Any farther south, and the statue would block line of sight to more of the raid.
+inline Position const TELONICUS_TANK_POSITION    = { 773.717f,  44.091f, 46.780f };
+// After Sanguinar's fear, Telonicus can end up between his tank and the west wall. Melee may then
+// have to run through his Bombs to get behind him, so his tank pulls him toward this position,
+// 15 yd into the room, until he is east of the tank position again, and then returns to it.
+inline Position const TELONICUS_TURN_POSITION    = { 762.000f,  34.000f, 46.780f };
 
-struct NextEnemyWaitingPosition
-{
-    Position position;
-    float radius;
-};
-
-// The area around an advisor that kiting bots and the tank healers stay out of.
-struct AdvisorHazard
-{
-    Position position;
-    float radius;
-};
-
-struct LegendaryWeaponPriority
-{
-    TkNpcs entry;
-    // The axe is marked with cross as it is outside the full priority chain (ranged only).
-    bool markWithCross;
-    bool rangedOnly;
-};
-inline constexpr std::array LEGENDARY_WEAPON_PRIORITIES = {
-    LegendaryWeaponPriority{ TkNpcs::NPC_STAFF_OF_DISINTEGRATION, false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_COSMIC_INFUSER,          false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_NETHERSTRAND_LONGBOW,    false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_DEVASTATION,             true,  true  },
-    LegendaryWeaponPriority{ TkNpcs::NPC_INFINITY_BLADES,         false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_WARP_SLICER,             false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_PHASESHIFT_BULWARK,      false, false },
-};
+// Toward the front-center of the platform to ensure an open area for Gravity Lapse.
+inline Position const KAELTHAS_TANK_POSITION     = { 774.008f,  -0.631f, 48.729f };
 
 uint32 GetKaelthasTkPhase(Unit* kaelthas);
+Unit* GetKaelthasAdvisor(Player* bot, TkNpcs advisor);
 bool IsAdvisorActive(Unit* advisor);
-bool IsAnyAdvisorActive(Player* bot);
+bool IsAnyAdvisorAlive(Player* bot);
 float GetKaelthasDoorDepth(float x, float y);
-bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
-bool IsOnlyKaelthasLeftDuringScene(Player* bot, Unit* kaelthas);
-KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas);
 bool IsBearTank(PlayerbotAI* botAI);
-Position GetPositionAroundAdvisor(
-    Player* bot, Position const& advisor, float angle, float distance);
-Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor);
-Position GetScatteredWaitingPosition(Player* bot, Position const& center, float radius);
-std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);
-std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot, Unit* kaelthas);
-bool HasPhase3AdvisorJob(Player* bot);
-bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas);
-std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);
-bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
-std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);
-float GetThaladredKiteDistance(
-    Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards);
-Player* GetHealerAssignedTank(Player* bot);
+
 KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelthas);
 bool IsKaelthasAdvisorDpsHoldActive(PlayerbotAI* botAI, Unit* kaelthas);
 bool IsKaelthasAdvisorPetHoldActive(PlayerbotAI* botAI, Unit* kaelthas);
-Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet);
+
 bool UpdateTkClassRoles(PlayerbotAI* botAI);
 bool UpdateKaelthasClassRoleAnnouncement(PlayerbotAI* botAI);
 Player* GetCapernianTank(Player* bot);
 bool IsCapernianTank(Player* bot);
 bool IsSanguinarDebuffHunter(Player* bot);
-GuidVector FindPhoenixGuids(Player* bot);
-GuidVector FindNetherVaporGuids(Player* bot);
-bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas);
-bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas);
+bool IsSanguinarTank(Player* bot);
+bool IsTelonicusTank(Player* bot);
+
+bool IsOnlyKaelthasLeftDuringScene(PlayerbotAI* botAI, Unit* kaelthas);
+KaelthasNextEnemy GetKaelthasNextEnemy(PlayerbotAI* botAI, Unit* kaelthas);
+Position GetPositionAround(Player* bot, Position const& center, float angle, float distance);
+Position GetScatteredWaitingPosition(Player* bot, Position const& center, float radius);
+Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor);
+std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(
+    PlayerbotAI* botAI, Unit* kaelthas);
+
+bool ShouldWaitForThaladredToApproach(Unit* kaelthas);
+bool ShouldWaitForThaladredToRevive(PlayerbotAI* botAI, Unit* kaelthas);
+std::optional<Position> GetThaladredRevivalWaitPosition(Player* bot, Unit* thaladred);
+bool ShouldKiteThaladred(Player* bot, Unit* kaelthas);
+float GetThaladredKiteDistance(
+    Player* bot, float angle, float maxDistance, std::vector<AdvisorHazard> const& hazards);
+
+std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);
+
+std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);
+bool HasPhase3AdvisorJob(Player* bot);
+Player* GetHealerAssignedTank(Player* bot);
+
 GuidVector FindLegendaryWeaponGuids(Player* bot);
 Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 bool HasDeadLegendaryWeapon(PlayerbotAI* botAI);
 bool HasLivingLegendaryWeapon(PlayerbotAI* botAI);
+Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet);
 bool IsLegendaryWeaponItem(uint32 itemId);
 bool HasEquippableItemForSlot(Player* bot, uint8 slot);
 Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId);
+
+bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas);
 GuidVector FindFlameStrikeGuids(Player* bot);
 Creature* GetNearestFlameStrikeInRadius(Player* bot, float radius, Unit* center = nullptr);
 bool CouldLandInFlameStrike(Player* bot, Unit* target);
+GuidVector FindPhoenixGuids(Player* bot);
+std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI);
 GuidVector FindPhoenixEggGuids(Player* bot);
 Creature* GetPhoenixEgg(Player* bot);
-std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI);
+GuidVector FindNetherVaporGuids(Player* bot);
+bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas);
 
 // Shared encounter state
 

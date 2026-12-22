@@ -542,6 +542,7 @@ public:
     KaelthasSunstriderAnnounceClassRolesAction(PlayerbotAI* botAI)
         : Action(botAI, "kael'thas sunstrider announce class roles") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 #endif

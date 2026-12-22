@@ -335,8 +335,10 @@ float HighAstromancerSolarianWrathStayAwayMultiplier::GetValueInEncounter(Action
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
 
-// Hold DPS and do not move into melee/spell range, to stay out of Sanguinar's fear and Telonicus's
-// bombs while their respective tanks are still picking them up.
+// In phase 1, DPS hold their attacks and don't move into melee or spell range from when each
+// advisor activates until a few seconds after it first takes damage. That keeps them out of
+// Sanguinar's fear and Telonicus's Bombs while their tanks pick them up, and lets Capernian's
+// warlock tank build threat.
 float KaelthasSunstriderHoldDpsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsDpsHoldCandidate(bot, action) && !dynamic_cast<ReachMeleeAction*>(action) &&
@@ -610,11 +612,14 @@ float KaelthasSunstriderSuppressEquipUpgradeMultiplier::GetValueInEncounter(Acti
         dynamic_cast<EquipUpgradesPacketAction*>(action) ? 0.0f : 1.0f;
 }
 
-// Raid actions give DPS and healers all of their targets, so only tanks use assist.
+// Once Kael joins the fight, bots do not put DoTs on enemies other than their target, because
+// Phoenixes kill themselves and the raid kills Phoenix Eggs in priority order.
 float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     bool const isDpsAssist = dynamic_cast<DpsAssistAction*>(action);
-    if (!isDpsAssist && !dynamic_cast<TankAssistAction*>(action))
+    bool const isAttackerDebuff = dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
+        dynamic_cast<CastDebuffSpellOnMeleeAttackerAction*>(action);
+    if (!isDpsAssist && !isAttackerDebuff && !dynamic_cast<TankAssistAction*>(action))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -628,7 +633,11 @@ float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Act
     if (isDpsAssist)
         return 0.0f;
 
-    // Kael drops every attacker when he becomes unattackable for his roleplay scene.
+    if (isAttackerDebuff)
+        return phase == PHASE_FINAL ? 0.0f : 1.0f;
+
+    // During his scene at 50% health, Kael drops every attacker and can't be attacked or selected,
+    // so tanks stay off assist then, even in their non-combat engines.
     if (botAI->GetState() == BOT_STATE_NON_COMBAT &&
         !(phase == PHASE_FINAL && kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE)))
     {
@@ -689,7 +698,7 @@ float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* a
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Bots have no target while they wait for the next enemy in phase 1, for advisors to revive before
+// Bots have no target while they wait for the next enemy in phase 1, for advisors to revive in
 // phase 3, or for Kael to finish his scene at 50% health. That puts them in their non-combat
 // engines, which is fine in this case, but they should not follow the master or loot.
 float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Action* action)
@@ -701,7 +710,7 @@ float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Act
     if (!kaelthas)
         return 1.0f;
 
-    return GetKaelthasNextEnemy(bot, kaelthas) != KaelthasNextEnemy::None ||
+    return GetKaelthasNextEnemy(botAI, kaelthas) != KaelthasNextEnemy::None ||
         ShouldWaitForThaladredToRevive(botAI, kaelthas) ? 0.0f : 1.0f;
 }
 

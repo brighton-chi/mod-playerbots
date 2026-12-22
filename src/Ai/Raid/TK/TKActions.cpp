@@ -1005,15 +1005,15 @@ bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::Execute(Event /*eve
         return false;
 
     std::optional<NextEnemyWaitingPosition> const waitingPosition = GetNextEnemyWaitingPosition(
-        bot, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
+        botAI, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
     if (!waitingPosition)
         return false;
 
     float stepX;
     float stepY;
     if (!GetPathStepTowardPoint(
-            bot, waitingPosition->position, waitingPosition->radius, PATH_STEP_DISTANCE, stepX,
-            stepY))
+            bot, waitingPosition->position, waitingPosition->arrivalDistance, PATH_STEP_DISTANCE,
+            stepX, stepY))
     {
         return false;
     }
@@ -1029,7 +1029,7 @@ bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::Execute(Event /*eve
 bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::isUseful()
 {
     return !bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) ||
-        GetKaelthasNextEnemy(bot, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER)) !=
+        GetKaelthasNextEnemy(botAI, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER)) !=
             KaelthasNextEnemy::Kaelthas;
 }
 
@@ -1498,7 +1498,7 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
         if (!capernian)
             return false;
 
-        position = GetPositionAroundAdvisor(
+        position = GetPositionAround(
             bot, capernian->GetPosition(), CAPERNIAN_TANK_WAIT_ANGLE,
             CAPERNIAN_RANGED_DPS_DISTANCE);
     }
@@ -1792,14 +1792,15 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::MeleeDpsPositionOutsideBo
 // this bot could be in the middle of a cast and not get to it before the advisor takes damage.
 bool KaelthasSunstriderManageAdvisorDpsTimerAction::Execute(Event /*event*/)
 {
-    static constexpr std::array advisorNames = {
-        "grand astromancer capernian", "master engineer telonicus", "lord sanguinar", };
+    static constexpr std::array advisors = {
+        TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS,
+        TkNpcs::NPC_LORD_SANGUINAR, };
 
     bool isAdvisorFound = false;
     bool isActiveAdvisorDamaged = false;
-    for (char const* name : advisorNames)
+    for (TkNpcs const advisorEntry : advisors)
     {
-        Unit* advisor = FindThreatTarget(bot, name);
+        Unit* advisor = GetKaelthasAdvisor(bot, advisorEntry);
         if (!advisor)
             continue;
 
@@ -2648,7 +2649,7 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::isUseful()
     if (PlayerbotAI::IsTank(bot) && (kaelthas->GetVictim() == bot || PlayerbotAI::IsMainTank(bot)))
         return false;
 
-    return !IsAnyAdvisorActive(bot);
+    return !IsAnyAdvisorAlive(bot);
 }
 
 // If there is more than one Phoenix up, the assist tanks will each pick up one.
@@ -3096,6 +3097,10 @@ bool KaelthasSunstriderCommandPetTargetAction::Execute(Event /*event*/)
 
 bool KaelthasSunstriderAnnounceClassRolesAction::Execute(Event /*event*/)
 {
-    return IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP) &&
-        UpdateKaelthasClassRoleAnnouncement(botAI);
+    return UpdateKaelthasClassRoleAnnouncement(botAI);
+}
+
+bool KaelthasSunstriderAnnounceClassRolesAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP);
 }

@@ -223,9 +223,9 @@ bool KaelthasSunstriderShouldWaitForThaladredToApproachTrigger::IsActiveInEncoun
 bool KaelthasSunstriderShouldWaitForNextEnemyTrigger::IsActiveInEncounter()
 {
     std::optional<NextEnemyWaitingPosition> const waitingPosition =
-        GetNextEnemyWaitingPosition(bot, GetEncounterBoss());
+        GetNextEnemyWaitingPosition(botAI, GetEncounterBoss());
     return waitingPosition &&
-        bot->GetExactDist2d(waitingPosition->position) > waitingPosition->radius;
+        bot->GetExactDist2d(waitingPosition->position) > waitingPosition->arrivalDistance;
 }
 
 // Druids have nothing in their non-combat engines that puts them in bear form, and in combat, they
@@ -393,7 +393,7 @@ bool KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger::IsActiveInEncounte
 
     uint32 const phase = GetKaelthasTkPhase(kaelthas);
     return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_ALL_ADVISORS ||
-        (phase == PHASE_FINAL && IsAnyAdvisorActive(bot));
+        (phase == PHASE_FINAL && IsAnyAdvisorAlive(bot));
 }
 
 bool KaelthasSunstriderShouldManageAdvisorDpsTimerTrigger::IsActiveInEncounter()
@@ -522,7 +522,7 @@ bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
     if (AI_VALUE2(bool, "combat", "self target"))
         return false;
 
-    if (bot->GetExactDist2d(KAELTHAS_SPAWN_POSITION) > KAELTHAS_ROOM_SEARCH_DISTANCE)
+    if (bot->GetExactDist2d(KAELTHAS_SPAWN_POSITION) > KAELTHAS_ROOM_SEARCH_RADIUS)
         return false;
 
     static constexpr std::array weaponSlots = {

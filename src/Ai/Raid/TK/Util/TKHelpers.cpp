@@ -343,7 +343,7 @@ Position const& GetClosestGroundPosition(Position const& botPos)
 // phase 1 and starts on Al'ar in phase 2.
 bool IsFirstAlarTank(Player* bot)
 {
-    return PlayerbotAI::IsMainTank(bot);
+    return PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot);
 }
 
 // The first assist tank rotates between the northwest and east platforms in phase 1.
@@ -518,55 +518,21 @@ bool IsInVoidwalkerForm(Unit* astromancer)
 namespace
 {
 
-GuidVector const& GetLegendaryWeaponGuids(PlayerbotAI* botAI)
+constexpr std::string_view AdvisorName(TkNpcs advisor)
 {
-    Player* bot = botAI->GetBot();
-    return GetInstanceObjectList(
-        TkState(bot->GetInstanceId()).kaelthasLegendaryWeapons, TK_CACHE_INTERVAL_MS, bot,
-        FindLegendaryWeaponGuids);
-}
-
-Creature* GetLegendaryWeaponByState(PlayerbotAI* botAI, uint32 weaponEntry, bool alive)
-{
-    for (ObjectGuid const guid : GetLegendaryWeaponGuids(botAI))
+    switch (advisor)
     {
-        Creature* weapon = botAI->GetCreature(guid);
-        if (weapon && weapon->GetEntry() == weaponEntry && weapon->IsAlive() == alive)
-            return weapon;
+        case TkNpcs::NPC_THALADRED_THE_DARKENER:
+            return "thaladred the darkener";
+        case TkNpcs::NPC_LORD_SANGUINAR:
+            return "lord sanguinar";
+        case TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN:
+            return "grand astromancer capernian";
+        case TkNpcs::NPC_MASTER_ENGINEER_TELONICUS:
+            return "master engineer telonicus";
+        default:
+            return {};
     }
-
-    return nullptr;
-}
-
-// The bot's place among the raid's living healer bots, assistants first. Unlike
-// IsAssistHealOfIndex, this skips human healers.
-std::optional<uint8> GetHealerBotIndex(Player* bot)
-{
-    Group* group = bot->GetGroup();
-    if (!group || !PlayerbotAI::IsHeal(bot))
-        return std::nullopt;
-
-    std::vector<Player*> healers;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && member->IsAlive() && bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
-            PlayerbotAI::IsHeal(member))
-        {
-            healers.push_back(member);
-        }
-    }
-
-    std::ranges::stable_partition(healers, [group](Player* healer)
-    {
-        return group->IsAssistant(healer->GetGUID());
-    });
-
-    auto const findIt = std::ranges::find(healers, bot);
-    if (findIt == healers.end())
-        return std::nullopt;
-
-    return static_cast<uint8>(std::distance(healers.begin(), findIt));
 }
 
 // Whether the waiting position in this direction from Thaladred is on the floor, out of the
@@ -619,6 +585,57 @@ std::optional<float> FindThaladredRevivalWaitAngle(Unit* thaladred)
     return std::nullopt;
 }
 
+// Numbers the raid's living healer bots from 0, assistants first, and returns this bot's number.
+// Unlike IsAssistHealOfIndex, this skips human healers.
+std::optional<uint8> GetHealerBotIndex(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group || !PlayerbotAI::IsHeal(bot))
+        return std::nullopt;
+
+    std::vector<Player*> healers;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member->IsAlive() && bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
+            PlayerbotAI::IsHeal(member))
+        {
+            healers.push_back(member);
+        }
+    }
+
+    std::ranges::stable_partition(healers, [group](Player* healer)
+    {
+        return group->IsAssistant(healer->GetGUID());
+    });
+
+    auto const findIt = std::ranges::find(healers, bot);
+    if (findIt == healers.end())
+        return std::nullopt;
+
+    return static_cast<uint8>(std::distance(healers.begin(), findIt));
+}
+
+GuidVector const& GetLegendaryWeaponGuids(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    return GetInstanceObjectList(
+        TkState(bot->GetInstanceId()).kaelthasLegendaryWeapons, TK_CACHE_INTERVAL_MS, bot,
+        FindLegendaryWeaponGuids);
+}
+
+Creature* GetLegendaryWeaponByState(PlayerbotAI* botAI, uint32 weaponEntry, bool alive)
+{
+    for (ObjectGuid const guid : GetLegendaryWeaponGuids(botAI))
+    {
+        Creature* weapon = botAI->GetCreature(guid);
+        if (weapon && weapon->GetEntry() == weaponEntry && weapon->IsAlive() == alive)
+            return weapon;
+    }
+
+    return nullptr;
+}
+
 } // end anonymous namespace (Kael'thas Sunstrider)
 
 uint32 GetKaelthasTkPhase(Unit* kaelthas)
@@ -630,6 +647,11 @@ uint32 GetKaelthasTkPhase(Unit* kaelthas)
     return kaelAI ? kaelAI->GetPhase() : Id(PHASE_NONE);
 }
 
+Unit* GetKaelthasAdvisor(Player* bot, TkNpcs advisor)
+{
+    return FindThreatTarget(bot, AdvisorName(advisor));
+}
+
 // In phase 1, an advisor is non-attackable until it activates. When it "dies," it gets the
 // ironically named Permanent Feign Death aura until Kael resurrects it in phase 3. From then on it
 // counts as active here, but it stays unselectable for another 6s, so nobody can attack it yet.
@@ -639,16 +661,17 @@ bool IsAdvisorActive(Unit* advisor)
         !advisor->HasAura(Id(TkSpells::SPELL_PERMANENT_FEIGN_DEATH));
 }
 
-// Kael joins the fight about 200s into phase 3, whether or not every advisor is dead.
-bool IsAnyAdvisorActive(Player* bot)
+// Kael joins the fight 192s after phase 3 begins, whether or not every advisor is dead.
+bool IsAnyAdvisorAlive(Player* bot)
 {
-    static constexpr std::array advisorNames = {
-        "thaladred the darkener", "grand astromancer capernian", "lord sanguinar",
-        "master engineer telonicus", };
+    static constexpr std::array advisors = {
+        TkNpcs::NPC_THALADRED_THE_DARKENER, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN,
+        TkNpcs::NPC_LORD_SANGUINAR, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS, };
 
-    return std::ranges::any_of(advisorNames, [bot](char const* name)
+    return std::ranges::any_of(advisors, [bot](TkNpcs advisorEntry)
     {
-        return IsAdvisorActive(FindThreatTarget(bot, name));
+        Unit* advisor = GetKaelthasAdvisor(bot, advisorEntry);
+        return advisor && advisor->IsAlive();
     });
 }
 
@@ -677,63 +700,6 @@ float GetKaelthasDoorDepth(float x, float y)
     return 0.0f;
 }
 
-// From the start of the encounter until shortly after Thaladred's second gaze.
-bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
-{
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
-        return false;
-
-    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
-    return !state || !state->thaladredEngagedMs ||
-        getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
-}
-
-// True if no Phoenixes or Phoenix Eggs are left to kill during Kael's roleplay scene. Advisors are
-// not checked because it is implausible for Kael to reach 50% with any advisors still up.
-bool IsOnlyKaelthasLeftDuringScene(Player* bot, Unit* kaelthas)
-{
-    if (!kaelthas || !kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
-        return false;
-
-    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-    return botAI && !GetPhoenixEgg(bot) && GetActivePhoenixes(botAI).empty();
-}
-
-KaelthasNextEnemy GetKaelthasNextEnemy(Player* bot, Unit* kaelthas)
-{
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (phase == PHASE_FINAL)
-    {
-        return IsOnlyKaelthasLeftDuringScene(bot, kaelthas) ? KaelthasNextEnemy::Kaelthas :
-            KaelthasNextEnemy::None;
-    }
-
-    if (phase != PHASE_SINGLE_ADVISOR)
-        return KaelthasNextEnemy::None;
-
-    auto const hasFallen = [](Unit* advisor)
-    {
-        return advisor && advisor->HasAura(Id(TkSpells::SPELL_PERMANENT_FEIGN_DEATH));
-    };
-
-    Unit* telonicus = FindThreatTarget(bot, "master engineer telonicus");
-    if (hasFallen(telonicus))
-        return KaelthasNextEnemy::LegendaryWeapons;
-
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    if (hasFallen(capernian))
-        return IsAdvisorActive(telonicus) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Telonicus;
-
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-    if (hasFallen(sanguinar))
-        return IsAdvisorActive(capernian) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Capernian;
-
-    if (hasFallen(FindThreatTarget(bot, "thaladred the darkener")))
-        return IsAdvisorActive(sanguinar) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Sanguinar;
-
-    return KaelthasNextEnemy::None;
-}
-
 // As usual, check the strategy because checking the spec is very expensive.
 bool IsBearTank(PlayerbotAI* botAI)
 {
@@ -741,12 +707,177 @@ bool IsBearTank(PlayerbotAI* botAI)
         botAI->HasStrategy("bear", BOT_STATE_COMBAT);
 }
 
-Position GetPositionAroundAdvisor(
-    Player* bot, Position const& advisor, float angle, float distance)
+// Which advisor, if any, the raid is holding DPS for in phase 1. This is the same for every bot,
+// the advisor's own tank included.
+KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelthas)
 {
-    float const x = advisor.GetPositionX() + distance * std::cos(angle);
-    float const y = advisor.GetPositionY() + distance * std::sin(angle);
-    float const z = bot->GetMapWaterOrGroundLevel(x, y, advisor.GetPositionZ());
+    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
+        return KaelthasAdvisorDpsHold::None;
+
+    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
+    uint32 const elapsedMs = state && state->advisorDpsHoldStartMs ?
+        getMSTimeDiff(*state->advisorDpsHoldStartMs, getMSTime()) : 0;
+    if (elapsedMs >= std::max(SANGUINAR_DPS_HOLD_MS, CAPERNIAN_TELONICUS_DPS_HOLD_MS))
+        return KaelthasAdvisorDpsHold::None;
+
+    Player* bot = botAI->GetBot();
+    if (IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR)))
+    {
+        return elapsedMs < SANGUINAR_DPS_HOLD_MS ? KaelthasAdvisorDpsHold::Sanguinar :
+            KaelthasAdvisorDpsHold::None;
+    }
+
+    if (elapsedMs >= CAPERNIAN_TELONICUS_DPS_HOLD_MS)
+        return KaelthasAdvisorDpsHold::None;
+
+    if (IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN)))
+    {
+        // The hold's timer starts when Capernian first takes damage, so without a warlock tank to
+        // attack her, the hold would never end. If the tank dies, its GUID stays set until another
+        // warlock takes over, so the hold doesn't drop in between.
+        bool const hasTank = state && !GetClassRolePlayerGuid(state->capernianTank).IsEmpty();
+        return hasTank ? KaelthasAdvisorDpsHold::Capernian : KaelthasAdvisorDpsHold::None;
+    }
+
+    if (IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS)))
+        return KaelthasAdvisorDpsHold::Telonicus;
+
+    return KaelthasAdvisorDpsHold::None;
+}
+
+bool IsKaelthasAdvisorDpsHoldActive(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    Player* bot = botAI->GetBot();
+    switch (GetKaelthasAdvisorDpsHold(botAI, kaelthas))
+    {
+        case KaelthasAdvisorDpsHold::Sanguinar:
+            return !IsSanguinarTank(bot);
+        case KaelthasAdvisorDpsHold::Capernian:
+            return !IsCapernianTank(bot);
+        case KaelthasAdvisorDpsHold::Telonicus:
+            return !IsTelonicusTank(bot);
+        case KaelthasAdvisorDpsHold::None:
+            break;
+    }
+
+    return false;
+}
+
+// Every pet is held while an advisor's opening hold runs, the Capernian tank's included.
+bool IsKaelthasAdvisorPetHoldActive(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    return GetKaelthasAdvisorDpsHold(botAI, kaelthas) != KaelthasAdvisorDpsHold::None;
+}
+
+bool UpdateTkClassRoles(PlayerbotAI* botAI)
+{
+    TkInstanceState& state = TkState(botAI->GetBot()->GetInstanceId());
+    return UpdateClassRoleAssignments(botAI, MAP_TEMPEST_KEEP, {
+        { CAPERNIAN_TANK_ROLE, state.capernianTank },
+        { SANGUINAR_DEBUFF_HUNTER_ROLE, state.sanguinarDebuffHunter },
+    });
+}
+
+bool UpdateKaelthasClassRoleAnnouncement(PlayerbotAI* botAI)
+{
+    TkInstanceState& state = TkState(botAI->GetBot()->GetInstanceId());
+    return UpdateClassRoleAnnouncement(
+        botAI, Id(TkNpcs::NPC_KAELTHAS_SUNSTRIDER), KAELTHAS_SPAWN_POSITION,
+        KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE, KAELTHAS_CLASS_ROLE_REARM_DISTANCE, {
+            { CAPERNIAN_TANK_ROLE, state.capernianTank },
+            { SANGUINAR_DEBUFF_HUNTER_ROLE, state.sanguinarDebuffHunter },
+        });
+}
+
+// Capernian's warlock tank tanks her in phase 1 and phase 3. The job goes to an assistant warlock
+// first, then to a Demonology bot, and then to any other warlock bot.
+Player* GetCapernianTank(Player* bot)
+{
+    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
+    return state ? GetClassRolePlayer(bot, state->capernianTank) : nullptr;
+}
+
+bool IsCapernianTank(Player* bot)
+{
+    if (bot->getClass() != CLASS_WARLOCK)
+        return false;
+
+    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
+    return state && IsClassRolePlayer(bot, state->capernianTank);
+}
+
+// The debuff hunter attacks Sanguinar in phase 3 with melee (after Thaladred) to apply Armor
+// Disruption from the Netherstrand Longbow (as opposed to other ranged, who attack Capernian).
+bool IsSanguinarDebuffHunter(Player* bot)
+{
+    if (bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
+    return state && IsClassRolePlayer(bot, state->sanguinarDebuffHunter);
+}
+
+bool IsSanguinarTank(Player* bot)
+{
+    return PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot);
+}
+
+bool IsTelonicusTank(Player* bot)
+{
+    return PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
+}
+
+// True if no Phoenixes or Phoenix Eggs are left to kill during Kael's roleplay scene. Advisors are
+// not checked because it is implausible for Kael to reach 50% with any advisors still up.
+bool IsOnlyKaelthasLeftDuringScene(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    if (!kaelthas || !kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    return !GetPhoenixEgg(botAI->GetBot()) && GetActivePhoenixes(botAI).empty();
+}
+
+KaelthasNextEnemy GetKaelthasNextEnemy(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    uint32 const phase = GetKaelthasTkPhase(kaelthas);
+    if (phase == PHASE_FINAL)
+    {
+        return IsOnlyKaelthasLeftDuringScene(botAI, kaelthas) ? KaelthasNextEnemy::Kaelthas :
+            KaelthasNextEnemy::None;
+    }
+
+    if (phase != PHASE_SINGLE_ADVISOR)
+        return KaelthasNextEnemy::None;
+
+    Player* bot = botAI->GetBot();
+    auto const hasFallen = [](Unit* advisor)
+    {
+        return advisor && advisor->HasAura(Id(TkSpells::SPELL_PERMANENT_FEIGN_DEATH));
+    };
+
+    Unit* telonicus = GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS);
+    if (hasFallen(telonicus))
+        return KaelthasNextEnemy::LegendaryWeapons;
+
+    Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
+    if (hasFallen(capernian))
+        return IsAdvisorActive(telonicus) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Telonicus;
+
+    Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
+    if (hasFallen(sanguinar))
+        return IsAdvisorActive(capernian) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Capernian;
+
+    if (hasFallen(GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER)))
+        return IsAdvisorActive(sanguinar) ? KaelthasNextEnemy::None : KaelthasNextEnemy::Sanguinar;
+
+    return KaelthasNextEnemy::None;
+}
+
+Position GetPositionAround(Player* bot, Position const& center, float angle, float distance)
+{
+    float const x = center.GetPositionX() + distance * std::cos(angle);
+    float const y = center.GetPositionY() + distance * std::sin(angle);
+    float const z = bot->GetMapWaterOrGroundLevel(x, y, center.GetPositionZ());
     return Position(x, y, z > INVALID_HEIGHT ? z : bot->GetPositionZ());
 }
 
@@ -759,7 +890,7 @@ Position GetScatteredWaitingPosition(Player* bot, Position const& center, float 
     double const guid = bot->GetGUID().GetCounter();
     double const angleFraction = std::fmod(guid * 0.6180339887, 1.0);
     double const distanceFraction = std::fmod(guid * 0.4142135624, 1.0);
-    return GetPositionAroundAdvisor(
+    return GetPositionAround(
         bot, center, static_cast<float>(angleFraction * 2.0 * M_PI),
         radius * static_cast<float>(std::sqrt(distanceFraction)));
 }
@@ -768,72 +899,23 @@ Position GetScatteredWaitingPosition(Player* bot, Position const& center, float 
 // It stands on the side of him toward the middle of the south half of the room.
 Position GetAdvisorTankWaitingPosition(Player* bot, Position const& advisor)
 {
-    return GetPositionAroundAdvisor(
+    return GetPositionAround(
         bot, advisor, advisor.GetAngle(&THALADRED_KITE_LOOP_CENTER), ADVISOR_TANK_WAIT_DISTANCE);
 }
 
-// Healers form a 90° arc in front of Capernian, and ranged DPS form two 100° arcs closer to her.
-// Her warlock tank gets the middle of the outer one, where every healer can reach it. Empty if the
-// bot isn't ranged.
-std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian)
+// Where the bot waits for the next enemy after an advisor falls in phase 1, and during Kael's scene
+// at 50% health once only he is left. Sanguinar's and Telonicus's tanks wait right in front of
+// them. Healers and ranged DPS, Capernian's tank included, form their arcs before she activates,
+// so that she stays near her starting position.
+std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(
+    PlayerbotAI* botAI, Unit* kaelthas)
 {
-    Group* group = bot->GetGroup();
-    if (!group)
-        return std::nullopt;
-
-    bool const isHeal = PlayerbotAI::IsHeal(bot);
-    std::vector<Player*> arc;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
-            PlayerbotAI::IsRanged(member) && PlayerbotAI::IsHeal(member) == isHeal)
-        {
-            arc.push_back(member);
-        }
-    }
-
-    size_t const outerCount =
-        isHeal ? arc.size() : std::min(arc.size(), CAPERNIAN_OUTER_ROW_SIZE);
-    if (!isHeal)
-    {
-        auto const tankIt = std::ranges::find(arc, GetCapernianTank(bot));
-        if (tankIt != arc.end())
-            std::iter_swap(tankIt, arc.begin() + outerCount / 2);
-    }
-
-    auto const findIt = std::ranges::find(arc, bot);
-    if (findIt == arc.end())
-        return std::nullopt;
-
-    size_t botIndex = std::distance(arc.begin(), findIt);
-    size_t count = outerCount;
-    float distance = isHeal ? CAPERNIAN_HEALER_DISTANCE : CAPERNIAN_RANGED_DPS_DISTANCE;
-    if (botIndex >= outerCount)
-    {
-        botIndex -= outerCount;
-        count = arc.size() - outerCount;
-        distance = CAPERNIAN_RANGED_DPS_INNER_DISTANCE;
-    }
-
-    float const arcSpan = static_cast<float>(isHeal ? M_PI / 2.0 : 5.0 * M_PI / 9.0);
-    float const angle = count == 1 ? CAPERNIAN_ARC_CENTER_ANGLE :
-        CAPERNIAN_ARC_CENTER_ANGLE - arcSpan / 2.0f +
-            arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1);
-
-    return GetPositionAroundAdvisor(bot, capernian, angle, distance);
-}
-
-// Where the bot waits in phase 1 after an advisor falls. Sanguinar's and Telonicus's tanks wait
-// right in front of them. Healers and ranged DPS, Capernian's tank included, form their arcs before
-// she activates, so that she has little reason to move.
-std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot, Unit* kaelthas)
-{
-    switch (GetKaelthasNextEnemy(bot, kaelthas))
+    Player* bot = botAI->GetBot();
+    switch (GetKaelthasNextEnemy(botAI, kaelthas))
     {
         case KaelthasNextEnemy::Sanguinar:
         {
-            if (PlayerbotAI::IsMainTank(bot))
+            if (IsSanguinarTank(bot))
             {
                 return NextEnemyWaitingPosition{
                     GetAdvisorTankWaitingPosition(bot, SANGUINAR_SPAWN_POSITION),
@@ -855,7 +937,7 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot,
         }
         case KaelthasNextEnemy::Telonicus:
         {
-            if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
+            if (IsTelonicusTank(bot))
             {
                 return NextEnemyWaitingPosition{
                     GetAdvisorTankWaitingPosition(bot, TELONICUS_SPAWN_POSITION),
@@ -871,7 +953,7 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot,
         }
         case KaelthasNextEnemy::Kaelthas:
         {
-            if (PlayerbotAI::IsMainTank(bot))
+            if (IsSanguinarTank(bot)) // The Sanguinar tank also tanks Kael'thas.
                 return NextEnemyWaitingPosition{ KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE };
 
             return NextEnemyWaitingPosition{
@@ -888,14 +970,16 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(Player* bot,
         WAITING_POSITION_ARRIVAL_DISTANCE };
 }
 
-// The three advisor tanks and their healers, which have their own positions in phase 3.
-bool HasPhase3AdvisorJob(Player* bot)
+// From the start of the encounter until just after Thaladred picks his second gaze target, about
+// 10s after he engages.
+bool ShouldWaitForThaladredToApproach(Unit* kaelthas)
 {
-    if (PlayerbotAI::IsHeal(bot))
-        return GetHealerAssignedTank(bot);
+    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
+        return false;
 
-    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
-        IsCapernianTank(bot);
+    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
+    return !state || !state->thaladredEngagedMs ||
+        getMSTimeDiff(*state->thaladredEngagedMs, getMSTime()) < THALADRED_APPROACH_WAIT_MS;
 }
 
 // From the start of the phase 3 transition until Thaladred can be attacked. This leaves out the
@@ -955,20 +1039,6 @@ bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
         (!PlayerbotAI::IsMainTank(bot) && !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true));
 }
 
-std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
-{
-    std::vector<AdvisorHazard> hazards;
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    if (IsAdvisorActive(capernian))
-        hazards.push_back({ capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE });
-
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-    if (IsAdvisorActive(sanguinar))
-        hazards.push_back({ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE });
-
-    return hazards;
-}
-
 // How far the bot can run in a straight line before it hits a wall or gets into a doorway or
 // hazard. If it's already in a doorway or hazard, it can still run out of it.
 float GetThaladredKiteDistance(
@@ -1012,6 +1082,80 @@ float GetThaladredKiteDistance(
     return wallDistance;
 }
 
+// Healers form a 90° arc in front of Capernian, and ranged DPS form two 100° arcs closer to her.
+// The warlock tank gets the middle of the outer one, where every healer can reach it.
+std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return std::nullopt;
+
+    bool const isHeal = PlayerbotAI::IsHeal(bot);
+    std::vector<Player*> arc;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && bot->IsInMap(member) && GET_PLAYERBOT_AI(member) &&
+            PlayerbotAI::IsRanged(member) && PlayerbotAI::IsHeal(member) == isHeal)
+        {
+            arc.push_back(member);
+        }
+    }
+
+    size_t const outerCount =
+        isHeal ? arc.size() : std::min(arc.size(), CAPERNIAN_OUTER_ROW_SIZE);
+    if (!isHeal)
+    {
+        auto const tankIt = std::ranges::find(arc, GetCapernianTank(bot));
+        if (tankIt != arc.end())
+            std::iter_swap(tankIt, arc.begin() + outerCount / 2);
+    }
+
+    auto const findIt = std::ranges::find(arc, bot);
+    if (findIt == arc.end())
+        return std::nullopt;
+
+    size_t botIndex = std::distance(arc.begin(), findIt);
+    size_t count = outerCount;
+    float distance = isHeal ? CAPERNIAN_HEALER_DISTANCE : CAPERNIAN_RANGED_DPS_DISTANCE;
+    if (botIndex >= outerCount)
+    {
+        botIndex -= outerCount;
+        count = arc.size() - outerCount;
+        distance = CAPERNIAN_RANGED_DPS_INNER_DISTANCE;
+    }
+
+    float const arcSpan = static_cast<float>(isHeal ? M_PI / 2.0 : 5.0 * M_PI / 9.0);
+    float const angle = count == 1 ? CAPERNIAN_ARC_CENTER_ANGLE :
+        CAPERNIAN_ARC_CENTER_ANGLE - arcSpan / 2.0f +
+            arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1);
+
+    return GetPositionAround(bot, capernian, angle, distance);
+}
+
+std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
+{
+    std::vector<AdvisorHazard> hazards;
+    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+    if (IsAdvisorActive(capernian))
+        hazards.push_back({ capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE });
+
+    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+    if (IsAdvisorActive(sanguinar))
+        hazards.push_back({ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE });
+
+    return hazards;
+}
+
+bool HasPhase3AdvisorJob(Player* bot)
+{
+    if (PlayerbotAI::IsHeal(bot))
+        return GetHealerAssignedTank(bot);
+
+    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
+        IsCapernianTank(bot);
+}
+
 // In phase 3, the first healer bot heals Sanguinar's tank, the second Telonicus's, and the third
 // Capernian's. For Sanguinar and Telonicus, that is whichever tank has him, human or bot, or the
 // assigned tank if none does. Null if the bot has no such job, or its advisor or tank is dead.
@@ -1049,183 +1193,6 @@ Player* GetHealerAssignedTank(Player* bot)
     }
 }
 
-// The advisor whose opening hold is running, whatever the bot's role.
-KaelthasAdvisorDpsHold GetKaelthasAdvisorDpsHold(PlayerbotAI* botAI, Unit* kaelthas)
-{
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
-        return KaelthasAdvisorDpsHold::None;
-
-    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
-    uint32 const elapsedMs = state && state->advisorDpsHoldStartMs ?
-        getMSTimeDiff(*state->advisorDpsHoldStartMs, getMSTime()) : 0;
-    if (elapsedMs >= std::max(SANGUINAR_DPS_HOLD_MS, CAPERNIAN_TELONICUS_DPS_HOLD_MS))
-        return KaelthasAdvisorDpsHold::None;
-
-    Player* bot = botAI->GetBot();
-    if (IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar")))
-    {
-        return elapsedMs < SANGUINAR_DPS_HOLD_MS ? KaelthasAdvisorDpsHold::Sanguinar :
-            KaelthasAdvisorDpsHold::None;
-    }
-
-    if (elapsedMs >= CAPERNIAN_TELONICUS_DPS_HOLD_MS)
-        return KaelthasAdvisorDpsHold::None;
-
-    if (IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")))
-    {
-        // The hold's timer starts when Capernian first takes damage, so without a warlock tank to
-        // attack her, the hold would never end. If the tank dies, its GUID stays set until another
-        // warlock takes over, so the hold doesn't drop in between.
-        bool const hasTank = state && !GetClassRolePlayerGuid(state->capernianTank).IsEmpty();
-        return hasTank ? KaelthasAdvisorDpsHold::Capernian : KaelthasAdvisorDpsHold::None;
-    }
-
-    if (IsAdvisorActive(FindThreatTarget(bot, "master engineer telonicus")))
-        return KaelthasAdvisorDpsHold::Telonicus;
-
-    return KaelthasAdvisorDpsHold::None;
-}
-
-bool IsKaelthasAdvisorDpsHoldActive(PlayerbotAI* botAI, Unit* kaelthas)
-{
-    Player* bot = botAI->GetBot();
-    switch (GetKaelthasAdvisorDpsHold(botAI, kaelthas))
-    {
-        case KaelthasAdvisorDpsHold::Sanguinar:
-            return !PlayerbotAI::IsMainTank(bot);
-        case KaelthasAdvisorDpsHold::Capernian:
-            return !IsCapernianTank(bot);
-        case KaelthasAdvisorDpsHold::Telonicus:
-            return !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
-        case KaelthasAdvisorDpsHold::None:
-            break;
-    }
-
-    return false;
-}
-
-// Every pet is held while an advisor's opening hold runs, the Capernian tank's included.
-bool IsKaelthasAdvisorPetHoldActive(PlayerbotAI* botAI, Unit* kaelthas)
-{
-    return GetKaelthasAdvisorDpsHold(botAI, kaelthas) != KaelthasAdvisorDpsHold::None;
-}
-
-// In the weapons phase, pets follow the melee priority, which leaves out Devastation.
-Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet)
-{
-    if (!pet)
-        return nullptr;
-
-    Unit* kaelthas = GetTkBoss(botAI->GetBot(), TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
-        return nullptr;
-
-    for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
-    {
-        if (weapon.rangedOnly)
-            continue;
-
-        if (Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.entry)))
-            return pet->IsValidAttackTarget(candidate) ? candidate : nullptr;
-    }
-
-    return nullptr;
-}
-
-bool UpdateTkClassRoles(PlayerbotAI* botAI)
-{
-    TkInstanceState& state = TkState(botAI->GetBot()->GetInstanceId());
-    return UpdateClassRoleAssignments(botAI, MAP_TEMPEST_KEEP, {
-        { CAPERNIAN_TANK_ROLE, state.capernianTank },
-        { SANGUINAR_DEBUFF_HUNTER_ROLE, state.sanguinarDebuffHunter },
-    });
-}
-
-bool UpdateKaelthasClassRoleAnnouncement(PlayerbotAI* botAI)
-{
-    TkInstanceState& state = TkState(botAI->GetBot()->GetInstanceId());
-    return UpdateClassRoleAnnouncement(
-        botAI, Id(TkNpcs::NPC_KAELTHAS_SUNSTRIDER), KAELTHAS_SPAWN_POSITION,
-        KAELTHAS_CLASS_ROLE_ANNOUNCE_DISTANCE, KAELTHAS_CLASS_ROLE_REARM_DISTANCE, {
-            { CAPERNIAN_TANK_ROLE, state.capernianTank },
-            { SANGUINAR_DEBUFF_HUNTER_ROLE, state.sanguinarDebuffHunter },
-        });
-}
-
-// Demonology spec is preferred for the Capernian Warlock tank.
-Player* GetCapernianTank(Player* bot)
-{
-    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
-    return state ? GetClassRolePlayer(bot, state->capernianTank) : nullptr;
-}
-
-bool IsCapernianTank(Player* bot)
-{
-    if (bot->getClass() != CLASS_WARLOCK)
-        return false;
-
-    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
-    return state && IsClassRolePlayer(bot, state->capernianTank);
-}
-
-// The Debuff Hunter attacks Sanguinar in phase 3 with melee (after Thaladred) to apply Armor
-// Disruption from the Netherstrand Longbow (as opposed to other ranged, who attack Capernian).
-bool IsSanguinarDebuffHunter(Player* bot)
-{
-    if (bot->getClass() != CLASS_HUNTER)
-        return false;
-
-    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
-    return state && IsClassRolePlayer(bot, state->sanguinarDebuffHunter);
-}
-
-GuidVector FindPhoenixGuids(Player* bot)
-{
-    return SortOldestFirst(FindCreatureGuidsAround(
-        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE, { Id(TkNpcs::NPC_PHOENIX) }));
-}
-
-GuidVector FindNetherVaporGuids(Player* bot)
-{
-    return SortOldestFirst(FindCreatureGuidsAround(
-        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE,
-        { Id(TkNpcs::NPC_NETHER_VAPOR) }));
-}
-
-// Advisors who outlive phase 3 are still up when Kael joins, and assist tanks deal with them first.
-bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas)
-{
-    if (!PlayerbotAI::IsAssistTank(bot) || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
-        return false;
-
-    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
-    if (state && state->kaelthasPullMs &&
-        getMSTimeDiff(*state->kaelthasPullMs, getMSTime()) >= ASSIST_TANK_PULL_HOLD_MS)
-    {
-        return false;
-    }
-
-    return !IsAnyAdvisorActive(bot);
-}
-
-// Kael doesn't drop threat during Gravity Lapse, so his tank can wait out of melee range with the
-// other melee bots until the vapors near them are gone.
-bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas)
-{
-    if (!kaelthas || kaelthas->GetHealthPct() > KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT)
-        return false;
-
-    Player* bot = botAI->GetBot();
-    if (!PlayerbotAI::IsMelee(bot))
-        return false;
-
-    std::vector<Unit*> const vapors = GetTkAdds(botAI, TkNpcs::NPC_NETHER_VAPOR);
-    return std::any_of(vapors.begin(), vapors.end(), [bot](Unit* vapor)
-    {
-        return bot->GetExactDist2d(vapor) < NETHER_VAPOR_MELEE_HOLD_DISTANCE;
-    });
-}
-
 // Dead weapons included, for looting.
 GuidVector FindLegendaryWeaponGuids(Player* bot)
 {
@@ -1241,7 +1208,7 @@ GuidVector FindLegendaryWeaponGuids(Player* bot)
 
     constexpr bool includeDead = true;
     return FindCreatureGuidsAround(
-        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE, weaponEntries, includeDead);
+        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_RADIUS, weaponEntries, includeDead);
 }
 
 Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry)
@@ -1276,6 +1243,28 @@ bool HasLivingLegendaryWeapon(PlayerbotAI* botAI)
     }
 
     return false;
+}
+
+// In the weapons phase, pets follow the melee priority, which leaves out Devastation.
+Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet)
+{
+    if (!pet)
+        return nullptr;
+
+    Unit* kaelthas = GetTkBoss(botAI->GetBot(), TkBosses::DATA_KAELTHAS_SUNSTRIDER);
+    if (GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
+        return nullptr;
+
+    for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
+    {
+        if (weapon.rangedOnly)
+            continue;
+
+        if (Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.entry)))
+            return pet->IsValidAttackTarget(candidate) ? candidate : nullptr;
+    }
+
+    return nullptr;
 }
 
 bool IsLegendaryWeaponItem(uint32 itemId)
@@ -1329,10 +1318,26 @@ Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId)
     return item && item->GetEntry() == itemId ? item : nullptr;
 }
 
+// Advisors who outlive phase 3 are still up when Kael joins, and assist tanks deal with them first.
+bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas)
+{
+    if (!PlayerbotAI::IsAssistTank(bot) || GetKaelthasTkPhase(kaelthas) != PHASE_FINAL)
+        return false;
+
+    TkInstanceState const* state = FindTkState(bot->GetInstanceId());
+    if (state && state->kaelthasPullMs &&
+        getMSTimeDiff(*state->kaelthasPullMs, getMSTime()) >= ASSIST_TANK_PULL_HOLD_MS)
+    {
+        return false;
+    }
+
+    return !IsAnyAdvisorAlive(bot);
+}
+
 GuidVector FindFlameStrikeGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
-        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE,
+        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_RADIUS,
         { Id(TkNpcs::NPC_FLAME_STRIKE_TRIGGER) });
 }
 
@@ -1356,19 +1361,10 @@ bool CouldLandInFlameStrike(Player* bot, Unit* target)
     return GetNearestFlameStrikeInRadius(bot, landingDistance + FLAME_STRIKE_CLEARANCE, target);
 }
 
-GuidVector FindPhoenixEggGuids(Player* bot)
+GuidVector FindPhoenixGuids(Player* bot)
 {
-    return FindCreatureGuidsAround(
-        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_DISTANCE,
-        { Id(TkNpcs::NPC_PHOENIX_EGG) });
-}
-
-Creature* GetPhoenixEgg(Player* bot)
-{
-    GuidVector const& guids = GetInstanceObjectList(
-        TkState(bot->GetInstanceId()).kaelthasPhoenixEggs, TK_CACHE_INTERVAL_MS, bot,
-        FindPhoenixEggGuids);
-    return GetNearestInList(bot, guids, PHOENIX_EGG_SEARCH_DISTANCE);
+    return SortOldestFirst(FindCreatureGuidsAround(
+        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_RADIUS, { Id(TkNpcs::NPC_PHOENIX) }));
 }
 
 // When it "dies" and reverts to an egg, the Phoenix becomes invisible but remains alive on top of
@@ -1383,6 +1379,46 @@ std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI)
     });
 
     return phoenixes;
+}
+
+GuidVector FindPhoenixEggGuids(Player* bot)
+{
+    return FindCreatureGuidsAround(
+        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_RADIUS,
+        { Id(TkNpcs::NPC_PHOENIX_EGG) });
+}
+
+Creature* GetPhoenixEgg(Player* bot)
+{
+    GuidVector const& guids = GetInstanceObjectList(
+        TkState(bot->GetInstanceId()).kaelthasPhoenixEggs, TK_CACHE_INTERVAL_MS, bot,
+        FindPhoenixEggGuids);
+    return GetNearestInList(bot, guids, PHOENIX_EGG_SEARCH_DISTANCE);
+}
+
+GuidVector FindNetherVaporGuids(Player* bot)
+{
+    return SortOldestFirst(FindCreatureGuidsAround(
+        bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_RADIUS,
+        { Id(TkNpcs::NPC_NETHER_VAPOR) }));
+}
+
+// Kael doesn't drop threat during Gravity Lapse, so his tank can wait out of melee range with the
+// other melee bots until the vapors near them are gone.
+bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas)
+{
+    if (!kaelthas || kaelthas->GetHealthPct() > KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT)
+        return false;
+
+    Player* bot = botAI->GetBot();
+    if (!PlayerbotAI::IsMelee(bot))
+        return false;
+
+    std::vector<Unit*> const vapors = GetTkAdds(botAI, TkNpcs::NPC_NETHER_VAPOR);
+    return std::any_of(vapors.begin(), vapors.end(), [bot](Unit* vapor)
+    {
+        return bot->GetExactDist2d(vapor) < NETHER_VAPOR_MELEE_HOLD_DISTANCE;
+    });
 }
 
 // Shared encounter state
