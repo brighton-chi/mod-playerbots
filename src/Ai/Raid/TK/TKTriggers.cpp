@@ -130,14 +130,21 @@ bool AlarShouldManagePhaseTrackerTrigger::IsActiveInEncounter()
 
 // Void Reaver
 
+// Knock Away (25778) knocks Void Reaver's target back and cuts its threat by 25%. Accordingly,
+// multiple tanks are needed.
 bool VoidReaverShouldBeTankedTrigger::IsActiveInEncounter()
 {
     return PlayerbotAI::IsTank(bot);
 }
 
+// If the fight goes on long enough, even with multiple tanks, a DPS or healer bot can pull aggro.
+// If that happens, the bot should use an aggro dump ability. This trigger and the action will not
+// be needed if/when class strategies are modified such that aggro dump abilities are naturally used
+// by non-tanks when they pull aggro on a boss.
 bool VoidReaverKnockAwayPullsAggroToNonTanksTrigger::IsActiveInEncounter()
 {
     uint8 const botClass = bot->getClass();
+    // These classes do not have aggro dump abilities.
     if (botClass == CLASS_DEATH_KNIGHT || botClass == CLASS_DRUID || botClass == CLASS_SHAMAN ||
         botClass == CLASS_WARRIOR)
     {
@@ -160,7 +167,7 @@ bool VoidReaverRangedShouldStandBackTrigger::IsActiveInEncounter()
     if (!voidReaver || voidReaver->GetVictim() == bot)
         return false;
 
-    return !IsNearActiveArcaneOrb(bot, ARCANE_ORB_BUFFER_DISTANCE) &&
+    return !IsNearActiveArcaneOrb(bot, ARCANE_ORB_HOLD_DISTANCE) &&
         !MustHealInsideVoidReaverRangedDistance(botAI, voidReaver);
 }
 
@@ -184,11 +191,7 @@ bool HighAstromancerSolarianShouldBeTankedTrigger::IsActiveInEncounter()
         return false;
 
     Unit* astromancer = GetEncounterBoss();
-    if (!astromancer)
-        return false;
-
-    Creature* astromancerCreature = astromancer->ToCreature();
-    return astromancerCreature && astromancerCreature->GetReactState() != REACT_PASSIVE;
+    return astromancer && !IsSolarianVanished(astromancer);
 }
 
 bool HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger::IsActiveInEncounter()

@@ -752,8 +752,7 @@ bool VoidReaverTanksPositionBossAction::Execute(Event /*event*/)
     if (distToPosition <= VOID_REAVER_BOSS_ARRIVAL_DISTANCE)
         return false;
 
-    float const dragDistance = CONTACT_DISTANCE + voidReaver->GetCombatReach() +
-        bot->GetCombatReach() + VOID_REAVER_DRAG_MARGIN;
+    float const dragDistance = GetChaseStopDistance(bot, voidReaver) + VOID_REAVER_DRAG_MARGIN;
     float const ratio = dragDistance / distToPosition;
     float const bossX = voidReaver->GetPositionX();
     float const bossY = voidReaver->GetPositionY();
@@ -778,9 +777,11 @@ bool VoidReaverTanksPositionBossAction::Execute(Event /*event*/)
 
 bool VoidReaverUseAggroDumpAbilityAction::Execute(Event /*event*/)
 {
+    // Invisibility is not included because bots do not use it properly (they do not wait 3s for the
+    // full effect). Divine Shield, Ice Block, and Fade are not permanent aggro drops, but they
+    // temporarily remove the bot as a target so that tanks can reacquire the boss.
     static constexpr std::array spells = {
         "divine shield",
-        "divine protection",
         "fade",
         "feign death",
         "ice block",
@@ -804,7 +805,7 @@ bool VoidReaverRangedBackOffAndSpreadAction::Execute(Event /*event*/)
         return false;
 
     float const minDistFromBoss =
-        VOID_REAVER_RANGED_DISTANCE + voidReaver->GetCombatReach() + bot->GetCombatReach();
+        VOID_REAVER_RANGED_MIN_DISTANCE + voidReaver->GetCombatReach() + bot->GetCombatReach();
     constexpr uint32 minInterval = 0;
     if (bot->GetExactDist2d(voidReaver) < minDistFromBoss)
         return FleePosition(voidReaver->GetPosition(), minDistFromBoss, minInterval);
@@ -812,10 +813,9 @@ bool VoidReaverRangedBackOffAndSpreadAction::Execute(Event /*event*/)
     if (voidReaver->GetHealthPct() > VOID_REAVER_BEGIN_SPREAD_HEALTH_PCT)
         return false;
 
-    // Maintain a small spread to discourage clumping that naturally results from avoiding orbs.
-    constexpr float minDistFromPlayer = 3.0f;
-    Player* nearestPlayer = GetNearestPlayerInRadius(bot, minDistFromPlayer);
-    return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), minDistFromPlayer);
+    Player* nearestPlayer = GetNearestPlayerInRadius(bot, VOID_REAVER_RANGED_SPREAD_DISTANCE);
+    return nearestPlayer &&
+        FleePosition(nearestPlayer->GetPosition(), VOID_REAVER_RANGED_SPREAD_DISTANCE);
 }
 
 bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
@@ -825,7 +825,7 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
         return false;
 
     std::vector<Position> const activeOrbs = GetActiveArcaneOrbs(bot->GetInstanceId());
-    if (!IsNearArcaneOrb(bot, activeOrbs, ARCANE_ORB_CLEARANCE))
+    if (!IsNearArcaneOrb(*bot, activeOrbs, ARCANE_ORB_CLEARANCE))
         return false;
 
     // Rings from 1 to 40 yd around the bot. The bot an orb was aimed at stands where it lands, so
@@ -841,64 +841,41 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
     if (PlayerbotAI::IsRanged(bot))
     {
         float const combatReaches = voidReaver->GetCombatReach() + bot->GetCombatReach();
-        minDistFromBoss = VOID_REAVER_RANGED_DISTANCE + combatReaches;
+        minDistFromBoss = VOID_REAVER_RANGED_MIN_DISTANCE + combatReaches;
         maxDistFromBoss = VOID_REAVER_RANGED_MAX_DISTANCE + combatReaches;
     }
     constexpr uint8 numAngles = 24;
     constexpr uint8 numDistSteps = 39;
-    constexpr float clearanceSq = ARCANE_ORB_CLEARANCE * ARCANE_ORB_CLEARANCE;
 
-    std::vector<Position> bestCandidates;
-    float bestMoveDist = std::numeric_limits<float>::max();
-
-    float const botX = bot->GetPositionX();
-    float const botY = bot->GetPositionY();
-
+    // The bot picks at random among the clear positions on the nearest ring that has any, so that
+    // bots moving away from the same orb spread out.
+    std::vector<Position> candidates;
     for (uint8 i = 0; i <= numDistSteps; ++i)
     {
         float const dist = minSearchDist + i * searchDistStep;
-        if (dist > bestMoveDist)
-            break;
-
         for (uint8 j = 0; j < numAngles; ++j)
         {
             float const angle = j * searchStep;
-            float const x = botX + dist * std::cos(angle);
-            float const y = botY + dist * std::sin(angle);
-
-            float const distFromBoss = voidReaver->GetExactDist2d(x, y);
-            if (distFromBoss < minDistFromBoss || distFromBoss > maxDistFromBoss)
-                continue;
-
-            bool safeFromOrbs = true;
-            for (auto const& orbPos : activeOrbs)
+            Position const candidate(
+                bot->GetPositionX() + dist * std::cos(angle),
+                bot->GetPositionY() + dist * std::sin(angle), bot->GetPositionZ());
+            float const distFromBoss = voidReaver->GetExactDist2d(candidate);
+            if (distFromBoss >= minDistFromBoss && distFromBoss <= maxDistFromBoss &&
+                !IsNearArcaneOrb(candidate, activeOrbs, ARCANE_ORB_CLEARANCE))
             {
-                float const dx = x - orbPos.GetPositionX();
-                float const dy = y - orbPos.GetPositionY();
-                if (dx * dx + dy * dy < clearanceSq)
-                {
-                    safeFromOrbs = false;
-                    break;
-                }
-            }
-
-            if (safeFromOrbs && dist <= bestMoveDist)
-            {
-                if (dist < bestMoveDist)
-                {
-                    bestCandidates.clear();
-                    bestMoveDist = dist;
-                }
-                bestCandidates.push_back(Position(x, y, bot->GetPositionZ()));
+                candidates.push_back(candidate);
             }
         }
+
+        if (!candidates.empty())
+            break;
     }
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
-    if (!bestCandidates.empty())
+    if (!candidates.empty())
     {
-        Position const& chosen = bestCandidates[urand(0, bestCandidates.size() - 1)];
+        Position const& chosen = candidates[urand(0, candidates.size() - 1)];
         return MoveTo(
             MAP_TEMPEST_KEEP, chosen.GetPositionX(), chosen.GetPositionY(), chosen.GetPositionZ(),
             false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
@@ -940,7 +917,8 @@ bool HighAstromancerSolarianMoveAwayFromGroupAction::isUseful()
 
 bool HighAstromancerSolarianTargetSolariumPriestsAction::Execute(Event /*event*/)
 {
-    auto const& priestsPair = GetTargetUnitPair(botAI, TkNpcs::NPC_SOLARIUM_PRIEST);
+    std::pair<Unit*, Unit*> const priestsPair =
+        GetTargetUnitPair(botAI, TkNpcs::NPC_SOLARIUM_PRIEST);
     if (!priestsPair.first)
         return false;
 
@@ -978,25 +956,16 @@ std::vector<Player*> HighAstromancerSolarianTargetSolariumPriestsAction::GetMele
 Unit* HighAstromancerSolarianTargetSolariumPriestsAction::AssignSolariumPriestsToMeleeBots(
     std::pair<Unit*, Unit*> const& priestsPair, std::vector<Player*> const& meleeMembers)
 {
-    if (!priestsPair.first || meleeMembers.empty())
-        return nullptr;
-
-    auto it = std::find(meleeMembers.begin(), meleeMembers.end(), bot);
+    auto const it = std::ranges::find(meleeMembers, bot);
     if (it == meleeMembers.end())
         return nullptr;
 
-    size_t botIndex = std::distance(meleeMembers.begin(), it);
-    size_t totalMelee = meleeMembers.size();
-
+    size_t const totalMelee = meleeMembers.size();
     if (totalMelee == 1)
         return priestsPair.first;
 
-    size_t split = totalMelee / 2;
-
-    if (botIndex < split)
-        return priestsPair.first;
-
-    return priestsPair.second;
+    size_t const botIndex = std::distance(meleeMembers.begin(), it);
+    return botIndex < totalMelee / 2 ? priestsPair.first : priestsPair.second;
 }
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>

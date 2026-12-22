@@ -449,20 +449,17 @@ std::vector<Position> GetActiveArcaneOrbs(uint32 instanceId)
     return activeOrbs;
 }
 
-bool IsNearArcaneOrb(Player* bot, std::vector<Position> const& orbs, float radius)
+bool IsNearArcaneOrb(Position const& position, std::vector<Position> const& orbs, float radius)
 {
-    for (Position const& orb : orbs)
+    return std::ranges::any_of(orbs, [&position, radius](Position const& orb)
     {
-        if (bot->GetExactDist2d(orb.GetPositionX(), orb.GetPositionY()) < radius)
-            return true;
-    }
-
-    return false;
+        return position.GetExactDist2d(orb) < radius;
+    });
 }
 
 bool IsNearActiveArcaneOrb(Player* bot, float radius)
 {
-    return IsNearArcaneOrb(bot, GetActiveArcaneOrbs(bot->GetInstanceId()), radius);
+    return IsNearArcaneOrb(*bot, GetActiveArcaneOrbs(bot->GetInstanceId()), radius);
 }
 
 // Healers who have to move in to heal somebody on the other side of Void Reaver stay in until they
@@ -479,7 +476,7 @@ bool MustHealInsideVoidReaverRangedDistance(PlayerbotAI* botAI, Unit* voidReaver
         return false;
 
     float const rangedDistance =
-        VOID_REAVER_RANGED_DISTANCE + voidReaver->GetCombatReach() + bot->GetCombatReach();
+        VOID_REAVER_RANGED_MIN_DISTANCE + voidReaver->GetCombatReach() + bot->GetCombatReach();
     float const angle = voidReaver->GetAbsoluteAngle(bot);
     float const backOffX = voidReaver->GetPositionX() + rangedDistance * std::cos(angle);
     float const backOffY = voidReaver->GetPositionY() + rangedDistance * std::sin(angle);
@@ -501,6 +498,14 @@ GuidVector FindSolariumPriestGuids(Player* bot)
     return SortOldestFirst(FindCreatureGuidsAround(
         bot, SOLARIAN_SPAWN_POSITION, SOLARIAN_ROOM_SEARCH_RADIUS,
         { Id(TkNpcs::NPC_SOLARIUM_PRIEST) }));
+}
+
+// Solarian is passive from when she teleports away to vanish until she reappears with two Solarium
+// Priests 23s later. While she is gone, she summons Solarium Agents.
+bool IsSolarianVanished(Unit* astromancer)
+{
+    Creature* astromancerCreature = astromancer ? astromancer->ToCreature() : nullptr;
+    return astromancerCreature && astromancerCreature->GetReactState() == REACT_PASSIVE;
 }
 
 bool IsInVoidwalkerForm(Unit* astromancer)

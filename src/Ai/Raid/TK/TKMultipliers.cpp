@@ -155,7 +155,6 @@ float AlarControlMovementMultiplier::GetValueInEncounter(Action* action)
     return alar && IsAlarInPhase2(alar->GetInstanceId()) ? 1.0f : 0.0f;
 }
 
-// Al'ar's actions give each bot its target, so nobody uses assist in combat.
 float AlarDisableAssistTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
@@ -286,11 +285,8 @@ float VoidReaverMaintainPositionsMultiplier::GetValueInEncounter(Action* action)
         Position const point(
             target->GetPositionX() + distance * std::cos(angle),
             target->GetPositionY() + distance * std::sin(angle), target->GetPositionZ());
-        for (Position const& orb : activeOrbs)
-        {
-            if (point.GetExactDist2d(orb) < ARCANE_ORB_CLEARANCE)
-                return 0.0f;
-        }
+        if (IsNearArcaneOrb(point, activeOrbs, ARCANE_ORB_CLEARANCE))
+            return 0.0f;
     }
 
     return 1.0f;
@@ -314,13 +310,7 @@ float HighAstromancerSolarianDisableMeleeTargetingMultiplier::GetValueInEncounte
         return 1.0f;
 
     if (PlayerbotAI::IsMainTank(bot))
-    {
-        Creature* astromancerCreature = astromancer->ToCreature();
-        if (astromancerCreature && astromancerCreature->GetReactState() != REACT_PASSIVE)
-            return 0.0f;
-
-        return 1.0f;
-    }
+        return IsSolarianVanished(astromancer) ? 1.0f : 0.0f;
 
     return GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty() ? 1.0f : 0.0f;
 }

@@ -326,18 +326,30 @@ inline constexpr float ARCANE_ORB_HAZARD_RADIUS = 20.0f;
 inline constexpr float ARCANE_ORB_CLEARANCE = ARCANE_ORB_HAZARD_RADIUS + 2.0f;
 // Ranged this close to an orb don't back off from Void Reaver or spread out, so that those moves
 // don't take them back toward it.
-inline constexpr float ARCANE_ORB_BUFFER_DISTANCE = ARCANE_ORB_HAZARD_RADIUS + 10.0f;
+inline constexpr float ARCANE_ORB_HOLD_DISTANCE = ARCANE_ORB_HAZARD_RADIUS + 10.0f;
+
 // Arcane Orb targets players who are beyond this range, edge to edge. Ranged stay past it so the
 // orbs go to them and land away from melee. If nobody is that far out, Void Reaver aims at somebody
 // within 18 yd instead.
 inline constexpr float ARCANE_ORB_MIN_TARGET_RANGE = 20.0f;
-inline constexpr float VOID_REAVER_RANGED_DISTANCE = ARCANE_ORB_MIN_TARGET_RANGE + 2.0f;
+inline constexpr float VOID_REAVER_RANGED_MIN_DISTANCE = ARCANE_ORB_MIN_TARGET_RANGE + 2.0f;
 // Based on generic ranged spell range of 30 yd, edge to edge. Ranged stay a little inside so they
 // can always hit Void Reaver.
 inline constexpr float VOID_REAVER_RANGED_MAX_DISTANCE = 28.0f;
+// Bots start the pull in a clump, from whatever formation they were in. Spreading out right away is
+// chaotic with so many bots close together, so ranged start keeping apart only below this health.
+// By then, moving away from the first orbs has broken them into small groups.
+inline constexpr float VOID_REAVER_BEGIN_SPREAD_HEALTH_PCT = 90.0f;
+// Once they start spreading, ranged keep this far from each other, center to center. When an orb is
+// aimed at one bot in a clump, the others have to move too, and staying in their band around Void
+// Reaver leaves them about two clear positions, one each way along it. The clump ends up in one or
+// two piles, and nothing else splits them up, so the piles grow over the fight. A short spread is
+// enough to fix that, and a longer one would have them needlessly spend more time spreading out.
+inline constexpr float VOID_REAVER_RANGED_SPREAD_DISTANCE = 3.0f;
 // Melee moving away from an orb stay this far inside Void Reaver's melee range, so that rounding
 // and drift can't leave them just out of reach.
 inline constexpr float VOID_REAVER_MELEE_RANGE_INSET = 1.0f;
+
 // The tank drags Void Reaver by backing out this far past the distance at which he stops chasing
 // (17 yd, center to center). That's still in melee range, where he runs at the tank itself until he
 // is back in range and the tank has stopped. He checks for that every 400ms, so at 20 yd/s, he
@@ -348,16 +360,12 @@ inline constexpr float VOID_REAVER_DRAG_ARRIVAL_DISTANCE = 0.05f;
 // The tank stops dragging once Void Reaver is this close to the center. If this were much smaller,
 // he could run past the center and out the other side, and the tank would drag him back and forth.
 inline constexpr float VOID_REAVER_BOSS_ARRIVAL_DISTANCE = 5.0f;
-// Bots usually start a pull in a clump (from whatever formation they're in). Immediate spreading is
-// chaotic with so many bots in close proximity, so don't start the bot-to-bot spread until after
-// this health, which allows bots to break off into small groups first from avoiding initial orbs.
-inline constexpr float VOID_REAVER_BEGIN_SPREAD_HEALTH_PCT = 90.0f;
 
 // Center of the room: the point with the most open floor (57 yd to the nearest navmesh edge).
 inline Position const VOID_REAVER_TANKING_POSITION = { 433.545f, 370.833f, 14.975f };
 
 std::vector<Position> GetActiveArcaneOrbs(uint32 instanceId);
-bool IsNearArcaneOrb(Player* bot, std::vector<Position> const& orbs, float radius);
+bool IsNearArcaneOrb(Position const& position, std::vector<Position> const& orbs, float radius);
 bool IsNearActiveArcaneOrb(Player* bot, float radius);
 bool MustHealInsideVoidReaverRangedDistance(PlayerbotAI* botAI, Unit* voidReaver);
 
@@ -366,6 +374,7 @@ bool MustHealInsideVoidReaverRangedDistance(PlayerbotAI* botAI, Unit* voidReaver
 // Measured from Solarian's spawn point, for her Solarium Priests. She evades about 104 yd from
 // it, so 105 yd covers everywhere she can be fought.
 inline constexpr float SOLARIAN_ROOM_SEARCH_RADIUS = 105.0f;
+
 // Wrath of the Astromancer (42783) goes off 6s after Solarian puts it on a player. The blast
 // (42787) hits everybody within 10 yd of that player, center to center, for 5,400 to 6,600 arcane
 // damage and knocks them back. She stops casting it when she turns into a voidwalker, but one cast
@@ -378,6 +387,7 @@ inline Position const SOLARIAN_SPAWN_POSITION = { 432.740f, -373.645f, 18.014f }
 
 bool HasWrathOfTheAstromancer(Player* bot);
 GuidVector FindSolariumPriestGuids(Player* bot);
+bool IsSolarianVanished(Unit* astromancer);
 bool IsInVoidwalkerForm(Unit* astromancer);
 
 // Kael'thas Sunstrider <Lord of the Blood Elves>
