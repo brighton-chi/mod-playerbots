@@ -75,6 +75,16 @@ enum class TkSpells : uint32
 
     // Hunter
     SPELL_WING_CLIP                 = 2974,
+    SPELL_FEIGN_DEATH               = 5384,
+
+    // Mage
+    SPELL_ICE_BLOCK                 = 45438,
+
+    // Paladin
+    SPELL_DIVINE_SHIELD             = 642,
+
+    // Priest
+    SPELL_FADE                      = 586,
 
     // Rogue
     SPELL_SHIV                      = 5938,
@@ -82,6 +92,9 @@ enum class TkSpells : uint32
     // Shaman
     SPELL_TREMOR_TOTEM              = 8143,
     SPELL_STORMSTRIKE               = 17364,
+
+    // Warlock
+    SPELL_SOULSHATTER               = 29858,
 
     // Warrior
     SPELL_HAMSTRING                 = 1715,

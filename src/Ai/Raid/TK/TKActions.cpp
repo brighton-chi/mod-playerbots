@@ -780,22 +780,28 @@ bool VoidReaverUseAggroDumpAbilityAction::Execute(Event /*event*/)
     // Invisibility is not included because bots do not use it properly (they do not wait 3s for the
     // full effect). Divine Shield, Ice Block, and Fade are not permanent aggro drops, but they
     // temporarily remove the bot as a target so that tanks can reacquire the boss.
-    static constexpr std::array spells = {
-        "divine shield",
-        "fade",
-        "feign death",
-        "ice block",
-        "soulshatter",
-        "vanish",
+    auto const castOnSelf = [this](uint32 spellId)
+    {
+        return botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
     };
 
-    for (char const* spell : spells)
+    switch (bot->getClass())
     {
-        if (botAI->CanCastSpell(spell, bot) && botAI->CastSpell(spell, bot))
-            return true;
+        case CLASS_HUNTER:
+            return castOnSelf(Id(TkSpells::SPELL_FEIGN_DEATH));
+        case CLASS_MAGE:
+            return castOnSelf(Id(TkSpells::SPELL_ICE_BLOCK));
+        case CLASS_PALADIN:
+            return castOnSelf(Id(TkSpells::SPELL_DIVINE_SHIELD));
+        case CLASS_PRIEST:
+            return castOnSelf(Id(TkSpells::SPELL_FADE));
+        case CLASS_ROGUE:
+            return castOnSelf(AI_VALUE2(uint32, "spell id", "vanish"));
+        case CLASS_WARLOCK:
+            return castOnSelf(Id(TkSpells::SPELL_SOULSHATTER));
+        default:
+            return false;
     }
-
-    return false;
 }
 
 bool VoidReaverRangedBackOffAndSpreadAction::Execute(Event /*event*/)
