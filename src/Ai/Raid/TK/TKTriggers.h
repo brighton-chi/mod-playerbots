@@ -347,18 +347,6 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger : public TempestKeepEncounterTrigger
-{
-public:
-    KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger(PlayerbotAI* botAI)
-        : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider hunter should misdirect advisors",
-            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
 class KaelthasSunstriderSanguinarOrTelonicusShouldBeTankedTrigger
     : public TempestKeepEncounterTrigger
 {

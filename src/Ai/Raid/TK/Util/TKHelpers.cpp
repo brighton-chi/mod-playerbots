@@ -675,6 +675,18 @@ bool IsAnyAdvisorAlive(Player* bot)
     });
 }
 
+// From the start of the phase 3 transition until the advisors can be attacked, 6s after Kael
+// resurrects them. All four revive together, so Thaladred stands for every one of them.
+bool AreAdvisorsReviving(Player* bot, Unit* kaelthas)
+{
+    uint32 const phase = GetKaelthasTkPhase(kaelthas);
+    if (phase != PHASE_TRANSITION && phase != PHASE_ALL_ADVISORS)
+        return false;
+
+    Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
+    return thaladred && thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+}
+
 // How far a point is past the inside edge of either doorway to Kael's room, or 0 if it's still in
 // the room. Bots use this to keep from running out into the halls.
 float GetKaelthasDoorDepth(float x, float y)
@@ -806,8 +818,8 @@ bool IsCapernianTank(Player* bot)
     return state && IsClassRolePlayer(bot, state->capernianTank);
 }
 
-// The debuff hunter attacks Sanguinar in phase 3 with melee (after Thaladred) to apply Armor
-// Disruption from the Netherstrand Longbow (as opposed to other ranged, who attack Capernian).
+// In phase 3, once Thaladred is dead, the debuff hunter attacks melee's targets, Sanguinar and
+// then Telonicus, for the Netherstrand Longbow's Armor Disruption. Other ranged attack Capernian.
 bool IsSanguinarDebuffHunter(Player* bot)
 {
     if (bot->getClass() != CLASS_HUNTER)
@@ -1125,7 +1137,7 @@ std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& cap
         distance = CAPERNIAN_RANGED_DPS_INNER_DISTANCE;
     }
 
-    float const arcSpan = static_cast<float>(isHeal ? M_PI / 2.0 : 5.0 * M_PI / 9.0);
+    float const arcSpan = isHeal ? CAPERNIAN_HEALER_ARC_SPAN : CAPERNIAN_RANGED_DPS_ARC_SPAN;
     float const angle = count == 1 ? CAPERNIAN_ARC_CENTER_ANGLE :
         CAPERNIAN_ARC_CENTER_ANGLE - arcSpan / 2.0f +
             arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1);
@@ -1133,14 +1145,15 @@ std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& cap
     return GetPositionAround(bot, capernian, angle, distance);
 }
 
+// Capernian's Conflagration range and Sanguinar's fear, each while that advisor is active.
 std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
 {
     std::vector<AdvisorHazard> hazards;
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+    Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
     if (IsAdvisorActive(capernian))
         hazards.push_back({ capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE });
 
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+    Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
     if (IsAdvisorActive(sanguinar))
         hazards.push_back({ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE });
 
@@ -1152,8 +1165,20 @@ bool HasPhase3AdvisorJob(Player* bot)
     if (PlayerbotAI::IsHeal(bot))
         return GetHealerAssignedTank(bot);
 
-    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
-        IsCapernianTank(bot);
+    return IsCapernianTank(bot) || IsSanguinarTank(bot) || IsTelonicusTank(bot);
+}
+
+// In phase 3, the tank healers stay in reach of their tanks while the rest of the raid kites and
+// kills Thaladred. The three advisor tanks wait at their positions until the advisors revive.
+bool ShouldHoldPhase3Position(Player* bot, Unit* kaelthas)
+{
+    if (GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
+        return false;
+
+    if (!PlayerbotAI::IsHeal(bot) && !AreAdvisorsReviving(bot, kaelthas))
+        return false;
+
+    return HasPhase3AdvisorJob(bot);
 }
 
 // In phase 3, the first healer bot heals Sanguinar's tank, the second Telonicus's, and the third
@@ -1179,13 +1204,14 @@ Player* GetHealerAssignedTank(Player* bot)
     {
         case 0:
             return getMeleeAdvisorTank(
-                FindThreatTarget(bot, "lord sanguinar"), GetGroupMainTank(bot));
+                GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR), GetGroupMainTank(bot));
         case 1:
             return getMeleeAdvisorTank(
-                FindThreatTarget(bot, "master engineer telonicus"), GetGroupAssistTank(bot, 0));
+                GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS),
+                GetGroupAssistTank(bot, 0));
         case 2:
         {
-            Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+            Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
             return capernian && capernian->IsAlive() ? GetCapernianTank(bot) : nullptr;
         }
         default:

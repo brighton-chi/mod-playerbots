@@ -105,9 +105,6 @@ public:
             &RaidTempestKeepTriggerContext::
                 kaelthas_sunstrider_ranged_should_stand_clear_of_thaladred;
 
-        creators["kael'thas sunstrider hunter should misdirect advisors"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_hunter_should_misdirect_advisors;
-
         creators["kael'thas sunstrider sanguinar or telonicus should be tanked"] =
             &RaidTempestKeepTriggerContext::
                 kaelthas_sunstrider_sanguinar_or_telonicus_should_be_tanked;
@@ -290,10 +287,6 @@ private:
     static Trigger* kaelthas_sunstrider_ranged_should_stand_clear_of_thaladred(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger(botAI);
-    }
-    static Trigger* kaelthas_sunstrider_hunter_should_misdirect_advisors(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_sanguinar_or_telonicus_should_be_tanked(PlayerbotAI* botAI)
     {

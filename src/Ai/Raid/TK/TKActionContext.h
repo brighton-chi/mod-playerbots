@@ -108,9 +108,6 @@ public:
         creators["kael'thas sunstrider ranged move away from thaladred"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_ranged_move_away_from_thaladred;
 
-        creators["kael'thas sunstrider misdirect advisors to tanks"] =
-            &RaidTempestKeepActionContext::kaelthas_sunstrider_misdirect_advisors_to_tanks;
-
         creators["kael'thas sunstrider melee tanks position advisors"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_melee_tanks_position_advisors;
 
@@ -305,10 +302,6 @@ private:
     static Action* kaelthas_sunstrider_ranged_move_away_from_thaladred(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderRangedMoveAwayFromThaladredAction(botAI);
-    }
-    static Action* kaelthas_sunstrider_misdirect_advisors_to_tanks(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderMisdirectAdvisorsToTanksAction(botAI);
     }
     static Action* kaelthas_sunstrider_melee_tanks_position_advisors(PlayerbotAI* botAI)
     {

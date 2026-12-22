@@ -305,14 +305,6 @@ private:
         std::vector<TkHelpers::AdvisorHazard> const& hazards);
 };
 
-class KaelthasSunstriderMisdirectAdvisorsToTanksAction : public Action
-{
-public:
-    KaelthasSunstriderMisdirectAdvisorsToTanksAction(PlayerbotAI* botAI)
-        : Action(botAI, "kael'thas sunstrider misdirect advisors to tanks") {}
-    bool Execute(Event event) override;
-};
-
 class KaelthasSunstriderMeleeTanksPositionAdvisorsAction : public AttackAction
 {
 public:

@@ -537,36 +537,45 @@ inline constexpr float CONFLAGRATION_TARGET_CLEARANCE = CONFLAGRATION_TARGET_RAN
 // them for 10s.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 8.0f;
 inline constexpr float CONFLAGRATION_CLEARANCE = CONFLAGRATION_HAZARD_RADIUS + 2.0f;
-// Covers the 5 yd splash (37019) around each burning player, not Conflagration's 8 yd initial hit.
-// No combat reaches added.
-inline constexpr float CONFLAGRATION_SPLASH_RADIUS = 5.0f;
-inline constexpr float CONFLAGRATION_SPLASH_CLEARANCE = CONFLAGRATION_SPLASH_RADIUS + 1.0f;
+// Every second for 10s, a player with Conflagration deals splash damage (37019) to everybody within
+// 5 yd, center to center.
+inline constexpr float CONFLAGRATION_SPLASH_HAZARD_RADIUS = 5.0f;
+inline constexpr float CONFLAGRATION_SPLASH_CLEARANCE = CONFLAGRATION_SPLASH_HAZARD_RADIUS + 1.0f;
 
 // Capernian casts Arcane Burst (36970) if anybody is within 14 yd of her, center to center: 8 yd +
-// her 4.5 yd combat reach + a player's 1.5 yd. It hits everybody within 10 yd. If her warlock tank
+// her 4.5 yd combat reach + a player's 1.5 yd. It hits everybody within 10 yd. If the warlock tank
 // is close enough to set it off, it moves out to the clearance.
 inline constexpr float ARCANE_BURST_TARGET_RANGE = 14.0f;
 inline constexpr float ARCANE_BURST_TARGET_CLEARANCE = ARCANE_BURST_TARGET_RANGE + 2.0f;
 // How far healers and ranged DPS stand from Capernian in phase 1, center to center. Healers are out
-// of Conflagration's target range. Ranged DPS stay inside it, so that her warlock tank is only one
+// of Conflagration's target range. Ranged DPS stay inside it, so that the warlock tank is only one
 // of many targets. The outer row is at 34 yd, which is 28 yd edge to edge. That leaves some margin
-// under 30 yd, the most common spell range.
+// under 30 yd, the most common spell range. The inner row is far enough inside it that a
+// Conflagration on one row does not reach the other.
 inline constexpr float CAPERNIAN_HEALER_DISTANCE = 44.0f;
 inline constexpr float CAPERNIAN_RANGED_DPS_DISTANCE = 34.0f;
-inline constexpr float CAPERNIAN_RANGED_DPS_INNER_DISTANCE = 24.0f;
+inline constexpr float CAPERNIAN_RANGED_DPS_INNER_DISTANCE =
+    CAPERNIAN_RANGED_DPS_DISTANCE - CONFLAGRATION_CLEARANCE;
 // Ranged DPS past this many form the inner row. If they all stood in the outer one, Conflagration
 // would hit several of them at once.
 inline constexpr size_t CAPERNIAN_OUTER_ROW_SIZE = 7;
 // The middle of the arcs that healers and ranged DPS form. Any farther east, and the last healer
 // would stand against the east statue.
 inline constexpr float CAPERNIAN_ARC_CENTER_ANGLE = 2.7f;
-// In phase 3, her warlock tank waits for her to revive in this direction from her.
+// How far around Capernian the healers' arc and each row of ranged DPS reach: 90° and 100°, which
+// fits the room.
+inline constexpr float CAPERNIAN_HEALER_ARC_SPAN = static_cast<float>(M_PI / 2.0);
+inline constexpr float CAPERNIAN_RANGED_DPS_ARC_SPAN = static_cast<float>(5.0 * M_PI / 9.0);
+// In phase 3, Capernian's warlock tank waits for her to revive this far from her in this
+// direction, the distance of its place in the phase 1 arc.
 inline constexpr float CAPERNIAN_TANK_WAIT_ANGLE = 2.9f;
-// Bots have to stop closer than usual to their places in the arcs. If her warlock tank stopped 2 yd
-// short, it would barely be in range to open with Searing Pain.
+inline constexpr float CAPERNIAN_TANK_WAIT_DISTANCE = CAPERNIAN_RANGED_DPS_DISTANCE;
+// Bots stop closer than usual to their places in the arcs, and Capernian's warlock tank to its
+// phase 3 waiting position. A bot that stopped 2 yd beyond the outer row would be 30 yd from her
+// edge to edge, the limit of Searing Pain and most other spells.
 inline constexpr float CAPERNIAN_ARC_ARRIVAL_DISTANCE = 1.0f;
-// There's no need for melee to be anywhere nearby. They move a little past the clearance so that
-// they don't keep making tiny moves.
+// In phase 1, melee have no reason to be anywhere near Capernian. They move a little past their
+// clearance so that they don't keep making tiny moves.
 inline constexpr float CAPERNIAN_MELEE_CLEARANCE = 50.0f;
 inline constexpr float CAPERNIAN_MELEE_DISTANCE = CAPERNIAN_MELEE_CLEARANCE + 2.0f;
 
@@ -587,6 +596,8 @@ inline constexpr float ADVISOR_AOE_THREAT_CLEARANCE = 10.0f;
 // maximum were any lower, that tank's healer would have few places to stand outside of his fear.
 inline constexpr float ADVISOR_HEALER_DISTANCE = 40.0f;
 inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
+// If a tank healer's standard heals fail, it heals its tank directly while the tank's health is
+// below this percent.
 inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
 
 inline constexpr std::array LEGENDARY_WEAPON_PRIORITIES = {
@@ -713,6 +724,7 @@ uint32 GetKaelthasTkPhase(Unit* kaelthas);
 Unit* GetKaelthasAdvisor(Player* bot, TkNpcs advisor);
 bool IsAdvisorActive(Unit* advisor);
 bool IsAnyAdvisorAlive(Player* bot);
+bool AreAdvisorsReviving(Player* bot, Unit* kaelthas);
 float GetKaelthasDoorDepth(float x, float y);
 bool IsBearTank(PlayerbotAI* botAI);
 
@@ -747,6 +759,7 @@ std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& cap
 
 std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);
 bool HasPhase3AdvisorJob(Player* bot);
+bool ShouldHoldPhase3Position(Player* bot, Unit* kaelthas);
 Player* GetHealerAssignedTank(Player* bot);
 
 GuidVector FindLegendaryWeaponGuids(Player* bot);

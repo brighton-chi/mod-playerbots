@@ -506,10 +506,7 @@ float KaelthasSunstriderControlMisdirectionMultiplier::GetValueInEncounter(Actio
 
 float KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier::GetValueInEncounter(Action* action)
 {
-    if (bot->getClass() != CLASS_WARLOCK)
-        return 1.0f;
-
-    if (!dynamic_cast<CastSoulshatterAction*>(action))
+    if (!dynamic_cast<CastSoulshatterAction*>(action) || !IsCapernianTank(bot))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -520,13 +517,13 @@ float KaelthasSunstriderDisableWarlockTankSoulshatterMultiplier::GetValueInEncou
     if (phase != PHASE_SINGLE_ADVISOR && phase != PHASE_ALL_ADVISORS)
         return 1.0f;
 
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    if (!capernian || !IsAdvisorActive(capernian))
-        return 1.0f;
-
-    return IsCapernianTank(bot) ? 0.0f : 1.0f;
+    return IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN)) ?
+        0.0f : 1.0f;
 }
 
+// In phase 1, while Capernian is active, bots don't make standard moves or move to reach spells.
+// Only attack actions and the spread from Capernian move them, and the warlock tank may also move
+// into range of her until it can reach her with Searing Pain.
 float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
@@ -548,8 +545,8 @@ float KaelthasSunstriderKeepDistanceFromCapernianMultiplier::GetValueInEncounter
     if (GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
         return 1.0f;
 
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-    if (!capernian || !IsAdvisorActive(capernian))
+    Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
+    if (!IsAdvisorActive(capernian))
         return 1.0f;
 
     if (IsCapernianTank(bot) && dynamic_cast<ReachSpellAction*>(action) &&
@@ -576,7 +573,8 @@ float KaelthasSunstriderKeepMeleeOffCapernianMultiplier::GetValueInEncounter(Act
     if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_SINGLE_ADVISOR)
         return 1.0f;
 
-    return IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")) ? 0.0f : 1.0f;
+    return IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN)) ?
+        0.0f : 1.0f;
 }
 
 // In the weapons phase, the main tank holds Devastation away from the raid and must not pull any
@@ -714,6 +712,8 @@ float KaelthasSunstriderStayAtWaitingPositionMultiplier::GetValueInEncounter(Act
         ShouldWaitForThaladredToRevive(botAI, kaelthas) ? 0.0f : 1.0f;
 }
 
+// In phase 3, the tank healers, and the advisor tanks until the advisors revive, move only through
+// their phase 3 action. Tank healers can still pick targets and run from Thaladred.
 float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
@@ -725,32 +725,16 @@ float KaelthasSunstriderPrepareForPhase3Multiplier::GetValueInEncounter(Action* 
     if (dynamic_cast<KaelthasSunstriderHandleAdvisorRolesInPhase3Action*>(action))
         return 1.0f;
 
-    Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return 1.0f;
-
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
-        return 1.0f;
-
-    if (PlayerbotAI::IsHeal(bot))
+    // Without a target, a healer would drop to its non-combat engine, which lacks many heals as it
+    // is intended only to top players off between pulls.
+    if ((dynamic_cast<AttackAction*>(action) ||
+         dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action)) &&
+        PlayerbotAI::IsHeal(bot))
     {
-        // Without a target, the healer would drop to its non-combat engine, which doesn't have all
-        // of its heals.
-        if (dynamic_cast<AttackAction*>(action) ||
-            dynamic_cast<KaelthasSunstriderKiteThaladredAction*>(action))
-        {
-            return 1.0f;
-        }
-
-        return GetHealerAssignedTank(bot) ? 0.0f : 1.0f;
+        return 1.0f;
     }
 
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-    if (!sanguinar || !sanguinar->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-        return 1.0f;
-
-    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
-        IsCapernianTank(bot) ? 0.0f : 1.0f;
+    return ShouldHoldPhase3Position(bot, GetEncounterBoss()) ? 0.0f : 1.0f;
 }
 
 float KaelthasSunstriderSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action* action)
@@ -775,15 +759,15 @@ float KaelthasSunstriderSuppressAdvisorTankAoeThreatMultiplier::GetValueInEncoun
     if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
         return 1.0f;
 
-    char const* otherAdvisorName = nullptr;
-    if (PlayerbotAI::IsMainTank(bot))
-        otherAdvisorName = "master engineer telonicus";
-    else if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
-        otherAdvisorName = "lord sanguinar";
+    TkNpcs otherAdvisorEntry;
+    if (IsSanguinarTank(bot))
+        otherAdvisorEntry = TkNpcs::NPC_MASTER_ENGINEER_TELONICUS;
+    else if (IsTelonicusTank(bot))
+        otherAdvisorEntry = TkNpcs::NPC_LORD_SANGUINAR;
     else
         return 1.0f;
 
-    Unit* otherAdvisor = FindThreatTarget(bot, otherAdvisorName);
+    Unit* otherAdvisor = GetKaelthasAdvisor(bot, otherAdvisorEntry);
     if (!IsAdvisorActive(otherAdvisor))
         return 1.0f;
 

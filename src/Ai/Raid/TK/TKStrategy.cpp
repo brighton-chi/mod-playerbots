@@ -110,9 +110,6 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         "kael'thas sunstrider ranged should stand clear of thaladred",
         { NextAction("kael'thas sunstrider ranged move away from thaladred", ACTION_RAID + 2) }));
 
-    triggers.push_back(new TriggerNode("kael'thas sunstrider hunter should misdirect advisors",
-        { NextAction("kael'thas sunstrider misdirect advisors to tanks", ACTION_EMERGENCY + 2) }));
-
     triggers.push_back(new TriggerNode(
         "kael'thas sunstrider sanguinar or telonicus should be tanked",
         { NextAction("kael'thas sunstrider melee tanks position advisors", ACTION_RAID) }));

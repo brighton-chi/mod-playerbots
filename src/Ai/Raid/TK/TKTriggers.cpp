@@ -279,27 +279,11 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
         (!IsCapernianTank(bot) && !GetHealerAssignedTank(bot));
 }
 
-bool KaelthasSunstriderHunterShouldMisdirectAdvisorsTrigger::IsActiveInEncounter()
-{
-    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
-        return false;
-
-    Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return false;
-
-    uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_ALL_ADVISORS;
-}
-
 bool KaelthasSunstriderSanguinarOrTelonicusShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
-    if (PlayerbotAI::IsMainTank(bot))
+    if (IsSanguinarTank(bot))
     {
-        if (!IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar")))
+        if (!IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR)))
             return false;
 
         // Once Kael joins the fight, the main tank is needed on him.
@@ -307,18 +291,14 @@ bool KaelthasSunstriderSanguinarOrTelonicusShouldBeTankedTrigger::IsActiveInEnco
         return kaelthas && GetKaelthasTkPhase(kaelthas) != PHASE_FINAL;
     }
 
-    if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
-        return IsAdvisorActive(FindThreatTarget(bot, "master engineer telonicus"));
-
-    return false;
+    return IsTelonicusTank(bot) &&
+        IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS));
 }
 
 bool KaelthasSunstriderCapernianShouldBeTankedByWarlockTrigger::IsActiveInEncounter()
 {
-    if (!IsCapernianTank(bot))
-        return false;
-
-    return IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian"));
+    return IsCapernianTank(bot) &&
+        IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN));
 }
 
 bool KaelthasSunstriderShouldStandBackFromCapernianTrigger::IsActiveInEncounter()
@@ -326,7 +306,7 @@ bool KaelthasSunstriderShouldStandBackFromCapernianTrigger::IsActiveInEncounter(
     if (IsCapernianTank(bot))
         return false;
 
-    if (!IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian")))
+    if (!IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN)))
         return false;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -338,37 +318,25 @@ bool KaelthasSunstriderShouldStandBackFromCapernianTrigger::IsActiveInEncounter(
 
     // In phase 3, let melee pass by Capernian to reach Sanguinar and Telonicus. The danger is not
     // significant enough to warrant calculating and following a route around her.
-    return PlayerbotAI::IsRanged(bot) && !FindThreatTarget(bot, "thaladred the darkener");
+    if (PlayerbotAI::IsMelee(bot))
+        return false;
+
+    // In phase 3, the staff's Mental Protection Field makes players within 30 yd of its holder
+    // immune to Conflagration's disorient, and the mace's Infernal Protection halves the fire
+    // damage taken by players its wielder heals. Kiting Thaladred matters more, so ranged don't
+    // spread out for Conflagration until he is dead.
+    return !GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
 }
 
 bool KaelthasSunstriderShouldHoldPhase3PositionsTrigger::IsActiveInEncounter()
 {
-    Unit* kaelthas = GetEncounterBoss();
-    if (!kaelthas)
-        return false;
-
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_ALL_ADVISORS)
-        return false;
-
-    // The designated healers stay in reach of the advisors' tanks while the rest of the raid runs
-    // all over the place to kite and kill Thaladred.
-    if (PlayerbotAI::IsHeal(bot))
-        return GetHealerAssignedTank(bot);
-
-    // The Sanguinar check is a proxy for the revival/Kael talk phase (any non-selectable advisor
-    // would do, since all four revive together).
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
-    if (!sanguinar || !sanguinar->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-        return false;
-
-    return PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
-        IsCapernianTank(bot);
+    return ShouldHoldPhase3Position(bot, GetEncounterBoss());
 }
 
-// Party member to heal can pick a target out of healing range. Since the tank healers are not
-// allowed to reach their healing targets, a badly hurt party member that is out of reach could be
-// selected as the healing target, causing a tank healer not to heal the tank. To solve this, we
-// hardcode a backup healing action on the assigned tank.
+// The "party member to heal" value can pick a badly hurt party member out of a healer's reach, and
+// in phase 3 the tank healers don't move to reach healing range. That can cause a tank healer not
+// to heal anyone because healers do not pick another target if the chosen target cannot be reached.
+// In such a situation, make the healer heal its assigned tank (provided that it could use a heal).
 bool KaelthasSunstriderAssignedTankShouldBeHealedTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsHeal(bot))
@@ -384,7 +352,7 @@ bool KaelthasSunstriderAssignedTankShouldBeHealedTrigger::IsActiveInEncounter()
 
 bool KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger::IsActiveInEncounter()
 {
-    if (PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, true))
+    if (IsSanguinarTank(bot) || IsTelonicusTank(bot))
         return false;
 
     Unit* kaelthas = GetEncounterBoss();

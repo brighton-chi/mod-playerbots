@@ -1283,75 +1283,20 @@ std::optional<Position> KaelthasSunstriderRangedMoveAwayFromThaladredAction::Fin
     return std::nullopt;
 }
 
-// Misdirect order: (1) Capernian, (2) Telonicus, (3) Capernian (again for good measure)
-bool KaelthasSunstriderMisdirectAdvisorsToTanksAction::Execute(Event /*event*/)
-{
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
-
-    std::vector<Player*> hunters;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && member->IsAlive() && member->getClass() == CLASS_HUNTER &&
-            bot->IsInMap(member) && GET_PLAYERBOT_AI(member))
-        {
-            hunters.push_back(member);
-        }
-
-        if (hunters.size() >= 3)
-            break;
-    }
-
-    int8 hunterIndex = -1;
-    for (size_t i = 0; i < hunters.size(); ++i)
-    {
-        if (hunters[i] == bot)
-        {
-            hunterIndex = static_cast<int8>(i);
-            break;
-        }
-    }
-    if (hunterIndex == -1)
-        return false;
-
-    Unit* advisor = nullptr;
-    Player* tank = nullptr;
-    if (hunterIndex == 0 || hunterIndex == 2)
-    {
-        advisor = FindThreatTarget(bot, "grand astromancer capernian");
-        tank = GetCapernianTank(bot);
-    }
-    else if (hunterIndex == 1)
-    {
-        advisor = FindThreatTarget(bot, "master engineer telonicus");
-        tank = GetGroupAssistTank(bot, 0);
-    }
-
-    if (!IsAdvisorActive(advisor) || advisor->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-        return false;
-
-    if (!tank || !tank->IsAlive())
-        return false;
-
-    return MisdirectToTank(botAI, advisor, tank);
-}
-
 bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/)
 {
     Unit* advisor = nullptr;
     Position position;
-    if (PlayerbotAI::IsMainTank(bot))
+    if (IsSanguinarTank(bot))
     {
-        advisor = FindThreatTarget(bot, "lord sanguinar");
+        advisor = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
         position = SANGUINAR_TANK_POSITION;
         if (advisor && advisor->GetPositionY() > SANGUINAR_TANK_POSITION.GetPositionY())
             position = SANGUINAR_TURN_POSITION;
     }
-    else // PlayerbotAI::IsAssistTankOfIndex(bot, 0, true)
+    else
     {
-        advisor = FindThreatTarget(bot, "master engineer telonicus");
+        advisor = GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS);
         position = TELONICUS_TANK_POSITION;
         if (advisor && advisor->GetPositionY() > TELONICUS_TANK_POSITION.GetPositionY())
             position = TELONICUS_TURN_POSITION;
@@ -1382,7 +1327,7 @@ bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/
 
 bool KaelthasSunstriderWarlockTankPositionCapernianAction::Execute(Event /*event*/)
 {
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+    Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
     if (!capernian)
         return false;
 
@@ -1415,18 +1360,18 @@ bool KaelthasSunstriderWarlockTankPositionCapernianAction::Execute(Event /*event
 
 bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::Execute(Event /*event*/)
 {
-    Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+    Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
     if (!capernian)
-        return false;
-
-    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (!kaelthas)
         return false;
 
     if (PlayerbotAI::IsMelee(bot))
         return MeleeStayBackFromCapernian(capernian);
 
     if (capernian->GetVictim() == bot)
+        return false;
+
+    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
+    if (!kaelthas)
         return false;
 
     return RangedBotsDisperse(GetKaelthasTkPhase(kaelthas), capernian);
@@ -1453,7 +1398,7 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
     float targetY = position->GetPositionY();
     float targetZ = bot->GetPositionZ();
 
-    if (bot->GetExactDist2d(targetX, targetY) <= TK_ARRIVAL_DISTANCE)
+    if (bot->GetExactDist2d(targetX, targetY) <= CAPERNIAN_ARC_ARRIVAL_DISTANCE)
         return false;
 
     if (!bot->GetMap()->CheckCollisionAndGetValidCoords(
@@ -1465,7 +1410,7 @@ bool KaelthasSunstriderSpreadAndMoveAwayFromCapernianAction::RangedBotsDisperse(
 
     // CheckCollisionAndGetValidCoords shortens a move that meets a wall. A bot already at that wall
     // has nowhere to go and shouldn't break its channel trying.
-    if (bot->GetExactDist2d(targetX, targetY) <= TK_ARRIVAL_DISTANCE)
+    if (bot->GetExactDist2d(targetX, targetY) <= CAPERNIAN_ARC_ARRIVAL_DISTANCE)
         return false;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
@@ -1492,27 +1437,29 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
 
     // The advisors revive where they fell in phase 1. Tanks position to pick them up immediately.
     Position position;
+    float arrivalDistance = TK_ARRIVAL_DISTANCE;
     if (IsCapernianTank(bot))
     {
-        Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+        Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
         if (!capernian)
             return false;
 
         position = GetPositionAround(
-            bot, capernian->GetPosition(), CAPERNIAN_TANK_WAIT_ANGLE,
-            CAPERNIAN_RANGED_DPS_DISTANCE);
+            bot, capernian->GetPosition(), CAPERNIAN_TANK_WAIT_ANGLE, CAPERNIAN_TANK_WAIT_DISTANCE);
+        arrivalDistance = CAPERNIAN_ARC_ARRIVAL_DISTANCE;
     }
     else
     {
-        Unit* advisor = FindThreatTarget(
-            bot, PlayerbotAI::IsMainTank(bot) ? "lord sanguinar" : "master engineer telonicus");
+        TkNpcs const advisorEntry = IsSanguinarTank(bot) ?
+            TkNpcs::NPC_LORD_SANGUINAR : TkNpcs::NPC_MASTER_ENGINEER_TELONICUS;
+        Unit* advisor = GetKaelthasAdvisor(bot, advisorEntry);
         if (!advisor)
             return false;
 
         position = GetAdvisorTankWaitingPosition(bot, advisor->GetPosition());
     }
 
-    if (bot->GetExactDist2d(position) <= TK_ARRIVAL_DISTANCE)
+    if (bot->GetExactDist2d(position) <= arrivalDistance)
         return false;
 
     return MoveTo(
@@ -1562,18 +1509,19 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::PositionHealer()
         std::optional<Position> destination = FindPositionOutsideHazards(hazards, tank);
         if (!destination)
         {
-            // If the healer can't avoid everything, it avoids just Capernian. Conflagration
-            // disorients for 10s, but Sanguinar's fear lasts only 4s.
-            Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
-            if (!IsAdvisorActive(capernian))
+            // If the healer can't avoid both fear and Conflagration, it avoids only fear. The
+            // warlock tank equips and uses the staff to block Conflagration's disorient, and
+            // the healer could be feared into Conflagration range anyway.
+            Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
+            if (!IsAdvisorActive(sanguinar))
                 return false;
 
-            AdvisorHazard const conflagration = {
-                capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE };
-            if (!isInHazard(conflagration))
+            AdvisorHazard const bellowingRoar = {
+                sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE };
+            if (!isInHazard(bellowingRoar))
                 return false;
 
-            destination = FindPositionOutsideHazards({ conflagration }, tank);
+            destination = FindPositionOutsideHazards({ bellowingRoar }, tank);
         }
 
         constexpr float arrivalDistance = 0.5f;
@@ -1693,13 +1641,13 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
     // Advisors who outlive phase 3 keep the same priority in the final phase, ahead of Kael.
     bool const isPhase1 = GetKaelthasTkPhase(kaelthas) == PHASE_SINGLE_ADVISOR;
     bool const isActiveCapernianTank = !isPhase1 && IsCapernianTank(bot) &&
-        IsAdvisorActive(FindThreatTarget(bot, "grand astromancer capernian"));
+        IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN));
 
     Unit* target = nullptr;
-    // Target priority 1: Thaladred, except Capernian tank in phase 3 until Capernian is dead.
+    // Target priority 1: Thaladred, except for Capernian's tank in phase 3 until she is dead.
     if (!isActiveCapernianTank)
     {
-        Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
+        Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
         if (IsAdvisorActive(thaladred))
         {
             target = thaladred;
@@ -1707,13 +1655,13 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
                 return true;
         }
     }
-    // Target priority 2: Capernian for ranged only. In phase 3, the debuff Hunter leaves her last.
+    // Target priority 2: Capernian for ranged only. In phase 3, the debuff hunter leaves her last.
     bool const isDebuffHunterBusy = !isPhase1 && IsSanguinarDebuffHunter(bot) &&
-        (IsAdvisorActive(FindThreatTarget(bot, "lord sanguinar")) ||
-         IsAdvisorActive(FindThreatTarget(bot, "master engineer telonicus")));
+        (IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR)) ||
+         IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS)));
     if (!target && PlayerbotAI::IsRanged(bot) && !isDebuffHunterBusy)
     {
-        Unit* capernian = FindThreatTarget(bot, "grand astromancer capernian");
+        Unit* capernian = GetKaelthasAdvisor(bot, TkNpcs::NPC_GRAND_ASTROMANCER_CAPERNIAN);
         if (IsAdvisorActive(capernian))
         {
             target = capernian;
@@ -1721,10 +1669,10 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
                 return true;
         }
     }
-    // Target priority 3: Sanguinar (debuff Hunter and melee move here after Thaladred).
+    // Target priority 3: Sanguinar (the debuff hunter and melee go here after Thaladred).
     if (!target)
     {
-        Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+        Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
         if (IsAdvisorActive(sanguinar))
         {
             target = sanguinar;
@@ -1732,11 +1680,11 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
                 return true;
         }
     }
-    // Target priority 4: Telonicus; initialized as nullptr for melee positioning below.
+    // Target priority 4: Telonicus. Null unless he is the target, for the melee position below.
     Unit* telonicus = nullptr;
     if (!target)
     {
-        telonicus = FindThreatTarget(bot, "master engineer telonicus");
+        telonicus = GetKaelthasAdvisor(bot, TkNpcs::NPC_MASTER_ENGINEER_TELONICUS);
         if (IsAdvisorActive(telonicus))
         {
             target = telonicus;
@@ -1757,9 +1705,9 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::Execute(Event /*event*/)
     return MeleeDpsPositionOutsideBombRange(telonicus);
 }
 
-// Melee DPS need to stay at max-ish melee range behind Telonicus to avoid Bombs. They take the
-// nearest position within 75° of directly behind him, so that they don't run past his tank and
-// through the Bombs to get there. Past 90°, he could parry and block their attacks.
+// Melee DPS stand just inside melee range behind Telonicus, as far as they can get from the Bombs
+// he throws at his victim. They take the nearest position within 75° of directly behind him, so
+// that they don't run past his tank and through the Bombs to get there.
 bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::MeleeDpsPositionOutsideBombRange(
     Unit* telonicus)
 {
@@ -1774,13 +1722,13 @@ bool KaelthasSunstriderAssignAdvisorDpsPriorityAction::MeleeDpsPositionOutsideBo
     float const targetAngle =
         behindAngle + std::clamp(angleFromBehind, -maxAngleFromBehind, maxAngleFromBehind);
 
-    float const desiredDist = bot->GetMeleeRange(telonicus) - 0.5f;
+    // The arrival distance has to be less than the inset, or the bot could stop out of melee range.
+    constexpr float meleeRangeInset = 0.5f;
+    constexpr float arrivalDistance = 0.25f;
+    float const desiredDist = bot->GetMeleeRange(telonicus) - meleeRangeInset;
     float const targetX = telonicus->GetPositionX() + desiredDist * std::cos(targetAngle);
     float const targetY = telonicus->GetPositionY() + desiredDist * std::sin(targetAngle);
-
-    // This has to be less than the 0.5 yd taken off above, or the bot could end up out of melee
-    // range.
-    if (bot->GetExactDist2d(targetX, targetY) <= 0.25f)
+    if (bot->GetExactDist2d(targetX, targetY) <= arrivalDistance)
         return false;
 
     return MoveTo(
