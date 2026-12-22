@@ -107,6 +107,10 @@ float BloodwarderMarshalAvoidWhirlwindMultiplier::GetValue(Action* action)
 
 // Al'ar <Phoenix God>
 
+// Phase 1 positions are fixed, so block reaching targets, Blink, and Disengage. Block Killing Spree
+// because it can cause rogues to fall off the platforms (directly behind Al'ar is off the platform
+// edge, based on the tank positions). Block gap closers on Al'ar unless it is on a platform, so
+// bots do not attempt to charge at the boss in flight.
 float AlarSuppressGapClosersMultiplier::GetValueInEncounter(Action* action)
 {
     bool const isBlockedMovement = dynamic_cast<ReachTargetAction*>(action) ||
@@ -122,15 +126,17 @@ float AlarSuppressGapClosersMultiplier::GetValueInEncounter(Action* action)
     if (isBlockedMovement)
         return 0.0f;
 
-    if (PlayerbotAI::IsTank(bot))
+    if (action->GetTarget() != alar)
         return 1.0f;
 
-    // Block Charge, etc. for non-tanks when not at a platform.
     int8 const currentLocationIndex = GetAlarCurrentLocationIndex(alar);
     return currentLocationIndex < PLATFORM_0_IDX ||
         currentLocationIndex > PLATFORM_3_IDX ? 0.0f : 1.0f;
 }
 
+// Bots never follow, flee, use the standard AoE avoidance, or spread out for disperse during Al'ar.
+// Tanks turning Al'ar away and melee getting behind it are allowed in phase 2, when positions are
+// no longer fixed.
 float AlarControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
     if (dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
@@ -142,7 +148,6 @@ float AlarControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!dynamic_cast<CombatFormationMoveAction*>(action))
         return 1.0f;
 
-    // No tank face or set behind in phase 1 (positions are fixed), but allow in phase 2.
     if (!dynamic_cast<TankFaceAction*>(action) && !dynamic_cast<SetBehindTargetAction*>(action))
         return 0.0f;
 
@@ -150,6 +155,7 @@ float AlarControlMovementMultiplier::GetValueInEncounter(Action* action)
     return alar && IsAlarInPhase2(alar->GetInstanceId()) ? 1.0f : 0.0f;
 }
 
+// Al'ar's actions give each bot its target, so nobody uses assist in combat.
 float AlarDisableAssistTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
@@ -159,6 +165,8 @@ float AlarDisableAssistTargetingMultiplier::GetValueInEncounter(Action* action)
         0.0f : 1.0f;
 }
 
+// From 5% health in phase 1 until phase 2 starts, melee DPS make no moves but jumping down and
+// moving away from Rebirth.
 float AlarStayAwayFromRebirthMultiplier::GetValueInEncounter(Action* action)
 {
     if (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
@@ -185,8 +193,7 @@ float AlarStayAwayFromRebirthMultiplier::GetValueInEncounter(Action* action)
     if (alarCreature && alarCreature->GetReactState() == REACT_PASSIVE)
         return 0.0f;
 
-    constexpr float phase1AlmostEndedHpThreshold = 5.0f;
-    return alar->GetHealthPct() <= phase1AlmostEndedHpThreshold ? 0.0f : 1.0f;
+    return alar->GetHealthPct() <= ALAR_MELEE_JUMP_DOWN_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
 float AlarControlTauntingMultiplier::GetValueInEncounter(Action* action)
@@ -236,12 +243,12 @@ float AlarDisableTotemsBelowPlatformsMultiplier::GetValueInEncounter(Action* act
     if (!PlayerbotAI::IsMelee(bot) || IsAlarInPhase2(bot->GetInstanceId()))
         return 1.0f;
 
-    return bot->GetPositionZ() > ALAR_BALCONY_Z ? 1.0f : 0.0f;
+    return bot->GetPositionZ() > ALAR_PLATFORM_MIN_Z ? 1.0f : 0.0f;
 }
 
-// A paladin tank needs its mana for tanking, so stop it from healing from its non-combat engine,
-// which the ember tank will switch to between Embers in phase 1 (due to Al'ar being excluded as a
-// valid target for it). A druid has no use for its mana as a bear, so let it heal.
+// A paladin tank needs its mana for tanking, so do not let it heal from its non-combat engine. The
+// ember tank drops to that engine between Embers in phase 1, because it can't target Al'ar. A druid
+// has no use for its mana as a bear, so it may heal.
 float AlarDisablePaladinTankHealingMultiplier::GetValueInEncounter(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_COMBAT || bot->getClass() != CLASS_PALADIN)

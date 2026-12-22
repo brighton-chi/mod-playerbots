@@ -79,14 +79,8 @@ bool AlarHunterShouldMisdirectTrigger::IsActiveInEncounter()
 bool AlarFliesBetweenPlatformsTrigger::IsActiveInEncounter()
 {
     Unit* alar = GetEncounterBoss();
-    if (!alar || IsAlarInPhase2(alar->GetInstanceId()))
-        return false;
-
-    int8 locationIndex = GetAlarCurrentLocationIndex(alar);
-    if (locationIndex == LOCATION_NONE)
-        locationIndex = GetAlarDestinationLocationIndex(alar);
-
-    return locationIndex != POINT_QUILL_OR_DIVE_IDX && locationIndex != POINT_MIDDLE_IDX;
+    return alar && !IsAlarInPhase2(alar->GetInstanceId()) &&
+        GetAlarPlatformIndex(alar) != LOCATION_NONE;
 }
 
 bool AlarEmbersShouldBeTankedTrigger::IsActiveInEncounter()
@@ -105,28 +99,22 @@ bool AlarIncomingFlameQuillsTrigger::IsActiveInEncounter()
     if (!alar || IsAlarInPhase2(alar->GetInstanceId()))
         return false;
 
-    if (GetAlarCurrentLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX &&
-        GetAlarDestinationLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX)
-    {
+    if (!IsAlarAtOrFlyingTo(alar, POINT_QUILL_OR_DIVE_IDX))
         return false;
-    }
 
     // While an Ember is alive, the ember tank stays free to hold it north of the middle.
-    return !IsPrimaryEmberTank(bot) || bot->GetPositionZ() > ALAR_BALCONY_Z ||
+    return !IsPrimaryEmberTank(bot) || bot->GetPositionZ() > ALAR_PLATFORM_MIN_Z ||
         GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR).empty();
 }
 
 bool AlarRisingFromTheAshesTrigger::IsActiveInEncounter()
 {
     Unit* alar = GetEncounterBoss();
-    if (!alar || alar->GetHealthPct() > 5.0f)
+    if (!alar || alar->GetHealthPct() > ALAR_MELEE_JUMP_DOWN_HEALTH_PCT)
         return false;
 
-    if (IsAlarInPhase2(alar->GetInstanceId()))
-        return false;
-
-    return GetAlarCurrentLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX &&
-        GetAlarDestinationLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX;
+    return !IsAlarInPhase2(alar->GetInstanceId()) &&
+        !IsAlarAtOrFlyingTo(alar, POINT_QUILL_OR_DIVE_IDX);
 }
 
 bool AlarInPhase2Trigger::IsActiveInEncounter()
@@ -137,7 +125,7 @@ bool AlarInPhase2Trigger::IsActiveInEncounter()
 
 bool AlarShouldManagePhaseTrackerTrigger::IsActiveInEncounter()
 {
-    return IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP);
+    return IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP) && !IsAlarInPhase2(bot->GetInstanceId());
 }
 
 // Void Reaver

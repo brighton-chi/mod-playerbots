@@ -162,6 +162,8 @@ Unit* GetMarshalCastingWhirlwind(PlayerbotAI* botAI);
 
 // Al'ar <Phoenix God>
 
+// Unscoped, because the platform values index the position arrays and the location functions
+// return them as int8.
 enum AlarLocationIndex
 {
     PLATFORM_0_IDX, // west
@@ -176,13 +178,17 @@ enum AlarLocationIndex
 // Measured from the center of Al'ar's room, for finding Embers and Flame Patches. Al'ar evades
 // about 108 yd from the center, so 110 yd covers everywhere it can be fought.
 inline constexpr float ALAR_ROOM_SEARCH_RADIUS = 110.0f;
-// 17.0f is intentionally a little lower than the actual balcony positions to capture melee that
-// may be slightly down the ramps from Platform 0 or 3.
-inline constexpr float ALAR_BALCONY_Z = 17.0f;
+// Bots above this height are up on a platform. It is a little below the platforms so that melee
+// slightly down the ramps from platforms 0 and 3 still count.
+inline constexpr float ALAR_PLATFORM_MIN_Z = 17.0f;
+
 // DPS hold cooldowns only until Al'ar is below 99% health. Aggro is not an issue, and Al'ar is at
 // the first platform for only 30s minus the time to fly to it from the pull, so DPS need to open
-// fire right away. The 99% hold is just to let ranged jump off first if necessary.
+// fire right away. The 99% hold lets ranged who were on the platform at the pull jump down first.
 inline constexpr float ALAR_DPS_COOLDOWN_HEALTH_PCT = 99.0f;
+// Al'ar fakes its death only when a hit would kill it. From this health in phase 1, melee DPS jump
+// down from the platforms and move away from the middle, which takes them a few seconds.
+inline constexpr float ALAR_MELEE_JUMP_DOWN_HEALTH_PCT = 5.0f;
 
 // A Flame Patch (35383) burns everybody within 6 yd of it, center to center, for 2,188 to 2,812
 // fire damage every second and makes them take 10% more fire damage for 20s.
@@ -200,6 +206,21 @@ inline constexpr float DIVE_BOMB_CLEARANCE = DIVE_BOMB_HAZARD_RADIUS + 5.0f;
 // center to center, for 4,375 to 5,625 fire damage and knocks them back.
 inline constexpr float ALAR_REBIRTH_HAZARD_RADIUS = 15.0f;
 inline constexpr float ALAR_REBIRTH_CLEARANCE = ALAR_REBIRTH_HAZARD_RADIUS + 10.0f;
+
+// In phase 1, ranged wait within this distance of the ground position under Al'ar's platform. With
+// each Ember held 26 yd from that position, they stay at least 18 yd from it, outside Ember Blast.
+inline constexpr float ALAR_RANGED_WAIT_RADIUS = 8.0f;
+// In phase 1, the ember tank holds each Ember this far from the ground position under Al'ar's
+// platform, toward the middle, so that ranged waiting within 8 yd of that position stay outside
+// Ember Blast.
+inline constexpr float ALAR_EMBER_HOLD_DISTANCE = 26.0f;
+// With no Ember up in phase 1, the ember tank waits within this distance of the ground position
+// under Al'ar's platform. The next Ember spawns 5 to 12 yd from that position when Al'ar leaves the
+// platform, and the loose leash keeps the tank from moving more than it needs to.
+inline constexpr float ALAR_EMBER_TANK_WAIT_RADIUS = 20.0f;
+// During Flame Quills, ranged wait within this distance of the middle. The ember tank holds any
+// Ember 25 yd north of the middle, so ranged stay at least 15 yd (Ember Blast's radius) from it.
+inline constexpr float ALAR_FLAME_QUILLS_RANGED_RADIUS = 10.0f;
 
 inline Position const ALAR_LANDING_PLATFORM_0 = { 335.638f,  59.4879f, 17.9319f }; // west
 inline Position const ALAR_LANDING_PLATFORM_1 = { 388.751f,  31.7312f, 20.2636f }; // northwest
@@ -244,17 +265,21 @@ inline std::array const ALAR_GROUND_POSITIONS = {
 };
 
 // During Flame Quills, the ember tank holds any Ember 25 yd north of where ranged wait. That is
-// close enough for them to attack it and clear of their path to Platform 0 or 3, where Al'ar always
+// close enough for them to attack it and clear of their path to platform 0 or 3, where Al'ar always
 // lands next.
 inline Position const ALAR_FLAME_QUILLS_EMBER_POSITION = { 356.000f, 0.010f, -2.389f };
-// After Flame Quills, ranged run from the middle straight to the ground position under Platform 0
-// or 3, which takes them through the usual Ember spot. A leftover Ember goes to one of these
-// instead: the usual spot rotated 70 degrees north around the ground position, still 26 yd from it
+// After Flame Quills, ranged run from the middle straight to the ground position under platform 0
+// or 3, which takes them through the usual Ember position. A leftover Ember goes to one of these
+// instead: the usual position rotated 70° north around the ground position, still 26 yd from it
 // and 24 yd clear of the path ranged take.
 inline Position const ALAR_LEFTOVER_EMBER_PLATFORM_0 = { 359.719f,  36.603f, -2.389f };
 inline Position const ALAR_LEFTOVER_EMBER_PLATFORM_3 = { 355.948f, -40.514f, -2.389f };
 
+// The center of Al'ar's evade boundary, to within 0.5 yd. The Ember and Flame Patch searches are
+// measured from here.
 inline Position const ALAR_ROOM_CENTER         = { 330.611f,  -2.540f, -2.389f };
+// Al'ar's points from the core. It flies up to the first for Flame Quills and Dive Bomb, and it
+// casts Rebirth (34342) for the phase change on the second.
 inline Position const ALAR_POINT_QUILL_OR_DIVE = { 332.000f,   0.010f, 43.000f };
 inline Position const ALAR_POINT_MIDDLE        = { 331.000f,   0.010f, -2.380f };
 inline Position const ALAR_SE_RAMP_BASE        = { 281.064f, -36.590f, -2.389f };
@@ -264,15 +289,16 @@ inline Position const ALAR_ROOM_S_CENTER       = { 281.064f,   0.000f, -2.389f }
 bool IsAlarInPhase2(uint32 instanceId);
 int8 GetAlarCurrentLocationIndex(Unit* alar);
 int8 GetAlarDestinationLocationIndex(Unit* alar);
+bool IsAlarAtOrFlyingTo(Unit* alar, AlarLocationIndex location);
 int8 GetAlarPlatformIndex(Unit* alar);
 Position const& GetClosestGroundPosition(Position const& botPos);
 bool IsFirstAlarTank(Player* bot);
 bool IsSecondAlarTank(Player* bot);
 bool IsPrimaryEmberTank(Player* bot);
 Player* GetSecondaryEmberTank(Player* bot);
+Unit* GetAlarEmberForTank(PlayerbotAI* botAI);
 GuidVector FindAlarEmberGuids(Player* bot);
 GuidVector FindFlamePatchGuids(Player* bot);
-std::vector<Unit*> GetFlamePatches(PlayerbotAI* botAI);
 
 // Void Reaver
 
@@ -681,13 +707,15 @@ std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI);
 
 struct TkInstanceState
 {
-    std::optional<bool> lastRebirthState;
+    bool wasAlarCastingRebirth = false;
     bool wasAlarPassive = false;
-    std::optional<bool> isAlarInPhase2;
+    bool isAlarInPhase2 = false;
     EncounterHelpers::InstanceObjectList alarEmbers;
     EncounterHelpers::InstanceObjectList alarFlamePatches;
     // Every Ember alive during Flame Quills.
     GuidSet alarFlameQuillsEmbers;
+    // The Ember each ember tank has in phase 2: the primary ember tank's, then the secondary's.
+    std::array<ObjectGuid, 2> alarPhase2EmberClaims;
     std::vector<ArcaneOrbData> voidReaverArcaneOrbs;
     EncounterHelpers::InstanceObjectList solariumPriests;
     // When the active phase 1 advisor first took damage.

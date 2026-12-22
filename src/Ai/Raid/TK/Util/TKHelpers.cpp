@@ -277,7 +277,7 @@ int8 GetAlarLocationIndex(Position const& position)
 bool IsAlarInPhase2(uint32 instanceId)
 {
     TkInstanceState const* state = FindTkState(instanceId);
-    return state && state->isAlarInPhase2.value_or(false);
+    return state && state->isAlarInPhase2;
 }
 
 int8 GetAlarCurrentLocationIndex(Unit* alar)
@@ -300,6 +300,12 @@ int8 GetAlarDestinationLocationIndex(Unit* alar)
     return GetAlarLocationIndex(Position(x, y, z));
 }
 
+bool IsAlarAtOrFlyingTo(Unit* alar, AlarLocationIndex location)
+{
+    return GetAlarCurrentLocationIndex(alar) == location ||
+        GetAlarDestinationLocationIndex(alar) == location;
+}
+
 int8 GetAlarPlatformIndex(Unit* alar)
 {
     int8 locationIndex = GetAlarCurrentLocationIndex(alar);
@@ -312,11 +318,11 @@ int8 GetAlarPlatformIndex(Unit* alar)
     return locationIndex;
 }
 
-// The nearest platform's index is also the ground (landing) position beneath it.
-static_assert(ALAR_GROUND_POSITIONS.size() == ALAR_LANDING_PLATFORM_POSITIONS.size());
-
 Position const& GetClosestGroundPosition(Position const& botPos)
 {
+    // The ground positions are in platform order.
+    static_assert(ALAR_GROUND_POSITIONS.size() == ALAR_LANDING_PLATFORM_POSITIONS.size());
+
     size_t closestPlatform = 0;
     float minDistSq = botPos.GetExactDist2dSq(ALAR_LANDING_PLATFORM_POSITIONS[0]);
 
@@ -369,6 +375,48 @@ Player* GetSecondaryEmberTank(Player* bot)
     return assistTank;
 }
 
+// In phase 2, each ember tank keeps the Ember it picked up until that Ember dies, and then takes
+// one the other tank doesn't have, so a last Ember stays with the tank that had it.
+Unit* GetAlarEmberForTank(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    size_t slot = 0;
+    if (!IsPrimaryEmberTank(bot))
+    {
+        if (GetSecondaryEmberTank(bot) != bot)
+            return nullptr;
+
+        slot = 1;
+    }
+
+    std::vector<Unit*> const embers = GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR);
+    std::array<ObjectGuid, 2>& claims = TkState(bot->GetInstanceId()).alarPhase2EmberClaims;
+    for (Unit* ember : embers)
+    {
+        if (ember->GetGUID() == claims[slot])
+            return ember;
+    }
+
+    claims[slot].Clear();
+
+    // If the other ember tank is dead, this tank picks up the dead tank's Ember once its own
+    // Ember dies.
+    Player* otherTank = slot == 0 ? GetSecondaryEmberTank(bot) : GetGroupAssistTank(bot, 1);
+    if (!otherTank)
+        claims[1 - slot].Clear();
+
+    for (Unit* ember : embers)
+    {
+        if (std::find(claims.begin(), claims.end(), ember->GetGUID()) == claims.end())
+        {
+            claims[slot] = ember->GetGUID();
+            return ember;
+        }
+    }
+
+    return nullptr;
+}
+
 GuidVector FindAlarEmberGuids(Player* bot)
 {
     return SortOldestFirst(FindCreatureGuidsAround(
@@ -379,25 +427,6 @@ GuidVector FindFlamePatchGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
         bot, ALAR_ROOM_CENTER, ALAR_ROOM_SEARCH_RADIUS, { Id(TkNpcs::NPC_FLAME_PATCH) });
-}
-
-std::vector<Unit*> GetFlamePatches(PlayerbotAI* botAI)
-{
-    Player* bot = botAI->GetBot();
-    GuidVector const& guids = GetInstanceObjectList(
-        TkState(bot->GetInstanceId()).alarFlamePatches, TK_CACHE_INTERVAL_MS, bot,
-        FindFlamePatchGuids);
-
-    std::vector<Unit*> flamePatches;
-    flamePatches.reserve(guids.size());
-    for (ObjectGuid const guid : guids)
-    {
-        Unit* flamePatch = botAI->GetUnit(guid);
-        if (flamePatch && flamePatch->IsAlive())
-            flamePatches.push_back(flamePatch);
-    }
-
-    return flamePatches;
 }
 
 // Void Reaver
@@ -1375,10 +1404,12 @@ bool TkResetInstance(uint32 instanceId)
 
     TkInstanceState& state = it->second;
     // The creature lists are cleared but not counted. See ResetInstanceObjectList.
-    bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
-        !state.alarFlameQuillsEmbers.empty() || !state.voidReaverArcaneOrbs.empty() ||
-        state.advisorDpsHoldStartMs || !state.thaladredTarget.IsEmpty() ||
-        state.thaladredEngagedMs || state.isThaladredRevivalWaitChecked || state.kaelthasPullMs;
+    bool const wasSet = state.wasAlarCastingRebirth || state.wasAlarPassive ||
+        state.isAlarInPhase2 || !state.alarFlameQuillsEmbers.empty() ||
+        !state.alarPhase2EmberClaims[0].IsEmpty() || !state.alarPhase2EmberClaims[1].IsEmpty() ||
+        !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldStartMs ||
+        !state.thaladredTarget.IsEmpty() || state.thaladredEngagedMs ||
+        state.isThaladredRevivalWaitChecked || state.kaelthasPullMs;
 
     // Not erased because the class roles outlive encounters. See ClassRoleAssignment.
     TkInstanceState kept;

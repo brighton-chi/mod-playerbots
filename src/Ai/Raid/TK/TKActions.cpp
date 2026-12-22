@@ -136,6 +136,8 @@ bool AlarMisdirectBossToMainTankAction::Execute(Event /*event*/)
     return MisdirectToTank(botAI, alar, mainTank);
 }
 
+// The main tank takes Al'ar at platforms 0 and 2, and the first assist tank on 1 and 3. While one
+// tanks it, the other waits at the platform Al'ar goes to next.
 bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
 {
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
@@ -149,14 +151,14 @@ bool AlarBossTanksMoveBetweenPlatformsAction::Execute(Event event)
     if (alarPlatformIndex == LOCATION_NONE)
         return false;
 
-    int8 tankPlatformIndex; // Determine which platform the tank goes to based on Al'ar's platform.
+    int8 tankPlatformIndex;
     if (IsFirstAlarTank(bot))
     {
         tankPlatformIndex =
             (alarPlatformIndex == PLATFORM_0_IDX || alarPlatformIndex == PLATFORM_3_IDX) ?
             PLATFORM_0_IDX : PLATFORM_2_IDX;
     }
-    else // isSecondAlarTank
+    else
     {
         tankPlatformIndex =
             (alarPlatformIndex == PLATFORM_0_IDX || alarPlatformIndex == PLATFORM_1_IDX) ?
@@ -185,7 +187,7 @@ bool AlarBossTanksMoveBetweenPlatformsAction::isUseful()
 bool AlarMeleeDpsMoveBetweenPlatformsAction::Execute(Event /*event*/)
 {
     Unit* alar = GetTkBoss(bot, TkBosses::DATA_ALAR);
-    if (!alar || alar->GetHealthPct() <= 5.0f)
+    if (!alar || alar->GetHealthPct() <= ALAR_MELEE_JUMP_DOWN_HEALTH_PCT)
         return false;
 
     int8 platformIndex = GetAlarPlatformIndex(alar);
@@ -210,10 +212,9 @@ bool AlarMeleeDpsMoveBetweenPlatformsAction::isUseful()
 
 bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
 {
-    // It's easiest to keep ranged and the ember tank below the starting platform with nc +stay.
-    // However, if you pull up top with the whole raid on follow, this action will make them jump
-    // off instead of pathing down and around the ramp to get into position.
-    if (bot->GetPositionZ() > ALAR_BALCONY_Z)
+    // Ranged and the ember tank will jump down from the platforms. This should be needed only if
+    // the player pulls Al'ar without having ranged and the ember tank set to "nc +stay" below.
+    if (bot->GetPositionZ() > ALAR_PLATFORM_MIN_Z)
     {
         Position const ground = GetClosestGroundPosition(bot->GetPosition());
         return JumpTo(
@@ -234,16 +235,16 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
     bool const isRanged = PlayerbotAI::IsRanged(bot);
     float distFromTarget = 0.0f;
     if (isRanged)
-        distFromTarget = 8.0f;
+        distFromTarget = ALAR_RANGED_WAIT_RADIUS;
     else if (GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR).empty()) // Primary ember tank
-        distFromTarget = 20.0f;
+        distFromTarget = ALAR_EMBER_TANK_WAIT_RADIUS;
     else
         return false;
 
     if (bot->GetExactDist2d(position) <= distFromTarget)
         return false;
 
-    // Forced for ranged, so that running from an Ember can't turn them back as they walk past it.
+    // Forced for ranged, so that running from an Ember can't turn them back as they move past it.
     // The ember tank's move stays at combat priority, so its Ember pick-up can replace it.
     MovementPriority const priority =
         isRanged ? MovementPriority::MOVEMENT_FORCED : MovementPriority::MOVEMENT_COMBAT;
@@ -266,30 +267,36 @@ bool AlarAssistTanksPickUpEmbersAction::Execute(Event event)
     if (!IsAlarInPhase2(alar->GetInstanceId()))
         return HandlePhase1Embers(alar);
 
-    return HandlePhase2Embers(event);
+    return HandlePhase2Embers(alar, event);
 }
 
-// Embers will be tanked by only the second assist tank in Phase 1.
+// The second assist tank grabs Embers in phase 1. In phase 2, it and whichever of the main tank
+// and first assist tank isn't on Al'ar each tank their own Ember.
+bool AlarAssistTanksPickUpEmbersAction::isUseful()
+{
+    if (IsPrimaryEmberTank(bot))
+        return true;
+
+    return IsAlarInPhase2(bot->GetInstanceId()) && GetSecondaryEmberTank(bot) == bot;
+}
+
 bool AlarAssistTanksPickUpEmbersAction::HandlePhase1Embers(Unit* alar)
 {
-    if (!IsPrimaryEmberTank(bot))
+    std::vector<Unit*> const embers = GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR);
+    if (embers.empty())
         return false;
 
-    // Al'ar spawns no Ember on its first move to a platform after Flame Quills, so the Embers
-    // recorded here are the only ones alive until its next move.
+    // Al'ar does not spawn an Ember on its first move to a platform after Flame Quills, so the
+    // Embers recorded here are the only ones alive until its next move.
     TkInstanceState& state = TkState(bot->GetInstanceId());
-    bool const isFlameQuills = GetAlarCurrentLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX ||
-        GetAlarDestinationLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX;
+    bool const isFlameQuills = IsAlarAtOrFlyingTo(alar, POINT_QUILL_OR_DIVE_IDX);
     if (isFlameQuills)
     {
-        for (Unit* livingEmber : GetTkAdds(botAI, TkNpcs::NPC_EMBER_OF_ALAR))
+        for (Unit* livingEmber : embers)
             state.alarFlameQuillsEmbers.insert(livingEmber->GetGUID());
     }
 
-    Unit* ember = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR).first;
-    if (!ember)
-        return false;
-
+    Unit* ember = embers.front();
     if (AI_VALUE(Unit*, "current target") != ember)
         return Attack(ember);
 
@@ -328,7 +335,7 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase1Embers(Unit* alar)
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-// Only Platforms 0 and 3 have a leftover spot, because Al'ar always lands on one of them after
+// Only platforms 0 and 3 have a leftover position, because Al'ar always lands on one of them after
 // Flame Quills.
 Position AlarAssistTanksPickUpEmbersAction::GetPhase1EmberPosition(
     int8 platformIndex, bool isLeftover)
@@ -339,7 +346,7 @@ Position AlarAssistTanksPickUpEmbersAction::GetPhase1EmberPosition(
     if (isLeftover && platformIndex == PLATFORM_3_IDX)
         return ALAR_LEFTOVER_EMBER_PLATFORM_3;
 
-    // 26 yd from the ground position under Al'ar's platform, toward the room center.
+    // The usual position, toward the middle from the ground position under Al'ar's platform.
     Position const& position = ALAR_GROUND_POSITIONS[platformIndex];
     Position const& center = ALAR_POINT_MIDDLE;
 
@@ -347,27 +354,26 @@ Position AlarAssistTanksPickUpEmbersAction::GetPhase1EmberPosition(
     float const dy = center.GetPositionY() - position.GetPositionY();
     float const distToCenter = position.GetExactDist2d(center);
 
-    constexpr float moveDist = 26.0f;
-    float const targetX = position.GetPositionX() + (dx / distToCenter) * moveDist;
-    float const targetY = position.GetPositionY() + (dy / distToCenter) * moveDist;
+    float const targetX =
+        position.GetPositionX() + (dx / distToCenter) * ALAR_EMBER_HOLD_DISTANCE;
+    float const targetY =
+        position.GetPositionY() + (dy / distToCenter) * ALAR_EMBER_HOLD_DISTANCE;
 
     return Position(targetX, targetY, position.GetPositionZ());
 }
 
-// One Ember will be tanked by the second assist tank in Phase 2, and the other by
-// the main tank or first assist tank (whichever is not tanking Al'ar; see helpers for more info).
-bool AlarAssistTanksPickUpEmbersAction::HandlePhase2Embers(Event const& event)
+// In phase 2, each ember tank holds its own Ember away from the raid. Once its Ember dies, it
+// attacks Al'ar instead, without taunting.
+bool AlarAssistTanksPickUpEmbersAction::HandlePhase2Embers(Unit* alar, Event const& event)
 {
-    auto const& [firstEmber, secondEmber] = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR);
-
-    Unit* ember = nullptr;
-    if (IsPrimaryEmberTank(bot))
-        ember = firstEmber;
-    else if (GetSecondaryEmberTank(bot) == bot)
-        ember = secondEmber;
-
+    Unit* ember = GetAlarEmberForTank(botAI);
     if (!ember)
-        return false;
+    {
+        if (AI_VALUE(Unit*, "current target") == alar)
+            return false;
+
+        return Attack(alar);
+    }
 
     if (AI_VALUE(Unit*, "current target") != ember)
         return Attack(ember);
@@ -375,9 +381,9 @@ bool AlarAssistTanksPickUpEmbersAction::HandlePhase2Embers(Event const& event)
     if (ember->GetVictim() != bot)
         return botAI->DoSpecificAction("taunt spell", event, true);
 
-    // The Ember follows a little behind the tank, toward the group, so add that gap.
-    float const leadDistance = CONTACT_DISTANCE + ember->GetCombatReach() + bot->GetCombatReach();
-    float const safeDistance = EMBER_OF_ALAR_CLEARANCE + leadDistance;
+    // The Ember trails the tank on the raid's side, at the distance it stops chasing, so the tank
+    // keeps the raid that much farther away than the Ember's clearance.
+    float const safeDistance = EMBER_OF_ALAR_CLEARANCE + GetChaseStopDistance(bot, ember);
     if (!GetNearestNonTankPlayerInRadius(bot, safeDistance))
         return false;
 
@@ -415,10 +421,11 @@ bool AlarAssignNonTankTargetAction::Execute(Event /*event*/)
     return Attack(target);
 }
 
-// During Flame Quills
+// During Flame Quills, everybody gets off the platforms. The Al'ar tanks go to the foot of the
+// ramps, other tanks to the middle, melee DPS to the south of the room, and ranged near the middle.
 bool AlarJumpFromPlatformAction::Execute(Event /*event*/)
 {
-    if (bot->GetPositionZ() > ALAR_BALCONY_Z)
+    if (bot->GetPositionZ() > ALAR_PLATFORM_MIN_Z)
     {
         Position const ground = GetClosestGroundPosition(bot->GetPosition());
         return JumpTo(
@@ -459,10 +466,10 @@ bool AlarJumpFromPlatformAction::Execute(Event /*event*/)
     }
 
     // Ranged
-    constexpr float distFromPos = 10.0f;
     return MoveInside(
         MAP_TEMPEST_KEEP, ALAR_POINT_MIDDLE.GetPositionX(), ALAR_POINT_MIDDLE.GetPositionY(),
-        ALAR_POINT_MIDDLE.GetPositionZ(), distFromPos, MovementPriority::MOVEMENT_FORCED);
+        ALAR_POINT_MIDDLE.GetPositionZ(), ALAR_FLAME_QUILLS_RANGED_RADIUS,
+        MovementPriority::MOVEMENT_FORCED);
 }
 
 bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
@@ -471,7 +478,7 @@ bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
     if (!alar)
         return false;
 
-    // Ranged/tanks wait until Al'ar actually "dies" to activate this P1->P2 transition action.
+    // Ranged and tanks move away only once Al'ar has faked its death.
     if (PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
     {
         Creature* alarCreature = alar->ToCreature();
@@ -479,8 +486,8 @@ bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
             return false;
     }
 
-    // On the other hand, melee DPS jumps off at 5% HP because TBC hates them.
-    if (bot->GetPositionZ() > ALAR_BALCONY_Z)
+    // On the other hand, melee DPS jump off at 5% health because TBC hates them.
+    if (bot->GetPositionZ() > ALAR_PLATFORM_MIN_Z)
     {
         Position const ground = GetClosestGroundPosition(bot->GetPosition());
         return JumpTo(
@@ -488,16 +495,16 @@ bool AlarMoveAwayFromRebirthAction::Execute(Event /*event*/)
             MovementPriority::MOVEMENT_FORCED);
     }
 
-    // Al'ar stays at its platform for the first 8 seconds of the pretend-death and is only then
-    // moved to the middle for Rebirth, so move away from the room center, not Al'ar.
-    if (bot->GetExactDist2d(ALAR_ROOM_CENTER) >= ALAR_REBIRTH_CLEARANCE)
+    // Al'ar stays at its platform for the first 8s of its fake death and is only then moved to the
+    // middle for Rebirth, so move away from the middle, not Al'ar.
+    if (bot->GetExactDist2d(ALAR_POINT_MIDDLE) >= ALAR_REBIRTH_CLEARANCE)
         return false;
 
-    float const angle = ALAR_ROOM_CENTER.GetAngle(bot);
+    float const angle = ALAR_POINT_MIDDLE.GetAngle(bot);
     float const targetX =
-        ALAR_ROOM_CENTER.GetPositionX() + std::cos(angle) * ALAR_REBIRTH_CLEARANCE;
+        ALAR_POINT_MIDDLE.GetPositionX() + std::cos(angle) * ALAR_REBIRTH_CLEARANCE;
     float const targetY =
-        ALAR_ROOM_CENTER.GetPositionY() + std::sin(angle) * ALAR_REBIRTH_CLEARANCE;
+        ALAR_POINT_MIDDLE.GetPositionY() + std::sin(angle) * ALAR_REBIRTH_CLEARANCE;
 
     return MoveTo(
         MAP_TEMPEST_KEEP, targetX, targetY, bot->GetPositionZ(), false, false, false, false,
@@ -537,13 +544,12 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::Execute(Event /*event*/)
     return IsDiveBombSequence(alar) && HandleDiveBomb(alar);
 }
 
-// From Al'ar's flight to the dive point until it reappears after Dive Bomb.
+// From Al'ar's flight to the dive point until its Rebirth (35369) after Dive Bomb finishes.
 bool AlarAvoidFlamePatchesAndDiveBombsAction::IsDiveBombSequence(Unit* alar)
 {
     return alar->HasAura(Id(TkSpells::SPELL_MODEL_INVISIBILITY)) ||
         alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_DIVE)) ||
-        GetAlarCurrentLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX ||
-        GetAlarDestinationLocationIndex(alar) == POINT_QUILL_OR_DIVE_IDX;
+        IsAlarAtOrFlyingTo(alar, POINT_QUILL_OR_DIVE_IDX);
 }
 
 // The tank's assigned target (Al'ar or an Ember) is not yet attacking it.
@@ -553,10 +559,8 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::IsTankWithoutAggro(Unit* alar)
         return false;
 
     Unit* assignedTarget = nullptr;
-    if (IsPrimaryEmberTank(bot))
-        assignedTarget = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR).first;
-    else if (GetSecondaryEmberTank(bot) == bot)
-        assignedTarget = GetTargetUnitPair(botAI, TkNpcs::NPC_EMBER_OF_ALAR).second;
+    if (IsPrimaryEmberTank(bot) || GetSecondaryEmberTank(bot) == bot)
+        assignedTarget = GetAlarEmberForTank(botAI);
     else if (IsFirstAlarTank(bot) || IsSecondAlarTank(bot))
         assignedTarget = alar;
 
@@ -565,7 +569,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::IsTankWithoutAggro(Unit* alar)
 
 bool AlarAvoidFlamePatchesAndDiveBombsAction::AvoidFlamePatch()
 {
-    std::vector<Unit*> const flamePatches = GetFlamePatches(botAI);
+    std::vector<Unit*> const flamePatches = GetTkAdds(botAI, TkNpcs::NPC_FLAME_PATCH);
 
     // Aim just past the clearance so arriving doesn't count as still being in the patch.
     constexpr float avoidRadius = FLAME_PATCH_CLEARANCE + 1.0f;
@@ -586,11 +590,9 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::AvoidFlamePatch()
     return false;
 }
 
-// Al'ar is the one fight in TK with multiple ground AoEs active at once, so where to run has to be
-// specifically weighed, rather than just "run away to a generally sensible position," which is
-// essentially what FleePosition does. This action searches rings going outward from the bot, with
-// the first candidate clear of every patch that is reachable without crossing a patch being the
-// one selected (with a fallback to the nearest safe position, even if the path crosses a patch).
+// Al'ar puts a Flame Patch under a random player every 30s, and each lasts 2 minutes, so several
+// can be down at once. The bot searches rings 2 to 30 yd out, 15° apart, for the nearest point
+// clear of every patch that it can reach without crossing one, or else the nearest clear point.
 Position AlarAvoidFlamePatchesAndDiveBombsAction::FindSafestNearbyPosition(
     std::vector<Unit*> const& flamePatches, float hazardRadius)
 {
@@ -638,6 +640,8 @@ Position AlarAvoidFlamePatchesAndDiveBombsAction::FindSafestNearbyPosition(
     return haveFallback ? fallback : botPos;
 }
 
+// Checks 10 points along the straight line. A bot that starts inside a patch can still leave it, as
+// long as no point is closer to the patch's center than where the bot started.
 bool AlarAvoidFlamePatchesAndDiveBombsAction::IsPathSafe(
     Position const& start, Position const& end, std::vector<Unit*> const& flamePatches,
     float hazardRadius)
@@ -669,7 +673,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
     bool const hasLanded = alar->HasAura(Id(TkSpells::SPELL_MODEL_INVISIBILITY)) &&
         GetAlarCurrentLocationIndex(alar) != POINT_QUILL_OR_DIVE_IDX;
 
-    // Avoidance after Dive Bomb, before reappearance.
+    // After Dive Bomb lands and until Rebirth (35369) finishes, stay out of Rebirth around Al'ar.
     if (hasLanded || alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_DIVE)))
     {
         float const currentDistance = bot->GetExactDist2d(alar);
@@ -680,7 +684,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::HandleDiveBomb(Unit* alar)
         return MoveAway(alar, ALAR_REBIRTH_CLEARANCE - currentDistance);
     }
 
-    // Avoidance until Dive Bomb lands.
+    // Until Dive Bomb lands, spread out so that it hits only its target.
     Player* nearestPlayer = GetNearestPlayerInRadius(bot, DIVE_BOMB_CLEARANCE);
     if (!nearestPlayer)
         return false;
@@ -698,17 +702,14 @@ bool AlarManagePhaseTrackerAction::Execute(Event /*event*/)
         return false;
 
     TkInstanceState& state = TkState(alar->GetInstanceId());
-    if (state.isAlarInPhase2.value_or(false))
-        return false;
-
     bool const rebirthActive = alar->FindCurrentSpellBySpellId(Id(TkSpells::SPELL_REBIRTH_PHASE2));
     Creature* alarCreature = alar->ToCreature();
     bool const isPassive = alarCreature && alarCreature->GetReactState() == REACT_PASSIVE;
 
-    bool const rebirthFinished = state.lastRebirthState.value_or(false) && !rebirthActive;
+    bool const rebirthFinished = state.wasAlarCastingRebirth && !rebirthActive;
     bool const passiveEnded = state.wasAlarPassive && !isPassive;
 
-    state.lastRebirthState = rebirthActive;
+    state.wasAlarCastingRebirth = rebirthActive;
     state.wasAlarPassive = isPassive;
 
     if (!rebirthFinished && !passiveEnded)

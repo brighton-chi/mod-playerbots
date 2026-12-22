@@ -113,11 +113,12 @@ public:
     AlarAssistTanksPickUpEmbersAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "al'ar assist tanks pick up embers") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 
 private:
     bool HandlePhase1Embers(Unit* alar);
     Position GetPhase1EmberPosition(int8 platformIndex, bool isLeftover);
-    bool HandlePhase2Embers(Event const& event);
+    bool HandlePhase2Embers(Unit* alar, Event const& event);
 };
 
 class AlarAssignNonTankTargetAction : public AttackAction
