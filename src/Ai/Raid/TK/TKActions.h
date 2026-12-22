@@ -32,6 +32,7 @@ public:
     TempestKeepClearStaleFallingFlagAction(PlayerbotAI* botAI)
         : Action(botAI, "tempest keep clear stale falling flag") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class TempestKeepAssignClassRolesAction : public Action

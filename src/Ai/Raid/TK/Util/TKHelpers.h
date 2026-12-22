@@ -137,11 +137,11 @@ enum class TkItems : uint32
 
 inline constexpr uint32 TK_CACHE_INTERVAL_MS = 200;
 inline constexpr float TK_ARRIVAL_DISTANCE = 2.0f;
-inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 
 Unit* GetTkBoss(Player* bot, TkBosses boss);
 std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc);
 std::pair<Unit*, Unit*> GetTargetUnitPair(PlayerbotAI* botAI, TkNpcs npc);
+float GetChaseStopDistance(Player* bot, Unit* chaser);
 Player* GetNearestNonTankPlayerInRadius(Player* bot, float radius);
 bool IsTkFearCasterActive(Player* bot);
 
@@ -153,7 +153,8 @@ inline constexpr float MARSHAL_WHIRLWIND_HAZARD_RADIUS = 8.0f;
 // The padding is greater than usual because when a bot can't move straight away from the marshal,
 // MoveAway has it move the same distance at an angle, which leaves it closer to the marshal.
 inline constexpr float MARSHAL_WHIRLWIND_CLEARANCE = MARSHAL_WHIRLWIND_HAZARD_RADIUS + 4.0f;
-// For the multiplier. It is wider than the clearance so that bots don't move back in.
+// During Whirlwind, non-tanks this close to the marshal don't move in to attack or execute other
+// standard moves. It is wider than the clearance so bots that have moved out do not move back in.
 inline constexpr float MARSHAL_WHIRLWIND_HOLD_DISTANCE = MARSHAL_WHIRLWIND_CLEARANCE + 3.0f;
 
 Unit* GetCenturionCastingArcaneFlurry(PlayerbotAI* botAI);
@@ -365,6 +366,7 @@ inline constexpr float KAELTHAS_ROOM_SEARCH_DISTANCE = 170.0f;
 // At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
 // phase 4 (Kael active and above 50% health) into PHASE_FINAL.
 inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
+inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 
 // In phase 1, DPS and pets hold for this long after the advisor first takes damage (from the tank).
 inline constexpr uint32 SANGUINAR_DPS_HOLD_MS = 10 * IN_MILLISECONDS;

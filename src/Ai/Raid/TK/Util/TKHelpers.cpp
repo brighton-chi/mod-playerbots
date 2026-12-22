@@ -69,7 +69,7 @@ Creature* GetNearestInList(Unit* center, GuidVector const& guids, float radius)
             continue;
 
         float const distance = center->GetExactDist2d(creature);
-        if (distance <= nearestDistance)
+        if (distance < nearestDistance)
         {
             nearestDistance = distance;
             nearest = creature;
@@ -89,8 +89,8 @@ Unit* GetTkBoss(Player* bot, TkBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-// Living adds of one entry, oldest first: Al'ar's Embers, Solarium Priests, Phoenixes, or Nether
-// Vapors.
+// Living adds of one entry: Al'ar's Embers or Flame Patches, Solarium Priests, Phoenixes, or Nether
+// Vapors. All but the Flame Patches come oldest first.
 std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
 {
     Player* bot = botAI->GetBot();
@@ -102,6 +102,12 @@ std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
         {
             guids = &GetInstanceObjectList(
                 state.alarEmbers, TK_CACHE_INTERVAL_MS, bot, FindAlarEmberGuids);
+            break;
+        }
+        case TkNpcs::NPC_FLAME_PATCH:
+        {
+            guids = &GetInstanceObjectList(
+                state.alarFlamePatches, TK_CACHE_INTERVAL_MS, bot, FindFlamePatchGuids);
             break;
         }
         case TkNpcs::NPC_SOLARIUM_PRIEST:
@@ -129,9 +135,6 @@ std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
     std::vector<Unit*> adds;
     for (ObjectGuid const& guid : *guids)
     {
-        if (guid.GetEntry() != Id(npc))
-            continue;
-
         Unit* add = botAI->GetUnit(guid);
         if (add && add->IsAlive() && add->IsInWorld())
             adds.push_back(add);
@@ -148,6 +151,13 @@ std::pair<Unit*, Unit*> GetTargetUnitPair(PlayerbotAI* botAI, TkNpcs npc)
         return {nullptr, nullptr};
 
     return {adds.front(), adds.back()};
+}
+
+// A creature chasing the bot stops this far from it, center to center: both combat reaches plus
+// 0.5 yd (CONTACT_DISTANCE).
+float GetChaseStopDistance(Player* bot, Unit* chaser)
+{
+    return chaser ? CONTACT_DISTANCE + chaser->GetCombatReach() + bot->GetCombatReach() : 0.0f;
 }
 
 Player* GetNearestNonTankPlayerInRadius(Player* bot, float radius)
@@ -194,7 +204,7 @@ bool IsTkFearCasterActive(Player* bot)
 
 // Trash
 
-// "attackers" already drops polymorphed units so no check for it is necessary.
+// Polymorph stops Arcane Flurry, so the aura check already skips a polymorphed Centurion.
 Unit* GetCenturionCastingArcaneFlurry(PlayerbotAI* botAI)
 {
     Unit* target = nullptr;
@@ -1364,12 +1374,13 @@ bool TkResetInstance(uint32 instanceId)
         return false;
 
     TkInstanceState& state = it->second;
+    // The creature lists are cleared but not counted. See ResetInstanceObjectList.
     bool const wasSet = state.lastRebirthState || state.wasAlarPassive || state.isAlarInPhase2 ||
         !state.alarFlameQuillsEmbers.empty() || !state.voidReaverArcaneOrbs.empty() ||
         state.advisorDpsHoldStartMs || !state.thaladredTarget.IsEmpty() ||
         state.thaladredEngagedMs || state.isThaladredRevivalWaitChecked || state.kaelthasPullMs;
 
-    // Not erased: the class roles outlive encounters, see ClassRoleAssignment.
+    // Not erased because the class roles outlive encounters. See ClassRoleAssignment.
     TkInstanceState kept;
     kept.capernianTank = state.capernianTank;
     kept.sanguinarDebuffHunter = state.sanguinarDebuffHunter;

@@ -19,7 +19,6 @@
 #include "PaladinActions.h"
 #include "PriestActions.h"
 #include "ReachTargetActions.h"
-#include "RogueActions.h"
 #include "ShamanActions.h"
 #include "TKActions.h"
 #include "TKHelpers.h"
@@ -52,26 +51,20 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     if (!boss)
         return 0.0f;
 
+    // Kael'thas: hold Bloodlust until phase 3 and other DPS cooldowns until phase 2.
     if (bossInProgress == TkBosses::DATA_KAELTHAS_SUNSTRIDER)
     {
         uint32 const phase = GetKaelthasTkPhase(boss);
-        if (phase == PHASE_NONE)
-            return 1.0f;
-
         bool const isBloodlust = bot->getClass() == CLASS_SHAMAN &&
             (dynamic_cast<CastBloodlustAction*>(action) ||
              dynamic_cast<CastHeroismAction*>(action));
-
-        // Cooldowns other than Bloodlust become available during phase 2.
         if (isBloodlust && phase == PHASE_WEAPONS)
             return 0.0f;
 
-        // Bloodlust is not available until phase 3. Other cooldowns are suppressed during the
-        // phase 2->3 transition.
         return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_TRANSITION ? 0.0f : 1.0f;
     }
 
-    // For bosses other than Kael'thas, hold cooldowns until 95%, or 99% for Al'ar.
+    // Bosses other than Kael'thas: hold DPS cooldowns until 95%, or 99% for Al'ar.
     float const holdHealthPct = bossInProgress == TkBosses::DATA_ALAR ?
         ALAR_DPS_COOLDOWN_HEALTH_PCT : BOSS_ENGAGED_HEALTH_PCT;
     return boss->GetHealthPct() > holdHealthPct ? 0.0f : 1.0f;

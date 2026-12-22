@@ -60,17 +60,19 @@ bool TempestKeepResetEncounterStatesAction::Execute(Event /*event*/)
 // This is needed in the event of a wipe during Kael's Gravity Lapse phase.
 bool TempestKeepClearStaleFallingFlagAction::Execute(Event /*event*/)
 {
-    // Clear the flag only once the bot is back on the floor, or it would be cleared mid-descent.
-    float const floorZ = bot->GetMapHeight(
-        bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), true, MAX_FALL_DISTANCE);
-    if (floorZ <= INVALID_HEIGHT || bot->GetPositionZ() - floorZ > 1.0f)
-        return false;
-
     bot->RemoveUnitMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
     if (!bot->IsRooted())
         bot->SendMovementFlagUpdate();
 
     return true;
+}
+
+// Clear the flag only once the bot is back on the floor, or it would be cleared mid-descent.
+bool TempestKeepClearStaleFallingFlagAction::isUseful()
+{
+    float const floorZ = bot->GetMapHeight(
+        bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), true, MAX_FALL_DISTANCE);
+    return floorZ > INVALID_HEIGHT && bot->GetPositionZ() - floorZ <= 1.0f;
 }
 
 bool TempestKeepAssignClassRolesAction::Execute(Event /*event*/)
