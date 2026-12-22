@@ -526,13 +526,13 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
     if (!supremus)
         return false;
 
-    // Wait only for the kite's own last step. Any other move is cleared immediately.
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    LastMovement& lastMove = AI_VALUE(LastMovement&, "last movement");
-    if (!_lastStepMs || lastMove.msTime != *_lastStepMs)
-        lastMove.Set(nullptr);
-    else if (IsWaitingForLastMove(priority))
-        return false;
+    // The kite plans a new heading only once its last step is done.
+    if (_lastStepMs && bot->isMoving())
+    {
+        float const stepMs = PATH_STEP_DISTANCE / bot->GetSpeed(MOVE_RUN) * IN_MILLISECONDS;
+        if (GetMSTimeDiffToNow(*_lastStepMs) < stepMs)
+            return false;
+    }
 
     float const timeRemaining = GetSupremusFixateTimeRemaining(supremus);
     float const catchDistance = GetSupremusCatchDistance(bot, *supremus);
@@ -613,14 +613,14 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
         }
 
         if (!MoveTo(
-                MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false, priority, true,
-                false))
+                MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false,
+                MovementPriority::MOVEMENT_FORCED, true, false))
         {
             return false;
         }
 
         _lastAngle = plan.angle;
-        _lastStepMs = lastMove.msTime;
+        _lastStepMs = getMSTime();
         return true;
     }
 
@@ -679,10 +679,6 @@ float SupremusKiteBossAction::SimulateChase(
 
 bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
     if (!IsInSupremusHazard(
             hazards, bot->GetPositionX(), bot->GetPositionY(), SupremusHazardZone::Safe))
@@ -708,7 +704,8 @@ bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAP_BLACK_TEMPLE, destination.GetPositionX(), destination.GetPositionY(),
-        bot->GetPositionZ(), false, false, false, false, priority, true, false);
+        bot->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_FORCED, true,
+        false);
 }
 
 bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
@@ -892,10 +889,6 @@ bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*even
 
     if (!bot->IsWithinLOSInMap(target))
     {
-        constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-        if (IsWaitingForLastMove(priority))
-            return false;
-
         constexpr float stopDistance = 5.0f;
         float stepX;
         float stepY;
@@ -904,7 +897,7 @@ bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*even
 
         return MoveTo(
             MAP_BLACK_TEMPLE, stepX, stepY, bot->GetPositionZ(), false, false, false, false,
-            priority, true, false);
+            MovementPriority::MOVEMENT_COMBAT, true, false);
     }
 
     return AI_VALUE(Unit*, "current target") != target && Attack(target);
@@ -915,10 +908,6 @@ bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*even
 // Assume positions in arc at the edge of the balcony (farthest from Constructs).
 bool TeronGorefiendPositionRangedOnBalconyAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     Group* group = bot->GetGroup();
     if (!group)
         return false;
@@ -960,7 +949,7 @@ bool TeronGorefiendPositionRangedOnBalconyAction::Execute(Event /*event*/)
 
     return MoveTo(
         MAP_BLACK_TEMPLE, targetX, targetY, bot->GetPositionZ(), false, false, false, false,
-        priority, true, false);
+        MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
 bool TeronGorefiendAvoidShadowOfDeathAction::Execute(Event /*event*/)
@@ -1129,10 +1118,6 @@ Unit* TeronGorefiendDestroyShadowyConstructsAction::GetLanceTarget(
 
 bool GurtoggBloodboilRotateRangedGroupsAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     Position const& center = GetGurtoggBloodboilPosition(bot);
     if (IsInGurtoggRectangle(
             bot->GetPosition(), center, GURTOGG_TANK_POSITION, GURTOGG_RANGED_HALF_WIDTH,
@@ -1147,7 +1132,7 @@ bool GurtoggBloodboilRotateRangedGroupsAction::Execute(Event /*event*/)
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAP_BLACK_TEMPLE, point.GetPositionX(), point.GetPositionY(), point.GetPositionZ(), false,
-        false, false, false, priority, true, false);
+        false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
 bool GurtoggBloodboilMeleeMoveBehindAction::Execute(Event /*event*/)
@@ -1256,9 +1241,6 @@ bool ReliquaryOfSoulsAdjustDistanceFromSufferingAction::MoveToDistanceFromSuffer
 bool ReliquaryOfSoulsAdjustDistanceFromSufferingAction::RangedMoveAwayFromBoss(Unit* suffering)
 {
     if (bot->GetExactDist2d(suffering) >= SUFFERING_RANGED_DISTANCE)
-        return false;
-
-    if (IsWaitingForLastMove(MovementPriority::MOVEMENT_COMBAT)) // FleePosition()'s priority
         return false;
 
     constexpr uint32 minInterval = 0;
@@ -1420,10 +1402,6 @@ bool MotherShahrazPositionRangedUnderStatueAction::Execute(Event /*event*/)
 
 bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     std::vector<Player*> const attractedPlayers = GetAttractedPlayers();
     if (attractedPlayers.size() < 2)
         return false;
@@ -1458,8 +1436,8 @@ bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
                 bot, x, y, SHAHRAZ_FATAL_ATTRACTION_STEP_DISTANCE, stepX, stepY, stepZ))
         {
             return MoveTo(
-                MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false, priority, true,
-                false);
+                MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false,
+                MovementPriority::MOVEMENT_FORCED, true, false);
         }
     }
 
@@ -1672,12 +1650,8 @@ bool IllidariCouncilFirstAssistTankFocusMalandeAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != malande)
         return Attack(malande);
 
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (!HasDangerousCouncilAura(bot) || !bot->IsWithinMeleeRange(malande) ||
-        IsWaitingForLastMove(priority))
-    {
+    if (!HasDangerousCouncilAura(bot) || !bot->IsWithinMeleeRange(malande))
         return false;
-    }
 
     if (!members.gathios || !members.zerevor)
         return false;
@@ -1694,7 +1668,8 @@ bool IllidariCouncilFirstAssistTankFocusMalandeAction::Execute(Event /*event*/)
 
     return MoveTo(
         MAP_BLACK_TEMPLE, destination.GetPositionX(), destination.GetPositionY(),
-        destination.GetPositionZ(), false, false, false, false, priority, true, false);
+        destination.GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
+        true, false);
 }
 
 bool IllidariCouncilSecondAssistTankPositionVerasAction::Execute(Event /*event*/)
@@ -1749,10 +1724,6 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
     {
         if (!IsInSpellReach(bot, zerevor, spellsteal))
         {
-            constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-            if (IsWaitingForLastMove(priority))
-                return false;
-
             float stepX;
             float stepY;
             if (GetPathStepTowardUnit(
@@ -1760,7 +1731,7 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
             {
                 return MoveTo(
                     MAP_BLACK_TEMPLE, stepX, stepY, bot->GetPositionZ(), false, false, false, false,
-                    priority, true, false);
+                    MovementPriority::MOVEMENT_COMBAT, true, false);
             }
         }
         else if (botAI->CanCastSpell(spellsteal, zerevor))
@@ -1849,10 +1820,6 @@ bool IllidariCouncilPositionToInterruptMalandeAction::Execute(Event /*event*/)
 
 bool IllidariCouncilNonTanksAvoidZerevorAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
     Position destination;
     if (!FindZerevorAvoidPosition(bot, members.gathios, members.zerevor, destination))
@@ -1868,8 +1835,8 @@ bool IllidariCouncilNonTanksAvoidZerevorAction::Execute(Event /*event*/)
     }
 
     return MoveTo(
-        MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false, priority,
-        true, backwards);
+        MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_FORCED, true, backwards);
 }
 
 bool IllidariCouncilCommandPetTargetAction::Execute(Event /*event*/)
@@ -2729,10 +2696,6 @@ bool IllidanStormrageCommandPetAttackAddAction::Execute(Event /*event*/)
 
 bool IllidanStormragePositionAboveGrateAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     int32 const index = GetIllidanGrateStackIndex(bot);
     if (index < 0)
         return false;
@@ -2744,7 +2707,7 @@ bool IllidanStormragePositionAboveGrateAction::Execute(Event /*event*/)
 
     return MoveTo(
         MAP_BLACK_TEMPLE, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
-        false, false, false, false, priority, true, false);
+        false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
 bool IllidanStormrageClearDebuffWithImmunityAction::Execute(Event /*event*/)

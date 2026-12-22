@@ -123,10 +123,14 @@ bool HighWarlordNajentusNeedsSpineThrowerTrigger::IsActiveInEncounter()
     return !GetNajentusSpineThrower(bot);
 }
 
+// A thrower with a spine to remove frees the impaled player first.
 bool HighWarlordNajentusHasTidalShieldTrigger::IsActiveInEncounter()
 {
-    if (!IsNajentusSpineThrower(bot) || IsNajentusSpineInFlight(bot))
+    if (!IsNajentusSpineThrower(bot) || IsNajentusSpineInFlight(bot) ||
+        GetNajentusImpaledPlayerToFree(bot))
+    {
         return false;
+    }
 
     Unit* najentus = GetEncounterBoss();
     if (!najentus || !najentus->HasAura(Id(BtSpells::SPELL_TIDAL_SHIELD)))
