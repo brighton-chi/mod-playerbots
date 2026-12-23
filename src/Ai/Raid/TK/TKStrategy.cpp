@@ -27,7 +27,8 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("tempest keep assign class roles", ACTION_EMERGENCY + 9) }));
 
     triggers.push_back(new TriggerNode("tempest keep shaman should protect against fear",
-        { NextAction("tempest keep set tremor totem", ACTION_RAID) }));
+        { NextAction("set tremor totem", ACTION_RAID + 1),
+          NextAction("tempest keep set tremor totem", ACTION_RAID) }));
 
     // Trash
     triggers.push_back(new TriggerNode("crimson hand centurion casting arcane flurry",

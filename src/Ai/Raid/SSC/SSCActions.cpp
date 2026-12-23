@@ -1700,9 +1700,7 @@ bool LadyVashjSetGroundingTotemInMainTankGroupAction::Execute(Event /*event*/)
     if (mainTank->HasAura(Id(SscSpells::SPELL_GROUNDING_TOTEM_EFFECT)))
         return false;
 
-    // Grounding Totem Effect has a 30 yd range, but totems are dropped 3 yd away from the shaman.
-    constexpr float maxDistFromTank = 27.0f;
-    if (bot->GetDistance(mainTank) > maxDistFromTank)
+    if (bot->GetDistance(mainTank) > VASHJ_GROUNDING_MAX_DISTANCE_FROM_TANK)
     {
         Unit* vashj = GetSscBoss(bot, SscBosses::DATA_LADY_VASHJ);
         if (!vashj || ShouldAvoidVashjStaticCharge(bot, vashj))
@@ -1710,7 +1708,9 @@ bool LadyVashjSetGroundingTotemInMainTankGroupAction::Execute(Event /*event*/)
 
         // Moving 2 yd closer than the effect range compensates for the movement distance being
         // measured in 2D while the condition to move is measured in 3D.
-        return MoveTo(mainTank, maxDistFromTank - 2.0f, MovementPriority::MOVEMENT_COMBAT);
+        return MoveTo(
+            mainTank, VASHJ_GROUNDING_MAX_DISTANCE_FROM_TANK - 2.0f,
+            MovementPriority::MOVEMENT_COMBAT);
     }
 
     constexpr uint32 groundingTotem = Id(SscSpells::SPELL_GROUNDING_TOTEM);

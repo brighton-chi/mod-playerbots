@@ -13,7 +13,8 @@ void TbcDungeonSethekkHallsStrategy::InitTriggers(std::vector<TriggerNode*>& tri
         { NextAction("time-lost controller mark charming totem", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("sethekk prophet casts fear",
-        { NextAction("sethekk prophet set tremor totem", ACTION_RAID) }));
+        { NextAction("set tremor totem", ACTION_RAID + 1),
+          NextAction("sethekk prophet set tremor totem", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("darkweaver syth boss summons elementals",
         { NextAction("darkweaver syth mark elementals", ACTION_RAID) }));

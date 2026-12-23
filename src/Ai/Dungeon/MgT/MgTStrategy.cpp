@@ -42,6 +42,7 @@ void TbcDungeonMagistersTerraceStrategy::InitTriggers(std::vector<TriggerNode*>&
         NextAction("mgt delrissa focus target", ACTION_RAID + 2) }));
 
     triggers.push_back(new TriggerNode("mgt delrissa tremor totem", {
+        NextAction("set tremor totem", ACTION_RAID + 1),
         NextAction("mgt delrissa tremor totem", ACTION_HIGH + 5) }));
 
     triggers.push_back(new TriggerNode("mgt flame strike", {

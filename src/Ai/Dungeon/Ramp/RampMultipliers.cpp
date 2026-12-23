@@ -78,16 +78,24 @@ float NazanKeepTremorTotemMultiplier::GetValue(Action* action)
     if (bot->getClass() != CLASS_SHAMAN)
         return 1.0f;
 
+    // The totem bar has to keep Tremor Totem too, because Call of the Elements drops what it holds.
     if (!dynamic_cast<CastStrengthOfEarthTotemAction*>(action) &&
+        !dynamic_cast<SetStrengthOfEarthTotemAction*>(action) &&
         !dynamic_cast<CastStoneskinTotemAction*>(action) &&
+        !dynamic_cast<SetStoneskinTotemAction*>(action) &&
         !dynamic_cast<CastStoneclawTotemAction*>(action) &&
-        !dynamic_cast<CastEarthbindTotemAction*>(action))
+        !dynamic_cast<CastEarthbindTotemAction*>(action) &&
+        !dynamic_cast<SetEarthbindTotemAction*>(action))
     {
         return 1.0f;
     }
 
     Unit* nazan = FindThreatTarget(bot, "nazan");
-    return nazan && !nazan->IsFlying() ? 0.0f : 1.0f;
+    if (!nazan || nazan->IsFlying())
+        return 1.0f;
+
+    // Nazan only casts Bellowing Roar on heroic.
+    return nazan->GetMap()->IsHeroic() ? 0.0f : 1.0f;
 }
 
 float NazanSetFireResistanceTotemMultiplier::GetValue(Action* action)
@@ -98,9 +106,13 @@ float NazanSetFireResistanceTotemMultiplier::GetValue(Action* action)
     if (bot->getClass() != CLASS_SHAMAN)
         return 1.0f;
 
+    // The totem bar has to keep Fire Resistance Totem too, because Call of the Elements drops what it holds.
     if (!dynamic_cast<CastCleansingTotemAction*>(action) &&
+        !dynamic_cast<SetCleansingTotemAction*>(action) &&
         !dynamic_cast<CastHealingStreamTotemAction*>(action) &&
+        !dynamic_cast<SetHealingStreamTotemAction*>(action) &&
         !dynamic_cast<CastManaSpringTotemAction*>(action) &&
+        !dynamic_cast<SetManaSpringTotemAction*>(action) &&
         !dynamic_cast<CastManaTideTotemAction*>(action))
     {
         return 1.0f;

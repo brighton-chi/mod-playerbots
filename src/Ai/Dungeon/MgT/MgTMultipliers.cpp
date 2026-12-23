@@ -137,10 +137,14 @@ float MgTDampeningFieldMultiplier::GetValue(Action* action)
 
 float MgTDelrissaTremorTotemMultiplier::GetValue(Action* action)
 {
+    // The totem bar has to keep Tremor Totem too, because Call of the Elements drops what it holds.
     bool const isCompeting =
         dynamic_cast<CastStrengthOfEarthTotemAction*>(action) ||
+        dynamic_cast<SetStrengthOfEarthTotemAction*>(action) ||
         dynamic_cast<CastStoneskinTotemAction*>(action) ||
-        dynamic_cast<CastEarthbindTotemAction*>(action);
+        dynamic_cast<SetStoneskinTotemAction*>(action) ||
+        dynamic_cast<CastEarthbindTotemAction*>(action) ||
+        dynamic_cast<SetEarthbindTotemAction*>(action);
 
     if (!isCompeting)
         return 1.0f;

@@ -76,10 +76,14 @@ float TempestKeepPreserveTremorTotemMultiplier::GetValueInEncounter(Action* acti
     if (bot->getClass() != CLASS_SHAMAN)
         return 1.0f;
 
+    // The totem bar has to keep Tremor Totem too, because Call of the Elements drops what it holds.
     if (!dynamic_cast<CastStrengthOfEarthTotemAction*>(action) &&
+        !dynamic_cast<SetStrengthOfEarthTotemAction*>(action) &&
         !dynamic_cast<CastStoneskinTotemAction*>(action) &&
+        !dynamic_cast<SetStoneskinTotemAction*>(action) &&
         !dynamic_cast<CastStoneclawTotemAction*>(action) &&
-        !dynamic_cast<CastEarthbindTotemAction*>(action))
+        !dynamic_cast<CastEarthbindTotemAction*>(action) &&
+        !dynamic_cast<SetEarthbindTotemAction*>(action))
     {
         return 1.0f;
     }

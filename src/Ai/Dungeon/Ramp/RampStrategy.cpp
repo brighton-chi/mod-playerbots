@@ -34,10 +34,12 @@ void TbcDungeonHellfireRampartsStrategy::InitTriggers(std::vector<TriggerNode*>&
                                         {NextAction("vazruden mark boss", ACTION_RAID + 1)}));
 
     triggers.push_back(new TriggerNode("nazan boss tremor totem",
-                                        {NextAction("nazan set tremor totem", ACTION_RAID + 1)}));
+                                        {NextAction("set tremor totem", ACTION_RAID + 2),
+                                         NextAction("nazan set tremor totem", ACTION_RAID + 1)}));
 
     triggers.push_back(new TriggerNode("nazan boss fire resistance totem",
-                                        {NextAction("nazan set fire resistance totem", ACTION_RAID)}));
+                                        {NextAction("set fire resistance totem", ACTION_RAID + 1),
+                                         NextAction("nazan set fire resistance totem", ACTION_RAID)}));
 
     triggers.push_back(new TriggerNode("nazan boss fire resistance aura",
                                        {NextAction("nazan set fire resistance aura", ACTION_RAID)}));
