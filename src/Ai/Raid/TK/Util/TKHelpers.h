@@ -73,6 +73,9 @@ enum class TkSpells : uint32
     SPELL_PYROBLAST                 = 36819,
     SPELL_GRAVITY_LAPSE_AURA        = 39432, // AC uses this name (SPELL_GRAVITY_LAPSE is 35941)
 
+    // Death Knight
+    SPELL_BLOOD_STRIKE_RANK_1       = 45902,
+
     // Hunter
     SPELL_WING_CLIP                 = 2974,
     SPELL_FEIGN_DEATH               = 5384,

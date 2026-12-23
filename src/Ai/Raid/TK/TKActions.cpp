@@ -2613,8 +2613,9 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-            // Threat of Thassarian adds a hit with the off hand, which holds the dagger.
-            spellId = AI_VALUE2(uint32, "spell id", "blood strike");
+            // Threat of Thassarian adds a hit with the off hand, which holds the dagger. Rank 1
+            // obviously deals the least damage and otherwise has the same effect as higher ranks.
+            spellId = Id(TkSpells::SPELL_BLOOD_STRIKE_RANK_1);
             break;
         case CLASS_HUNTER:
             spellId = Id(TkSpells::SPELL_WING_CLIP);
