@@ -13,6 +13,7 @@
 #include "EncounterHelpers.h"
 #include "MovementActions.h"
 #include "Unit.h"
+#include <limits>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -212,9 +213,6 @@ private:
 
 // Supremus
 
-// Each step, the fixated bot takes the heading he would take longest to catch it on, stopped by
-// walls, the open area's edge or fire. It runs through fire only when that is the one way to stay
-// out of his reach.
 class SupremusKiteBossAction : public MovementAction
 {
 public:
@@ -222,16 +220,19 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (_lastAngle == 0.0f && !_lastStepMs)
+        if (!_lastStepMs)
             return false;
 
-        _lastAngle = 0.0f;
         _lastStepMs.reset();
+        _lastAngle = 0.0f;
         return true;
     }
 
 private:
-    struct KitePlan
+    static constexpr float NEVER_CAUGHT = std::numeric_limits<float>::max();
+
+    // A direction the bot could run in and how long it could go before Supremus catches it.
+    struct KiteHeading
     {
         float angle;
         float runDistance;
@@ -239,22 +240,24 @@ private:
         float turn;
         float timeUntilCaught;
     };
+    float GetBoundaryDistance(float angle);
     float GetCollisionFreeDistance(float angle, float maxDistance);
+    void GetFireDistances(
+        std::vector<BtHelpers::SupremusHazard> const& hazards, float angle, float& entryDistance,
+        float& exitDistance);
     float SimulateChase(
         Unit& supremus, float timeRemaining, float catchDistance, float angle, float runDistance);
     float _lastAngle = 0.0f;
     std::optional<uint32> _lastStepMs;
 };
 
-// Runs straight to the nearest point a yard clear of the fire. A bot not yet burning takes only a
-// route that stays out of the fire, and otherwise waits at its edge; a burning bot takes the route
-// with the least fire on it.
 class SupremusMoveAwayFromFireAction : public MovementAction
 {
 public:
     SupremusMoveAwayFromFireAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "supremus move away from fire") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
     bool ResetEncounterState()
     {
         return EncounterHelpers::ResetIfSet(_lastFailedSearchMs);
@@ -262,14 +265,13 @@ public:
 
 private:
     bool FindSafestNearbyPosition(
-        std::vector<BtHelpers::SupremusHazard> const& hazards, Position& destination);
+        std::vector<BtHelpers::SupremusHazard> const& hazards, bool isBurning,
+        Position& destination);
     bool CanRunStraightTo(Position const& destination);
 
     std::optional<uint32> _lastFailedSearchMs;
 };
 
-// Steps toward the target, turning as little as it must to keep each step clear of fire, so the
-// bot slides round a volcano or a trail in its way. With nothing clear it waits.
 class SupremusReachAroundFireAction : public MovementAction
 {
 public:
@@ -278,11 +280,11 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (_lastSide == 1 && !_lastStepMs)
+        if (!_lastStepMs)
             return false;
 
-        _lastSide = 1;
         _lastStepMs.reset();
+        _lastSide = 1;
         return true;
     }
 

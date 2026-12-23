@@ -188,8 +188,9 @@ bool SupremusRangedShouldSpreadTrigger::IsActiveInEncounter()
     if (!supremus || IsSupremusKitePhase(supremus))
         return false;
 
-    // The spread step flees from the nearest player without considering hazards, so the trigger
-    // returns false if one step (plus 1 yd of slack) could put the bot inside a hazard.
+    // The spread moves away from the nearest player without checking for fire, so bots don't spread
+    // if it could take them into a hazard. FleePosition moves a bot 1 yd farther than the spread
+    // distance, but no farther than FleeDistance (5 yd by default).
     float const fleeStep =
         std::min(SUPREMUS_RANGED_SPREAD_DISTANCE + 1.0f, sPlayerbotAIConfig.FleeDistance);
     if (IsInSupremusHazard(

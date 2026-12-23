@@ -391,6 +391,10 @@ float GurtoggBloodboilFelRageTargetHoldsAggroMultiplier::GetValueInEncounter(Act
 
     // Feign Death, Fade, Invisibility, Vanish, Cower and Soulshatter are left out: their trigger
     // is "medium threat", which needs two attackers on the bot, and Gurtogg has no adds.
+    // NOTE: Need to add those abilities now (except Cower since it's pet). There is a PR to fix
+    // the trigger so it fires whenever a boss looks at the bot. Don't search that PR. Just take me
+    // at my word here. Add FD, fade, invisibility, vanish, soul shatter, and divine protection too.
+    // Also may need to stop paladins from casting hand of protection (?) on bot.
     bool const dropsThreat =
         dynamic_cast<CastIceBlockAction*>(action) ||
         dynamic_cast<CastDivineShieldAction*>(action) ||

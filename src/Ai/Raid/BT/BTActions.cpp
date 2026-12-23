@@ -467,60 +467,10 @@ bool HighWarlordNajentusThrowImpalingSpineAction::Execute(Event /*event*/)
 
 // Supremus
 
-namespace
-{
-
-constexpr float NEVER_CAUGHT = std::numeric_limits<float>::max();
-
-float GetKiteHeadingAngle(uint8 index)
-{
-    return index * 2.0f * static_cast<float>(M_PI) / SUPREMUS_KITE_HEADINGS;
-}
-
-float GetKiteBoundaryDistance(float x, float y, float angle)
-{
-    float const dx = std::cos(angle);
-    float const dy = std::sin(angle);
-    float distance = std::numeric_limits<float>::max();
-    if (dx > 0.0f)
-        distance = std::min(distance, (SUPREMUS_BOUNDARY_MAX_X - x) / dx);
-    else if (dx < 0.0f)
-        distance = std::min(distance, (SUPREMUS_BOUNDARY_MIN_X - x) / dx);
-
-    if (dy > 0.0f)
-        distance = std::min(distance, (SUPREMUS_BOUNDARY_MAX_Y - y) / dy);
-    else if (dy < 0.0f)
-        distance = std::min(distance, (SUPREMUS_BOUNDARY_MIN_Y - y) / dy);
-
-    return std::max(0.0f, distance);
-}
-
-void GetFireCrossing(
-    std::vector<SupremusHazard> const& hazards, float x, float y, float angle,
-    float& entryDistance, float& exitDistance)
-{
-    float const dx = std::cos(angle);
-    float const dy = std::sin(angle);
-
-    entryDistance = std::numeric_limits<float>::max();
-    exitDistance = 0.0f;
-    for (SupremusHazard const& hazard : hazards)
-    {
-        float const offsetX = x - hazard.position.GetPositionX();
-        float const offsetY = y - hazard.position.GetPositionY();
-        float const along = offsetX * dx + offsetY * dy;
-        float const outside =
-            offsetX * offsetX + offsetY * offsetY - hazard.safeRadius * hazard.safeRadius;
-        float const discriminant = along * along - outside;
-        if (outside < 0.0f)
-            exitDistance = std::max(exitDistance, -along + std::sqrt(discriminant));
-        else if (along < 0.0f && discriminant > 0.0f)
-            entryDistance = std::min(entryDistance, -along - std::sqrt(discriminant));
-    }
-}
-
-} // end anonymous namespace (Supremus)
-
+// Run from Supremus one step at a time, in the direction in which he would take longest to catch
+// the bot. Walls, fire, and the edge of the kite area limit how far the bot can run in a direction.
+// The bot runs into fire only if that is the one way to stay out of his reach or if it is already
+// standing in fire and every way out leads into more.
 bool SupremusKiteBossAction::Execute(Event /*event*/)
 {
     Unit* supremus = GetBtBoss(bot, BtBosses::DATA_SUPREMUS);
@@ -537,6 +487,8 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
 
     float const timeRemaining = GetSupremusFixateTimeRemaining(supremus);
     float const catchDistance = GetSupremusCatchDistance(bot, *supremus);
+    // At least the full width of a volcano's clearance, so a bot standing in one can find a way out
+    // even with little time left.
     float const probeDistance = std::max(
         bot->GetSpeed(MOVE_RUN) * timeRemaining, 2.0f * SUPREMUS_VOLCANO_CLEARANCE);
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
@@ -546,16 +498,17 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
         _lastStepMs && GetMSTimeDiffToNow(*_lastStepMs) < headingMemoryMs ?
         _lastAngle : supremus->GetAngle(bot);
 
-    std::array<float, SUPREMUS_KITE_HEADINGS> openDistances;
-    for (uint8 i = 0; i < SUPREMUS_KITE_HEADINGS; ++i)
+    constexpr uint8 numHeadings = 16;
+    constexpr float angleStep = 2.0f * static_cast<float>(M_PI) / numHeadings;
+    std::array<float, numHeadings> openDistances;
+    for (uint8 i = 0; i < numHeadings; ++i)
     {
-        float const angle = GetKiteHeadingAngle(i);
+        float const angle = i * angleStep;
         openDistances[i] = std::min(
-            GetCollisionFreeDistance(angle, probeDistance),
-            GetKiteBoundaryDistance(bot->GetPositionX(), bot->GetPositionY(), angle));
+            GetCollisionFreeDistance(angle, probeDistance), GetBoundaryDistance(angle));
     }
 
-    auto const isBetter = [](KitePlan const& a, KitePlan const& b)
+    auto const isBetter = [](KiteHeading const& a, KiteHeading const& b)
     {
         if (a.timeUntilCaught != b.timeUntilCaught)
             return a.timeUntilCaught > b.timeUntilCaught;
@@ -566,17 +519,15 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
         return a.turn < b.turn;
     };
 
-    auto const planHeadings = [&](std::vector<SupremusHazard> const& fire)
+    auto const rankHeadings = [&](std::vector<SupremusHazard> const& fire)
     {
-        std::vector<KitePlan> plans;
-        for (uint8 i = 0; i < SUPREMUS_KITE_HEADINGS; ++i)
+        std::vector<KiteHeading> headings;
+        for (uint8 i = 0; i < numHeadings; ++i)
         {
-            float const angle = GetKiteHeadingAngle(i);
+            float const angle = i * angleStep;
             float entryDistance;
             float exitDistance;
-            GetFireCrossing(
-                fire, bot->GetPositionX(), bot->GetPositionY(), angle, entryDistance,
-                exitDistance);
+            GetFireDistances(fire, angle, entryDistance, exitDistance);
             float const runDistance = std::min(openDistances[i], entryDistance);
             if (runDistance < exitDistance)
                 continue;
@@ -585,25 +536,25 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
                 std::abs(std::remainder(angle - preferredAngle, 2.0f * static_cast<float>(M_PI)));
             float const timeUntilCaught =
                 SimulateChase(*supremus, timeRemaining, catchDistance, angle, runDistance);
-            plans.push_back({ angle, runDistance, exitDistance, turn, timeUntilCaught });
+            headings.push_back({ angle, runDistance, exitDistance, turn, timeUntilCaught });
         }
 
-        std::sort(plans.begin(), plans.end(), isBetter);
-        return plans;
+        std::ranges::sort(headings, isBetter);
+        return headings;
     };
 
-    std::vector<KitePlan> plans = planHeadings(hazards);
-    if (!hazards.empty() && (plans.empty() || plans.front().timeUntilCaught != NEVER_CAUGHT))
+    std::vector<KiteHeading> headings = rankHeadings(hazards);
+    if (!hazards.empty() && (headings.empty() || headings.front().timeUntilCaught != NEVER_CAUGHT))
     {
-        std::vector<KitePlan> ignoringFire = planHeadings({});
-        if (plans.empty() || ignoringFire.front().timeUntilCaught == NEVER_CAUGHT)
-            plans = std::move(ignoringFire);
+        std::vector<KiteHeading> ignoringFire = rankHeadings({});
+        if (headings.empty() || ignoringFire.front().timeUntilCaught == NEVER_CAUGHT)
+            headings = std::move(ignoringFire);
     }
 
-    for (KitePlan const& plan : plans)
+    for (KiteHeading const& heading : headings)
     {
-        float const targetX = bot->GetPositionX() + plan.runDistance * std::cos(plan.angle);
-        float const targetY = bot->GetPositionY() + plan.runDistance * std::sin(plan.angle);
+        float const targetX = bot->GetPositionX() + heading.runDistance * std::cos(heading.angle);
+        float const targetY = bot->GetPositionY() + heading.runDistance * std::sin(heading.angle);
         float stepX;
         float stepY;
         float stepZ;
@@ -613,6 +564,7 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
             continue;
         }
 
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         if (!MoveTo(
                 MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false,
                 MovementPriority::MOVEMENT_FORCED, true, false))
@@ -620,12 +572,32 @@ bool SupremusKiteBossAction::Execute(Event /*event*/)
             return false;
         }
 
-        _lastAngle = plan.angle;
+        _lastAngle = heading.angle;
         _lastStepMs = getMSTime();
         return true;
     }
 
     return false;
+}
+
+float SupremusKiteBossAction::GetBoundaryDistance(float angle)
+{
+    float const x = bot->GetPositionX();
+    float const y = bot->GetPositionY();
+    float const dx = std::cos(angle);
+    float const dy = std::sin(angle);
+    float distance = std::numeric_limits<float>::max();
+    if (dx > 0.0f)
+        distance = std::min(distance, (SUPREMUS_KITE_BOUNDARY_MAX_X - x) / dx);
+    else if (dx < 0.0f)
+        distance = std::min(distance, (SUPREMUS_KITE_BOUNDARY_MIN_X - x) / dx);
+
+    if (dy > 0.0f)
+        distance = std::min(distance, (SUPREMUS_KITE_BOUNDARY_MAX_Y - y) / dy);
+    else if (dy < 0.0f)
+        distance = std::min(distance, (SUPREMUS_KITE_BOUNDARY_MIN_Y - y) / dy);
+
+    return std::max(0.0f, distance);
 }
 
 float SupremusKiteBossAction::GetCollisionFreeDistance(float angle, float maxDistance)
@@ -642,6 +614,35 @@ float SupremusKiteBossAction::GetCollisionFreeDistance(float angle, float maxDis
         return 0.0f;
 
     return bot->GetExactDist2d(x, y);
+}
+
+// How far the bot can run before it enters fire, and how far it has to run to get out of any fire
+// it is already standing in (0 if it isn't in any).
+void SupremusKiteBossAction::GetFireDistances(
+    std::vector<SupremusHazard> const& hazards, float angle, float& entryDistance,
+    float& exitDistance)
+{
+    float const dx = std::cos(angle);
+    float const dy = std::sin(angle);
+
+    entryDistance = std::numeric_limits<float>::max();
+    exitDistance = 0.0f;
+    for (SupremusHazard const& hazard : hazards)
+    {
+        float hazardEntry;
+        float hazardExit;
+        if (!GetSupremusHazardCrossing(
+                hazard, SupremusHazardZone::Safe, bot->GetPosition(), dx, dy, hazardEntry,
+                hazardExit))
+        {
+            continue;
+        }
+
+        if (hazardEntry >= 0.0f)
+            entryDistance = std::min(entryDistance, hazardEntry);
+        else if (hazardExit > 0.0f)
+            exitDistance = std::max(exitDistance, hazardExit);
+    }
 }
 
 float SupremusKiteBossAction::SimulateChase(
@@ -678,25 +679,24 @@ float SupremusKiteBossAction::SimulateChase(
     return NEVER_CAUGHT;
 }
 
+// Move straight to the nearest point at least 1 yd outside the clearance around Supremus's fire. A
+// bot that isn't burning yet takes only a route that stays out of the damage and waits if there
+// isn't one. A burning bot takes the route with the least fire on it.
 bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
 {
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
-    if (!IsInSupremusHazard(
-            hazards, bot->GetPositionX(), bot->GetPositionY(), SupremusHazardZone::Safe))
-    {
-        return false;
-    }
+    bool const isBurning = IsInSupremusHazard(
+        hazards, bot->GetPositionX(), bot->GetPositionY(), SupremusHazardZone::Damage);
 
     constexpr uint32 retryDelayMs = 500;
-    if (_lastFailedSearchMs && GetMSTimeDiffToNow(*_lastFailedSearchMs) < retryDelayMs &&
-        !IsInSupremusHazard(
-            hazards, bot->GetPositionX(), bot->GetPositionY(), SupremusHazardZone::Damage))
+    if (!isBurning && _lastFailedSearchMs &&
+        GetMSTimeDiffToNow(*_lastFailedSearchMs) < retryDelayMs)
     {
         return false;
     }
 
     Position destination;
-    if (!FindSafestNearbyPosition(hazards, destination))
+    if (!FindSafestNearbyPosition(hazards, isBurning, destination))
     {
         _lastFailedSearchMs = getMSTime();
         return false;
@@ -709,8 +709,15 @@ bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
         false);
 }
 
+bool SupremusMoveAwayFromFireAction::isUseful()
+{
+    return IsInSupremusHazard(
+        GetSupremusHazards(botAI), bot->GetPositionX(), bot->GetPositionY(),
+        SupremusHazardZone::Safe);
+}
+
 bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
-    std::vector<SupremusHazard> const& hazards, Position& destination)
+    std::vector<SupremusHazard> const& hazards, bool isBurning, Position& destination)
 {
     constexpr float maxRadius = 40.0f;
     constexpr float distanceStep = 2.0f;
@@ -718,12 +725,12 @@ bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
     constexpr float angleStep = 2.0f * static_cast<float>(M_PI) / numAngles;
     constexpr float clearance = 1.0f;
     constexpr uint32 numDistances = static_cast<uint32>(maxRadius / distanceStep);
+    // Points in the same direction cross the same fire, but their lengths under fire can differ by
+    // rounding. Comparing lengths in 0.5 yd steps treats them as equal, so the nearest one wins.
     constexpr float underFireBucket = 0.5f;
     constexpr uint8 maxStraightChecks = 16;
 
     Position const start = bot->GetPosition();
-    bool const isBurning = IsInSupremusHazard(
-        hazards, start.GetPositionX(), start.GetPositionY(), SupremusHazardZone::Damage);
     std::vector<std::pair<uint32, Position>> burningRoutes;
     uint8 straightChecks = 0;
     for (uint32 i = 1; i <= numDistances; ++i)
@@ -765,8 +772,8 @@ bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
     if (burningRoutes.empty())
         return false;
 
-    std::stable_sort(burningRoutes.begin(), burningRoutes.end(),
-        [](auto const& a, auto const& b) { return a.first < b.first; });
+    std::ranges::stable_sort(
+        burningRoutes, [](auto const& a, auto const& b) { return a.first < b.first; });
 
     for (auto const& route : burningRoutes)
     {
@@ -801,6 +808,9 @@ bool SupremusMoveAwayFromFireAction::CanRunStraightTo(Position const& destinatio
         truncationTolerance;
 }
 
+// Steps toward the target around the fire in the way. Each step turns only as far as it has to in
+// order to stay clear of fire, and the bot waits if no step is clear. After a turn, it keeps to the
+// same side for 2s so that it doesn't turn back and forth where two fires meet.
 bool SupremusReachAroundFireAction::Execute(Event /*event*/)
 {
     constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
@@ -829,19 +839,24 @@ bool SupremusReachAroundFireAction::Execute(Event /*event*/)
         if (!CanTakeStepTowards(bot, x, y, PATH_STEP_DISTANCE, stepX, stepY, stepZ))
             return false;
 
+        if (!MoveTo(
+                MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false, priority, true,
+                false))
+        {
+            return false;
+        }
+
         if (turns > 0)
         {
             _lastSide = side;
             _lastStepMs = getMSTime();
         }
 
-        return MoveTo(
-            MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false, priority, true,
-            false);
+        return true;
     };
 
-    constexpr uint8 turnsToSquare = 8;
-    constexpr uint8 turnsToBehind = 16;
+    constexpr uint8 turnsToSquare = 8; // 90°
+    constexpr uint8 turnsToBehind = 16; // 180°
 
     constexpr uint32 sideMemoryMs = 2 * IN_MILLISECONDS;
     if (_lastStepMs && GetMSTimeDiffToNow(*_lastStepMs) < sideMemoryMs)

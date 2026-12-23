@@ -311,7 +311,7 @@ bool IsNajentusSpineInFlight(Player* bot);
 
 // Supremus
 
-// Ground fire: an erupting volcano or a Molten Flame trail.
+// Ground fire: an erupting volcano or one patch of a Molten Flame trail.
 struct SupremusHazard
 {
     Position position;
@@ -319,34 +319,44 @@ struct SupremusHazard
     float safeRadius;
 };
 
-enum class SupremusHazardZone
+enum class SupremusHazardZone : uint8
 {
     Damage,
     Safe,
 };
 
+// The search is around each bot. A bot looks for a safe position up to 40 yd away, and a volcano's
+// clearance reaches 18 yd past that.
 inline constexpr float SUPREMUS_HAZARD_SEARCH_RADIUS = 60.0f;
 inline constexpr uint32 SUPREMUS_HAZARD_CACHE_INTERVAL_MS = 200;
-// Tank phase only, so a Molten Flame trail chasing one ranged bot doesn't run through the rest.
-inline constexpr float SUPREMUS_RANGED_SPREAD_DISTANCE = 6.0f;
 inline constexpr float SUPREMUS_VOLCANO_HAZARD_RADIUS = 15.0f;
+// The extra 3 yd let a bot turn back before it burns when an action that doesn't check for fire,
+// such as moving behind Supremus, takes it toward a volcano.
 inline constexpr float SUPREMUS_VOLCANO_CLEARANCE = SUPREMUS_VOLCANO_HAZARD_RADIUS + 3.0f;
 // 5 yd plus a player's 1.5 yd combat reach (1.95 yd with Bloodlust).
 inline constexpr float SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS = 6.5f;
+// Molten Flame chases players, so the extra 1 yd is to help keep a bot that moves out of the trail
+// from being caught again.
 inline constexpr float SUPREMUS_MOLTEN_FLAME_CLEARANCE =
     SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS + 1.0f;
+
+// Ranged spread in the tank phase so a Molten Flame trail chasing one of them doesn't run through
+// the rest.
+inline constexpr float SUPREMUS_RANGED_SPREAD_DISTANCE = 6.0f;
+
 // Supremus fixates on a new target every 10s from the start of the kite phase.
 inline constexpr int64 SUPREMUS_FIXATE_INTERVAL_SECONDS = 10;
 // The safety margin is added to Supremus's melee range, which is ~27 yd (combat reach of 24 yd).
+// Melee range grows by 2.66 yd while he and the bot are both running, and GetMeleeRange doesn't
+// include that, so the margin has to cover it.
 inline constexpr float SUPREMUS_KITE_SAFETY_MARGIN = 3.0f;
-inline constexpr uint8 SUPREMUS_KITE_HEADINGS = 16;
-// The Y boundaries run from the top of the ramp leading up into the temple to just before reaching
-// the vestibule inside the courtyard gate. The X boundaries are pretty close to spanning the entire
-// width of the courtyard.
-inline constexpr float SUPREMUS_BOUNDARY_MIN_X = 587.0f;
-inline constexpr float SUPREMUS_BOUNDARY_MAX_X = 820.0f;
-inline constexpr float SUPREMUS_BOUNDARY_MIN_Y = 590.0f;
-inline constexpr float SUPREMUS_BOUNDARY_MAX_Y = 970.0f;
+// The part of the courtyard where the fixated bot kites Supremus. The Y boundaries run from the top
+// of the ramp leading up into the temple to just before reaching the vestibule inside the courtyard
+// gate. The X boundaries are pretty close to spanning the entire width of the courtyard.
+inline constexpr float SUPREMUS_KITE_BOUNDARY_MIN_X = 587.0f;
+inline constexpr float SUPREMUS_KITE_BOUNDARY_MAX_X = 820.0f;
+inline constexpr float SUPREMUS_KITE_BOUNDARY_MIN_Y = 590.0f;
+inline constexpr float SUPREMUS_KITE_BOUNDARY_MAX_Y = 970.0f;
 
 inline Position const SUPREMUS_INITIAL_TANK_POSITION = { 700.678f, 698.270f, 71.514f };
 
@@ -360,6 +370,9 @@ std::vector<SupremusHazard> const& GetSupremusHazards(PlayerbotAI* botAI);
 bool IsInSupremusHazard(
     std::vector<SupremusHazard> const& hazards, float x, float y, SupremusHazardZone zone,
     float margin = 0.0f);
+bool GetSupremusHazardCrossing(
+    SupremusHazard const& hazard, SupremusHazardZone zone, Position const& from, float dx,
+    float dy, float& entryDistance, float& exitDistance);
 float GetLineLengthInSupremusHazards(
     std::vector<SupremusHazard> const& hazards, Position const& from, Position const& to,
     SupremusHazardZone zone);

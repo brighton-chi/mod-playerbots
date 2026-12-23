@@ -126,6 +126,7 @@ std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot)
     switch (boss)
     {
         case BtBosses::DATA_HIGH_WARLORD_NAJENTUS:
+        case BtBosses::DATA_SUPREMUS:
             return boss;
         default:
             return std::nullopt;
@@ -717,7 +718,8 @@ bool IsSupremusVolcanoErupting(Unit* volcano)
     return volcano && volcano->IsAlive() && volcano->HasAura(Id(BtSpells::SPELL_VOLCANIC_GEYSER));
 }
 
-// Hazards include Molten Flame only in the kite phase; in the tank phase, avoid aoe handles them.
+// Hazards include Molten Flame only in the kite phase. In the tank phase, the standard avoid aoe
+// action handles it.
 std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
 {
     std::vector<SupremusHazard> hazards;
@@ -768,6 +770,28 @@ bool IsInSupremusHazard(
     return false;
 }
 
+// Where a straight line from a position enters and exits a hazard, in yd along the line. (dx, dy)
+// is the line's direction, 1 yd long. A distance is negative if that point is behind the position.
+// Returns false if the line misses the hazard.
+bool GetSupremusHazardCrossing(
+    SupremusHazard const& hazard, SupremusHazardZone zone, Position const& from, float dx,
+    float dy, float& entryDistance, float& exitDistance)
+{
+    float const radius = GetSupremusHazardRadius(hazard, zone);
+    float const offsetX = from.GetPositionX() - hazard.position.GetPositionX();
+    float const offsetY = from.GetPositionY() - hazard.position.GetPositionY();
+    float const along = offsetX * dx + offsetY * dy;
+    float const outside = offsetX * offsetX + offsetY * offsetY - radius * radius;
+    float const discriminant = along * along - outside;
+    if (discriminant <= 0.0f)
+        return false;
+
+    float const root = std::sqrt(discriminant);
+    entryDistance = -along - root;
+    exitDistance = -along + root;
+    return true;
+}
+
 float GetLineLengthInSupremusHazards(
     std::vector<SupremusHazard> const& hazards, Position const& from, Position const& to,
     SupremusHazardZone zone)
@@ -781,18 +805,13 @@ float GetLineLengthInSupremusHazards(
     float total = 0.0f;
     for (SupremusHazard const& hazard : hazards)
     {
-        float const radius = GetSupremusHazardRadius(hazard, zone);
-        float const offsetX = from.GetPositionX() - hazard.position.GetPositionX();
-        float const offsetY = from.GetPositionY() - hazard.position.GetPositionY();
-        float const along = offsetX * dx + offsetY * dy;
-        float const outside = offsetX * offsetX + offsetY * offsetY - radius * radius;
-        float const discriminant = along * along - outside;
-        if (discriminant <= 0.0f)
+        float entryDistance;
+        float exitDistance;
+        if (!GetSupremusHazardCrossing(hazard, zone, from, dx, dy, entryDistance, exitDistance))
             continue;
 
-        float const root = std::sqrt(discriminant);
-        float const enter = std::max(0.0f, -along - root);
-        float const exit = std::min(length, -along + root);
+        float const enter = std::max(0.0f, entryDistance);
+        float const exit = std::min(length, exitDistance);
         if (exit > enter)
             total += exit - enter;
     }
@@ -817,14 +836,15 @@ bool CanMoveThroughSupremusFire(Player* bot)
 bool IsSupremusReachBlockedByFire(PlayerbotAI* botAI, Unit* target, float range)
 {
     Player* bot = botAI->GetBot();
-    // Standard reach doesn't break channels, so take the same path with this custom reach method.
+    // Standard reach doesn't break channels, so the reach around fire doesn't either.
     if (CanMoveThroughSupremusFire(bot) || bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
         return false;
 
     if (!target || !target->IsAlive() || bot->IsWithinCombatRange(target, range))
         return false;
 
-    // Custom reach takes the bot to 1 yd inside range, on the straight line to the target.
+    // Check for fire on the straight line toward the target, up to 1 yd inside range. Standard
+    // reach would stop just before that.
     constexpr float rangeInset = 1.0f;
     float const stopDistance =
         range + bot->GetCombatReach() + target->GetCombatReach() - rangeInset;

@@ -45,8 +45,8 @@ bool CanInterrupt(Player* player, Unit* unit)
 
 } // end anonymous namespace
 
-// A volcano erupts the moment it appears, on Supremus's target. A bot mid-cast where it will burn
-// stops the cast so it can flee.
+// A volcano appears under a random player and erupts at once. A bot mid-cast where it will burn
+// stops the cast so it can move out.
 class SupremusVolcanicEruptionSpellListenerScript : public AllSpellScript
 {
 public:
