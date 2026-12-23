@@ -156,7 +156,31 @@ float BlackTempleNoThreatRedirectsMultiplier::GetValueInEncounter(Action* action
     return target->HasAura(Id(BtSpells::SPELL_BOSS_FEL_RAGE)) ? 0.0f : 1.0f;
 }
 
+float BlackTempleSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<AttackAction*>(action))
+        return 1.0f;
+
+    return IsAssistTankPullHoldActive(bot) ? 0.0f : 1.0f;
+}
+
 // Trash
+
+// Non-tanks attack a Sister of Pain only once her linked Sister of Pleasure is dead or out of the
+// bot's sight, and never while Shell of Pain is up.
+float SisterOfPainHoldDpsMultiplier::GetValue(Action* action)
+{
+    if (PlayerbotAI::IsTank(bot) || !IsDpsHoldCandidate(bot, action))
+        return 1.0f;
+
+    if (!IsSisterOfPainHeld(botAI, action->GetTarget()))
+        return 1.0f;
+
+    if (dynamic_cast<SisterOfPleasureFocusDpsAction*>(action))
+        return 1.0f;
+
+    return GetDpsHoldValue(bot, action);
+}
 
 float ShadowmoonReaverHoldChargeBuildingSpellsMultiplier::GetValue(Action* action)
 {
@@ -190,29 +214,9 @@ float ShadowmoonReaverHoldChargeBuildingSpellsMultiplier::GetValue(Action* actio
     return IsAnyShadowmoonReaverUnsafeForMagic(botAI) ? 0.0f : 1.0f;
 }
 
-// Non-tanks attack a Sister of Pain only once her linked Sister of Pleasure is dead, and never while
-// Shell of Pain is up.
-float SisterOfPainHoldDpsMultiplier::GetValue(Action* action)
-{
-    if (PlayerbotAI::IsTank(bot) || !IsDpsHoldCandidate(bot, action))
-        return 1.0f;
-
-    Unit* target = action->GetTarget();
-    if (!target || target->GetEntry() != Id(BtNpcs::NPC_SISTER_OF_PAIN) ||
-        !IsSisterOfPainHeld(botAI, target))
-    {
-        return 1.0f;
-    }
-
-    if (dynamic_cast<SisterOfPleasureFocusDpsAction*>(action))
-        return 1.0f;
-
-    return GetDpsHoldValue(bot, action);
-}
-
 // High Warlord Naj'entus
 
-float HighWarlordNajentusDisableCombatFormationMoveMultiplier::GetValueInEncounter(Action* action)
+float HighWarlordNajentusDisableDisperseAndTankFaceMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CombatFormationMoveAction*>(action))
         return 1.0f;

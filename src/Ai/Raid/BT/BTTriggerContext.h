@@ -22,7 +22,16 @@ public:
         creators["black temple class roles should be assigned"] =
             &RaidBlackTempleTriggerContext::black_temple_class_roles_should_be_assigned;
 
+        creators["black temple should record boss pull"] =
+            &RaidBlackTempleTriggerContext::black_temple_should_record_boss_pull;
+
+        creators["black temple assist tank pull hold is active"] =
+            &RaidBlackTempleTriggerContext::black_temple_assist_tank_pull_hold_is_active;
+
         // Trash
+        creators["sister of pleasure should be marked"] =
+            &RaidBlackTempleTriggerContext::sister_of_pleasure_should_be_marked;
+
         creators["sister of pleasure should be focused"] =
             &RaidBlackTempleTriggerContext::sister_of_pleasure_should_be_focused;
 
@@ -282,8 +291,20 @@ private:
     {
         return new BlackTempleClassRolesShouldBeAssignedTrigger(botAI);
     }
+    static Trigger* black_temple_should_record_boss_pull(PlayerbotAI* botAI)
+    {
+        return new BlackTempleShouldRecordBossPullTrigger(botAI);
+    }
+    static Trigger* black_temple_assist_tank_pull_hold_is_active(PlayerbotAI* botAI)
+    {
+        return new BlackTempleAssistTankPullHoldIsActiveTrigger(botAI);
+    }
 
     // Trash
+    static Trigger* sister_of_pleasure_should_be_marked(PlayerbotAI* botAI)
+    {
+        return new SisterOfPleasureShouldBeMarkedTrigger(botAI);
+    }
     static Trigger* sister_of_pleasure_should_be_focused(PlayerbotAI* botAI)
     {
         return new SisterOfPleasureShouldBeFocusedTrigger(botAI);

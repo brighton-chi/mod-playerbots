@@ -115,6 +115,33 @@ Unit* GetBtBoss(Player* bot, BtBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
+// If the boss in progress is one that assist tanks hold threat on at the pull, return that boss.
+std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot)
+{
+    std::optional<uint32> const bossId = GetBossInProgress(bot, MAP_BLACK_TEMPLE);
+    if (!bossId)
+        return std::nullopt;
+
+    BtBosses const boss = static_cast<BtBosses>(*bossId);
+    switch (boss)
+    {
+        case BtBosses::DATA_HIGH_WARLORD_NAJENTUS:
+            return boss;
+        default:
+            return std::nullopt;
+    }
+}
+
+bool IsAssistTankPullHoldActive(Player* bot)
+{
+    if (!GetAssistTankPullHoldBoss(bot) || !PlayerbotAI::IsAssistTank(bot))
+        return false;
+
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    return !state || !state->bossPullMs ||
+        GetMSTimeDiffToNow(*state->bossPullMs) < ASSIST_TANK_PULL_HOLD_MS;
+}
+
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry)
 {
     GuidVector matchingGuids;
@@ -149,6 +176,8 @@ void FaceUnit(Player* bot, Unit* unit)
 namespace
 {
 
+// When each Reaver's last Spell Absorption began, by instance. This is not in BtInstanceState,
+// because BtResetInstance runs every second outside encounters.
 std::unordered_map<uint32, std::unordered_map<ObjectGuid, uint32>> reaverAbsorptionStartMs;
 
 bool IsMagicDamageSpell(SpellInfo const* spellInfo)
@@ -158,8 +187,8 @@ bool IsMagicDamageSpell(SpellInfo const* spellInfo)
          spellInfo->DmgClass == SPELL_DAMAGE_CLASS_NONE);
 }
 
-// Check a spell and the spells it triggers. Spell Absorption's charge proc ignores triggered spells
-// without NOT_A_PROC and DoT ticks, but counts a dummy effect that can hit an enemy, because a
+// Check a spell and the spells it triggers. Spell Absorption's charge proc ignores DoT ticks and
+// triggered spells without NOT_A_PROC. A dummy effect that can hit an enemy counts, because a
 // script casts the real spell after it (e.g., Holy Shock, which heals or damages by target).
 bool CanBuildChaoticCharge(SpellInfo const* spellInfo, bool triggered, uint8 depth, bool& area)
 {
@@ -271,28 +300,16 @@ Unit* GetLinkedSisterOfPain(Unit* pleasure)
     return pain && pain->IsAlive() ? pain : nullptr;
 }
 
-// Find any Sister of Pleasure that still has a living linked Sister of Pain.
-Unit* FindLinkedSisterOfPleasure(PlayerbotAI* botAI)
+// Find a Sister of Pleasure that still has a living linked Sister of Pain. If a specific Sister of
+// Pain is given, find only the Sister of Pleasure linked to her.
+Unit* FindLinkedSisterOfPleasure(PlayerbotAI* botAI, Unit* pain)
 {
     for (ObjectGuid const& sisterGuid :
          botAI->GetAiObjectContext()->GetValue<GuidVector>("sisters of pleasure")->RefGet())
     {
         Unit* sister = botAI->GetUnit(sisterGuid);
-        if (GetLinkedSisterOfPain(sister))
-            return sister;
-    }
-
-    return nullptr;
-}
-
-// Find the Sister of Pleasure linked to a specific Sister of Pain.
-Unit* FindSisterOfPleasureLinkedTo(PlayerbotAI* botAI, Unit* pain)
-{
-    for (ObjectGuid const& sisterGuid :
-         botAI->GetAiObjectContext()->GetValue<GuidVector>("sisters of pleasure")->RefGet())
-    {
-        Unit* sister = botAI->GetUnit(sisterGuid);
-        if (pain && GetLinkedSisterOfPain(sister) == pain)
+        Unit* linkedPain = GetLinkedSisterOfPain(sister);
+        if (linkedPain && (!pain || linkedPain == pain))
             return sister;
     }
 
@@ -321,29 +338,27 @@ Unit* FindEngagedSisterOfPain(PlayerbotAI* botAI)
     return nullptr;
 }
 
-bool IsSisterOfPainHeld(PlayerbotAI* botAI, Unit* pain)
+// Non-tanks leave a Sister of Pain alone while Shell of Pain is up, or while her linked Sister of
+// Pleasure is alive and in the bot's line of sight ("attackers" has only enemies in sight).
+bool IsSisterOfPainHeld(PlayerbotAI* botAI, Unit* unit)
 {
-    if (!pain || pain->HasAura(Id(BtSpells::SPELL_SHELL_OF_PAIN)))
+    if (!unit || !unit->IsAlive() || unit->GetEntry() != Id(BtNpcs::NPC_SISTER_OF_PAIN))
+        return false;
+
+    if (unit->HasAura(Id(BtSpells::SPELL_SHELL_OF_PAIN)))
         return true;
 
     for (ObjectGuid const& guid :
          botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet())
     {
         if (guid.GetEntry() == Id(BtNpcs::NPC_SISTER_OF_PLEASURE) &&
-            GetLinkedSisterOfPain(botAI->GetUnit(guid)) == pain)
+            GetLinkedSisterOfPain(botAI->GetUnit(guid)) == unit)
         {
             return true;
         }
     }
 
     return false;
-}
-
-// A living Sister of Pain that non-tanks are held off (see IsSisterOfPainHeld).
-bool IsHeldSisterOfPain(PlayerbotAI* botAI, Unit* unit)
-{
-    return unit && unit->IsAlive() && unit->GetEntry() == Id(BtNpcs::NPC_SISTER_OF_PAIN) &&
-        IsSisterOfPainHeld(botAI, unit);
 }
 
 // Where a pet on a held Sister of Pain goes: the Pleasure linked to her, else the owner's DPS
@@ -353,11 +368,11 @@ Unit* GetSisterOfPainPetTarget(PlayerbotAI* botAI, Unit* pain, Creature* pet)
     if (!pet)
         return nullptr;
 
-    Unit* target = FindSisterOfPleasureLinkedTo(botAI, pain);
+    Unit* target = FindLinkedSisterOfPleasure(botAI, pain);
     if (!target)
         target = botAI->GetAiObjectContext()->GetValue<Unit*>("dps target")->Get();
 
-    if (!target || IsHeldSisterOfPain(botAI, target) || !pet->IsValidAttackTarget(target))
+    if (!target || IsSisterOfPainHeld(botAI, target) || !pet->IsValidAttackTarget(target))
         return nullptr;
 
     return target;
@@ -375,6 +390,8 @@ bool IsShadowmoonReaverUnsafeForMagic(Unit* unit)
     std::lock_guard lock(btStateMutex);
     if (Aura const* absorption = unit->GetAura(Id(BtSpells::SPELL_SPELL_ABSORPTION)))
     {
+        // Multipliers call this too, so they can record the start. That is safe because the time is
+        // read from the aura, so every bot records the same one.
         reaverAbsorptionStartMs[instanceId][unitGuid] = getMSTime() - GetAuraElapsedMs(absorption);
         return true;
     }
@@ -405,7 +422,7 @@ bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI)
     return false;
 }
 
-// Erases the Spell Absorption timing of reavers that are dead or despawned.
+// Erases the Spell Absorption timing of Reavers that are dead or despawned.
 bool PruneShadowmoonReaverAbsorptionStarts(Player* bot)
 {
     std::lock_guard lock(btStateMutex);
@@ -469,9 +486,9 @@ Unit* FindPetTargetOtherThanReaver(PlayerbotAI* botAI)
     if (isAllowed(currentTarget))
         return currentTarget;
 
-    for (auto const& attackers : context->GetValue<GuidVector>("attackers")->RefGet())
+    for (ObjectGuid const& attackerGuid : context->GetValue<GuidVector>("attackers")->RefGet())
     {
-        Unit* unit = botAI->GetUnit(attackers);
+        Unit* unit = botAI->GetUnit(attackerGuid);
         if (isAllowed(unit))
             return unit;
     }
@@ -519,24 +536,16 @@ Player* FindNajentusUnassignedImpaledPlayer(Player* bot)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (!IsNajentusImpaled(member))
+        if (!member || !bot->IsInMap(member) || !IsNajentusImpaled(member))
             continue;
 
-        bool assigned = false;
-        if (assignments)
-        {
-            for (NajentusSpineAssignment const& assignment : *assignments)
+        bool const isAssigned = assignments && std::ranges::any_of(
+            *assignments, [bot, member](NajentusSpineAssignment const& assignment)
             {
-                if (assignment.impaled == member->GetGUID() &&
-                    IsValidSpineRemover(bot, assignment.remover))
-                {
-                    assigned = true;
-                    break;
-                }
-            }
-        }
-
-        if (!assigned)
+                return assignment.impaled == member->GetGUID() &&
+                    IsValidSpineRemover(bot, assignment.remover);
+            });
+        if (!isAssigned)
             return member;
     }
 
@@ -562,13 +571,11 @@ Player* FindNajentusSpineRemover(Player* bot, Player* impaled)
             continue;
         }
 
-        if (assignments &&
-            std::any_of(assignments->begin(), assignments->end(),
-                [member](NajentusSpineAssignment const& assignment)
-                { return assignment.remover == member->GetGUID(); }))
-        {
+        bool const isAlreadyRemover = assignments && std::ranges::any_of(
+            *assignments, [member](NajentusSpineAssignment const& assignment)
+            { return assignment.remover == member->GetGUID(); });
+        if (isAlreadyRemover)
             continue;
-        }
 
         float const dist = member->GetExactDist2d(impaled);
         if (dist < closestDist)
@@ -3062,9 +3069,9 @@ bool BtResetInstance(uint32 instanceId)
 
     BtInstanceState& state = it->second;
     // The creature lists are cleared but not counted. See ResetInstanceObjectList.
-    bool const wasSet = state.najentusSpineAssignments || state.najentusSpineThrower ||
-        state.najentusSpineThrowMs || state.councilDpsWaitStartMs || state.illidanLastPhase ||
-        state.illidanPreviousPhase || state.illidanPhaseStartMs ||
+    bool const wasSet = state.bossPullMs || state.najentusSpineAssignments ||
+        state.najentusSpineThrower || state.najentusSpineThrowMs || state.councilDpsWaitStartMs ||
+        state.illidanLastPhase || state.illidanPreviousPhase || state.illidanPhaseStartMs ||
         state.illidanFlamePhaseStartMs || state.eastFlameGuid || state.westFlameGuid ||
         state.illidanTankAggroPhase || state.illidanInfections;
 

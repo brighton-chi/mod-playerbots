@@ -73,16 +73,18 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-// Trash
-
-class ShadowmoonReaverHoldChargeBuildingSpellsMultiplier : public Multiplier
+class BlackTempleSuppressAssistTankPullThreatMultiplier : public BlackTempleEncounterMultiplier
 {
 public:
-    ShadowmoonReaverHoldChargeBuildingSpellsMultiplier(PlayerbotAI* botAI)
-        : Multiplier(botAI, "shadowmoon reaver hold charge building spells") {}
+    BlackTempleSuppressAssistTankPullThreatMultiplier(PlayerbotAI* botAI)
+        : BlackTempleEncounterMultiplier(
+            botAI, "black temple suppress assist tank pull threat") {}
 
-    float GetValue(Action* action) override;
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
+
+// Trash
 
 class SisterOfPainHoldDpsMultiplier : public Multiplier
 {
@@ -93,15 +95,24 @@ public:
     float GetValue(Action* action) override;
 };
 
+class ShadowmoonReaverHoldChargeBuildingSpellsMultiplier : public Multiplier
+{
+public:
+    ShadowmoonReaverHoldChargeBuildingSpellsMultiplier(PlayerbotAI* botAI)
+        : Multiplier(botAI, "shadowmoon reaver hold charge building spells") {}
+
+    float GetValue(Action* action) override;
+};
+
 // High Warlord Naj'entus
 
-class HighWarlordNajentusDisableCombatFormationMoveMultiplier
+class HighWarlordNajentusDisableDisperseAndTankFaceMultiplier
     : public BlackTempleEncounterMultiplier
 {
 public:
-    HighWarlordNajentusDisableCombatFormationMoveMultiplier(PlayerbotAI* botAI)
+    HighWarlordNajentusDisableDisperseAndTankFaceMultiplier(PlayerbotAI* botAI)
         : BlackTempleEncounterMultiplier(
-            botAI, "high warlord naj'entus disable combat formation move",
+            botAI, "high warlord naj'entus disable disperse and tank face",
             BtHelpers::BtBosses::DATA_HIGH_WARLORD_NAJENTUS) {}
 
 protected:

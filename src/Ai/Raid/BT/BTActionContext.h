@@ -22,7 +22,16 @@ public:
         creators["black temple assign class roles"] =
             &RaidBlackTempleActionContext::black_temple_assign_class_roles;
 
+        creators["black temple record boss pull"] =
+            &RaidBlackTempleActionContext::black_temple_record_boss_pull;
+
+        creators["black temple assist tank select boss"] =
+            &RaidBlackTempleActionContext::black_temple_assist_tank_select_boss;
+
         // Trash
+        creators["sister of pleasure mark with skull"] =
+            &RaidBlackTempleActionContext::sister_of_pleasure_mark_with_skull;
+
         creators["sister of pleasure focus dps"] =
             &RaidBlackTempleActionContext::sister_of_pleasure_focus_dps;
 
@@ -281,8 +290,20 @@ private:
     {
         return new BlackTempleAssignClassRolesAction(botAI);
     }
+    static Action* black_temple_record_boss_pull(PlayerbotAI* botAI)
+    {
+        return new BlackTempleRecordBossPullAction(botAI);
+    }
+    static Action* black_temple_assist_tank_select_boss(PlayerbotAI* botAI)
+    {
+        return new BlackTempleAssistTankSelectBossAction(botAI);
+    }
 
     // Trash
+    static Action* sister_of_pleasure_mark_with_skull(PlayerbotAI* botAI)
+    {
+        return new SisterOfPleasureMarkWithSkullAction(botAI);
+    }
     static Action* sister_of_pleasure_focus_dps(PlayerbotAI* botAI)
     {
         return new SisterOfPleasureFocusDpsAction(botAI);

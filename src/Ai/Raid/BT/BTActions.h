@@ -36,6 +36,23 @@ public:
     bool Execute(Event event) override;
 };
 
+class BlackTempleRecordBossPullAction : public Action
+{
+public:
+    BlackTempleRecordBossPullAction(PlayerbotAI* botAI)
+        : Action(botAI, "black temple record boss pull") {}
+    bool Execute(Event event) override;
+};
+
+class BlackTempleAssistTankSelectBossAction : public Action
+{
+public:
+    BlackTempleAssistTankSelectBossAction(PlayerbotAI* botAI)
+        : Action(botAI, "black temple assist tank select boss") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 // Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil, and Mother
 // Shahraz.
 class BlackTempleMisdirectToMainTankAction : public Action
@@ -90,6 +107,14 @@ public:
 
 // Trash
 
+class SisterOfPleasureMarkWithSkullAction : public Action
+{
+public:
+    SisterOfPleasureMarkWithSkullAction(PlayerbotAI* botAI)
+        : Action(botAI, "sister of pleasure mark with skull") {}
+    bool Execute(Event event) override;
+};
+
 class SisterOfPleasureFocusDpsAction : public AttackAction
 {
 public:
@@ -127,11 +152,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool RestoreReactState(Guardian* pet);
-
-    ReactStates _previousReactState = REACT_DEFENSIVE;
-    // Each summon is a new pet with a new GUID, so a stance saved for an earlier pet is dropped.
-    ObjectGuid _passivePet;
+    std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
 };
 
 // High Warlord Naj'entus
@@ -152,7 +173,7 @@ public:
     bool Execute(Event event) override;
     bool ResetEncounterState()
     {
-        if (_spineGuid.IsEmpty() && !_usedSpine && !_reactionStartMs && !_reactionDelayMs)
+        if (_spineGuid.IsEmpty())
             return false;
 
         _spineGuid.Clear();
@@ -183,17 +204,10 @@ public:
     HighWarlordNajentusThrowImpalingSpineAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "high warlord naj'entus throw impaling spine") {}
     bool Execute(Event event) override;
-    bool ResetEncounterState()
-    {
-        if (!_throwDelayMs)
-            return false;
-
-        _throwDelayMs = 0;
-        return true;
-    }
+    bool ResetEncounterState() { return EncounterHelpers::ResetIfSet(_throwDelayMs); }
 
 private:
-    uint32 _throwDelayMs = 0;
+    std::optional<uint32> _throwDelayMs;
 };
 
 // Supremus

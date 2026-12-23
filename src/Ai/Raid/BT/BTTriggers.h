@@ -52,6 +52,22 @@ public:
     bool IsActive() override;
 };
 
+class BlackTempleShouldRecordBossPullTrigger : public Trigger
+{
+public:
+    BlackTempleShouldRecordBossPullTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "black temple should record boss pull") {}
+    bool IsActive() override;
+};
+
+class BlackTempleAssistTankPullHoldIsActiveTrigger : public Trigger
+{
+public:
+    BlackTempleAssistTankPullHoldIsActiveTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "black temple assist tank pull hold is active") {}
+    bool IsActive() override;
+};
+
 // Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil, Mother Shahraz,
 // and the Illidari Council.
 class BlackTempleHunterShouldMisdirectTrigger : public BlackTempleEncounterTrigger
@@ -66,6 +82,14 @@ protected:
 };
 
 // Trash
+
+class SisterOfPleasureShouldBeMarkedTrigger : public Trigger
+{
+public:
+    SisterOfPleasureShouldBeMarkedTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "sister of pleasure should be marked") {}
+    bool IsActive() override;
+};
 
 class SisterOfPleasureShouldBeFocusedTrigger : public Trigger
 {

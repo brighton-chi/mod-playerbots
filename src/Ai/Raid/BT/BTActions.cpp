@@ -128,6 +128,24 @@ bool BlackTempleAssignClassRolesAction::Execute(Event /*event*/)
     return UpdateBtClassRoles(botAI);
 }
 
+bool BlackTempleRecordBossPullAction::Execute(Event /*event*/)
+{
+    return EmplaceIfUnset(BtState(bot->GetInstanceId()).bossPullMs, getMSTime());
+}
+
+// The hold blocks every attack, so nothing else would give the tank a target. With the boss as its
+// target, the tank moves into melee range during the hold and attacks as soon as it ends.
+bool BlackTempleAssistTankSelectBossAction::Execute(Event /*event*/)
+{
+    std::optional<BtBosses> const boss = GetAssistTankPullHoldBoss(bot);
+    return boss && SelectTarget(botAI, GetBtBoss(bot, *boss));
+}
+
+bool BlackTempleAssistTankSelectBossAction::isUseful()
+{
+    return botAI->GetState() == BOT_STATE_NON_COMBAT;
+}
+
 bool BlackTempleMisdirectToMainTankAction::Execute(Event /*event*/)
 {
     Unit* boss = GetBtBoss(bot, _boss);
@@ -197,14 +215,13 @@ bool BlackTempleCastSpellReflectionAction::Execute(Event /*event*/)
 
 // Damage on the Sister of Pleasure is split evenly with her Sister of Pain, and they have equal
 // health, so killing Pleasure kills both without anyone hitting Pain through Shell of Pain.
+bool SisterOfPleasureMarkWithSkullAction::Execute(Event /*event*/)
+{
+    return MarkTargetWithSkull(bot, FindLinkedSisterOfPleasure(botAI));
+}
+
 bool SisterOfPleasureFocusDpsAction::Execute(Event /*event*/)
 {
-    if (IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
-    {
-        Unit* pleasure = FindLinkedSisterOfPleasure(botAI);
-        return pleasure && MarkTargetWithSkull(bot, pleasure);
-    }
-
     Unit* pain = FindEngagedSisterOfPain(botAI);
     if (!pain)
         return false;
@@ -214,7 +231,7 @@ bool SisterOfPleasureFocusDpsAction::Execute(Event /*event*/)
 
     // With no other add to attack, the bot keeps Pain selected to stay in its combat engine but
     // does not attack (due to the hold multiplier).
-    Unit* next = FindSisterOfPleasureLinkedTo(botAI, pain);
+    Unit* next = FindLinkedSisterOfPleasure(botAI, pain);
     if (!next)
         next = AI_VALUE(Unit*, "dps target");
 
@@ -223,10 +240,9 @@ bool SisterOfPleasureFocusDpsAction::Execute(Event /*event*/)
 
 // Shell of Pain returns 2,500 shadow damage for every melee hit and reflects single-target spells,
 // so a pet on a held Pain is sent to another target, or waits passive by its owner if there is
-// none. The stance is restored here rather than by the Black Temple reset, which runs on every
-// trash tick (no encounter is in progress) and would undo the hold. It comes back once the Pain
-// dies or is no longer held; out of combat, that's when her Shell fades. A pet dismissed or
-// relogged while held comes back passive.
+// none. The stance is restored here rather than by the Black Temple reset, which runs every second
+// outside encounters and would undo the hold. It comes back once the Pain dies or is no
+// longer held.
 bool SisterOfPainControlPetAction::Execute(Event /*event*/)
 {
     Guardian* pet = bot->GetGuardianPet();
@@ -234,10 +250,10 @@ bool SisterOfPainControlPetAction::Execute(Event /*event*/)
         return false;
 
     Unit* pain = pet->GetVictim();
-    if (!IsHeldSisterOfPain(botAI, pain))
+    if (!IsSisterOfPainHeld(botAI, pain))
         pain = _heldPain.IsEmpty() ? nullptr : botAI->GetUnit(_heldPain);
 
-    if (!IsHeldSisterOfPain(botAI, pain))
+    if (!IsSisterOfPainHeld(botAI, pain))
     {
         _heldPain.Clear();
         return SetMinionStancesForHold(bot, false, _previousReactStates);
@@ -262,10 +278,9 @@ bool ShadowmoonReaverStopWandAction::Execute(Event /*event*/)
 }
 
 // Imps, water elementals, succubi, and felhunters are kept off Reavers while anything else can be
-// attacked. With only Reavers left, the pet waits passive by its owner while one is unsafe, and
-// is sent onto them otherwise.
-// As with the Pain hold, the stance is restored here rather than by the Black Temple reset, and it
-// comes back once no Reaver is left or the pet is sent onto one.
+// attacked. With only Reavers left, the pet waits passive by its owner while one is unsafe, and is
+// sent onto them otherwise. The stance is restored here for the same reason as in
+// SisterOfPainControlPetAction, once the pet can attack something again or no Reaver is left.
 bool ShadowmoonReaverControlCasterPetAction::Execute(Event /*event*/)
 {
     Guardian* pet = bot->GetGuardianPet();
@@ -274,20 +289,11 @@ bool ShadowmoonReaverControlCasterPetAction::Execute(Event /*event*/)
 
     auto const& reaverGuids = context->GetValue<GuidVector>("shadowmoon reavers")->RefGet();
     if (reaverGuids.empty())
-        return RestoreReactState(pet);
+        return SetMinionStancesForHold(bot, false, _previousReactStates);
 
     Unit* target = FindPetTargetOtherThanReaver(botAI);
     if (!target && IsAnyShadowmoonReaverUnsafeForMagic(botAI))
-    {
-        if (pet->HasReactState(REACT_PASSIVE))
-            return false;
-
-        _previousReactState = pet->GetReactState();
-        _passivePet = pet->GetGUID();
-        CallBackPets(bot);
-        pet->SetReactState(REACT_PASSIVE);
-        return true;
-    }
+        return SetMinionStancesForHold(bot, true, _previousReactStates);
 
     auto const sendPet = [pet](Unit* unit)
     {
@@ -295,7 +301,7 @@ bool ShadowmoonReaverControlCasterPetAction::Execute(Event /*event*/)
         return CommandPetAttack(pet, unit);
     };
 
-    bool const restored = RestoreReactState(pet);
+    bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
     Unit* victim = pet->GetVictim();
     if ((!victim || !victim->IsAlive()) && !pet->HasReactState(REACT_PASSIVE))
     {
@@ -327,20 +333,6 @@ bool ShadowmoonReaverControlCasterPetAction::Execute(Event /*event*/)
         return restored;
 
     return sendPet(target);
-}
-
-bool ShadowmoonReaverControlCasterPetAction::RestoreReactState(Guardian* pet)
-{
-    if (_passivePet.IsEmpty())
-        return false;
-
-    bool const isSamePet = pet->GetGUID() == _passivePet;
-    _passivePet.Clear();
-    if (!isSamePet)
-        return false;
-
-    pet->SetReactState(_previousReactState);
-    return true;
 }
 
 // High Warlord Naj'entus
@@ -383,6 +375,7 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
     if (!spineGo)
         return false;
 
+    // Players can use an object from up to 5.5 yd away.
     constexpr float useDistance = 3.0f;
     bool const atSpine = bot->GetExactDist2d(spineGo) <= useDistance;
 
@@ -459,13 +452,12 @@ bool HighWarlordNajentusThrowImpalingSpineAction::Execute(Event /*event*/)
     if (!_throwDelayMs)
         _throwDelayMs = urand(minReactionMs, maxReactionMs);
 
-    if (GetAuraElapsedMs(shield) < _throwDelayMs)
+    if (GetAuraElapsedMs(shield) < *_throwDelayMs)
         return false;
 
-    bot->CastStop();
     botAI->ImbueItem(spine, najentus);
     BtState(bot->GetInstanceId()).najentusSpineThrowMs = getMSTime();
-    _throwDelayMs = 0;
+    _throwDelayMs.reset();
     return true;
 }
 

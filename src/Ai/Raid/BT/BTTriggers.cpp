@@ -12,6 +12,7 @@
 #include "Spell.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using namespace BtHelpers;
 using namespace EncounterHelpers;
@@ -28,6 +29,29 @@ bool BlackTempleClassRolesShouldBeAssignedTrigger::IsActive()
     return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }
 
+// An encounter starts as soon as the boss enters combat with anything, including a pet. Time the
+// boss spends on a pet shouldn't use up the main tank's time to build threat before assist tanks
+// join in (see ASSIST_TANK_PULL_HOLD_MS), so the pull is recorded once the boss targets a player.
+bool BlackTempleShouldRecordBossPullTrigger::IsActive()
+{
+    std::optional<BtBosses> const bossId = GetAssistTankPullHoldBoss(bot);
+    if (!bossId || !IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
+        return false;
+
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    if (state && state->bossPullMs)
+        return false;
+
+    Unit* boss = GetBtBoss(bot, *bossId);
+    Unit* victim = boss ? boss->GetVictim() : nullptr;
+    return victim && victim->IsPlayer();
+}
+
+bool BlackTempleAssistTankPullHoldIsActiveTrigger::IsActive()
+{
+    return IsAssistTankPullHoldActive(bot);
+}
+
 bool BlackTempleHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
@@ -39,19 +63,24 @@ bool BlackTempleHunterShouldMisdirectTrigger::IsActiveInEncounter()
 
 // Trash
 
+bool SisterOfPleasureShouldBeMarkedTrigger::IsActive()
+{
+    if (!IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
+        return false;
+
+    return !GetSkulledSisterOfPain(bot) && FindLinkedSisterOfPleasure(botAI);
+}
+
 bool SisterOfPleasureShouldBeFocusedTrigger::IsActive()
 {
-    if (IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
-        return !GetSkulledSisterOfPain(bot) && FindLinkedSisterOfPleasure(botAI);
-
     if (PlayerbotAI::IsTank(bot))
         return false;
 
-    Unit* pain = FindEngagedSisterOfPain(botAI);
-    return pain && IsSisterOfPainHeld(botAI, pain);
+    return IsSisterOfPainHeld(botAI, FindEngagedSisterOfPain(botAI));
 }
 
-// A pet keeps its victim when its owner switches (PetAI::OwnerAttacked), so it has to be commanded.
+// A pet keeps its victim when its owner switches (PetAI::OwnerAttacked), so it has to be commanded
+// to stop attacking.
 bool SisterOfPainShouldControlPetTrigger::IsActive()
 {
     Guardian* pet = bot->GetGuardianPet();
@@ -59,7 +88,7 @@ bool SisterOfPainShouldControlPetTrigger::IsActive()
         return false;
 
     // Also true while the pet is passive, so the action can restore a stance it set.
-    return pet->HasReactState(REACT_PASSIVE) || IsHeldSisterOfPain(botAI, pet->GetVictim());
+    return pet->HasReactState(REACT_PASSIVE) || IsSisterOfPainHeld(botAI, pet->GetVictim());
 }
 
 // Wands keep shooting once started, so a multiplier alone can't stop wanding.
@@ -72,7 +101,7 @@ bool ShadowmoonReaverWandBuildsChargesTrigger::IsActive()
     return IsShadowmoonReaverUnsafeForMagic(wand->m_targets.GetUnitTarget());
 }
 
-// A pet keeps its victim when its owner switches (PetAI::OwnerAttacked), so it has to be commanded.
+// The pet has to be commanded, as in SisterOfPainShouldControlPetTrigger.
 bool ShadowmoonReaverShouldControlCasterPetTrigger::IsActive()
 {
     Guardian* pet = bot->GetGuardianPet();

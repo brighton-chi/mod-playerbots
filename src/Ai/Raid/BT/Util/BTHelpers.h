@@ -230,26 +230,19 @@ enum class BtObjects : uint32
 // 7 yd/s, which allows for speed boosts, latency, and longer configured ticks.
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float BT_ARRIVAL_DISTANCE = 2.0f;
+// Assist tanks hold threat until this long after the boss first targets a player, so the main tank
+// can build threat while moving the boss to its position. Used only for the
+// bosses in GetAssistTankPullHoldBoss.
+inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
 Unit* GetBtBoss(Player* bot, BtBosses boss);
+std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot);
+bool IsAssistTankPullHoldActive(Player* bot);
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry);
 uint32 GetAuraElapsedMs(Aura const* aura);
 void FaceUnit(Player* bot, Unit* unit);
 
 // Trash
-
-inline constexpr float SISTER_OF_PLEASURE_SEARCH_RADIUS = 100.0f;
-inline constexpr uint32 SISTER_OF_PLEASURE_CACHE_INTERVAL_MS = 1000;
-
-GuidVector FindSisterOfPleasureGuids(Player* bot);
-Unit* GetLinkedSisterOfPain(Unit* pleasure);
-Unit* FindLinkedSisterOfPleasure(PlayerbotAI* botAI);
-Unit* FindSisterOfPleasureLinkedTo(PlayerbotAI* botAI, Unit* pain);
-Unit* GetSkulledSisterOfPain(Player* bot);
-Unit* FindEngagedSisterOfPain(PlayerbotAI* botAI);
-bool IsSisterOfPainHeld(PlayerbotAI* botAI, Unit* pain);
-bool IsHeldSisterOfPain(PlayerbotAI* botAI, Unit* unit);
-Unit* GetSisterOfPainPetTarget(PlayerbotAI* botAI, Unit* pain, Creature* pet);
 
 enum class ChaoticChargeReach : uint8
 {
@@ -258,12 +251,25 @@ enum class ChaoticChargeReach : uint8
     Area,
 };
 
+// The search is around each bot, so it has to reach a pair the raid is fighting from wherever the
+// bot stands. Reaching farther does no harm, because Sisters are linked only in combat.
+inline constexpr float SISTER_OF_PLEASURE_SEARCH_RADIUS = 100.0f;
+inline constexpr uint32 SISTER_OF_PLEASURE_CACHE_INTERVAL_MS = 1000;
+
 // Spell Absorption lasts 15s and is recast 30 to 40s after the last one began. Magic is held
-// starting 5s before the earliest possible recast to avoid pending casts and channels from landing.
+// starting 5s before the earliest possible recast, so pending casts and channels land before it.
 inline constexpr uint32 REAVER_ABSORPTION_DURATION_MS = 15 * IN_MILLISECONDS;
 inline constexpr uint32 REAVER_ABSORPTION_MIN_RECAST_MS = 30 * IN_MILLISECONDS;
 inline constexpr uint32 REAVER_MAGIC_MARGIN_MS = 5 * IN_MILLISECONDS;
 inline constexpr uint32 SHADOWMOON_REAVER_CACHE_INTERVAL_MS = 1000;
+
+GuidVector FindSisterOfPleasureGuids(Player* bot);
+Unit* GetLinkedSisterOfPain(Unit* pleasure);
+Unit* FindLinkedSisterOfPleasure(PlayerbotAI* botAI, Unit* pain = nullptr);
+Unit* GetSkulledSisterOfPain(Player* bot);
+Unit* FindEngagedSisterOfPain(PlayerbotAI* botAI);
+bool IsSisterOfPainHeld(PlayerbotAI* botAI, Unit* unit);
+Unit* GetSisterOfPainPetTarget(PlayerbotAI* botAI, Unit* pain, Creature* pet);
 
 bool IsShadowmoonReaverUnsafeForMagic(Unit* unit);
 bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI);
@@ -282,8 +288,8 @@ struct NajentusSpineAssignment
 };
 
 // Needle Spine Explosion hits allies within 6 yd of each player struck.
-inline constexpr float NAJENTUS_NEEDLE_SPINE_SPLASH_RANGE = 6.0f;
-inline constexpr float NAJENTUS_RANGED_SPREAD_DISTANCE = NAJENTUS_NEEDLE_SPINE_SPLASH_RANGE + 1.0f;
+inline constexpr float NAJENTUS_NEEDLE_SPINE_HAZARD_RADIUS = 6.0f;
+inline constexpr float NAJENTUS_RANGED_SPREAD_DISTANCE = NAJENTUS_NEEDLE_SPINE_HAZARD_RADIUS + 1.0f;
 // Hurl Spine (39948) counts both combat reaches.
 inline constexpr float NAJENTUS_HURL_SPINE_RANGE = 25.0f;
 // How far inside Hurl Spine range a thrower moves to before throwing.
@@ -975,6 +981,7 @@ bool IsPathInEyeBlastDangerArea(
 
 struct BtInstanceState
 {
+    std::optional<uint32> bossPullMs;
     std::optional<std::vector<NajentusSpineAssignment>> najentusSpineAssignments;
     std::optional<ObjectGuid> najentusSpineThrower;
     std::optional<uint32> najentusSpineThrowMs;

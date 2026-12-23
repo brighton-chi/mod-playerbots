@@ -26,7 +26,16 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("black temple class roles should be assigned",
         { NextAction("black temple assign class roles", ACTION_EMERGENCY + 9) }));
 
+    triggers.push_back(new TriggerNode("black temple should record boss pull",
+        { NextAction("black temple record boss pull", ACTION_EMERGENCY + 10) }));
+
+    triggers.push_back(new TriggerNode("black temple assist tank pull hold is active",
+        { NextAction("black temple assist tank select boss", ACTION_RAID) }));
+
     // Trash
+    triggers.push_back(new TriggerNode("sister of pleasure should be marked",
+        { NextAction("sister of pleasure mark with skull", ACTION_RAID + 1) }));
+
     triggers.push_back(new TriggerNode("sister of pleasure should be focused",
         { NextAction("sister of pleasure focus dps", ACTION_RAID + 1) }));
 
@@ -285,13 +294,14 @@ void RaidBlackTempleStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new BlackTempleDelayDpsCooldownsMultiplier(botAI));
     multipliers.push_back(new BlackTempleDisableKillingSpreeMultiplier(botAI));
     multipliers.push_back(new BlackTempleNoThreatRedirectsMultiplier(botAI));
+    multipliers.push_back(new BlackTempleSuppressAssistTankPullThreatMultiplier(botAI));
 
     // Trash
-    multipliers.push_back(new ShadowmoonReaverHoldChargeBuildingSpellsMultiplier(botAI));
     multipliers.push_back(new SisterOfPainHoldDpsMultiplier(botAI));
+    multipliers.push_back(new ShadowmoonReaverHoldChargeBuildingSpellsMultiplier(botAI));
 
     // High Warlord Naj'entus
-    multipliers.push_back(new HighWarlordNajentusDisableCombatFormationMoveMultiplier(botAI));
+    multipliers.push_back(new HighWarlordNajentusDisableDisperseAndTankFaceMultiplier(botAI));
     multipliers.push_back(new HighWarlordNajentusTidalShieldHoldPositionMultiplier(botAI));
 
     // Supremus
