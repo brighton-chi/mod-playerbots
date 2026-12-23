@@ -6,7 +6,6 @@
 
 #include "BTHelpers.h"
 #include "CellImpl.h"
-#include "CreatureAI.h"
 #include "DynamicObject.h"
 #include "EncounterHelpers.h"
 #include "GameObject.h"
@@ -60,8 +59,8 @@ constexpr std::string_view BossName(BtBosses boss)
             return "reliquary of the lost";
         case BtBosses::DATA_MOTHER_SHAHRAZ:
             return "mother shahraz";
-        // The Illidari Council is absent: its boss ai is a controller that is never on a threat
-        // list, so GetBtBoss resolves Gathios for it instead.
+        // The Illidari Council is absent because its boss AI is a controller that is never on a
+        // threat list. GetBtBoss resolves Gathios for it instead.
         case BtBosses::DATA_ILLIDAN_STORMRAGE:
             return "illidan stormrage";
         default:
@@ -122,8 +121,11 @@ GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry)
     for (ObjectGuid const& attackerGuid :
          botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet())
     {
+        if (attackerGuid.GetEntry() != entry)
+            continue;
+
         Unit* attacker = botAI->GetUnit(attackerGuid);
-        if (attacker && attacker->IsAlive() && attacker->GetEntry() == entry)
+        if (attacker && attacker->IsAlive())
             matchingGuids.push_back(attackerGuid);
     }
 
@@ -862,13 +864,7 @@ GuidVector FindShadeOfAkamaAddGuids(Player* bot)
         bot, SHADE_OF_AKAMA_SPAWN_POSITION, SHADE_OF_AKAMA_ADD_SEARCH_RADIUS,
         { Id(BtNpcs::NPC_ASHTONGUE_CHANNELER), Id(BtNpcs::NPC_ASHTONGUE_SORCERER) });
 
-    std::erase_if(guids, [bot](ObjectGuid const& guid)
-    {
-        Creature* add = ObjectAccessor::GetCreature(*bot, guid);
-        return !add || add->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-    });
-
-    std::sort(guids.begin(), guids.end(), [](ObjectGuid const& first, ObjectGuid const& second)
+    std::ranges::sort(guids, [](ObjectGuid const& first, ObjectGuid const& second)
     {
         bool const isFirstChanneler = first.GetEntry() == Id(BtNpcs::NPC_ASHTONGUE_CHANNELER);
         bool const isSecondChanneler = second.GetEntry() == Id(BtNpcs::NPC_ASHTONGUE_CHANNELER);
@@ -878,7 +874,7 @@ GuidVector FindShadeOfAkamaAddGuids(Player* bot)
     return guids;
 }
 
-// Empty while the bot is outside Shade's room.
+// Empty while the bot is outside Shade's evade boundary.
 GuidVector const& GetShadeOfAkamaAdds(Player* bot)
 {
     static GuidVector const none;
@@ -905,6 +901,14 @@ Unit* GetShadeOfAkamaKillTarget(PlayerbotAI* botAI)
     }
 
     return nullptr;
+}
+
+// Melee DPS and DPS priests, shadow or holy, focus on the Channelers and Sorcerers while the rest
+// of the raid handles the other adds.
+bool ShouldFocusShadeOfAkamaAdds(Player* bot)
+{
+    return PlayerbotAI::IsDps(bot) &&
+        (PlayerbotAI::IsMelee(bot) || bot->getClass() == CLASS_PRIEST);
 }
 
 // Teron Gorefiend
@@ -3057,6 +3061,7 @@ bool BtResetInstance(uint32 instanceId)
         return false;
 
     BtInstanceState& state = it->second;
+    // The creature lists are cleared but not counted. See ResetInstanceObjectList.
     bool const wasSet = state.najentusSpineAssignments || state.najentusSpineThrower ||
         state.najentusSpineThrowMs || state.councilDpsWaitStartMs || state.illidanLastPhase ||
         state.illidanPreviousPhase || state.illidanPhaseStartMs ||

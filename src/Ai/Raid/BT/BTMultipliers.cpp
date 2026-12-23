@@ -26,8 +26,6 @@
 #include "ShamanActions.h"
 #include "Spell.h"
 #include "SpellMgr.h"
-#include "ThreatManager.h"
-#include "Timer.h"
 #include "UseItemAction.h"
 #include "WarlockActions.h"
 #include "WarriorActions.h"
@@ -36,7 +34,6 @@
 #include <initializer_list>
 #include <limits>
 #include <string_view>
-#include <vector>
 
 using namespace BtHelpers;
 using namespace EncounterHelpers;

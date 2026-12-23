@@ -43,7 +43,7 @@ bool CanInterrupt(Player* player, Unit* unit)
     return IsInSpellReach(player, unit, interrupt) && player->IsWithinLOSInMap(unit);
 }
 
-}
+} // end anonymous namespace
 
 // A volcano erupts the moment it appears, on Supremus's target. A bot mid-cast where it will burn
 // stops the cast so it can flee.

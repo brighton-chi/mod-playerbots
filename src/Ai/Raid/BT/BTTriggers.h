@@ -52,6 +52,8 @@ public:
     bool IsActive() override;
 };
 
+// Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil, Mother Shahraz,
+// and the Illidari Council.
 class BlackTempleHunterShouldMisdirectTrigger : public BlackTempleEncounterTrigger
 {
 public:

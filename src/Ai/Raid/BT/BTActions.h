@@ -36,7 +36,7 @@ public:
     bool Execute(Event event) override;
 };
 
-// Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil and Mother
+// Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil, and Mother
 // Shahraz.
 class BlackTempleMisdirectToMainTankAction : public Action
 {
@@ -50,9 +50,8 @@ private:
     BtHelpers::BtBosses const _boss;
 };
 
-// Used for High Warlord Naj'entus, Teron Gorefiend and Gurtogg Bloodboil, including his Fel Rage
-// target. The boss's victim moves it to the position. With _allTanks, every tank does while the
-// boss is on any tank. A tank moves only while in melee range; a non-tank leads from anywhere.
+// Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, and Gurtogg Bloodboil, including his
+// Fel Rage target.
 class BlackTemplePositionBossAction : public AttackAction
 {
 public:
@@ -68,7 +67,7 @@ private:
     bool const _allTanks;
 };
 
-// Used for High Warlord Naj'entus, Supremus, and Illidari Council.
+// Used for High Warlord Naj'entus, Supremus, and the Illidari Council.
 class BlackTempleSpreadRangedAction : public MovementAction
 {
 public:
@@ -80,7 +79,7 @@ private:
     float const _distance;
 };
 
-// Used for Reliquary of Souls and Illidari Council.
+// Used for Reliquary of Souls and the Illidari Council.
 class BlackTempleCastSpellReflectionAction : public Action
 {
 public:
@@ -280,8 +279,6 @@ private:
 
 // Shade of Akama
 
-// Channelers stand on a platform out of sight from below, and Attack refuses a target out of
-// sight, so a bot follows the path toward its target until it can see it.
 class ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction : public AttackAction
 {
 public:

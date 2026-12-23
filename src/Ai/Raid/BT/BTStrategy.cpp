@@ -10,6 +10,7 @@
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include <algorithm>
+#include <optional>
 
 using namespace BtHelpers;
 using namespace EncounterHelpers;
@@ -376,22 +377,22 @@ void AppendShadowmoonReaverExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
     }
 }
 
-// Tanks and ranged other than shadow priests leave Channelers and Sorcerers to melee DPS while
+// Tanks and ranged other than DPS priests leave Channelers and Sorcerers to melee DPS while
 // another add is up. The exclusion ensures the skull doesn't affect targeting.
-void AppendShadeOfAkamaChannelerExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
+void AppendShadeOfAkamaAddExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
 {
     Player* bot = botAI->GetBot();
-    if (PlayerbotAI::IsDps(bot) && (bot->getClass() == CLASS_PRIEST || PlayerbotAI::IsMelee(bot)))
+    if (ShouldFocusShadeOfAkamaAdds(bot))
         return;
 
     auto const& addGuids = GetShadeOfAkamaAdds(bot);
     if (addGuids.empty())
         return;
 
-    for (auto const& attackerGuids :
+    for (ObjectGuid const& attackerGuid :
          botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet())
     {
-        if (std::find(addGuids.begin(), addGuids.end(), attackerGuids) == addGuids.end())
+        if (std::ranges::find(addGuids, attackerGuid) == addGuids.end())
         {
             exclusions.insert(addGuids.begin(), addGuids.end());
             return;
@@ -466,15 +467,38 @@ void RaidBlackTempleStrategy::AppendTargetExclusions(
         AppendShadowmoonReaverExclusions(botAI, exclusions);
     }
 
-    if (!IsEncounterInProgress(bot, MAP_BLACK_TEMPLE))
+    std::optional<uint32> const bossId = GetBossInProgress(bot, MAP_BLACK_TEMPLE);
+    if (!bossId)
         return;
 
-    if (type == TargetValueExclusionType::TankTarget || type == TargetValueExclusionType::DpsTarget)
-        AppendShadeOfAkamaChannelerExclusions(botAI, exclusions);
-
-    if (type == TargetValueExclusionType::DebuffTarget)
-        AppendZerevorDebuffExclusion(bot, exclusions);
-
-    AppendShadowyConstructExclusions(botAI, exclusions);
-    AppendIllidanMeleeExclusions(botAI, exclusions);
+    switch (static_cast<BtBosses>(*bossId))
+    {
+        case BtBosses::DATA_SHADE_OF_AKAMA:
+        {
+            if (type == TargetValueExclusionType::TankTarget ||
+                type == TargetValueExclusionType::DpsTarget)
+            {
+                AppendShadeOfAkamaAddExclusions(botAI, exclusions);
+            }
+            break;
+        }
+        case BtBosses::DATA_TERON_GOREFIEND:
+        {
+            AppendShadowyConstructExclusions(botAI, exclusions);
+            break;
+        }
+        case BtBosses::DATA_ILLIDARI_COUNCIL:
+        {
+            if (type == TargetValueExclusionType::DebuffTarget)
+                AppendZerevorDebuffExclusion(bot, exclusions);
+            break;
+        }
+        case BtBosses::DATA_ILLIDAN_STORMRAGE:
+        {
+            AppendIllidanMeleeExclusions(botAI, exclusions);
+            break;
+        }
+        default:
+            break;
+    }
 }

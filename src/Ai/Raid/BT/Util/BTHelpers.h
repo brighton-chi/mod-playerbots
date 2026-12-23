@@ -23,7 +23,6 @@
 
 class Aura;
 class Creature;
-class GameObject;
 class Pet;
 class Player;
 class Spell;
@@ -227,9 +226,10 @@ enum class BtObjects : uint32
 
 // Shared
 
+// The standard forward step, as in GetStepToPosition: five 100ms AI ticks at the base run speed of
+// 7 yd/s, which allows for speed boosts, latency, and longer configured ticks.
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float BT_ARRIVAL_DISTANCE = 2.0f;
-inline constexpr float SPELLSTEAL_RANGE = 30.0f;
 
 Unit* GetBtBoss(Player* bot, BtBosses boss);
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry);
@@ -363,20 +363,25 @@ Unit* GetSupremusFireBlockedReachTarget(PlayerbotAI* botAI);
 
 // Shade of Akama
 
-// These are the approximate boundaries of Shade of Akama's room.
+// Shade of Akama's evade boundary (instance_black_temple.cpp), a rectangle around his room.
 inline constexpr float SHADE_OF_AKAMA_BOUNDARY_MIN_X = 406.8f;
 inline constexpr float SHADE_OF_AKAMA_BOUNDARY_MAX_X = 564.0f;
 inline constexpr float SHADE_OF_AKAMA_BOUNDARY_MIN_Y = 327.9f;
 inline constexpr float SHADE_OF_AKAMA_BOUNDARY_MAX_Y = 473.5f;
-// Measured from Shade's spawn position. The room's far corners are 136 yd away; 140 yd covers them.
+// Measured from Shade's spawn point. The evade boundary's far corners are 136 yd away.
 inline constexpr float SHADE_OF_AKAMA_ADD_SEARCH_RADIUS = 140.0f;
 inline constexpr uint32 SHADE_OF_AKAMA_ADD_CACHE_INTERVAL_MS = 1000;
+// The move onto the platform takes a bot no closer to its target than this. Once the bot can see
+// the target, it attacks, and melee move in from there. Channelers stand 5.75 yd above the lower
+// floor, so a greater distance than that could stop a bot before it gets onto the platform.
+inline constexpr float SHADE_OF_AKAMA_ADD_APPROACH_STOP_DISTANCE = 5.0f;
 
 inline Position const SHADE_OF_AKAMA_SPAWN_POSITION = { 449.595f, 401.194f, 118.621f };
 
 GuidVector FindShadeOfAkamaAddGuids(Player* bot);
 GuidVector const& GetShadeOfAkamaAdds(Player* bot);
 Unit* GetShadeOfAkamaKillTarget(PlayerbotAI* botAI);
+bool ShouldFocusShadeOfAkamaAdds(Player* bot);
 
 // Teron Gorefiend
 
@@ -530,6 +535,7 @@ inline constexpr int32 CIRCLE_OF_HEALING_REACTION_MS = 200;
 // A ranged interrupter casting at the same time that Malande is casting Circle of Healing will stop
 // its cast if it would end with less than this time left on Circle of Healing's cast.
 inline constexpr int32 CIRCLE_OF_HEALING_CASTER_MARGIN_MS = 500;
+inline constexpr float SPELLSTEAL_RANGE = 30.0f;
 inline constexpr float COUNTERSPELL_RANGE = 30.0f;
 inline constexpr float WIND_SHEAR_RANGE = 25.0f;
 // Mages and elemental shamans aim this far inside their interrupt's range of Malande.

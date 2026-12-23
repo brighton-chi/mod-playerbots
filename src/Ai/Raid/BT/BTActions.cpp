@@ -79,11 +79,9 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
-    Action* flameTankAction =
-        context->GetAction("illidan stormrage assist tanks handle flames");
-    if (flameTankAction &&
-        static_cast<IllidanStormrageAssistTanksHandleFlamesAction*>(
-            flameTankAction)->ResetTankStep())
+    Action* councilPetAction = context->GetAction("illidari council set pet stance");
+    if (councilPetAction &&
+        static_cast<IllidariCouncilSetPetStanceAction*>(councilPetAction)->ResetPetStance())
     {
         reset = true;
     }
@@ -96,16 +94,20 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
-    Action* councilPetAction = context->GetAction("illidari council set pet stance");
-    if (councilPetAction &&
-        static_cast<IllidariCouncilSetPetStanceAction*>(councilPetAction)->ResetPetStance())
+    Action* flameTankAction = context->GetAction("illidan stormrage assist tanks handle flames");
+    if (flameTankAction &&
+        static_cast<IllidanStormrageAssistTanksHandleFlamesAction*>(
+            flameTankAction)->ResetTankStep())
     {
         reset = true;
     }
 
-    Action* petAction = context->GetAction("illidan stormrage set pet stance");
-    if (petAction && static_cast<IllidanStormrageSetPetStanceAction*>(petAction)->ResetPetStance())
+    Action* illidanPetAction = context->GetAction("illidan stormrage set pet stance");
+    if (illidanPetAction &&
+        static_cast<IllidanStormrageSetPetStanceAction*>(illidanPetAction)->ResetPetStance())
+    {
         reset = true;
+    }
 
     if (!IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
         return reset;
@@ -139,6 +141,9 @@ bool BlackTempleMisdirectToMainTankAction::Execute(Event /*event*/)
     return MisdirectToTank(botAI, boss, mainTank);
 }
 
+// The boss's victim moves to the position so the boss follows. With _allTanks, every tank moves
+// there while the boss is on any tank. A tank moves only while it is in melee range of the boss.
+// Gurtogg's Fel Rage target can be a healer or DPS, who moves there at any distance from him.
 bool BlackTemplePositionBossAction::Execute(Event /*event*/)
 {
     Unit* boss = GetBtBoss(bot, _boss);
@@ -875,6 +880,8 @@ bool SupremusReachAroundFireAction::Execute(Event /*event*/)
 
 // Shade of Akama
 
+// Channelers stand on a platform out of sight from below, and Attack refuses a target out of
+// sight, so a bot follows the path toward its target until it can see it.
 bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*event*/)
 {
     Unit* target = GetShadeOfAkamaKillTarget(botAI);
@@ -884,16 +891,19 @@ bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*even
     if (IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE) && MarkTargetWithSkull(bot, target))
         return true;
 
-    if (!PlayerbotAI::IsDps(bot) || (bot->getClass() != CLASS_PRIEST && !PlayerbotAI::IsMelee(bot)))
+    if (!ShouldFocusShadeOfAkamaAdds(bot))
         return false;
 
     if (!bot->IsWithinLOSInMap(target))
     {
-        constexpr float stopDistance = 5.0f;
         float stepX;
         float stepY;
-        if (!GetPathStepTowardUnit(bot, target, stopDistance, PATH_STEP_DISTANCE, stepX, stepY))
+        if (!GetPathStepTowardUnit(
+                bot, target, SHADE_OF_AKAMA_ADD_APPROACH_STOP_DISTANCE, PATH_STEP_DISTANCE, stepX,
+                stepY))
+        {
             return false;
+        }
 
         return MoveTo(
             MAP_BLACK_TEMPLE, stepX, stepY, bot->GetPositionZ(), false, false, false, false,

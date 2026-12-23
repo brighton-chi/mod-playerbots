@@ -12,7 +12,6 @@
 #include "Spell.h"
 #include <algorithm>
 #include <cmath>
-#include <vector>
 
 using namespace BtHelpers;
 using namespace EncounterHelpers;
@@ -29,8 +28,6 @@ bool BlackTempleClassRolesShouldBeAssignedTrigger::IsActive()
     return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }
 
-// Misdirect immediately after the pull. Used for High Warlord Naj'entus, Supremus, Teron Gorefiend,
-// Gurtogg Bloodboil, Mother Shahraz, and the Illidari Council.
 bool BlackTempleHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
@@ -209,11 +206,8 @@ bool SupremusReachBlockedByFireTrigger::IsActiveInEncounter()
 
 bool ShadeOfAkamaShouldFocusAttacksOnChannelersAndSorcerersTrigger::IsActiveInEncounter()
 {
-    bool const isMeleeDps = PlayerbotAI::IsDps(bot) && PlayerbotAI::IsMelee(bot);
-    bool const isShadowPriest =
-        bot->getClass() == CLASS_PRIEST && botAI->HasStrategy("shadow", BOT_STATE_COMBAT);
     // The mechanic tracker is included solely to mark, as its role is indeterminate.
-    if (!isMeleeDps && !isShadowPriest && !IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
+    if (!ShouldFocusShadeOfAkamaAdds(bot) && !IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
         return false;
 
     return GetShadeOfAkamaKillTarget(botAI);
