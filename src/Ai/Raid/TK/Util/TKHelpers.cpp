@@ -8,6 +8,7 @@
 #include "EncounterHelpers.h"
 #include "ObjectAccessor.h"
 #include "Playerbots.h"
+#include "StatsWeightCalculator.h"
 #include "TKKaelthasBossAI.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
@@ -50,7 +51,7 @@ constexpr std::string_view BossName(TkBosses boss)
 
 GuidVector SortOldestFirst(GuidVector guids)
 {
-    std::sort(guids.begin(), guids.end(), [](ObjectGuid const& first, ObjectGuid const& second)
+    std::ranges::sort(guids, [](ObjectGuid const& first, ObjectGuid const& second)
     {
         return first.GetCounter() < second.GetCounter();
     });
@@ -198,7 +199,7 @@ bool IsTkFearCasterActive(Player* bot)
     if (Unit* astromancer = GetTkBoss(bot, TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN))
         return IsInVoidwalkerForm(astromancer);
 
-    Unit* sanguinar = FindThreatTarget(bot, "lord sanguinar");
+    Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
     return IsAdvisorActive(sanguinar) &&
         bot->GetExactDist2d(sanguinar) <= BELLOWING_ROAR_HAZARD_RADIUS;
 }
@@ -408,7 +409,7 @@ Unit* GetAlarEmberForTank(PlayerbotAI* botAI)
 
     for (Unit* ember : embers)
     {
-        if (std::find(claims.begin(), claims.end(), ember->GetGUID()) == claims.end())
+        if (std::ranges::find(claims, ember->GetGUID()) == claims.end())
         {
             claims[slot] = ember->GetGUID();
             return ember;
@@ -488,6 +489,11 @@ bool MustHealInsideVoidReaverRangedDistance(PlayerbotAI* botAI, Unit* voidReaver
 }
 
 // High Astromancer Solarian
+
+bool IsSolarianTank(Player* player)
+{
+    return player && PlayerbotAI::IsTank(player) && PlayerbotAI::IsMainTank(player);
+}
 
 bool HasWrathOfTheAstromancer(Player* bot)
 {
@@ -646,6 +652,54 @@ bool HasLegendaryWeaponByState(PlayerbotAI* botAI, bool alive)
         Creature* weapon = botAI->GetCreature(guid);
         return weapon && weapon->IsAlive() == alive;
     });
+}
+
+// Of the items in the bot's bags that fit the slot, the one that scores highest for its spec. Null
+// if the slot isn't free or the bot has no use for anything that fits it.
+Item* GetBestItemForEmptySlot(Player* bot, uint8 slot)
+{
+    if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) ||
+        (slot == EQUIPMENT_SLOT_OFFHAND && bot->IsTwoHandUsed()))
+    {
+        return nullptr;
+    }
+
+    StatsWeightCalculator calculator(bot);
+    calculator.SetItemSetBonus(false);
+    calculator.SetOverflowPenalty(false);
+
+    Item* bestItem = nullptr;
+    float bestScore = 0.0f;
+    auto const scanSlots = [&](uint8 bag, uint8 startSlot, uint8 endSlot)
+    {
+        for (uint8 bagSlot = startSlot; bagSlot < endSlot; ++bagSlot)
+        {
+            Item* item = bot->GetItemByPos(bag, bagSlot);
+            uint16 dest = 0;
+            if (!item || !item->GetTemplate() ||
+                bot->CanEquipItem(slot, dest, item, false) != EQUIP_ERR_OK)
+            {
+                continue;
+            }
+
+            float const score =
+                calculator.CalculateItem(item->GetEntry(), item->GetItemRandomPropertyId());
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestItem = item;
+            }
+        }
+    };
+
+    scanSlots(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START, INVENTORY_SLOT_ITEM_END);
+    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+    {
+        if (Bag const* container = bot->GetBagByPos(bag))
+            scanSlots(bag, 0, container->GetBagSize());
+    }
+
+    return bestItem;
 }
 
 } // end anonymous namespace (Kael'thas Sunstrider)
@@ -1152,6 +1206,15 @@ std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& cap
     return GetPositionAround(bot, capernian, angle, distance);
 }
 
+std::optional<AdvisorHazard> GetBellowingRoarHazard(Player* bot)
+{
+    Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
+    if (!IsAdvisorActive(sanguinar))
+        return std::nullopt;
+
+    return AdvisorHazard{ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE };
+}
+
 // Capernian's Conflagration range and Sanguinar's fear, each while that advisor is active.
 std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
 {
@@ -1160,9 +1223,8 @@ std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot)
     if (IsAdvisorActive(capernian))
         hazards.push_back({ capernian->GetPosition(), CONFLAGRATION_TARGET_CLEARANCE });
 
-    Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
-    if (IsAdvisorActive(sanguinar))
-        hazards.push_back({ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE });
+    if (std::optional<AdvisorHazard> const bellowingRoar = GetBellowingRoarHazard(bot))
+        hazards.push_back(*bellowingRoar);
 
     return hazards;
 }
@@ -1271,35 +1333,22 @@ bool IsLegendaryWeaponItem(uint32 itemId)
     });
 }
 
-bool HasEquippableItemForSlot(Player* bot, uint8 slot)
+bool CanFillEmptyWeaponSlot(Player* bot)
 {
-    auto const hasEquippableItem = [bot, slot](uint8 bag, uint8 startSlot, uint8 endSlot)
+    return std::ranges::any_of(WEAPON_SLOTS, [bot](uint8 slot)
     {
-        for (uint8 bagSlot = startSlot; bagSlot < endSlot; ++bagSlot)
-        {
-            Item* item = bot->GetItemByPos(bag, bagSlot);
-            uint16 dest = 0;
-            if (item && item->GetTemplate() &&
-                bot->CanEquipItem(slot, dest, item, false) == EQUIP_ERR_OK)
-            {
-                return true;
-            }
-        }
+        return GetBestItemForEmptySlot(bot, slot);
+    });
+}
 
+bool FillEmptySlotFromBags(Player* bot, uint8 slot)
+{
+    Item* item = GetBestItemForEmptySlot(bot, slot);
+    if (!item)
         return false;
-    };
 
-    if (hasEquippableItem(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START, INVENTORY_SLOT_ITEM_END))
-        return true;
-
-    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
-    {
-        Bag const* container = bot->GetBagByPos(bag);
-        if (container && hasEquippableItem(bag, 0, container->GetBagSize()))
-            return true;
-    }
-
-    return false;
+    bot->SwapItem(item->GetPos(), (INVENTORY_SLOT_BAG_0 << 8) | slot);
+    return bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
 }
 
 Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId)

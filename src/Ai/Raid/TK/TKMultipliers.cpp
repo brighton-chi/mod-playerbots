@@ -15,14 +15,13 @@
 #include "HunterActions.h"
 #include "MageActions.h"
 #include "MovementActions.h"
-#include "Playerbots.h"
 #include "PaladinActions.h"
+#include "Playerbots.h"
 #include "PriestActions.h"
 #include "ReachTargetActions.h"
 #include "ShamanActions.h"
 #include "TKActions.h"
 #include "TKHelpers.h"
-#include "ThreatHelpers.h"
 #include "WarlockActions.h"
 #include "WarriorActions.h"
 #include <algorithm>
@@ -222,7 +221,7 @@ float AlarControlTauntingMultiplier::GetValueInEncounter(Action* action)
     }
 
     // Phase 1: only taunt when Al'ar is at an assigned platform.
-    int8 platformIndex = GetAlarPlatformIndex(alar);
+    int8 const platformIndex = GetAlarPlatformIndex(alar);
     if (isFirstAlarTank)
         return platformIndex == PLATFORM_0_IDX || platformIndex == PLATFORM_2_IDX ? 1.0f : 0.0f;
 
@@ -316,7 +315,7 @@ float HighAstromancerSolarianDisableMeleeTargetingMultiplier::GetValueInEncounte
     if (!astromancer)
         return 1.0f;
 
-    if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
+    if (IsSolarianTank(bot))
         return IsSolarianVanished(astromancer) ? 1.0f : 0.0f;
 
     return GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty() ? 1.0f : 0.0f;

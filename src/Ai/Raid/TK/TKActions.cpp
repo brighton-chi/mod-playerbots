@@ -6,7 +6,6 @@
 
 #include "TKActions.h"
 #include "EncounterHelpers.h"
-#include "ItemPackets.h"
 #include "LootAction.h"
 #include "LootObjectStack.h"
 #include "MapCollisionData.h"
@@ -15,7 +14,6 @@
 #include "MoveSpline.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
-#include "StatsWeightCalculator.h"
 #include "TKHelpers.h"
 #include <algorithm>
 #include <array>
@@ -195,7 +193,7 @@ bool AlarMeleeDpsMoveBetweenPlatformsAction::Execute(Event /*event*/)
     if (!alar || alar->GetHealthPct() <= ALAR_MELEE_JUMP_DOWN_HEALTH_PCT)
         return false;
 
-    int8 platformIndex = GetAlarPlatformIndex(alar);
+    int8 const platformIndex = GetAlarPlatformIndex(alar);
     if (platformIndex == LOCATION_NONE)
         return false;
 
@@ -231,7 +229,7 @@ bool AlarRangedAndEmberTankMoveUnderPlatformsAction::Execute(Event /*event*/)
     if (!alar)
         return false;
 
-    int8 platformIndex = GetAlarPlatformIndex(alar);
+    int8 const platformIndex = GetAlarPlatformIndex(alar);
     if (platformIndex == LOCATION_NONE)
         return false;
 
@@ -593,7 +591,7 @@ bool AlarAvoidFlamePatchesAndDiveBombsAction::AvoidFlamePatch()
     {
         if (bot->GetExactDist2d(flamePatch) < FLAME_PATCH_CLEARANCE)
         {
-            Position safestPos = FindSafestNearbyPosition(flamePatches, avoidRadius);
+            Position const safestPos = FindSafestNearbyPosition(flamePatches, avoidRadius);
             bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
             return MoveTo(
                 MAP_TEMPEST_KEEP, safestPos.GetPositionX(), safestPos.GetPositionY(),
@@ -638,7 +636,7 @@ Position AlarAvoidFlamePatchesAndDiveBombsAction::FindSafestNearbyPosition(
                     testPos.GetPositionX(), testPos.GetPositionY()) < hazardRadius;
             };
 
-            if (std::any_of(flamePatches.begin(), flamePatches.end(), inPatch))
+            if (std::ranges::any_of(flamePatches, inPatch))
                 continue;
 
             if (IsPathSafe(botPos, testPos, flamePatches, hazardRadius))
@@ -893,10 +891,10 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
     }
 
     // No position in range of Void Reaver is clear, so the bot moves away from the nearest orb.
-    Position const& nearestOrb = *std::min_element(
-        activeOrbs.begin(), activeOrbs.end(), [this](Position const& a, Position const& b)
+    Position const& nearestOrb = *std::ranges::min_element(
+        activeOrbs, [this](Position const& first, Position const& second)
         {
-            return bot->GetExactDist2dSq(a) < bot->GetExactDist2dSq(b);
+            return bot->GetExactDist2dSq(first) < bot->GetExactDist2dSq(second);
         });
     constexpr uint32 minInterval = 0;
     return FleePosition(nearestOrb, ARCANE_ORB_CLEARANCE, minInterval);
@@ -907,10 +905,7 @@ bool VoidReaverAvoidArcaneOrbAction::Execute(Event /*event*/)
 bool HighAstromancerSolarianMainTankPickUpBossAction::Execute(Event /*event*/)
 {
     Unit* astromancer = GetTkBoss(bot, TkBosses::DATA_HIGH_ASTROMANCER_SOLARIAN);
-    if (!astromancer)
-        return false;
-
-    return AI_VALUE(Unit*, "current target") != astromancer && Attack(astromancer);
+    return astromancer && Attack(astromancer);
 }
 
 bool HighAstromancerSolarianMoveAwayFromGroupAction::Execute(Event /*event*/)
@@ -957,7 +952,7 @@ std::vector<Player*> HighAstromancerSolarianTargetSolariumPriestsAction::GetMele
             continue;
         }
 
-        if (PlayerbotAI::IsMelee(member) && !PlayerbotAI::IsMainTank(member))
+        if (PlayerbotAI::IsMelee(member) && !IsSolarianTank(member))
             meleeMembers.push_back(member);
     }
 
@@ -1081,15 +1076,13 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
     // Psychic Blow (36966) knocks Thaladred's target up to 39 yd straight away from him. If the bot
     // lands in range of Sanguinar's fear, it runs out of it even with Thaladred far behind. It
     // doesn't avoid Capernian (see CONFLAGRATION_HAZARD_RADIUS).
+    std::optional<AdvisorHazard> const bellowingRoar = GetBellowingRoarHazard(bot);
     std::vector<AdvisorHazard> hazards;
-    Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
-    if (IsAdvisorActive(sanguinar))
-        hazards.push_back({ sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE });
+    if (bellowingRoar)
+        hazards.push_back(*bellowingRoar);
 
-    bool const isInHazard = std::ranges::any_of(hazards, [this](AdvisorHazard const& hazard)
-    {
-        return bot->GetExactDist2d(hazard.position) < hazard.radius;
-    });
+    bool const isInHazard = bellowingRoar &&
+        bot->GetExactDist2d(bellowingRoar->position) < bellowingRoar->radius;
 
     float const currentDistance = bot->GetExactDist2d(thaladred);
     if (!isInHazard && currentDistance >= THALADRED_SILENCE_CLEARANCE)
@@ -1523,16 +1516,11 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::PositionHealer()
         {
             // If the healer can't avoid both fear and Conflagration, it avoids only fear (see
             // CONFLAGRATION_HAZARD_RADIUS). It could be feared into Conflagration range anyway.
-            Unit* sanguinar = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
-            if (!IsAdvisorActive(sanguinar))
+            std::optional<AdvisorHazard> const bellowingRoar = GetBellowingRoarHazard(bot);
+            if (!bellowingRoar || !isInHazard(*bellowingRoar))
                 return false;
 
-            AdvisorHazard const bellowingRoar = {
-                sanguinar->GetPosition(), BELLOWING_ROAR_CLEARANCE };
-            if (!isInHazard(bellowingRoar))
-                return false;
-
-            destination = FindPositionOutsideHazards({ bellowingRoar }, tank);
+            destination = FindPositionOutsideHazards({ *bellowingRoar }, tank);
         }
 
         constexpr float arrivalDistance = 0.5f;
@@ -1852,7 +1840,7 @@ bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*e
 // to keep assist tanks' choices simple, because it comes last in the kill order, when the axe is
 // very likely dead.
 bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::HandleDevastationAvoidance(
-    Unit* axe, bool const isTank)
+    Unit* axe, bool isTank)
 {
     Unit* heldWeapon = nullptr;
     if (isTank)
@@ -1998,7 +1986,9 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::Execute(Event /*event*/)
 
         if (bot->HasItemCount(Id(weapon.item), 1, false))
         {
-            equipped |= EquipLegendaryWeapon(Id(weapon.item));
+            if (EquipLegendaryWeapon(Id(weapon.item)))
+                equipped = true;
+
             continue;
         }
 
@@ -2116,8 +2106,8 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(
     if (!open.Execute(Event()))
         return false;
 
-    // Each weapon also has a 0.2% chance each to drop a recipe and a schematic, which can come
-    // before the weapon in the loot.
+    // Each weapon also has a 0.2% chance to drop a recipe and the same chance to drop a schematic.
+    // Either one can come before the weapon in the loot.
     std::vector<LootItem> const& items = weapon->loot.items;
     auto const lootItem = std::ranges::find(items, itemId, &LootItem::itemid);
     if (lootItem == items.end())
@@ -2138,11 +2128,8 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
     // The legendary weapons are unique, so this finds the only one. Execute calls this every tick
     // for each weapon the bot already has, which is usually equipped, so the weapon slots come
     // before the full search.
-    static constexpr std::array weaponSlots = {
-        EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED, };
-
     Item* legendaryItem = nullptr;
-    for (uint8 const slot : weaponSlots)
+    for (uint8 const slot : WEAPON_SLOTS)
     {
         legendaryItem = GetEquippedItemInSlot(bot, slot, itemId);
         if (legendaryItem)
@@ -2188,10 +2175,15 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
     if (alreadyEquipped && alreadyEquipped->GetEntry() == itemId)
         return false;
 
+    // A bot that can't equip the weapon at all (e.g., without the weapon skill) shouldn't break its
+    // channel trying.
+    if (bot->CanUseItem(legendaryItem) != EQUIP_ERR_OK)
+        return false;
+
     bot->CastStop();
 
     // Moves an equipped item into the first free backpack slot so the slot it leaves can be
-    // filled. False means the backpack is full and nothing could be freed.
+    // filled. False means the item is still equipped, for example, because the backpack is full.
     auto const stowEquippedItem = [&](uint8 equipSlot)
     {
         uint16 const from = (INVENTORY_SLOT_BAG_0 << 8) | equipSlot;
@@ -2201,7 +2193,7 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
                 continue;
 
             bot->SwapItem(from, (INVENTORY_SLOT_BAG_0 << 8) | bpSlot);
-            return true;
+            return !bot->GetItemByPos(INVENTORY_SLOT_BAG_0, equipSlot);
         }
 
         return false;
@@ -2219,16 +2211,18 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
     uint16 const srcPos = (legendaryItem->GetBagSlot() << 8) | legendaryItem->GetSlot();
     uint16 const dstPos = (INVENTORY_SLOT_BAG_0 << 8) | dstSlot;
 
-    if (!alreadyEquipped)
-    {
-        bot->SwapItem(srcPos, dstPos);
-        return true;
-    }
-
-    bool const wasTwoHanded = alreadyEquipped->GetTemplate()->InventoryType == INVTYPE_2HWEAPON;
+    bool const wasTwoHanded =
+        alreadyEquipped && alreadyEquipped->GetTemplate()->InventoryType == INVTYPE_2HWEAPON;
     bool const isTwoHanded = proto->InventoryType == INVTYPE_2HWEAPON;
 
+    // SwapItem doesn't report a failure, so check that the weapon is in its slot. For example, the
+    // core refuses a second weapon swap in combat until the global cooldown from the first ends.
     bot->SwapItem(srcPos, dstPos);
+    if (!GetEquippedItemInSlot(bot, dstSlot, itemId))
+        return false;
+
+    if (!alreadyEquipped)
+        return true;
 
     // Changing between a two-hander and a one-hander leaves a stale off-hand item behind.
     if (((wasTwoHanded && !isTwoHanded && proto->InventoryType != INVTYPE_SHIELD) ||
@@ -2240,72 +2234,7 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
 
     // If the bot changed from a two-hander to a one-hander, it fills its off hand from its bags if
     // it can.
-    if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
-        return true;
-
-    Item* mainHand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
-    if (mainHand && mainHand->GetTemplate()->InventoryType == INVTYPE_2HWEAPON)
-        return true;
-
-    StatsWeightCalculator calculator(bot);
-    calculator.SetItemSetBonus(false);
-    calculator.SetOverflowPenalty(false);
-
-    Item* bestOffHand = nullptr;
-    float bestScore = 0.0f;
-
-    auto const scanSlots = [&](uint8 bag, uint8 start, uint8 end)
-    {
-        for (uint8 slot = start; slot < end; ++slot)
-        {
-            Item* item = bot->GetItemByPos(bag, slot);
-            if (!item || item == legendaryItem)
-                continue;
-
-            ItemTemplate const* itemProto = item->GetTemplate();
-            if (!itemProto)
-                continue;
-
-            uint8 const invType = itemProto->InventoryType;
-            if (invType != INVTYPE_WEAPONOFFHAND && invType != INVTYPE_SHIELD &&
-                invType != INVTYPE_HOLDABLE && invType != INVTYPE_WEAPON)
-            {
-                continue;
-            }
-
-            if (invType == INVTYPE_WEAPON && !bot->CanDualWield())
-                continue;
-
-            if (bot->CanUseItem(itemProto) != EQUIP_ERR_OK)
-                continue;
-
-            float const score = calculator.CalculateItem(
-                itemProto->ItemId, item->GetItemRandomPropertyId());
-            if (score > bestScore)
-            {
-                bestScore = score;
-                bestOffHand = item;
-            }
-        }
-    };
-
-    scanSlots(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START, INVENTORY_SLOT_ITEM_END);
-    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
-    {
-        if (Bag const* container = bot->GetBagByPos(bag))
-            scanSlots(bag, 0, container->GetBagSize());
-    }
-
-    if (bestOffHand)
-    {
-        WorldPacket packet(CMSG_AUTOEQUIP_ITEM_SLOT, 2);
-        packet << bestOffHand->GetGUID() << uint8(EQUIPMENT_SLOT_OFFHAND);
-
-        WorldPackets::Item::AutoEquipItemSlot autoEquipPacket(std::move(packet));
-        autoEquipPacket.Read();
-        bot->GetSession()->HandleAutoEquipItemSlotOpcode(autoEquipPacket);
-    }
-
+    FillEmptySlotFromBags(bot, EQUIPMENT_SLOT_OFFHAND);
     return true;
 }
 
@@ -2347,7 +2276,9 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::UseEquippedItem(uint8 slot, Tk
         }
     }
 
-    if (!spellId)
+    // HandleUseItemOpcode doesn't report a failure, so check first. For example, the legendary
+    // weapons cannot be used while silenced, because silence blocks the spells they cast.
+    if (!spellId || !botAI->CanCastSpell(spellId, bot, false, nullptr, item))
         return false;
 
     uint8 const bagIndex = item->GetBagSlot();
@@ -2364,9 +2295,18 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::UseEquippedItem(uint8 slot, Tk
     return true;
 }
 
-bool KaelthasSunstriderReequipGearAction::Execute(Event event)
+// This strategy has bots equip legendary weapons, which are then taken away, so it also has to put
+// the bots' own weapons back on. It handles only the weapon slots because those are all it changed.
+bool KaelthasSunstriderReequipGearAction::Execute(Event /*event*/)
 {
-    return botAI->DoSpecificAction("equip upgrade", event, true);
+    bool filled = false;
+    for (uint8 const slot : WEAPON_SLOTS)
+    {
+        if (FillEmptySlotFromBags(bot, slot))
+            filled = true;
+    }
+
+    return filled;
 }
 
 bool KaelthasSunstriderRecordPullAction::Execute(Event /*event*/)
@@ -2590,8 +2530,12 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::NonTanksAssignTargetAndAvoi
         }
     }
 
-    if (nearestPhoenix && !GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_HOLD_DISTANCE))
+    // During Gravity Lapse, bots hover too high for Burn to reach them.
+    if (nearestPhoenix && !bot->HasAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA)) &&
+        !GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_HOLD_DISTANCE))
+    {
         return MoveAway(nearestPhoenix, PHOENIX_CLEARANCE - nearestDistance);
+    }
 
     Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
     bool const isKaelthasAttackable =

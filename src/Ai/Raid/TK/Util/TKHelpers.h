@@ -401,6 +401,7 @@ inline constexpr float WRATH_OF_THE_ASTROMANCER_CLEARANCE =
 
 inline Position const SOLARIAN_SPAWN_POSITION = { 432.740f, -373.645f, 18.014f };
 
+bool IsSolarianTank(Player* player);
 bool HasWrathOfTheAstromancer(Player* bot);
 GuidVector FindSolariumPriestGuids(Player* bot);
 bool IsSolarianVanished(Unit* astromancer);
@@ -417,7 +418,7 @@ enum KTPhases
     PHASE_WEAPONS        = 2,
     PHASE_TRANSITION     = 3,
     PHASE_ALL_ADVISORS   = 4,
-    PHASE_FINAL          = 5 // Includes what players refer to as phases 4 and 5 (before/after 50%)
+    PHASE_FINAL          = 5, // What players refer to as phases 4 and 5 (before/after 50%)
 };
 
 enum class KaelthasAdvisorDpsHold : uint8
@@ -617,6 +618,14 @@ inline constexpr std::array LEGENDARY_WEAPONS = {
     LegendaryWeapon{ TkNpcs::NPC_PHASESHIFT_BULWARK,      TkItems::ITEM_PHASESHIFT_BULWARK },
 };
 
+// The slots that can hold a legendary weapon. The main hand comes first, so that when bots put
+// their own weapons back on, a two-hander leaves the off hand empty.
+inline constexpr std::array WEAPON_SLOTS = {
+    EQUIPMENT_SLOT_MAINHAND,
+    EQUIPMENT_SLOT_OFFHAND,
+    EQUIPMENT_SLOT_RANGED,
+};
+
 // Devastation's Whirlwind (36981) hits everybody within 8 yd of the axe, center to center, every 2s
 // for 6s.
 inline constexpr float DEVASTATION_HAZARD_RADIUS = 8.0f;
@@ -644,8 +653,8 @@ inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
 // Flame Strike (36731) goes off 5s after its marker appears. The blast hits everybody within 6 yd
 // of the marker, center to center, for 115,625 to 134,375 fire damage. The fire it leaves burns
-// everybody within 10 yd plus their 1.5 yd combat reach (1.95 yd with Bloodlust) for 3000 a second,
-// until the marker despawns 2s later.
+// everybody within 10 yd plus their 1.5 yd combat reach (1.95 yd with Bloodlust) for 3,000 a
+// second, until the marker despawns 2s later.
 inline constexpr float FLAME_STRIKE_HAZARD_RADIUS = 11.5f;
 inline constexpr float FLAME_STRIKE_CLEARANCE = FLAME_STRIKE_HAZARD_RADIUS + 2.0f;
 // Melee move a little past the clearance so that they don't keep making tiny moves.
@@ -654,8 +663,8 @@ inline constexpr float FLAME_STRIKE_MELEE_EXIT_DISTANCE = FLAME_STRIKE_CLEARANCE
 // that rounding and drift can't leave them just out of reach.
 inline constexpr float KAELTHAS_MELEE_RANGE_INSET = 1.0f;
 // Bots this close to a Flame Strike don't move away from a Phoenix, and melee DPS don't move toward
-// or around Kael. The Flame Strike blast is a one-shot, so the margin is generous to keep any moves
-// from causing a bot to walk back into the Flame Strike.
+// or around Kael. The Flame Strike blast is a one-shot, so the margin is generous to keep any move
+// from taking a bot back into the Flame Strike.
 inline constexpr float FLAME_STRIKE_HOLD_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
 
 // A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
@@ -783,6 +792,7 @@ float GetClearRunDistance(
 
 std::optional<Position> GetCapernianArcPosition(Player* bot, Position const& capernian);
 
+std::optional<AdvisorHazard> GetBellowingRoarHazard(Player* bot);
 std::vector<AdvisorHazard> GetAdvisorHazards(Player* bot);
 bool HasPhase3AdvisorJob(Player* bot);
 bool ShouldHoldPhase3Position(Player* bot, Unit* kaelthas);
@@ -794,7 +804,8 @@ Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 bool HasDeadLegendaryWeapon(PlayerbotAI* botAI);
 bool HasLivingLegendaryWeapon(PlayerbotAI* botAI);
 bool IsLegendaryWeaponItem(uint32 itemId);
-bool HasEquippableItemForSlot(Player* bot, uint8 slot);
+bool CanFillEmptyWeaponSlot(Player* bot);
+bool FillEmptySlotFromBags(Player* bot, uint8 slot);
 Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId);
 
 bool IsKaelthasAssistTankPullHoldActive(Player* bot, Unit* kaelthas);

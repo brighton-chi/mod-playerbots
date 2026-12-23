@@ -12,7 +12,6 @@
 #include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "TKHelpers.h"
-#include <array>
 
 using namespace TkHelpers;
 using namespace EncounterHelpers;
@@ -186,11 +185,12 @@ bool VoidReaverArcaneOrbIsIncomingTrigger::IsActiveInEncounter()
 
 bool HighAstromancerSolarianShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot))
+    if (!IsSolarianTank(bot))
         return false;
 
     Unit* astromancer = GetEncounterBoss();
-    return astromancer && !IsSolarianVanished(astromancer);
+    return astromancer && !IsSolarianVanished(astromancer) &&
+        AI_VALUE(Unit*, "current target") != astromancer;
 }
 
 bool HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger::IsActiveInEncounter()
@@ -200,7 +200,7 @@ bool HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger::IsActiveInEncoun
 
 bool HighAstromancerSolarianSolariumPriestsSpawnedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot) || (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot)))
+    if (!PlayerbotAI::IsMelee(bot) || IsSolarianTank(bot))
         return false;
 
     return !GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty();
@@ -473,7 +473,7 @@ bool KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger::IsActiveInEncounter(
 }
 
 // Kael takes the legendary weapons away when he dies or the encounter resets, which leaves their
-// slots empty. Bots near his room then put their own gear back on. A wipe doesn't remove Nether
+// slots empty. Bots near his room then put their own weapons back on. A wipe doesn't remove Nether
 // Spikes: they last until the bot leaves Tempest Keep (releasing counts) or 15 minutes pass, so a
 // hunter resurrected in the instance may still have them.
 bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
@@ -487,19 +487,7 @@ bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
     if (bot->GetExactDist2d(KAELTHAS_SPAWN_POSITION) > KAELTHAS_ROOM_SEARCH_RADIUS)
         return false;
 
-    static constexpr std::array weaponSlots = {
-        EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED, };
-
-    for (uint8 slot : weaponSlots)
-    {
-        if (slot == EQUIPMENT_SLOT_OFFHAND && bot->IsTwoHandUsed())
-            continue;
-
-        if (!bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) && HasEquippableItemForSlot(bot, slot))
-            return true;
-    }
-
-    return false;
+    return CanFillEmptyWeaponSlot(bot);
 }
 
 bool KaelthasSunstriderShouldRecordPullTrigger::IsActiveInEncounter()

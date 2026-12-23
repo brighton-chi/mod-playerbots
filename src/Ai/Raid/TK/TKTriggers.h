@@ -497,7 +497,7 @@ class KaelthasSunstriderLegendaryWeaponsWereLostTrigger : public Trigger
 {
 public:
     KaelthasSunstriderLegendaryWeaponsWereLostTrigger(PlayerbotAI* botAI)
-        : Trigger(botAI, "kael'thas sunstrider legendary weapons were lost") {}
+        : Trigger(botAI, "kael'thas sunstrider legendary weapons were lost", 1000) {}
     bool IsActive() override;
 };
 
