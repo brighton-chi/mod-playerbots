@@ -160,8 +160,8 @@ float AlarDisableAssistTargetingMultiplier::GetValueInEncounter(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    return dynamic_cast<TankAssistAction*>(action) || dynamic_cast<DpsAssistAction*>(action) ?
-        0.0f : 1.0f;
+    return dynamic_cast<TankAssistAction*>(action) || dynamic_cast<DpsAssistAction*>(action) ||
+        dynamic_cast<DpsAoeAction*>(action) ? 0.0f : 1.0f;
 }
 
 // From 5% health in phase 1 until phase 2 starts, melee DPS make no moves but jumping down and
@@ -302,14 +302,17 @@ float HighAstromancerSolarianDisableMeleeTargetingMultiplier::GetValueInEncounte
     if (!PlayerbotAI::IsMelee(bot))
         return 1.0f;
 
-    if (!dynamic_cast<TankAssistAction*>(action) && !dynamic_cast<DpsAssistAction*>(action))
+    if (!dynamic_cast<TankAssistAction*>(action) && !dynamic_cast<DpsAssistAction*>(action) &&
+        !dynamic_cast<DpsAoeAction*>(action))
+    {
         return 1.0f;
+    }
 
     Unit* astromancer = GetEncounterBoss();
     if (!astromancer)
         return 1.0f;
 
-    if (PlayerbotAI::IsMainTank(bot))
+    if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
         return IsSolarianVanished(astromancer) ? 1.0f : 0.0f;
 
     return GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty() ? 1.0f : 0.0f;
@@ -585,7 +588,7 @@ float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Actio
     if (!isTaunt && !IsAoeThreatAction(bot, action))
         return 1.0f;
 
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!IsKaelthasTank(bot))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -604,6 +607,9 @@ float KaelthasSunstriderManageWeaponTankingMultiplier::GetValueInEncounter(Actio
     return 0.0f;
 }
 
+// Looting an item makes bots equip every upgrade in their bags (Playerbots.AutoEquipUpgradeLoot, on
+// by default). The upgrade check may rate another weapon above a legendary weapon, so bots don't
+// change gear on their own during the Kael fight.
 float KaelthasSunstriderSuppressEquipUpgradeMultiplier::GetValueInEncounter(Action* action)
 {
     return dynamic_cast<EquipUpgradeAction*>(action) ||
@@ -614,10 +620,11 @@ float KaelthasSunstriderSuppressEquipUpgradeMultiplier::GetValueInEncounter(Acti
 // Phoenixes kill themselves and the raid kills Phoenix Eggs in priority order.
 float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isDpsAssist = dynamic_cast<DpsAssistAction*>(action);
+    bool const isDpsTargeting =
+        dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action);
     bool const isAttackerDebuff = dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
         dynamic_cast<CastDebuffSpellOnMeleeAttackerAction*>(action);
-    if (!isDpsAssist && !isAttackerDebuff && !dynamic_cast<TankAssistAction*>(action))
+    if (!isDpsTargeting && !isAttackerDebuff && !dynamic_cast<TankAssistAction*>(action))
         return 1.0f;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -628,7 +635,7 @@ float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Act
     if (phase == PHASE_NONE)
         return 1.0f;
 
-    if (isDpsAssist)
+    if (isDpsTargeting)
         return 0.0f;
 
     if (isAttackerDebuff)
@@ -647,7 +654,7 @@ float KaelthasSunstriderManageAssistTargetingMultiplier::GetValueInEncounter(Act
         return 0.0f;
 
     // Only the main tank's tank assist is blocked during the weapons and transition phases.
-    return PlayerbotAI::IsMainTank(bot) ? 0.0f : 1.0f;
+    return IsKaelthasTank(bot) ? 0.0f : 1.0f;
 }
 
 // Bots without a target drop to their non-combat engines, where DPS and tanks would waste mana on
@@ -760,7 +767,7 @@ float KaelthasSunstriderSuppressAdvisorTankAoeThreatMultiplier::GetValueInEncoun
         return 1.0f;
 
     TkNpcs otherAdvisorEntry;
-    if (IsSanguinarTank(bot))
+    if (IsKaelthasTank(bot))
         otherAdvisorEntry = TkNpcs::NPC_MASTER_ENGINEER_TELONICUS;
     else if (IsTelonicusTank(bot))
         otherAdvisorEntry = TkNpcs::NPC_LORD_SANGUINAR;

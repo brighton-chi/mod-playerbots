@@ -12,7 +12,6 @@
 #include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "TKHelpers.h"
-#include "ThreatHelpers.h"
 #include <array>
 
 using namespace TkHelpers;
@@ -187,7 +186,7 @@ bool VoidReaverArcaneOrbIsIncomingTrigger::IsActiveInEncounter()
 
 bool HighAstromancerSolarianShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot))
         return false;
 
     Unit* astromancer = GetEncounterBoss();
@@ -201,7 +200,7 @@ bool HighAstromancerSolarianBotHasWrathOfTheAstromancerTrigger::IsActiveInEncoun
 
 bool HighAstromancerSolarianSolariumPriestsSpawnedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot) || PlayerbotAI::IsMainTank(bot))
+    if (!PlayerbotAI::IsMelee(bot) || (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot)))
         return false;
 
     return !GetTkAdds(botAI, TkNpcs::NPC_SOLARIUM_PRIEST).empty();
@@ -280,7 +279,7 @@ bool KaelthasSunstriderRangedShouldStandClearOfThaladredTrigger::IsActiveInEncou
 
 bool KaelthasSunstriderSanguinarOrTelonicusShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (IsSanguinarTank(bot))
+    if (IsKaelthasTank(bot))
     {
         if (!IsAdvisorActive(GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR)))
             return false;
@@ -349,7 +348,7 @@ bool KaelthasSunstriderAssignedTankShouldBeHealedTrigger::IsActiveInEncounter()
 
 bool KaelthasSunstriderShouldAssignAdvisorDpsPriorityTrigger::IsActiveInEncounter()
 {
-    if (IsSanguinarTank(bot) || IsTelonicusTank(bot))
+    if (IsKaelthasTank(bot) || IsTelonicusTank(bot))
         return false;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -379,12 +378,15 @@ bool KaelthasSunstriderLegendaryWeaponsAreAliveTrigger::IsActiveInEncounter()
     if (!kaelthas || GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
         return false;
 
-    return !PlayerbotAI::IsMainTank(bot);
+    if (IsKaelthasTank(bot))
+        return false;
+
+    return HasLivingLegendaryWeapon(botAI);
 }
 
 bool KaelthasSunstriderDevastationShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!IsKaelthasTank(bot))
         return false;
 
     Unit* kaelthas = GetEncounterBoss();
@@ -409,21 +411,15 @@ bool KaelthasSunstriderLegendaryWeaponsShouldBeLootedTrigger::IsActiveInEncounte
         return false;
 
     uint32 const phase = GetKaelthasTkPhase(kaelthas);
-    if (phase < PHASE_WEAPONS || phase > PHASE_ALL_ADVISORS)
-        return false;
-
-    if (phase == PHASE_WEAPONS && HasLivingLegendaryWeapon(botAI))
-        return false;
-
-    if (phase == PHASE_ALL_ADVISORS)
+    if (phase == PHASE_WEAPONS)
     {
-        // All four advisors revive together, so any of them would do here.
-        Unit* thaladred = FindThreatTarget(bot, "thaladred the darkener");
-        if (!thaladred || !thaladred->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+        if (HasLivingLegendaryWeapon(botAI))
             return false;
-
-        if (HasPhase3AdvisorJob(bot))
-            return false;
+    }
+    else if (!AreAdvisorsReviving(bot, kaelthas) ||
+        (phase == PHASE_ALL_ADVISORS && HasPhase3AdvisorJob(bot)))
+    {
+        return false;
     }
 
     Unit* axe = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_DEVASTATION));
@@ -459,7 +455,7 @@ bool KaelthasSunstriderLegendaryWeaponShouldBeUsedTrigger::IsActiveInEncounter()
     if (!kaelthas || kaelthas->GetVictim() != bot)
         return false;
 
-    // Kael also casts Fireball at his target, so check that the spell is Pyroblast.
+    // Kael also casts Fireball at his victim, so check that the spell is Pyroblast.
     Spell* spell = kaelthas->GetCurrentSpell(CURRENT_GENERIC_SPELL);
     return spell && spell->m_spellInfo->Id == Id(TkSpells::SPELL_PYROBLAST) &&
         spell->GetCastTimeRemaining() <= PYROBLAST_TIME_LEFT_FOR_ARCANE_BARRIER_MS;
@@ -476,12 +472,13 @@ bool KaelthasSunstriderHunterShouldMakeNetherSpikesTrigger::IsActiveInEncounter(
     return !bot->HasItemCount(Id(TkItems::ITEM_NETHER_SPIKES), NETHER_SPIKES_REFILL_COUNT, false);
 }
 
+// Kael takes the legendary weapons away when he dies or the encounter resets, which leaves their
+// slots empty. Bots near his room then put their own gear back on. A wipe doesn't remove Nether
+// Spikes: they last until the bot leaves Tempest Keep (releasing counts) or 15 minutes pass, so a
+// hunter resurrected in the instance may still have them.
 bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
 {
-    if (bot->GetMapId() != MAP_TEMPEST_KEEP)
-        return false;
-
-    if (IsEncounterInProgress(bot, MAP_TEMPEST_KEEP))
+    if (bot->GetMapId() != MAP_TEMPEST_KEEP || IsEncounterInProgress(bot, MAP_TEMPEST_KEEP))
         return false;
 
     if (AI_VALUE2(bool, "combat", "self target"))
@@ -545,8 +542,7 @@ bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
     if (PlayerbotAI::IsTank(bot) && kaelthas->GetVictim() == bot)
         return false;
 
-    // Infinity Blade's Magic Disruption (36478) removes Kael's Mind Control. It procs on hits with
-    // the blade, so the blade has to be equipped, in either hand.
+    // Infinity Blade procs Magic Disruption (36478), which removes Kael's Mind Control.
     if (!GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_MAINHAND, Id(TkItems::ITEM_INFINITY_BLADE)) &&
         !GetEquippedItemInSlot(bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_INFINITY_BLADE)))
     {
@@ -570,7 +566,7 @@ bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
     return false;
 }
 
-// Gravity Lapse (34480) throws a bot straight up, and it comes back down by itself unless the
+// Gravity Lapse (34480) launches a bot straight up, and it comes back down by itself unless the
 // midair action holds it up, which first gives it flight flags. So the action has work to do only
 // while the bot has the Gravity Lapse aura, those flags, or the fall that brings it down.
 bool KaelthasSunstriderInGravityLapsePhaseTrigger::IsActiveInEncounter()
@@ -593,14 +589,4 @@ bool KaelthasSunstriderShouldManagePetAggressionTrigger::IsActiveInEncounter()
     Unit* kaelthas = GetEncounterBoss();
     return kaelthas &&
         IsMinionStanceWrongForHold(bot, IsKaelthasAdvisorPetHoldActive(botAI, kaelthas));
-}
-
-bool KaelthasSunstriderPetShouldSwitchTargetTrigger::IsActiveInEncounter()
-{
-    Guardian* pet = bot->GetGuardianPet();
-    if (!pet || !pet->IsAlive() || pet->HasReactState(REACT_PASSIVE))
-        return false;
-
-    Unit* target = GetKaelthasWeaponPetTarget(botAI, pet);
-    return target && pet->GetVictim() != target;
 }

@@ -140,8 +140,8 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider devastation should be tanked",
         { NextAction("kael'thas sunstrider move devastation away", ACTION_EMERGENCY + 1) }));
 
-    // This is 42, to be above reach melee and the charges, which go up to 40 and would pull bots
-    // back to a weapon that is still alive.
+    // This priority is 42, to be above reach melee and the charges, which go up to 40 and could
+    // pull bots back to a weapon that is still alive.
     triggers.push_back(new TriggerNode("kael'thas sunstrider legendary weapons should be looted",
         { NextAction("kael'thas sunstrider loot legendary weapons", ACTION_MOVE + 12) }));
 
@@ -173,9 +173,6 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("kael'thas sunstrider should manage pet aggression",
         { NextAction("kael'thas sunstrider set pet stance", ACTION_RAID + 3) }));
-
-    triggers.push_back(new TriggerNode("kael'thas sunstrider pet should switch target",
-        { NextAction("kael'thas sunstrider command pet target", ACTION_RAID + 2) }));
 }
 
 void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
@@ -243,7 +240,7 @@ void AppendDevastationAssistTankExclusion(PlayerbotAI* botAI, GuidSet& exclusion
 {
     Player* bot = botAI->GetBot();
     uint32 const phase = GetKaelthasTkPhase(GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
-    if (phase != PHASE_WEAPONS && phase != PHASE_TRANSITION)
+    if (phase < PHASE_WEAPONS || phase > PHASE_ALL_ADVISORS)
         return;
 
     // GetGroupMainTank returns only a living main tank.
@@ -254,9 +251,9 @@ void AppendDevastationAssistTankExclusion(PlayerbotAI* botAI, GuidSet& exclusion
     if (!axe)
         return;
 
-    for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
+    for (LegendaryWeapon const& weapon : LEGENDARY_WEAPONS)
     {
-        if (weapon.entry != TkNpcs::NPC_DEVASTATION && GetLegendaryWeapon(botAI, Id(weapon.entry)))
+        if (weapon.npc != TkNpcs::NPC_DEVASTATION && GetLegendaryWeapon(botAI, Id(weapon.npc)))
         {
             exclusions.insert(axe->GetGUID());
             return;

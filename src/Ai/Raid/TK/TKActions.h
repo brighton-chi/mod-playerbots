@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+class LootObject;
+
 // Shared
 
 class TempestKeepResetEncounterStatesAction : public Action
@@ -382,8 +384,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool HandleDevastationAvoidance(
-        Unit* axe, Unit* mace, Unit* dagger, Unit* sword, bool isTank, bool isMeleeDps);
+    bool HandleDevastationAvoidance(Unit* axe, bool isTank);
 };
 
 class KaelthasSunstriderMoveDevastationAwayAction : public AttackAction
@@ -405,13 +406,8 @@ public:
     bool Execute(Event event) override;
 
 private:
-    struct WeaponInfo
-    {
-        TkHelpers::TkNpcs npcEntry;
-        TkHelpers::TkItems itemId;
-    };
     bool ShouldBotLootWeapon(TkHelpers::TkNpcs weaponEntry);
-    bool LootWeapon(uint32 weaponEntry, uint32 itemId);
+    bool LootWeapon(Creature* weapon, LootObject const& loot, uint32 itemId);
     bool EquipLegendaryWeapon(uint32 itemId);
 };
 
@@ -423,10 +419,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool UsePhaseshiftBulwark();
-    bool UseStaffOfDisintegration();
-    bool UseNetherstrandLongbow();
-    bool UseEquippedItemWithPacket(Item* item);
+    bool UseEquippedItem(uint8 slot, TkHelpers::TkItems itemId);
 };
 
 class KaelthasSunstriderReequipGearAction : public Action
@@ -518,14 +511,6 @@ public:
 
 private:
     std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
-};
-
-class KaelthasSunstriderCommandPetTargetAction : public Action
-{
-public:
-    KaelthasSunstriderCommandPetTargetAction(PlayerbotAI* botAI)
-        : Action(botAI, "kael'thas sunstrider command pet target") {}
-    bool Execute(Event event) override;
 };
 
 class KaelthasSunstriderAnnounceClassRolesAction : public Action

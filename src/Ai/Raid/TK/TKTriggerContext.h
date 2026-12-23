@@ -163,9 +163,6 @@ public:
 
         creators["kael'thas sunstrider should manage pet aggression"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_manage_pet_aggression;
-
-        creators["kael'thas sunstrider pet should switch target"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_pet_should_switch_target;
     }
 
 private:
@@ -363,10 +360,6 @@ private:
     static Trigger* kaelthas_sunstrider_should_manage_pet_aggression(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderShouldManagePetAggressionTrigger(botAI);
-    }
-    static Trigger* kaelthas_sunstrider_pet_should_switch_target(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderPetShouldSwitchTargetTrigger(botAI);
     }
 };
 

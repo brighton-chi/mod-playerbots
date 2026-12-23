@@ -139,7 +139,6 @@ enum class TkItems : uint32
     ITEM_INFINITY_BLADE             = 30312,
     ITEM_STAFF_OF_DISINTEGRATION    = 30313,
     ITEM_PHASESHIFT_BULWARK         = 30314,
-    // ITEM_DRAENETHYST_MINE_CRYSTAL= 30315, // Noting that the ids are not all contiguous
     ITEM_DEVASTATION                = 30316,
     ITEM_COSMIC_INFUSER             = 30317,
     ITEM_NETHERSTRAND_LONGBOW       = 30318,
@@ -450,12 +449,10 @@ struct AdvisorHazard
     float radius;
 };
 
-struct LegendaryWeaponPriority
+struct LegendaryWeapon
 {
-    TkNpcs entry;
-    // The axe is marked with cross as it is outside the full priority chain (ranged only).
-    bool markWithCross;
-    bool rangedOnly;
+    TkNpcs npc;
+    TkItems item;
 };
 
 // Measured from Kael's spawn point, for finding his adds and the legendary weapons. His room goes
@@ -605,14 +602,15 @@ inline constexpr float ADVISOR_HEALER_MAX_DISTANCE = 42.0f;
 // below this percent.
 inline constexpr float ADVISOR_TANK_HEAL_PCT = 70.0f;
 
-inline constexpr std::array LEGENDARY_WEAPON_PRIORITIES = {
-    LegendaryWeaponPriority{ TkNpcs::NPC_STAFF_OF_DISINTEGRATION, false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_COSMIC_INFUSER,          false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_NETHERSTRAND_LONGBOW,    false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_DEVASTATION,             true,  true  },
-    LegendaryWeaponPriority{ TkNpcs::NPC_INFINITY_BLADES,         false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_WARP_SLICER,             false, false },
-    LegendaryWeaponPriority{ TkNpcs::NPC_PHASESHIFT_BULWARK,      false, false },
+// Listed in kill order, as required by KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction.
+inline constexpr std::array LEGENDARY_WEAPONS = {
+    LegendaryWeapon{ TkNpcs::NPC_STAFF_OF_DISINTEGRATION, TkItems::ITEM_STAFF_OF_DISINTEGRATION },
+    LegendaryWeapon{ TkNpcs::NPC_COSMIC_INFUSER,          TkItems::ITEM_COSMIC_INFUSER },
+    LegendaryWeapon{ TkNpcs::NPC_NETHERSTRAND_LONGBOW,    TkItems::ITEM_NETHERSTRAND_LONGBOW },
+    LegendaryWeapon{ TkNpcs::NPC_DEVASTATION,             TkItems::ITEM_DEVASTATION },
+    LegendaryWeapon{ TkNpcs::NPC_INFINITY_BLADES,         TkItems::ITEM_INFINITY_BLADE },
+    LegendaryWeapon{ TkNpcs::NPC_WARP_SLICER,             TkItems::ITEM_WARP_SLICER },
+    LegendaryWeapon{ TkNpcs::NPC_PHASESHIFT_BULWARK,      TkItems::ITEM_PHASESHIFT_BULWARK },
 };
 
 // Devastation's Whirlwind (36981) hits everybody within 8 yd of the axe, center to center, every 2s
@@ -742,7 +740,7 @@ bool UpdateKaelthasClassRoleAnnouncement(PlayerbotAI* botAI);
 Player* GetCapernianTank(Player* bot);
 bool IsCapernianTank(Player* bot);
 bool IsSanguinarDebuffHunter(Player* bot);
-bool IsSanguinarTank(Player* bot);
+bool IsKaelthasTank(Player* bot);
 bool IsTelonicusTank(Player* bot);
 
 bool IsOnlyKaelthasLeftDuringScene(PlayerbotAI* botAI, Unit* kaelthas);
@@ -772,7 +770,6 @@ Unit* GetLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry);
 bool HasDeadLegendaryWeapon(PlayerbotAI* botAI);
 bool HasLivingLegendaryWeapon(PlayerbotAI* botAI);
-Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet);
 bool IsLegendaryWeaponItem(uint32 itemId);
 bool HasEquippableItemForSlot(Player* bot, uint8 slot);
 Item* GetEquippedItemInSlot(Player* bot, uint8 slot, uint32 itemId);

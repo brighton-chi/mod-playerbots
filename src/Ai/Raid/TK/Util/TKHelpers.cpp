@@ -638,6 +638,15 @@ Creature* GetLegendaryWeaponByState(PlayerbotAI* botAI, uint32 weaponEntry, bool
     return nullptr;
 }
 
+bool HasLegendaryWeaponByState(PlayerbotAI* botAI, bool alive)
+{
+    return std::ranges::any_of(GetLegendaryWeaponGuids(botAI), [botAI, alive](ObjectGuid guid)
+    {
+        Creature* weapon = botAI->GetCreature(guid);
+        return weapon && weapon->IsAlive() == alive;
+    });
+}
+
 } // end anonymous namespace (Kael'thas Sunstrider)
 
 uint32 GetKaelthasTkPhase(Unit* kaelthas)
@@ -765,7 +774,7 @@ bool IsKaelthasAdvisorDpsHoldActive(PlayerbotAI* botAI, Unit* kaelthas)
     switch (GetKaelthasAdvisorDpsHold(botAI, kaelthas))
     {
         case KaelthasAdvisorDpsHold::Sanguinar:
-            return !IsSanguinarTank(bot);
+            return !IsKaelthasTank(bot);
         case KaelthasAdvisorDpsHold::Capernian:
             return !IsCapernianTank(bot);
         case KaelthasAdvisorDpsHold::Telonicus:
@@ -803,8 +812,8 @@ bool UpdateKaelthasClassRoleAnnouncement(PlayerbotAI* botAI)
         });
 }
 
-// Capernian's warlock tank tanks her in phase 1 and phase 3. The job goes to an assistant warlock
-// first, then to a Demonology bot, and then to any other warlock bot.
+// A warlock tank holds Capernian. The job goes to an assistant warlock first, then to a demonology
+// bot, and then to any other warlock bot.
 Player* GetCapernianTank(Player* bot)
 {
     TkInstanceState const* state = FindTkState(bot->GetInstanceId());
@@ -831,7 +840,9 @@ bool IsSanguinarDebuffHunter(Player* bot)
     return state && IsClassRolePlayer(bot, state->sanguinarDebuffHunter);
 }
 
-bool IsSanguinarTank(Player* bot)
+// The main tank, which tanks Sanguinar in phases 1 and 3 and Devastation in the weapons phase
+// before it tanks Kael.
+bool IsKaelthasTank(Player* bot)
 {
     return PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot);
 }
@@ -929,7 +940,7 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(
     {
         case KaelthasNextEnemy::Sanguinar:
         {
-            if (IsSanguinarTank(bot))
+            if (IsKaelthasTank(bot))
             {
                 return NextEnemyWaitingPosition{
                     GetAdvisorTankWaitingPosition(bot, SANGUINAR_SPAWN_POSITION),
@@ -967,7 +978,7 @@ std::optional<NextEnemyWaitingPosition> GetNextEnemyWaitingPosition(
         }
         case KaelthasNextEnemy::Kaelthas:
         {
-            if (IsSanguinarTank(bot)) // The Sanguinar tank also tanks Kael'thas.
+            if (IsKaelthasTank(bot))
                 return NextEnemyWaitingPosition{ KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE };
 
             return NextEnemyWaitingPosition{
@@ -1043,7 +1054,7 @@ bool ShouldKiteThaladred(Player* bot, Unit* kaelthas)
     if (phase == PHASE_NONE)
         return false;
 
-    return phase != PHASE_ALL_ADVISORS || (!IsSanguinarTank(bot) && !IsTelonicusTank(bot));
+    return phase != PHASE_ALL_ADVISORS || (!IsKaelthasTank(bot) && !IsTelonicusTank(bot));
 }
 
 // How far the bot can run in a straight line before it hits a wall or gets into a doorway or
@@ -1160,7 +1171,7 @@ bool HasPhase3AdvisorJob(Player* bot)
     if (PlayerbotAI::IsHeal(bot))
         return GetHealerAssignedTank(bot);
 
-    return IsCapernianTank(bot) || IsSanguinarTank(bot) || IsTelonicusTank(bot);
+    return IsCapernianTank(bot) || IsKaelthasTank(bot) || IsTelonicusTank(bot);
 }
 
 // In phase 3, the tank healers stay in reach of their tanks while the rest of the raid kites and
@@ -1217,15 +1228,14 @@ Player* GetHealerAssignedTank(Player* bot)
 // Dead weapons included, for looting.
 GuidVector FindLegendaryWeaponGuids(Player* bot)
 {
-    static std::vector<uint32> const weaponEntries = {
-        Id(TkNpcs::NPC_STAFF_OF_DISINTEGRATION),
-        Id(TkNpcs::NPC_COSMIC_INFUSER),
-        Id(TkNpcs::NPC_INFINITY_BLADES),
-        Id(TkNpcs::NPC_WARP_SLICER),
-        Id(TkNpcs::NPC_PHASESHIFT_BULWARK),
-        Id(TkNpcs::NPC_NETHERSTRAND_LONGBOW),
-        Id(TkNpcs::NPC_DEVASTATION),
-    };
+    static std::vector<uint32> const weaponEntries = []
+    {
+        std::vector<uint32> entries;
+        for (LegendaryWeapon const& weapon : LEGENDARY_WEAPONS)
+            entries.push_back(Id(weapon.npc));
+
+        return entries;
+    }();
 
     constexpr bool includeDead = true;
     return FindCreatureGuidsAround(
@@ -1244,90 +1254,48 @@ Creature* GetDeadLegendaryWeapon(PlayerbotAI* botAI, uint32 weaponEntry)
 
 bool HasDeadLegendaryWeapon(PlayerbotAI* botAI)
 {
-    for (ObjectGuid const guid : GetLegendaryWeaponGuids(botAI))
-    {
-        Creature* weapon = botAI->GetCreature(guid);
-        if (weapon && !weapon->IsAlive())
-            return true;
-    }
-
-    return false;
+    return HasLegendaryWeaponByState(botAI, false);
 }
 
 bool HasLivingLegendaryWeapon(PlayerbotAI* botAI)
 {
-    for (ObjectGuid const guid : GetLegendaryWeaponGuids(botAI))
-    {
-        Creature* weapon = botAI->GetCreature(guid);
-        if (weapon && weapon->IsAlive())
-            return true;
-    }
-
-    return false;
-}
-
-// In the weapons phase, pets follow the melee priority, which leaves out Devastation.
-Unit* GetKaelthasWeaponPetTarget(PlayerbotAI* botAI, Creature* pet)
-{
-    if (!pet)
-        return nullptr;
-
-    Unit* kaelthas = GetTkBoss(botAI->GetBot(), TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (GetKaelthasTkPhase(kaelthas) != PHASE_WEAPONS)
-        return nullptr;
-
-    for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
-    {
-        if (weapon.rangedOnly)
-            continue;
-
-        if (Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.entry)))
-            return pet->IsValidAttackTarget(candidate) ? candidate : nullptr;
-    }
-
-    return nullptr;
+    return HasLegendaryWeaponByState(botAI, true);
 }
 
 bool IsLegendaryWeaponItem(uint32 itemId)
 {
-    static constexpr std::array legendaryItems = {
-        TkItems::ITEM_WARP_SLICER,
-        TkItems::ITEM_INFINITY_BLADE,
-        TkItems::ITEM_STAFF_OF_DISINTEGRATION,
-        TkItems::ITEM_PHASESHIFT_BULWARK,
-        TkItems::ITEM_DEVASTATION,
-        TkItems::ITEM_COSMIC_INFUSER,
-        TkItems::ITEM_NETHERSTRAND_LONGBOW,
-    };
-
-    for (TkItems item : legendaryItems)
+    return std::ranges::any_of(LEGENDARY_WEAPONS, [itemId](LegendaryWeapon const& weapon)
     {
-        if (Id(item) == itemId)
-            return true;
-    }
-
-    return false;
+        return Id(weapon.item) == itemId;
+    });
 }
 
 bool HasEquippableItemForSlot(Player* bot, uint8 slot)
 {
-    for (uint8 i = 0; i < 5; ++i)
+    auto const hasEquippableItem = [bot, slot](uint8 bag, uint8 startSlot, uint8 endSlot)
     {
-        uint8 bag = (i == 0) ? INVENTORY_SLOT_BAG_0 : (INVENTORY_SLOT_BAG_START + i - 1);
-        uint8 startSlot = (bag == INVENTORY_SLOT_BAG_0) ? INVENTORY_SLOT_ITEM_START : 0;
-        uint8 endSlot = (bag == INVENTORY_SLOT_BAG_0) ? uint8(INVENTORY_SLOT_ITEM_END)
-            : (bot->GetBagByPos(bag) ? bot->GetBagByPos(bag)->GetBagSize() : uint8(0));
-
         for (uint8 bagSlot = startSlot; bagSlot < endSlot; ++bagSlot)
         {
             Item* item = bot->GetItemByPos(bag, bagSlot);
-            if (!item || !item->GetTemplate())
-                continue;
-
             uint16 dest = 0;
-            if (bot->CanEquipItem(slot, dest, item, false) == EQUIP_ERR_OK)
+            if (item && item->GetTemplate() &&
+                bot->CanEquipItem(slot, dest, item, false) == EQUIP_ERR_OK)
+            {
                 return true;
+            }
         }
+
+        return false;
+    };
+
+    if (hasEquippableItem(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START, INVENTORY_SLOT_ITEM_END))
+        return true;
+
+    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+    {
+        Bag const* container = bot->GetBagByPos(bag);
+        if (container && hasEquippableItem(bag, 0, container->GetBagSize()))
+            return true;
     }
 
     return false;

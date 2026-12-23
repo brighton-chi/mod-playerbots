@@ -5,7 +5,6 @@
  */
 
 #include "TKActions.h"
-#include "AiFactory.h"
 #include "EncounterHelpers.h"
 #include "ItemPackets.h"
 #include "LootAction.h"
@@ -1284,7 +1283,7 @@ bool KaelthasSunstriderMeleeTanksPositionAdvisorsAction::Execute(Event /*event*/
 {
     Unit* advisor = nullptr;
     Position position;
-    if (IsSanguinarTank(bot))
+    if (IsKaelthasTank(bot))
     {
         advisor = GetKaelthasAdvisor(bot, TkNpcs::NPC_LORD_SANGUINAR);
         position = SANGUINAR_TANK_POSITION;
@@ -1446,7 +1445,7 @@ bool KaelthasSunstriderHandleAdvisorRolesInPhase3Action::Execute(Event /*event*/
     }
     else
     {
-        TkNpcs const advisorEntry = IsSanguinarTank(bot) ?
+        TkNpcs const advisorEntry = IsKaelthasTank(bot) ?
             TkNpcs::NPC_LORD_SANGUINAR : TkNpcs::NPC_MASTER_ENGINEER_TELONICUS;
         Unit* advisor = GetKaelthasAdvisor(bot, advisorEntry);
         if (!advisor)
@@ -1769,49 +1768,42 @@ bool KaelthasSunstriderManageAdvisorDpsTimerAction::Execute(Event /*event*/)
 bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*event*/)
 {
     Unit* axe = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_DEVASTATION));
-    Unit* mace = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_COSMIC_INFUSER));
-    Unit* dagger = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_INFINITY_BLADES));
-    Unit* sword = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_WARP_SLICER));
 
     bool const isTank = PlayerbotAI::IsTank(bot);
     bool const isRanged = PlayerbotAI::IsRanged(bot);
     bool const isMeleeDps = PlayerbotAI::IsMelee(bot) && PlayerbotAI::IsDps(bot);
 
-    // Everybody stays clear of the axe, except tanks not yet holding the mace, dagger, or sword.
-    bool didAvoidDevastation = false;
-    if (axe && HandleDevastationAvoidance(axe, mace, dagger, sword, isTank, isMeleeDps))
-        didAvoidDevastation = true;
-
+    bool const didAvoidDevastation = axe && HandleDevastationAvoidance(axe, isTank);
     if (isTank)
         return didAvoidDevastation;
 
-    // Melee DPS obviously has to stand near a weapon to hit it, so any weapon too close to the axe
-    // is skipped temporarily.
+    // Melee DPS have to stand near a weapon to hit it, so any weapon too close to the axe is
+    // skipped for now.
     auto const isTooCloseToAxe = [&](Unit* candidate)
     {
         return isMeleeDps && axe && candidate->GetExactDist2d(axe) <= DEVASTATION_CLEARANCE;
     };
 
+    // Melee DPS leave the axe to ranged DPS. Once the staff, mace, and bow are dead, ranged DPS
+    // mark the axe with a cross, and melee DPS mark the next weapon alive with a skull.
     Unit* target = nullptr;
     bool markClaimed = false;
     bool skippedForAxe = false;
-    for (LegendaryWeaponPriority const& weapon : LEGENDARY_WEAPON_PRIORITIES)
+    for (LegendaryWeapon const& weapon : LEGENDARY_WEAPONS)
     {
-        if (weapon.rangedOnly && !isRanged)
+        bool const isAxe = weapon.npc == TkNpcs::NPC_DEVASTATION;
+        if (isAxe && !isRanged)
             continue;
 
-        Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.entry));
+        Unit* candidate = GetLegendaryWeapon(botAI, Id(weapon.npc));
         if (!candidate)
             continue;
 
         if (!markClaimed)
         {
             markClaimed = true;
-            if (weapon.markWithCross ?
-                    MarkTargetWithCross(bot, candidate) : MarkTargetWithSkull(bot, candidate))
-            {
+            if (isAxe ? MarkTargetWithCross(bot, candidate) : MarkTargetWithSkull(bot, candidate))
                 return true;
-            }
         }
 
         if (isTooCloseToAxe(candidate))
@@ -1826,8 +1818,7 @@ bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*e
 
     if (!target)
     {
-        bool const isOnAxe = isMeleeDps && axe && AI_VALUE(Unit*, "current target") == axe;
-        if (!skippedForAxe && !isOnAxe)
+        if (!skippedForAxe)
             return didAvoidDevastation;
 
         // If every weapon still standing is inside the axe's reach, then melee should hold and
@@ -1839,45 +1830,40 @@ bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::Execute(Event /*e
     return didAvoidDevastation || (AI_VALUE(Unit*, "current target") != target && Attack(target));
 }
 
+// Everybody stays clear of the axe, except tanks not holding the mace, dagger, or sword. Tanks
+// drag the weapon they hold clear of the axe so that melee can attack it. The shield is left out
+// to keep assist tanks' choices simple, because it comes last in the kill order, when the axe is
+// very likely dead.
 bool KaelthasSunstriderAssignLegendaryWeaponDpsPriorityAction::HandleDevastationAvoidance(
-    Unit* axe, Unit* mace, Unit* dagger, Unit* sword, bool const isTank, bool const isMeleeDps)
+    Unit* axe, bool const isTank)
 {
     Unit* heldWeapon = nullptr;
-    for (Unit* weapon : { mace, dagger, sword })
+    if (isTank)
     {
-        if (weapon && weapon->GetVictim() == bot)
+        for (TkNpcs const entry :
+             { TkNpcs::NPC_COSMIC_INFUSER, TkNpcs::NPC_INFINITY_BLADES, TkNpcs::NPC_WARP_SLICER })
         {
-            heldWeapon = weapon;
-            break;
+            Unit* weapon = GetLegendaryWeapon(botAI, Id(entry));
+            if (weapon && weapon->GetVictim() == bot)
+            {
+                heldWeapon = weapon;
+                break;
+            }
         }
     }
 
-    bool result = false;
+    if (isTank && !heldWeapon)
+        return false;
 
-    if (!isTank || heldWeapon)
+    float safeDistance = DEVASTATION_CLEARANCE;
+    if (heldWeapon)
     {
-        float safeDistance = DEVASTATION_CLEARANCE;
-
-        // Tanks pull their weapon clear of the axe so melee can attack it. The weapon follows a
-        // little behind the tank, so the tank goes that much farther.
-        if (isTank)
-        {
-            constexpr float margin = 1.5f;
-            safeDistance +=
-                CONTACT_DISTANCE + heldWeapon->GetCombatReach() + bot->GetCombatReach() + margin;
-        }
-
-        float const currentDistance = bot->GetExactDist2d(axe);
-        if (currentDistance < safeDistance)
-            result = MoveAway(axe, safeDistance - currentDistance);
+        constexpr float margin = 1.5f;
+        safeDistance += GetChaseStopDistance(bot, heldWeapon) + margin;
     }
 
-    // Just in case melee ends up on the axe despite the priority list leaving them off. The
-    // priority loop then picks the next weapon.
-    if (isMeleeDps && AI_VALUE(Unit*, "current target") == axe)
-        StandDown(botAI);
-
-    return result;
+    float const currentDistance = bot->GetExactDist2d(axe);
+    return currentDistance < safeDistance && MoveAway(axe, safeDistance - currentDistance);
 }
 
 bool KaelthasSunstriderMoveDevastationAwayAction::Execute(Event /*event*/)
@@ -1897,8 +1883,7 @@ bool KaelthasSunstriderMoveDevastationAwayAction::Execute(Event /*event*/)
 
     Unit* bow = GetLegendaryWeapon(botAI, Id(TkNpcs::NPC_NETHERSTRAND_LONGBOW));
 
-    // The axe follows a little behind the tank, so add that gap.
-    float const leadDistance = CONTACT_DISTANCE + axe->GetCombatReach() + bot->GetCombatReach();
+    float const leadDistance = GetChaseStopDistance(bot, axe);
     bool const isAxeNearBow = bow && axe->GetExactDist2d(bow) < DEVASTATION_BOW_CLEARANCE;
     if (!isAxeNearBow &&
         !GetNearestNonTankPlayerInRadius(bot, DEVASTATION_TANK_CLEARANCE + leadDistance))
@@ -1988,29 +1973,28 @@ std::optional<Position> KaelthasSunstriderMoveDevastationAwayAction::FindStep(
 
 bool KaelthasSunstriderLootLegendaryWeaponsAction::Execute(Event /*event*/)
 {
-    static constexpr std::array weapons = {
-        WeaponInfo{ TkNpcs::NPC_NETHERSTRAND_LONGBOW, TkItems::ITEM_NETHERSTRAND_LONGBOW },
-        WeaponInfo{ TkNpcs::NPC_COSMIC_INFUSER, TkItems::ITEM_COSMIC_INFUSER },
-        WeaponInfo{ TkNpcs::NPC_DEVASTATION, TkItems::ITEM_DEVASTATION },
-        WeaponInfo{ TkNpcs::NPC_INFINITY_BLADES, TkItems::ITEM_INFINITY_BLADE },
-        WeaponInfo{ TkNpcs::NPC_WARP_SLICER, TkItems::ITEM_WARP_SLICER },
-        WeaponInfo{ TkNpcs::NPC_STAFF_OF_DISINTEGRATION, TkItems::ITEM_STAFF_OF_DISINTEGRATION },
-        WeaponInfo{ TkNpcs::NPC_PHASESHIFT_BULWARK, TkItems::ITEM_PHASESHIFT_BULWARK },
-    };
-
     bool equipped = false;
-    for (auto const& weapon : weapons)
+    for (LegendaryWeapon const& weapon : LEGENDARY_WEAPONS)
     {
-        if (!ShouldBotLootWeapon(weapon.npcEntry))
+        if (!ShouldBotLootWeapon(weapon.npc))
             continue;
 
-        if (bot->HasItemCount(Id(weapon.itemId), 1, false))
+        if (bot->HasItemCount(Id(weapon.item), 1, false))
         {
-            equipped |= EquipLegendaryWeapon(Id(weapon.itemId));
+            equipped |= EquipLegendaryWeapon(Id(weapon.item));
             continue;
         }
 
-        return LootWeapon(Id(weapon.npcEntry), Id(weapon.itemId)) || equipped;
+        // A weapon the bot can't loot yet, such as one still alive, doesn't hold up the next one.
+        Creature* deadWeapon = GetDeadLegendaryWeapon(botAI, Id(weapon.npc));
+        if (!deadWeapon)
+            continue;
+
+        LootObject loot(bot, deadWeapon->GetGUID());
+        if (!loot.IsLootPossible(bot))
+            continue;
+
+        return LootWeapon(deadWeapon, loot, Id(weapon.item)) || equipped;
     }
 
     return equipped;
@@ -2027,66 +2011,72 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::ShouldBotLootWeapon(TkNpcs we
     bool const isShaman = botClass == CLASS_SHAMAN;
     bool const isWarrior = botClass == CLASS_WARRIOR;
 
-    uint8 const tab = AiFactory::GetPlayerSpecTab(bot);
-    bool const isFrostDk = isDk && tab == DEATH_KNIGHT_TAB_FROST;
-    bool const isArmsWarrior = isWarrior && tab == WARRIOR_TAB_ARMS;
+    bool const isFrostDk = isDk && botAI->HasStrategy("frost", BOT_STATE_COMBAT);
+    bool const isArmsWarrior = isWarrior && botAI->HasStrategy("arms", BOT_STATE_COMBAT);
 
     switch (weaponEntry)
     {
-        case TkNpcs::NPC_NETHERSTRAND_LONGBOW: // Hunter
+        // Bow: hunters. Legendary arrows are created by the bow.
+        case TkNpcs::NPC_NETHERSTRAND_LONGBOW:
             return isHunter;
-        case TkNpcs::NPC_COSMIC_INFUSER: // Healer
+        // 1H mace: healers.
+        case TkNpcs::NPC_COSMIC_INFUSER:
             return PlayerbotAI::IsHeal(bot);
-        // Fury Warriors could use the axe, but their DPS is terrible at 70 so they're better off
-        // looting the dagger to break MC (and DW 1H is better DPS than Titan Grip at 70 anyway!?)
-        case TkNpcs::NPC_DEVASTATION: // Arms Warrior, Blood/Unholy DK, Ret Paladin
+        // 2H axe: arms warriors, blood and unholy death knights, and retribution paladins. Fury
+        // warriors could use the axe, but their DPS is terrible at 70, so they loot the dagger to
+        // break Mind Control (and 15/46/0 with two one-handers beats Titan's Grip at 70 anyway).
+        case TkNpcs::NPC_DEVASTATION:
             return isArmsWarrior || (isDk && !isFrostDk) || (isPaladin && PlayerbotAI::IsDps(bot));
-        case TkNpcs::NPC_INFINITY_BLADES: // Rogue, Hunter, Fury/Prot Warrior, Frost DK, Enh Shaman
+        // Dagger: rogues, hunters, fury and protection warriors, frost death knights, and
+        // enhancement shamans.
+        case TkNpcs::NPC_INFINITY_BLADES:
         {
             return isRogue || isHunter || (isWarrior && !isArmsWarrior) || isFrostDk ||
-                (isShaman && tab == SHAMAN_TAB_ENHANCEMENT);
+                (isShaman && botAI->HasStrategy("enh", BOT_STATE_COMBAT));
         }
-        // Subtlety will probably want to use the Sword, but the spec is currently unimplemented,
-        // and what kind of madman is going to raid with Sub anyway?
-        case TkNpcs::NPC_WARP_SLICER: // Prot Paladin, Frost DK, Combat Rogue
+        // 1H sword: protection paladins, frost death knights, and combat rogues. Subtlety rogues
+        // would probably want the sword also, but the spec is currently unimplemented and at this
+        // time they use assassination's strategies.
+        case TkNpcs::NPC_WARP_SLICER:
         {
             return (isPaladin && PlayerbotAI::IsTank(bot)) || isFrostDk ||
-                (isRogue && tab == ROGUE_TAB_COMBAT);
+                (isRogue && botAI->HasStrategy("combat", BOT_STATE_COMBAT));
         }
-        case TkNpcs::NPC_STAFF_OF_DISINTEGRATION: // Caster DPS, Feral Druid
+        // Staff: all caster DPS and feral druids.
+        case TkNpcs::NPC_STAFF_OF_DISINTEGRATION:
         {
             return (!isHunter && PlayerbotAI::IsRangedDps(bot)) ||
-                (isDruid && tab == DRUID_TAB_FERAL);
+                (isDruid &&
+                 (botAI->HasStrategy("bear", BOT_STATE_COMBAT) ||
+                  botAI->HasStrategy("cat", BOT_STATE_COMBAT)));
         }
-        case TkNpcs::NPC_PHASESHIFT_BULWARK: // Prot Paladin/Warrior
+        // Shield: protection paladins and protection warriors.
+        case TkNpcs::NPC_PHASESHIFT_BULWARK:
             return (isWarrior || isPaladin) && PlayerbotAI::IsTank(bot);
         default:
             return false;
     }
 }
 
-bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(uint32 weaponEntry, uint32 itemId)
+bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(
+    Creature* weapon, LootObject const& loot, uint32 itemId)
 {
     ItemPosCountVec dest;
     if (bot->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, 1) != EQUIP_ERR_OK)
         return false;
 
-    Creature* weapon = GetDeadLegendaryWeapon(botAI, weaponEntry);
-    if (!weapon)
-        return false;
-
-    LootObject loot(bot, weapon->GetGUID());
-    if (!loot.IsLootPossible(bot))
-        return false;
-
     context->GetValue<LootObject>("loot target")->Set(loot);
 
-    if (bot->GetDistance2d(weapon) > INTERACTION_DISTANCE - 1.0f)
+    // A dead weapon can be looted within INTERACTION_DISTANCE (5.5 yd edge to edge, in 3D). The
+    // bot moves in once it is 1 yd short of that and stops 3.5 yd from the weapon's center, which
+    // keeps it within reach.
+    constexpr float moveDistance = INTERACTION_DISTANCE - 1.0f;
+    constexpr float stopDistance = INTERACTION_DISTANCE - 2.0f;
+    if (bot->GetDistance2d(weapon) > moveDistance)
     {
-        float const targetDist = INTERACTION_DISTANCE - 2.0f;
         float const angle = weapon->GetAngle(bot);
-        float const targetX = weapon->GetPositionX() + std::cos(angle) * targetDist;
-        float const targetY = weapon->GetPositionY() + std::sin(angle) * targetDist;
+        float const targetX = weapon->GetPositionX() + std::cos(angle) * stopDistance;
+        float const targetY = weapon->GetPositionY() + std::sin(angle) * stopDistance;
 
         // MoveTo returns false for a repeat of the same move, even with the bot still on its way.
         // Returning false would let follow or the move to the revival waiting position take over.
@@ -2106,20 +2096,13 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(uint32 weaponEntry
     }
 
     OpenLootAction open(botAI);
-    bool opened = open.Execute(Event());
-    if (!opened)
-        return opened;
-
-    if (bot->HasItemCount(itemId, 1, false))
+    if (!open.Execute(Event()))
         return false;
 
-    // Each weapon can also drop recipes and plans. Their item ids are lower, so they come first in
-    // the loot.
+    // Each weapon also has a 0.2% chance each to drop a recipe and a schematic, which can come
+    // before the weapon in the loot.
     std::vector<LootItem> const& items = weapon->loot.items;
-    auto const lootItem = std::find_if(items.begin(), items.end(), [itemId](LootItem const& item)
-    {
-        return item.itemid == itemId;
-    });
+    auto const lootItem = std::ranges::find(items, itemId, &LootItem::itemid);
     if (lootItem == items.end())
         return false;
 
@@ -2135,49 +2118,22 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::LootWeapon(uint32 weaponEntry
 
 bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 itemId)
 {
-    Item* legendaryItem = nullptr;
-    auto const checkSlot = [&](uint8 bag, uint8 slot)
-    {
-        Item* item = bot->GetItemByPos(bag, slot);
-        if (item && item->GetEntry() == itemId)
-        {
-            legendaryItem = item;
-            return true;
-        }
-        return false;
-    };
+    // The legendary weapons are unique, so this finds the only one. Execute calls this every tick
+    // for each weapon the bot already has, which is usually equipped, so the weapon slots come
+    // before the full search.
+    static constexpr std::array weaponSlots = {
+        EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED, };
 
-    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+    Item* legendaryItem = nullptr;
+    for (uint8 const slot : weaponSlots)
     {
-        if (checkSlot(INVENTORY_SLOT_BAG_0, slot))
+        legendaryItem = GetEquippedItemInSlot(bot, slot, itemId);
+        if (legendaryItem)
             break;
     }
 
     if (!legendaryItem)
-    {
-        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
-        {
-            if (checkSlot(INVENTORY_SLOT_BAG_0, slot))
-                break;
-        }
-    }
-
-    if (!legendaryItem)
-    {
-        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
-        {
-            if (Bag const* pBag = bot->GetBagByPos(bag))
-            {
-                for (uint8 slot = 0; slot < pBag->GetBagSize(); ++slot)
-                {
-                    if (checkSlot(bag, slot))
-                        break;
-                }
-            }
-            if (legendaryItem)
-                break;
-        }
-    }
+        legendaryItem = bot->GetItemByEntry(itemId);
 
     if (!legendaryItem)
         return false;
@@ -2186,29 +2142,22 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
     if (!proto)
         return false;
 
-    if (proto->InventoryType == INVTYPE_NON_EQUIP)
-        return false;
-
     uint8 dstSlot = EQUIPMENT_SLOT_MAINHAND;
     if (proto->InventoryType == INVTYPE_RANGED)
-    {
         dstSlot = EQUIPMENT_SLOT_RANGED;
-    }
-    else if (proto->InventoryType == INVTYPE_SHIELD ||
-        proto->InventoryType == INVTYPE_WEAPONOFFHAND)
-    {
+    else if (proto->InventoryType == INVTYPE_SHIELD)
         dstSlot = EQUIPMENT_SLOT_OFFHAND;
-    }
 
-    // Infinity Blade prefers OH when MH already holds a legendary (so Combat Rogues and Frost DKs
-    // will equip Warp Slicer MH, Infinity Blade OH)
+    // The Infinity Blade goes in the off hand if the main hand already holds another legendary
+    // weapon, so combat rogues and frost death knights wield the Warp Slicer in the main hand and
+    // the blade in the off hand.
     if (dstSlot == EQUIPMENT_SLOT_MAINHAND && itemId == Id(TkItems::ITEM_INFINITY_BLADE) &&
         bot->CanDualWield())
     {
-        if (Item* mhItem = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
+        if (Item* mainHand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
         {
-            uint32 const mhEntry = mhItem->GetEntry();
-            if (IsLegendaryWeaponItem(mhEntry) && mhEntry != itemId)
+            uint32 const mainHandEntry = mainHand->GetEntry();
+            if (IsLegendaryWeaponItem(mainHandEntry) && mainHandEntry != itemId)
                 dstSlot = EQUIPMENT_SLOT_OFFHAND;
         }
     }
@@ -2236,15 +2185,16 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
         return false;
     };
 
-    // A 2h occupies the offhand, so it has to be unequipped before the legendary can be equipped.
+    // A two-hander takes up the off hand too, so it has to come off before the legendary weapon
+    // can go on.
     if (dstSlot == EQUIPMENT_SLOT_OFFHAND)
     {
-        Item* mhItem = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
-        if (mhItem && mhItem->GetTemplate()->InventoryType == INVTYPE_2HWEAPON)
+        Item* mainHand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
+        if (mainHand && mainHand->GetTemplate()->InventoryType == INVTYPE_2HWEAPON)
             return stowEquippedItem(EQUIPMENT_SLOT_MAINHAND);
     }
 
-    uint16 srcPos = (legendaryItem->GetBagSlot() << 8) | legendaryItem->GetSlot();
+    uint16 const srcPos = (legendaryItem->GetBagSlot() << 8) | legendaryItem->GetSlot();
     uint16 const dstPos = (INVENTORY_SLOT_BAG_0 << 8) | dstSlot;
 
     if (!alreadyEquipped)
@@ -2253,31 +2203,33 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
         return true;
     }
 
-    bool const oldIs2H = alreadyEquipped->GetTemplate()->InventoryType == INVTYPE_2HWEAPON;
-    bool const newIs2H = proto->InventoryType == INVTYPE_2HWEAPON;
+    bool const wasTwoHanded = alreadyEquipped->GetTemplate()->InventoryType == INVTYPE_2HWEAPON;
+    bool const isTwoHanded = proto->InventoryType == INVTYPE_2HWEAPON;
 
     bot->SwapItem(srcPos, dstPos);
 
-    // Changing between a 2H and a 1H leaves a stale offhand behind.
-    if (((oldIs2H && !newIs2H && proto->InventoryType != INVTYPE_SHIELD) ||
-         (!oldIs2H && newIs2H)) && bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
+    // Changing between a two-hander and a one-hander leaves a stale off-hand item behind.
+    if (((wasTwoHanded && !isTwoHanded && proto->InventoryType != INVTYPE_SHIELD) ||
+         (!wasTwoHanded && isTwoHanded)) &&
+        bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
     {
         stowEquippedItem(EQUIPMENT_SLOT_OFFHAND);
     }
 
-    // If the bot swapped from a 2H to a 1H, fill the OH from the inventory if one is available.
+    // If the bot changed from a two-hander to a one-hander, it fills its off hand from its bags if
+    // it can.
     if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
         return true;
 
-    Item* mhItem = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
-    if (mhItem && mhItem->GetTemplate()->InventoryType == INVTYPE_2HWEAPON)
+    Item* mainHand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
+    if (mainHand && mainHand->GetTemplate()->InventoryType == INVTYPE_2HWEAPON)
         return true;
 
     StatsWeightCalculator calculator(bot);
     calculator.SetItemSetBonus(false);
     calculator.SetOverflowPenalty(false);
 
-    Item* bestOH = nullptr;
+    Item* bestOffHand = nullptr;
     float bestScore = 0.0f;
 
     auto const scanSlots = [&](uint8 bag, uint8 start, uint8 end)
@@ -2310,7 +2262,7 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
             if (score > bestScore)
             {
                 bestScore = score;
-                bestOH = item;
+                bestOffHand = item;
             }
         }
     };
@@ -2318,18 +2270,18 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
     scanSlots(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START, INVENTORY_SLOT_ITEM_END);
     for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
     {
-        if (Bag const* pBag = bot->GetBagByPos(bag))
-            scanSlots(bag, 0, pBag->GetBagSize());
+        if (Bag const* container = bot->GetBagByPos(bag))
+            scanSlots(bag, 0, container->GetBagSize());
     }
 
-    if (bestOH)
+    if (bestOffHand)
     {
-        WorldPacket ohPacket(CMSG_AUTOEQUIP_ITEM_SLOT, 2);
-        ohPacket << bestOH->GetGUID() << uint8(EQUIPMENT_SLOT_OFFHAND);
+        WorldPacket packet(CMSG_AUTOEQUIP_ITEM_SLOT, 2);
+        packet << bestOffHand->GetGUID() << uint8(EQUIPMENT_SLOT_OFFHAND);
 
-        WorldPackets::Item::AutoEquipItemSlot ohNicePacket(std::move(ohPacket));
-        ohNicePacket.Read();
-        bot->GetSession()->HandleAutoEquipItemSlotOpcode(ohNicePacket);
+        WorldPackets::Item::AutoEquipItemSlot autoEquipPacket(std::move(packet));
+        autoEquipPacket.Read();
+        bot->GetSession()->HandleAutoEquipItemSlotOpcode(autoEquipPacket);
     }
 
     return true;
@@ -2337,74 +2289,38 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
 
 bool KaelthasSunstriderUseLegendaryWeaponsAction::Execute(Event /*event*/)
 {
-    uint8 const botClass = bot->getClass();
-    switch (botClass)
+    switch (bot->getClass())
     {
         case CLASS_HUNTER:
-            return UseNetherstrandLongbow();
+            return UseEquippedItem(EQUIPMENT_SLOT_RANGED, TkItems::ITEM_NETHERSTRAND_LONGBOW);
         case CLASS_PALADIN:
         case CLASS_WARRIOR:
-            return UsePhaseshiftBulwark();
+            return UseEquippedItem(EQUIPMENT_SLOT_OFFHAND, TkItems::ITEM_PHASESHIFT_BULWARK);
         case CLASS_DRUID:
         case CLASS_MAGE:
         case CLASS_PRIEST:
         case CLASS_SHAMAN:
         case CLASS_WARLOCK:
-            return UseStaffOfDisintegration();
+            return UseEquippedItem(EQUIPMENT_SLOT_MAINHAND, TkItems::ITEM_STAFF_OF_DISINTEGRATION);
         default:
             return false;
     }
 }
 
-bool KaelthasSunstriderUseLegendaryWeaponsAction::UsePhaseshiftBulwark()
+bool KaelthasSunstriderUseLegendaryWeaponsAction::UseEquippedItem(uint8 slot, TkItems itemId)
 {
-    Item* offHand = GetEquippedItemInSlot(
-        bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_PHASESHIFT_BULWARK));
-    if (!offHand)
-        return false;
-
-    return UseEquippedItemWithPacket(offHand);
-}
-
-bool KaelthasSunstriderUseLegendaryWeaponsAction::UseStaffOfDisintegration()
-{
-    Item* mainHand = GetEquippedItemInSlot(
-        bot, EQUIPMENT_SLOT_MAINHAND, Id(TkItems::ITEM_STAFF_OF_DISINTEGRATION));
-    if (!mainHand)
-        return false;
-
-    return UseEquippedItemWithPacket(mainHand);
-}
-
-bool KaelthasSunstriderUseLegendaryWeaponsAction::UseNetherstrandLongbow()
-{
-    Item* ranged = GetEquippedItemInSlot(
-        bot, EQUIPMENT_SLOT_RANGED, Id(TkItems::ITEM_NETHERSTRAND_LONGBOW));
-    if (!ranged)
-        return false;
-
-    return UseEquippedItemWithPacket(ranged);
-}
-
-bool KaelthasSunstriderUseLegendaryWeaponsAction::UseEquippedItemWithPacket(Item* item)
-{
+    Item* item = GetEquippedItemInSlot(bot, slot, Id(itemId));
     if (!item || bot->CanUseItem(item) != EQUIP_ERR_OK || bot->IsNonMeleeSpellCast(true))
         return false;
 
-    uint8 bagIndex = item->GetBagSlot();
-    uint8 slot = item->GetSlot();
-    uint8 castCount = 1;
-    ObjectGuid itemGuid = item->GetGUID();
-    uint32 glyphIndex = 0;
-    uint8 castFlags = 0;
+    ItemTemplate const* proto = item->GetTemplate();
     uint32 spellId = 0;
-
     for (uint8 i = 0; i < MAX_ITEM_PROTO_SPELLS; ++i)
     {
-        if (item->GetTemplate()->Spells[i].SpellId > 0 &&
-            item->GetTemplate()->Spells[i].SpellTrigger == ITEM_SPELLTRIGGER_ON_USE)
+        if (proto->Spells[i].SpellId > 0 &&
+            proto->Spells[i].SpellTrigger == ITEM_SPELLTRIGGER_ON_USE)
         {
-            spellId = item->GetTemplate()->Spells[i].SpellId;
+            spellId = proto->Spells[i].SpellId;
             break;
         }
     }
@@ -2412,11 +2328,15 @@ bool KaelthasSunstriderUseLegendaryWeaponsAction::UseEquippedItemWithPacket(Item
     if (!spellId)
         return false;
 
-    WorldPacket packet(CMSG_USE_ITEM);
-    packet << bagIndex << slot << castCount << spellId << itemGuid << glyphIndex << castFlags;
+    uint8 const bagIndex = item->GetBagSlot();
+    uint8 const castCount = 1;
+    uint32 const glyphIndex = 0;
+    uint8 const castFlags = 0;
+    uint32 const targetFlag = TARGET_FLAG_UNIT;
 
-    uint32 targetFlag = TARGET_FLAG_UNIT;
-    packet << targetFlag << bot->GetPackGUID();
+    WorldPacket packet(CMSG_USE_ITEM);
+    packet << bagIndex << slot << castCount << spellId << item->GetGUID() << glyphIndex;
+    packet << castFlags << targetFlag << bot->GetPackGUID();
 
     bot->GetSession()->HandleUseItemOpcode(packet);
     return true;
@@ -2443,8 +2363,9 @@ bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
     if (!kaelthas || kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
         return false;
 
-    // Off-tanks are repositioned if Kael aggroes them, but only the main tank picks him up.
-    if (PlayerbotAI::IsMainTank(bot) && AI_VALUE(Unit*, "current target") != kaelthas)
+    // Any tank Kael attacks moves him to the Kael tank position, but only the main tank picks him
+    // up on its own.
+    if (IsKaelthasTank(bot) && AI_VALUE(Unit*, "current target") != kaelthas)
         return Attack(kaelthas);
 
     if (kaelthas->GetVictim() != bot || !bot->IsWithinMeleeRange(kaelthas))
@@ -2457,8 +2378,7 @@ bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
     float moveY;
     bool backwards;
     if (!GetStepToPosition(
-            bot, KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE, kaelthas, moveX, moveY,
-            backwards))
+            bot, KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE, kaelthas, moveX, moveY, backwards))
     {
         return false;
     }
@@ -2589,7 +2509,7 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::isUseful()
     if (!kaelthas)
         return false;
 
-    if (PlayerbotAI::IsTank(bot) && (kaelthas->GetVictim() == bot || PlayerbotAI::IsMainTank(bot)))
+    if (IsKaelthasTank(bot) || (PlayerbotAI::IsTank(bot) && kaelthas->GetVictim() == bot))
         return false;
 
     return !IsAnyAdvisorAlive(bot);
@@ -2713,7 +2633,7 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
             break;
         case CLASS_ROGUE:
         {
-            spellId = (AiFactory::GetPlayerSpecTab(bot) == ROGUE_TAB_COMBAT) ?
+            spellId = botAI->HasStrategy("combat", BOT_STATE_COMBAT) ?
                 Id(TkSpells::SPELL_SHIV) : AI_VALUE2(uint32, "spell id", "sinister strike");
             break;
         }
@@ -3026,16 +2946,6 @@ bool KaelthasSunstriderSetPetStanceAction::ResetPetStance()
     bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
     _previousReactStates.clear();
     return restored;
-}
-
-bool KaelthasSunstriderCommandPetTargetAction::Execute(Event /*event*/)
-{
-    Guardian* pet = bot->GetGuardianPet();
-    if (!pet)
-        return false;
-
-    Unit* target = GetKaelthasWeaponPetTarget(botAI, pet);
-    return target && CommandPetAttack(pet, target);
 }
 
 bool KaelthasSunstriderAnnounceClassRolesAction::Execute(Event /*event*/)
