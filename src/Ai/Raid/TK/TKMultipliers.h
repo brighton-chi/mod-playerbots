@@ -338,12 +338,12 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
-class KaelthasSunstriderDisableDisperseMultiplier : public TempestKeepEncounterMultiplier
+class KaelthasSunstriderDisableDisperseAndTankFaceMultiplier : public TempestKeepEncounterMultiplier
 {
 public:
-    KaelthasSunstriderDisableDisperseMultiplier(PlayerbotAI* botAI)
+    KaelthasSunstriderDisableDisperseAndTankFaceMultiplier(PlayerbotAI* botAI)
         : TempestKeepEncounterMultiplier(
-            botAI, "kael'thas sunstrider disable disperse",
+            botAI, "kael'thas sunstrider disable disperse and tank face",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:

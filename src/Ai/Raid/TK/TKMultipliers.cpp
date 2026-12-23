@@ -695,7 +695,7 @@ float KaelthasSunstriderKeepBearTanksInFormMultiplier::GetValueInEncounter(Actio
     return 0.0f;
 }
 
-float KaelthasSunstriderDisableDisperseMultiplier::GetValueInEncounter(Action* action)
+float KaelthasSunstriderDisableDisperseAndTankFaceMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action))
         return 1.0f;
