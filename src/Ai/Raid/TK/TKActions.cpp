@@ -2625,12 +2625,10 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
             break;
         case CLASS_SHAMAN:
         {
-            // Lava Lash hits only with the off hand. Stormstrike does more damage but hits with
-            // both hands, so it works whichever one holds the dagger.
+            // Stormstrike hits with the off hand too, but it does more damage, so shamans use it
+            // only while Lava Lash is on cooldown.
             constexpr uint32 lavaLash = Id(TkSpells::SPELL_LAVA_LASH);
-            bool const isDaggerInOffHand = GetEquippedItemInSlot(
-                bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_INFINITY_BLADE));
-            spellId = isDaggerInOffHand && botAI->CanCastSpell(lavaLash, controlledPlayer) ?
+            spellId = botAI->CanCastSpell(lavaLash, controlledPlayer) ?
                 lavaLash : Id(TkSpells::SPELL_STORMSTRIKE);
             break;
         }
