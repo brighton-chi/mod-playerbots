@@ -375,10 +375,6 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
     if (!spineGo)
         return false;
 
-    // Players can use an object from up to 5.5 yd away.
-    constexpr float useDistance = 3.0f;
-    bool const atSpine = bot->GetExactDist2d(spineGo) <= useDistance;
-
     // For realism, a reaction delay of 1 to 2s per spine before clicking or moving to it.
     constexpr uint32 minReactionMs = 1000;
     constexpr uint32 maxReactionMs = 2000;
@@ -395,11 +391,19 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
-    if (!atSpine)
+    // A player can click the spine from 5 yd away. The bot stops short of the spine instead of
+    // running all the way to the impaled player.
+    constexpr float useDistance = 4.0f;
+    constexpr float stopDistance = 3.0f;
+    if (bot->GetExactDist2d(spineGo) > useDistance)
     {
+        float const angle = spineGo->GetAngle(bot);
+        float const targetX = spineGo->GetPositionX() + stopDistance * std::cos(angle);
+        float const targetY = spineGo->GetPositionY() + stopDistance * std::sin(angle);
+
         return MoveTo(
-            MAP_BLACK_TEMPLE, spineGo->GetPositionX(), spineGo->GetPositionY(), bot->GetPositionZ(),
-            false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
+            MAP_BLACK_TEMPLE, targetX, targetY, bot->GetPositionZ(), false, false, false, false,
+            MovementPriority::MOVEMENT_FORCED, true, false);
     }
 
     spineGo->Use(bot);
