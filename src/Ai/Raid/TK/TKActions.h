@@ -283,15 +283,27 @@ public:
     KaelthasSunstriderKiteThaladredAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "kael'thas sunstrider kite thaladred") {}
     bool Execute(Event event) override;
+    bool ResetLastStep()
+    {
+        if (!_lastStepMs)
+            return false;
+
+        _lastStepMs.reset();
+        _lastAngle = 0.0f;
+        return true;
+    }
 
 private:
     struct KiteStep
     {
         Position position;
+        float angle;
         float closestDistance;
     };
     std::optional<KiteStep> FindKiteStep(
         Unit* thaladred, std::vector<TkHelpers::AdvisorHazard> const& hazards);
+    float _lastAngle = 0.0f;
+    std::optional<uint32> _lastStepMs;
 };
 
 class KaelthasSunstriderRangedMoveAwayFromThaladredAction : public MovementAction

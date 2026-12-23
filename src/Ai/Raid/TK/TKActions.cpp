@@ -33,6 +33,13 @@ bool TempestKeepResetEncounterStatesAction::Execute(Event /*event*/)
 {
     bool reset = false;
 
+    Action* thaladredKiteAction = context->GetAction("kael'thas sunstrider kite thaladred");
+    if (thaladredKiteAction &&
+        static_cast<KaelthasSunstriderKiteThaladredAction*>(thaladredKiteAction)->ResetLastStep())
+    {
+        reset = true;
+    }
+
     Action* kaelthasPetAction = context->GetAction("kael'thas sunstrider set pet stance");
     if (kaelthasPetAction &&
         static_cast<KaelthasSunstriderSetPetStanceAction*>(kaelthasPetAction)->ResetPetStance())
@@ -1033,10 +1040,6 @@ bool KaelthasSunstriderMoveToNextEnemyWaitingPositionAction::isUseful()
 
 bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
     std::optional<Position> const position = GetThaladredRevivalWaitPosition(bot, thaladred);
     if (!position)
@@ -1051,8 +1054,8 @@ bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::Execute(Event /*event
     }
 
     return MoveTo(
-        MAP_TEMPEST_KEEP, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
-        true, false);
+        MAP_TEMPEST_KEEP, stepX, stepY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
 // The bot lets a channel such as Evocation finish first. The wait is about 16s, long enough for it.
@@ -1061,16 +1064,19 @@ bool KaelthasSunstriderMoveToRevivalWaitingPositionAction::isUseful()
     return !bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
 }
 
-// The priority is forced so that the bot doesn't finish another move before it starts kiting.
 bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
 {
-    constexpr MovementPriority priority = MovementPriority::MOVEMENT_FORCED;
-    if (IsWaitingForLastMove(priority))
-        return false;
-
     Unit* thaladred = GetKaelthasAdvisor(bot, TkNpcs::NPC_THALADRED_THE_DARKENER);
     if (!thaladred)
         return false;
+
+    // Plan a new step only once the last one is done. Until then, ranged can cast instants.
+    if (_lastStepMs && bot->isMoving())
+    {
+        float const stepMs = PATH_STEP_DISTANCE / bot->GetSpeed(MOVE_RUN) * IN_MILLISECONDS;
+        if (GetMSTimeDiffToNow(*_lastStepMs) < stepMs)
+            return false;
+    }
 
     // Psychic Blow (36966) knocks Thaladred's target up to 39 yd straight away from him. If the bot
     // lands in range of Sanguinar's fear, it runs out of it even with Thaladred far behind. It
@@ -1107,9 +1113,17 @@ bool KaelthasSunstriderKiteThaladredAction::Execute(Event /*event*/)
         return false;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
-    return MoveTo(
-        MAP_TEMPEST_KEEP, step->position.GetPositionX(), step->position.GetPositionY(),
-        step->position.GetPositionZ(), false, false, false, false, priority, true, false);
+    if (!MoveTo(
+            MAP_TEMPEST_KEEP, step->position.GetPositionX(), step->position.GetPositionY(),
+            step->position.GetPositionZ(), false, false, false, false,
+            MovementPriority::MOVEMENT_FORCED, true, false))
+    {
+        return false;
+    }
+
+    _lastAngle = step->angle;
+    _lastStepMs = getMSTime();
+    return true;
 }
 
 // Tries 16 directions and works out where the bot and Thaladred would be over 5s of running. The
@@ -1139,6 +1153,9 @@ KaelthasSunstriderKiteThaladredAction::FindKiteStep(
     // Another direction has to keep Thaladred this much farther away for the bot to turn from the
     // way it is running. Otherwise, a bot against a wall could turn back and forth in place.
     constexpr float turnMargin = 2.0f;
+    constexpr uint32 headingMemoryMs = 2 * IN_MILLISECONDS;
+    bool const hasLastAngle =
+        _lastStepMs && GetMSTimeDiffToNow(*_lastStepMs) < headingMemoryMs;
 
     std::optional<KiteStep> best;
     std::pair<float, float> bestScore;
@@ -1174,8 +1191,8 @@ KaelthasSunstriderKiteThaladredAction::FindKiteStep(
             closestDistance = std::min(closestDistance, distance);
         }
 
-        bool const isCurrentDirection = bot->isMoving() &&
-            std::abs(std::remainder(angle - bot->GetOrientation(), 2.0f * pi)) < angleStep / 2.0f;
+        bool const isCurrentDirection = hasLastAngle &&
+            std::abs(std::remainder(angle - _lastAngle, 2.0f * pi)) < angleStep / 2.0f;
         float const bonus = isCurrentDirection ? turnMargin : 0.0f;
         std::pair<float, float> const score = {
             std::min(closestDistance + bonus, THALADRED_KITE_SAFE_DISTANCE),
@@ -1191,7 +1208,7 @@ KaelthasSunstriderKiteThaladredAction::FindKiteStep(
                 bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(angle), PATH_STEP_DISTANCE,
                 stepX, stepY, stepZ))
         {
-            best = { Position(stepX, stepY, stepZ), closestDistance };
+            best = { Position(stepX, stepY, stepZ), angle, closestDistance };
             bestScore = score;
         }
     }
@@ -2603,10 +2620,14 @@ bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
 
     if (!bot->IsWithinMeleeRange(controlledPlayer))
     {
-        return MoveTo(
+        // MoveTo returns false for a repeat of the same move, which happens when the controlled
+        // player stands still. Returning false would let reach melee turn the bot back to Kael.
+        bool const moved = MoveTo(
             MAP_TEMPEST_KEEP, controlledPlayer->GetPositionX(), controlledPlayer->GetPositionY(),
             controlledPlayer->GetPositionZ(), false, false, false, false,
             MovementPriority::MOVEMENT_COMBAT, true, false);
+
+        return moved || bot->isMoving();
     }
 
     uint32 spellId = 0;
