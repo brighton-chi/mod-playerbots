@@ -718,8 +718,8 @@ bool IsSupremusVolcanoErupting(Unit* volcano)
     return volcano && volcano->IsAlive() && volcano->HasAura(Id(BtSpells::SPELL_VOLCANIC_GEYSER));
 }
 
-// Hazards include Molten Flame only in the kite phase. In the tank phase, the standard avoid aoe
-// action handles it.
+// Supremus's victim ignores Molten Flame in the tank phase, because moving out of it would move
+// Supremus.
 std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
 {
     std::vector<SupremusHazard> hazards;
@@ -732,20 +732,39 @@ std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
         if (IsSupremusVolcanoErupting(volcano))
         {
             hazards.push_back({
-                volcano->GetPosition(), SUPREMUS_VOLCANO_HAZARD_RADIUS,
-                SUPREMUS_VOLCANO_CLEARANCE });
+                SupremusHazardType::Volcano, volcano->GetPosition(),
+                SUPREMUS_VOLCANO_HAZARD_RADIUS, SUPREMUS_VOLCANO_CLEARANCE });
         }
     }
 
     Unit* supremus = GetBtBoss(bot, BtBosses::DATA_SUPREMUS);
-    if (!supremus || !IsSupremusKitePhase(supremus))
+    if (!supremus)
         return hazards;
 
-    for (Position const& patch : GetDynamicObjectPositions(
-             bot, SUPREMUS_HAZARD_SEARCH_RADIUS, Id(BtSpells::SPELL_MOLTEN_FLAME_PATCH)))
+    bool const isKitePhase = IsSupremusKitePhase(supremus);
+    if (!isKitePhase && supremus->GetVictim() == bot)
+        return hazards;
+
+    float const flameClearance = isKitePhase ?
+        SUPREMUS_MOLTEN_FLAME_KITE_PHASE_CLEARANCE : SUPREMUS_MOLTEN_FLAME_TANK_PHASE_CLEARANCE;
+
+    std::list<WorldObject*> objects;
+    Acore::AllWorldObjectsInRange check(bot, SUPREMUS_HAZARD_SEARCH_RADIUS);
+    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
+        bot, objects, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
+    Cell::VisitObjects(bot, searcher, SUPREMUS_HAZARD_SEARCH_RADIUS);
+
+    for (WorldObject* object : objects)
     {
+        DynamicObject* patch = object->ToDynObject();
+        if (!patch || patch->GetSpellId() != Id(BtSpells::SPELL_MOLTEN_FLAME_PATCH))
+            continue;
+
+        int32 const ageMs = SUPREMUS_MOLTEN_FLAME_PATCH_DURATION_MS - patch->GetDuration();
+        SupremusHazardType const type = ageMs < SUPREMUS_NEW_MOLTEN_FLAME_MAX_AGE_MS ?
+            SupremusHazardType::NewMoltenFlame : SupremusHazardType::MoltenFlame;
         hazards.push_back(
-            { patch, SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS, SUPREMUS_MOLTEN_FLAME_CLEARANCE });
+            { type, patch->GetPosition(), SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS, flameClearance });
     }
 
     return hazards;
@@ -770,9 +789,9 @@ bool IsInSupremusHazard(
     return false;
 }
 
-// Where a straight line from a position enters and exits a hazard, in yd along the line. (dx, dy)
-// is the line's direction, 1 yd long. A distance is negative if that point is behind the position.
-// Returns false if the line misses the hazard.
+// Get where a straight line from a position enters and exits a hazard, in yd along the line.
+// (dx, dy) is the line's direction, 1 yd long. A distance is negative if that point is behind the
+// position. Return false if the line misses the hazard.
 bool GetSupremusHazardCrossing(
     SupremusHazard const& hazard, SupremusHazardZone zone, Position const& from, float dx,
     float dy, float& entryDistance, float& exitDistance)

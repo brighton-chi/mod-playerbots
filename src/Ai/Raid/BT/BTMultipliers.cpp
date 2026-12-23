@@ -100,7 +100,7 @@ float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
 
             return !essence || essence->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
         }
-        // Supremus: The kite phase is mainly a survival phase so save cooldowns.
+        // Supremus: The kite phase is mainly a survival phase, so save cooldowns.
         case BtBosses::DATA_SUPREMUS:
         {
             if (IsSupremusKitePhase(boss))
@@ -249,7 +249,8 @@ float SupremusRunAwayWhenFixatedMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
     }
 
-    // Attack doesn't move the bot, and a fixated bot that dropped its target needs it to pick one.
+    // Attack doesn't move the bot, and a fixated bot that dropped its target needs Attack to pick a
+    // new one.
     if (dynamic_cast<SupremusKiteBossAction*>(action) || dynamic_cast<AttackAction*>(action))
         return 1.0f;
 
@@ -282,6 +283,7 @@ float SupremusDoNotReachThroughFireMultiplier::GetValueInEncounter(Action* actio
     return IsSupremusReachBlockedByFire(botAI, action->GetTarget(), range) ? 0.0f : 1.0f;
 }
 
+// Avoid aoe is blocked because SupremusMoveAwayFromFireAction handles all of Supremus's fire.
 float SupremusControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
     bool const isDisperseOrTankFace = dynamic_cast<CombatFormationMoveAction*>(action) &&
@@ -289,15 +291,7 @@ float SupremusControlMovementMultiplier::GetValueInEncounter(Action* action)
     if (!isDisperseOrTankFace && !dynamic_cast<AvoidAoeAction*>(action))
         return 1.0f;
 
-    Unit* supremus = GetEncounterBoss();
-    if (!supremus)
-        return 1.0f;
-
-    if (isDisperseOrTankFace)
-        return 0.0f;
-
-    // Disable avoid aoe for all bots in the kite phase and Supremus's victim in the tank phase.
-    return IsSupremusKitePhase(supremus) || supremus->GetVictim() == bot ? 0.0f : 1.0f;
+    return GetEncounterBoss() ? 0.0f : 1.0f;
 }
 
 // Shade of Akama

@@ -260,16 +260,36 @@ public:
     bool isUseful() override;
     bool ResetEncounterState()
     {
-        return EncounterHelpers::ResetIfSet(_lastFailedSearchMs);
+        bool const reset = EncounterHelpers::ResetIfSet(_lastFailedSearchMs);
+        return ResetMoltenFlameChase() || reset;
     }
 
 private:
+    bool ResetMoltenFlameChase()
+    {
+        if (!_lastNewFlameMs)
+            return false;
+
+        _firstNewFlameMs.reset();
+        _lastNewFlameMs.reset();
+        _runSide.reset();
+        return true;
+    }
+    bool UpdateMoltenFlameChase(
+        Unit* supremus, std::vector<BtHelpers::SupremusHazard> const& hazards);
+    std::optional<Position> FindStepAroundSupremus(
+        Unit* supremus, std::vector<BtHelpers::SupremusHazard> const& hazards);
     bool FindSafestNearbyPosition(
         std::vector<BtHelpers::SupremusHazard> const& hazards, bool isBurning,
         Position& destination);
     bool CanRunStraightTo(Position const& destination);
 
     std::optional<uint32> _lastFailedSearchMs;
+    // When new Molten Flame first and last came near the bot, and which way the bot runs around
+    // Supremus: 1 for counterclockwise, -1 for clockwise.
+    std::optional<uint32> _firstNewFlameMs;
+    std::optional<uint32> _lastNewFlameMs;
+    std::optional<int8> _runSide;
 };
 
 class SupremusReachAroundFireAction : public MovementAction

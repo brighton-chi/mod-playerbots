@@ -679,12 +679,29 @@ float SupremusKiteBossAction::SimulateChase(
     return NEVER_CAUGHT;
 }
 
-// Move straight to the nearest point at least 1 yd outside the clearance around Supremus's fire. A
-// bot that isn't burning yet takes only a route that stays out of the damage and waits if there
-// isn't one. A burning bot takes the route with the least fire on it.
+// If Molten Flame is chasing the bot in the tank phase, run around Supremus until the flame stops.
+// Running straight back would take the bot out of heal range.
+//
+// Otherwise, move straight to the nearest point at least 1 yd outside the clearance around
+// Supremus's fire. A bot that isn't burning yet takes only a route that stays out of the damage and
+// waits if there isn't one. A burning bot takes the route with the least fire on it.
 bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
 {
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
+    Unit* supremus = GetBtBoss(bot, BtBosses::DATA_SUPREMUS);
+    if (supremus && !IsSupremusKitePhase(supremus) && UpdateMoltenFlameChase(supremus, hazards))
+    {
+        std::optional<Position> const step = FindStepAroundSupremus(supremus, hazards);
+        if (step)
+        {
+            bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+            return MoveTo(
+                MAP_BLACK_TEMPLE, step->GetPositionX(), step->GetPositionY(),
+                step->GetPositionZ(), false, false, false, false,
+                MovementPriority::MOVEMENT_FORCED, true, false);
+        }
+    }
+
     bool const isBurning = IsInSupremusHazard(
         hazards, bot->GetPositionX(), bot->GetPositionY(), SupremusHazardZone::Damage);
 
@@ -714,6 +731,72 @@ bool SupremusMoveAwayFromFireAction::isUseful()
     return IsInSupremusHazard(
         GetSupremusHazards(botAI), bot->GetPositionX(), bot->GetPositionY(),
         SupremusHazardZone::Safe);
+}
+
+// Players can't see whom Molten Flame is chasing. A bot steps out of the way first, and if new fire
+// is still coming at it 1s later, it knows that it is the target.
+bool SupremusMoveAwayFromFireAction::UpdateMoltenFlameChase(
+    Unit* supremus, std::vector<SupremusHazard> const& hazards)
+{
+    constexpr uint32 recognitionMs = 1 * IN_MILLISECONDS;
+    constexpr uint32 chaseEndMs = 2 * IN_MILLISECONDS;
+    if (_lastNewFlameMs && GetMSTimeDiffToNow(*_lastNewFlameMs) >= chaseEndMs)
+        ResetMoltenFlameChase();
+
+    auto const newFlame = std::ranges::find_if(hazards, [this](SupremusHazard const& hazard)
+    {
+        return hazard.type == SupremusHazardType::NewMoltenFlame &&
+            hazard.position.GetExactDist2d(bot) < hazard.safeRadius;
+    });
+    if (newFlame == hazards.end())
+        return false;
+
+    _lastNewFlameMs = getMSTime();
+    if (!_firstNewFlameMs)
+        _firstNewFlameMs = _lastNewFlameMs;
+
+    if (GetMSTimeDiffToNow(*_firstNewFlameMs) < recognitionMs)
+        return false;
+
+    if (!_runSide)
+    {
+        float const counterclockwise = supremus->GetAngle(bot) + static_cast<float>(M_PI) / 2.0f;
+        float const awayFromFlame = newFlame->position.GetAngle(bot);
+        bool const runsCounterclockwise = std::cos(awayFromFlame - counterclockwise) >= 0.0f;
+        _runSide = static_cast<int8>(runsCounterclockwise ? 1 : -1);
+    }
+
+    return true;
+}
+
+// Turn from the circle around Supremus only to get past a wall or volcano.
+std::optional<Position> SupremusMoveAwayFromFireAction::FindStepAroundSupremus(
+    Unit* supremus, std::vector<SupremusHazard> const& hazards)
+{
+    constexpr float pi = static_cast<float>(M_PI);
+    constexpr float turnStep = pi / 8.0f; // 22.5°
+    float const aroundAngle = supremus->GetAngle(bot) + *_runSide * pi / 2.0f;
+    for (float const turn : { 0.0f, 1.0f, -1.0f, 2.0f, -2.0f, 3.0f, -3.0f })
+    {
+        float const angle = aroundAngle + turn * turnStep;
+        float const x = bot->GetPositionX() + PATH_STEP_DISTANCE * std::cos(angle);
+        float const y = bot->GetPositionY() + PATH_STEP_DISTANCE * std::sin(angle);
+        bool const isInVolcano = std::ranges::any_of(hazards, [x, y](SupremusHazard const& hazard)
+        {
+            return hazard.type == SupremusHazardType::Volcano &&
+                hazard.position.GetExactDist2d(x, y) < hazard.safeRadius;
+        });
+        if (isInVolcano)
+            continue;
+
+        float stepX;
+        float stepY;
+        float stepZ;
+        if (CanTakeStepTowards(bot, x, y, PATH_STEP_DISTANCE, stepX, stepY, stepZ))
+            return Position(stepX, stepY, stepZ);
+    }
+
+    return std::nullopt;
 }
 
 bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
@@ -808,7 +891,7 @@ bool SupremusMoveAwayFromFireAction::CanRunStraightTo(Position const& destinatio
         truncationTolerance;
 }
 
-// Steps toward the target around the fire in the way. Each step turns only as far as it has to in
+// Step toward the target around the fire in the way. Each step turns only as far as it has to in
 // order to stay clear of fire, and the bot waits if no step is clear. After a turn, it keeps to the
 // same side for 2s so that it doesn't turn back and forth where two fires meet.
 bool SupremusReachAroundFireAction::Execute(Event /*event*/)

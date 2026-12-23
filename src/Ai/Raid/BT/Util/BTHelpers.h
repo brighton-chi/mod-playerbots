@@ -311,9 +311,17 @@ bool IsNajentusSpineInFlight(Player* bot);
 
 // Supremus
 
+enum class SupremusHazardType : uint8
+{
+    Volcano,
+    MoltenFlame,
+    NewMoltenFlame, // at the head of a trail
+};
+
 // Ground fire: an erupting volcano or one patch of a Molten Flame trail.
 struct SupremusHazard
 {
+    SupremusHazardType type;
     Position position;
     float damageRadius;
     float safeRadius;
@@ -337,8 +345,15 @@ inline constexpr float SUPREMUS_VOLCANO_CLEARANCE = SUPREMUS_VOLCANO_HAZARD_RADI
 inline constexpr float SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS = 6.5f;
 // Molten Flame chases players, so the extra 1 yd is to help keep a bot that moves out of the trail
 // from being caught again.
-inline constexpr float SUPREMUS_MOLTEN_FLAME_CLEARANCE =
+inline constexpr float SUPREMUS_MOLTEN_FLAME_KITE_PHASE_CLEARANCE =
     SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS + 1.0f;
+// In the tank phase, a bot chased by Molten Flame runs around Supremus and through the raid, so
+// everybody else needs more room to step out of the way before the fire gets to them.
+inline constexpr float SUPREMUS_MOLTEN_FLAME_TANK_PHASE_CLEARANCE =
+    SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS + 5.0f;
+inline constexpr int32 SUPREMUS_MOLTEN_FLAME_PATCH_DURATION_MS = 10 * IN_MILLISECONDS;
+// A trail gets a new patch every 0.5s, so a patch younger than this is at its head.
+inline constexpr int32 SUPREMUS_NEW_MOLTEN_FLAME_MAX_AGE_MS = 750;
 
 // Ranged spread in the tank phase so a Molten Flame trail chasing one of them doesn't run through
 // the rest.
