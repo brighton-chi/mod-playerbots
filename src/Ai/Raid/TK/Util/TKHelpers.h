@@ -92,12 +92,13 @@ enum class TkSpells : uint32
     // Shaman
     SPELL_TREMOR_TOTEM              = 8143,
     SPELL_STORMSTRIKE               = 17364,
+    SPELL_LAVA_LASH                 = 60103,
 
     // Warlock
     SPELL_SOULSHATTER               = 29858,
 
     // Warrior
-    SPELL_HAMSTRING                 = 1715,
+    SPELL_SUNDER_ARMOR              = 7386,
 };
 
 enum class TkNpcs : uint32
@@ -652,20 +653,39 @@ inline constexpr float KAELTHAS_MELEE_RANGE_INSET = 1.0f;
 // Bots this close to a Flame Strike don't move away from a Phoenix, and melee DPS don't move toward
 // or around Kael. The Flame Strike blast is a one-shot, so the margin is generous to keep any moves
 // from causing a bot to walk back into the Flame Strike.
-inline constexpr float FLAME_STRIKE_BUFFER_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
+inline constexpr float FLAME_STRIKE_HOLD_DISTANCE = FLAME_STRIKE_HAZARD_RADIUS + 7.0f;
 
 // A Phoenix's Burn (36720) hits everybody within 8 yd of it, center to center, every 2s.
 inline constexpr float PHOENIX_HAZARD_RADIUS = 8.0f;
 inline constexpr float PHOENIX_CLEARANCE = PHOENIX_HAZARD_RADIUS + 4.0f;
-// Ranged bots attack the nearest Phoenix Egg within this distance of them.
+// Ranged bots attack the nearest Phoenix Egg within this distance of them. An egg is unlikely to be
+// any farther away, and it wouldn't be worth running any farther to kill it.
 inline constexpr float PHOENIX_EGG_SEARCH_DISTANCE = 75.0f;
 
 // At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
 // what is typically called phase 4 (Kael active and above 50% health) into PHASE_FINAL.
 inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
+// During Gravity Lapse, Kael casts Nether Beam (35873) on five random players every 3.6s. Each beam
+// hits up to 10 players, jumping to the next within 10 yd plus both players' combat reach, or 13 yd
+// center to center.
+inline constexpr float NETHER_BEAM_HAZARD_RADIUS = 13.0f;
+inline constexpr float NETHER_BEAM_CLEARANCE = NETHER_BEAM_HAZARD_RADIUS + 2.0f;
+// During Gravity Lapse, bots push away from anybody this close to them, measured in 3D.
+inline constexpr float GRAVITY_LAPSE_SPREAD_DISTANCE = 18.0f;
+// Each bot hovers at its own height above the floor, so that bots spread out up and down too. Any
+// player within 4 yd of the floor during Gravity Lapse is thrown back up (35938), so bots stay well
+// above that. The heights span the spread distance, so that stacked bots have room to separate, and
+// the max is low enough that fall damage would be reasonable if bots took any.
+inline constexpr float GRAVITY_LAPSE_MIN_HOVER_HEIGHT = 10.0f;
+inline constexpr float GRAVITY_LAPSE_MAX_HOVER_HEIGHT =
+    GRAVITY_LAPSE_MIN_HOVER_HEIGHT + GRAVITY_LAPSE_SPREAD_DISTANCE;
+// A bot that drifts farther than this from Kael, measured flat, is pulled back toward him. That
+// keeps bots clear of the statues while leaving them room to spread out.
+inline constexpr float GRAVITY_LAPSE_MAX_KAELTHAS_DISTANCE = 40.0f;
 // Nether Vapor (35859) hits everybody within 8 yd of the object, center to center in 3D, every 2s.
-// Each hit deals 875 shadow damage and cuts max health by 10% for 60s, up to 9 stacks. Vapors fly
-// at random players at 3 yd/s, so the margin gives bots time to move in lieu of a spell interrupt.
+// Each hit deals 875 to 1,125 shadow damage and cuts max health by 10% for 60s, up to 9 stacks.
+// Vapors fly at random players at 3 yd/s, so the margin gives bots time to move in lieu of a
+// spell interrupt.
 inline constexpr float NETHER_VAPOR_HAZARD_RADIUS = 8.0f;
 inline constexpr float NETHER_VAPOR_CLEARANCE = NETHER_VAPOR_HAZARD_RADIUS + 4.0f;
 // Vapors despawn about 6s after Gravity Lapse ends. Until then, melee bots this close to one,
@@ -782,6 +802,7 @@ GuidVector FindPhoenixGuids(Player* bot);
 std::vector<Unit*> GetActivePhoenixes(PlayerbotAI* botAI);
 GuidVector FindPhoenixEggGuids(Player* bot);
 Creature* GetPhoenixEgg(Player* bot);
+Player* GetNearestMindControlledPlayer(Player* bot);
 GuidVector FindNetherVaporGuids(Player* bot);
 bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas);
 
@@ -808,13 +829,13 @@ struct TkInstanceState
     // direction has room for the raid to wait.
     bool isThaladredRevivalWaitChecked = false;
     std::optional<float> thaladredRevivalWaitAngle;
+    EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     // When Kael first targeted a player after joining the fight.
     std::optional<uint32> kaelthasPullMs;
-    EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
-    EncounterHelpers::InstanceObjectList kaelthasNetherVapors;
-    EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;
+    EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixEggs;
+    EncounterHelpers::InstanceObjectList kaelthasNetherVapors;
     EncounterHelpers::ClassRoleAssignment capernianTank;
     EncounterHelpers::ClassRoleAssignment sanguinarDebuffHunter;
 };

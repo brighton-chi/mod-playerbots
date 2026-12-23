@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -90,7 +91,7 @@ Unit* GetTkBoss(Player* bot, TkBosses boss)
 }
 
 // Living adds of one entry: Al'ar's Embers or Flame Patches, Solarium Priests, Phoenixes, or Nether
-// Vapors. All but the Flame Patches come oldest first.
+// Vapors. All but the Flame Patches and Nether Vapors come oldest first.
 std::vector<Unit*> GetTkAdds(PlayerbotAI* botAI, TkNpcs npc)
 {
     Player* bot = botAI->GetBot();
@@ -1385,11 +1386,39 @@ Creature* GetPhoenixEgg(Player* bot)
     return GetNearestInList(bot, guids, PHOENIX_EGG_SEARCH_DISTANCE);
 }
 
+Player* GetNearestMindControlledPlayer(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    Player* nearestPlayer = nullptr;
+    float nearestDistance = std::numeric_limits<float>::max();
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot ||
+            !member->HasAura(Id(TkSpells::SPELL_KAELTHAS_MIND_CONTROL)))
+        {
+            continue;
+        }
+
+        float const distance = bot->GetExactDist2d(member);
+        if (distance < nearestDistance)
+        {
+            nearestDistance = distance;
+            nearestPlayer = member;
+        }
+    }
+
+    return nearestPlayer;
+}
+
 GuidVector FindNetherVaporGuids(Player* bot)
 {
-    return SortOldestFirst(FindCreatureGuidsAround(
+    return FindCreatureGuidsAround(
         bot, KAELTHAS_SPAWN_POSITION, KAELTHAS_ROOM_SEARCH_RADIUS,
-        { Id(TkNpcs::NPC_NETHER_VAPOR) }));
+        { Id(TkNpcs::NPC_NETHER_VAPOR) });
 }
 
 // Kael doesn't drop threat during Gravity Lapse, so his tank can wait out of melee range with the
@@ -1404,7 +1433,7 @@ bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas)
         return false;
 
     std::vector<Unit*> const vapors = GetTkAdds(botAI, TkNpcs::NPC_NETHER_VAPOR);
-    return std::any_of(vapors.begin(), vapors.end(), [bot](Unit* vapor)
+    return std::ranges::any_of(vapors, [bot](Unit* vapor)
     {
         return bot->GetExactDist2d(vapor) < NETHER_VAPOR_MELEE_HOLD_DISTANCE;
     });

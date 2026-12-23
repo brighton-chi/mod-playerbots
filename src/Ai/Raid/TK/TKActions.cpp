@@ -2148,17 +2148,22 @@ bool KaelthasSunstriderLootLegendaryWeaponsAction::EquipLegendaryWeapon(uint32 i
     else if (proto->InventoryType == INVTYPE_SHIELD)
         dstSlot = EQUIPMENT_SLOT_OFFHAND;
 
-    // The Infinity Blade goes in the off hand if the main hand already holds another legendary
-    // weapon, so combat rogues and frost death knights wield the Warp Slicer in the main hand and
-    // the blade in the off hand.
+    // Rogues and shamans hold the Infinity Blade in the off hand, because Shiv and Lava Lash, which
+    // they use to break Mind Control, hit with the off hand. So do frost death knights once they
+    // have the Warp Slicer in the main hand.
     if (dstSlot == EQUIPMENT_SLOT_MAINHAND && itemId == Id(TkItems::ITEM_INFINITY_BLADE) &&
         bot->CanDualWield())
     {
         if (Item* mainHand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
         {
+            uint8 const botClass = bot->getClass();
             uint32 const mainHandEntry = mainHand->GetEntry();
-            if (IsLegendaryWeaponItem(mainHandEntry) && mainHandEntry != itemId)
+            bool const breaksWithOffHand = botClass == CLASS_ROGUE || botClass == CLASS_SHAMAN;
+            if (mainHandEntry != itemId &&
+                (breaksWithOffHand || IsLegendaryWeaponItem(mainHandEntry)))
+            {
                 dstSlot = EQUIPMENT_SLOT_OFFHAND;
+            }
         }
     }
 
@@ -2357,42 +2362,6 @@ bool KaelthasSunstriderAssistTankSelectBossAction::Execute(Event /*event*/)
     return SelectTarget(botAI, GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER));
 }
 
-bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
-{
-    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
-    if (!kaelthas || kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
-        return false;
-
-    // Any tank Kael attacks moves him to the Kael tank position, but only the main tank picks him
-    // up on its own.
-    if (IsKaelthasTank(bot) && AI_VALUE(Unit*, "current target") != kaelthas)
-        return Attack(kaelthas);
-
-    if (kaelthas->GetVictim() != bot || !bot->IsWithinMeleeRange(kaelthas))
-        return false;
-
-    if (ShouldHoldMeleeForNetherVapor(botAI, kaelthas))
-        return false;
-
-    float moveX;
-    float moveY;
-    bool backwards;
-    if (!GetStepToPosition(
-            bot, KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE, kaelthas, moveX, moveY, backwards))
-    {
-        return false;
-    }
-
-    return MoveTo(
-        MAP_TEMPEST_KEEP, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-        MovementPriority::MOVEMENT_COMBAT, true, backwards);
-}
-
-bool KaelthasSunstriderTanksPositionBossAction::isUseful()
-{
-    return PlayerbotAI::IsTank(bot);
-}
-
 bool KaelthasSunstriderAvoidFlameStrikeAction::Execute(Event /*event*/)
 {
     Unit* flameStrike = GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_CLEARANCE);
@@ -2485,6 +2454,42 @@ std::optional<Position> KaelthasSunstriderAvoidFlameStrikeAction::FindMeleeExit(
     return nearestInMelee ? nearestInMelee : nearest;
 }
 
+bool KaelthasSunstriderTanksPositionBossAction::Execute(Event /*event*/)
+{
+    Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
+    if (!kaelthas || kaelthas->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // Any tank Kael attacks moves him to the Kael tank position, but only the main tank picks him
+    // up on its own.
+    if (IsKaelthasTank(bot) && AI_VALUE(Unit*, "current target") != kaelthas)
+        return Attack(kaelthas);
+
+    if (kaelthas->GetVictim() != bot || !bot->IsWithinMeleeRange(kaelthas))
+        return false;
+
+    if (ShouldHoldMeleeForNetherVapor(botAI, kaelthas))
+        return false;
+
+    float moveX;
+    float moveY;
+    bool backwards;
+    if (!GetStepToPosition(
+            bot, KAELTHAS_TANK_POSITION, TK_ARRIVAL_DISTANCE, kaelthas, moveX, moveY, backwards))
+    {
+        return false;
+    }
+
+    return MoveTo(
+        MAP_TEMPEST_KEEP, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
+}
+
+bool KaelthasSunstriderTanksPositionBossAction::isUseful()
+{
+    return PlayerbotAI::IsTank(bot);
+}
+
 bool KaelthasSunstriderAssignFinalPhaseTargetAction::Execute(Event /*event*/)
 {
     if (PlayerbotAI::IsAssistTankOfIndex(bot, 0, true) ||
@@ -2536,10 +2541,13 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::AssistTankPicksUpPhoenix(Un
     if (phoenix->GetVictim() != bot)
         return false;
 
-    // The Phoenix follows a little behind the tank, toward the group, so add that gap.
-    float const leadDistance =
-        CONTACT_DISTANCE + phoenix->GetCombatReach() + bot->GetCombatReach();
-    float const safeDistance = PHOENIX_CLEARANCE + leadDistance;
+    // The Phoenix doesn't leave the ground during Gravity Lapse.
+    if (bot->HasAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA)))
+        return false;
+
+    // The Phoenix trails the tank on the raid's side, at the distance it stops chasing, so the tank
+    // keeps the raid that much farther away than the Phoenix's clearance.
+    float const safeDistance = PHOENIX_CLEARANCE + GetChaseStopDistance(bot, phoenix);
     if (!GetNearestNonTankPlayerInRadius(bot, safeDistance))
         return false;
 
@@ -2547,9 +2555,9 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::AssistTankPicksUpPhoenix(Un
     return MoveFromGroup(safeDistance - bot->GetCombatReach() - DEFAULT_COMBAT_REACH);
 }
 
-// Priority: (1) Kael with Shock Barrier (to interrupt Pyroblast), (2) Eggs (ranged only so melee
-// doesn't waste time or risk getting hit by Flame Strike running to them), (3) Kael without Shock
-// Barrier, and (4) Phoenixes (ranged when they have nothing to do during Kael's RP power-up scene).
+// Priority: (1) Kael with Shock Barrier (to interrupt Pyroblast), (2) Phoenix Eggs (ranged only, so
+// melee don't waste time or risk getting hit by Flame Strike running to them), (3) Kael without
+// Shock Barrier, and (4) Phoenixes (ranged only, during Kael's scene at 50% health).
 bool KaelthasSunstriderAssignFinalPhaseTargetAction::NonTanksAssignTargetAndAvoidPhoenixes()
 {
     std::vector<Unit*> const phoenixes = GetActivePhoenixes(botAI);
@@ -2565,7 +2573,7 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::NonTanksAssignTargetAndAvoi
         }
     }
 
-    if (nearestPhoenix && !GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_BUFFER_DISTANCE))
+    if (nearestPhoenix && !GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_HOLD_DISTANCE))
         return MoveAway(nearestPhoenix, PHOENIX_CLEARANCE - nearestDistance);
 
     Unit* kaelthas = GetTkBoss(bot, TkBosses::DATA_KAELTHAS_SUNSTRIDER);
@@ -2585,75 +2593,61 @@ bool KaelthasSunstriderAssignFinalPhaseTargetAction::NonTanksAssignTargetAndAvoi
     return target && AI_VALUE(Unit*, "current target") != target && Attack(target);
 }
 
+// The Infinity Blade removes Mind Control when an ability hits with the hand that holds it. Each
+// class uses an ability that does little or no damage to the mind-controlled player.
 bool KaelthasSunstriderBreakMindControlAction::Execute(Event /*event*/)
 {
-    Player* mcTarget = nullptr;
-    float closestDist = std::numeric_limits<float>::max();
-
-    Group* group = bot->GetGroup();
-    if (!group)
+    Player* controlledPlayer = GetNearestMindControlledPlayer(bot);
+    if (!controlledPlayer)
         return false;
 
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (!member || member == bot)
-            continue;
-
-        if (member->HasAura(Id(TkSpells::SPELL_KAELTHAS_MIND_CONTROL)))
-        {
-            float distToMcMember = bot->GetExactDist2d(member);
-            if (distToMcMember < closestDist)
-            {
-                closestDist = distToMcMember;
-                mcTarget = member;
-            }
-        }
-    }
-
-    if (!mcTarget)
-        return false;
-
-    if (!bot->IsWithinMeleeRange(mcTarget))
+    if (!bot->IsWithinMeleeRange(controlledPlayer))
     {
         return MoveTo(
-            MAP_TEMPEST_KEEP, mcTarget->GetPositionX(), mcTarget->GetPositionY(),
-            mcTarget->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
-            true, false);
+            MAP_TEMPEST_KEEP, controlledPlayer->GetPositionX(), controlledPlayer->GetPositionY(),
+            controlledPlayer->GetPositionZ(), false, false, false, false,
+            MovementPriority::MOVEMENT_COMBAT, true, false);
     }
 
     uint32 spellId = 0;
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
+            // Threat of Thassarian adds a hit with the off hand, which holds the dagger.
             spellId = AI_VALUE2(uint32, "spell id", "blood strike");
             break;
         case CLASS_HUNTER:
             spellId = Id(TkSpells::SPELL_WING_CLIP);
             break;
         case CLASS_ROGUE:
+            spellId = Id(TkSpells::SPELL_SHIV);
+            break;
+        case CLASS_SHAMAN:
         {
-            spellId = botAI->HasStrategy("combat", BOT_STATE_COMBAT) ?
-                Id(TkSpells::SPELL_SHIV) : AI_VALUE2(uint32, "spell id", "sinister strike");
+            // Lava Lash hits only with the off hand. Stormstrike does more damage but hits with
+            // both hands, so it works whichever one holds the dagger.
+            constexpr uint32 lavaLash = Id(TkSpells::SPELL_LAVA_LASH);
+            bool const isDaggerInOffHand = GetEquippedItemInSlot(
+                bot, EQUIPMENT_SLOT_OFFHAND, Id(TkItems::ITEM_INFINITY_BLADE));
+            spellId = isDaggerInOffHand && botAI->CanCastSpell(lavaLash, controlledPlayer) ?
+                lavaLash : Id(TkSpells::SPELL_STORMSTRIKE);
             break;
         }
-        case CLASS_SHAMAN:
-            spellId = Id(TkSpells::SPELL_STORMSTRIKE);
-            break;
         case CLASS_WARRIOR:
-            spellId = Id(TkSpells::SPELL_HAMSTRING);
+            spellId = Id(TkSpells::SPELL_SUNDER_ARMOR);
             break;
         default:
             return false;
     }
 
-    return IsInSpellReach(bot, mcTarget, spellId) && botAI->CanCastSpell(spellId, mcTarget) &&
-        botAI->CastSpell(spellId, mcTarget);
+    return IsInSpellReach(bot, controlledPlayer, spellId) &&
+        botAI->CanCastSpell(spellId, controlledPlayer) &&
+        botAI->CastSpell(spellId, controlledPlayer);
 }
 
-// The vast majority of this action is not to address avoidance but to implement the Gravity Lapse
-// mechanic, which does not otherwise properly affect bots due to bots not having a packet handler
-// for flight and instead only toggling their flight flags manually upon movement.
+// Gravity Lapse doesn't make bots fly by itself, because they have no handler for flight packets
+// and otherwise get their flight flags only when they move. So this action sets the flags, spreads
+// bots out in the air, and drops them when Gravity Lapse ends.
 bool KaelthasSunstriderSpreadOutInMidairAction::Execute(Event /*event*/)
 {
     if (!bot->HasAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA)))
@@ -2741,15 +2735,9 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
 
     uint32 const seed = bot->GetGUID().GetCounter() ^ static_cast<uint32>(lapse->GetApplyTime());
 
-    // Each bot hovers at its own height above the floor, so that bots spread out up and down too.
-    // A player near the floor during Gravity Lapse is thrown back up (35938, not yet implemented in
-    // AC), so bots stay well above it. The band is 18 yd wide, the push distance between bots, and
-    // a lower top means less fall damage.
-    constexpr float minHoverHeight = 10.0f;
-    constexpr float maxHoverHeight = 28.0f;
     constexpr uint32 heightSalt = 1u;
-    float const desiredHeight =
-        minHoverHeight + roll(seed, heightSalt) * (maxHoverHeight - minHoverHeight);
+    float const desiredHeight = GRAVITY_LAPSE_MIN_HOVER_HEIGHT + roll(seed, heightSalt) *
+        (GRAVITY_LAPSE_MAX_HOVER_HEIGHT - GRAVITY_LAPSE_MIN_HOVER_HEIGHT);
 
     // Each bot waits 0.25 to 1.6s after it is lifted before it starts to spread out, which makes
     // the movement look better.
@@ -2776,10 +2764,6 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     float const botY = bot->GetPositionY();
     float const botZ = bot->GetPositionZ();
 
-    // Kael casts Nether Beam (35873) on five random players every 3.6s during Gravity Lapse. Each
-    // beam hits up to 10 players, jumping to the next within 10 yd plus both players' combat reach,
-    // or 13 yd center to center. Bots push away from anybody within 18 yd.
-    constexpr float safeDistance = 18.0f;
     float pushX = 0.0f;
     float pushY = 0.0f;
     float pushZ = 0.0f;
@@ -2793,10 +2777,10 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
 
         float const distToMember = bot->GetExactDist(member);
         closestDist = std::min(closestDist, distToMember);
-        if (distToMember >= safeDistance)
+        if (distToMember >= GRAVITY_LAPSE_SPREAD_DISTANCE)
             continue;
 
-        float const violation = safeDistance - distToMember;
+        float const violation = GRAVITY_LAPSE_SPREAD_DISTANCE - distToMember;
 
         if (distToMember < 0.1f)
         {
@@ -2851,25 +2835,20 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
         pushY += std::sin(bearing) * push;
     }
 
-    // A bot that drifts more than 40 yd from Kael, measured flat, is pulled back toward him. That
-    // keeps bots clear of the statues while leaving them room to spread out.
-    constexpr float containmentRadius = 40.0f;
     float const anchorX = kaelthas->GetPositionX();
     float const anchorY = kaelthas->GetPositionY();
     float const anchorDist = bot->GetExactDist2d(anchorX, anchorY);
 
-    if (anchorDist > containmentRadius)
+    if (anchorDist > GRAVITY_LAPSE_MAX_KAELTHAS_DISTANCE)
     {
-        float const pull = anchorDist - containmentRadius;
+        float const pull = anchorDist - GRAVITY_LAPSE_MAX_KAELTHAS_DISTANCE;
         pushX += (anchorX - botX) / anchorDist * pull;
         pushY += (anchorY - botY) / anchorDist * pull;
     }
 
-    // With nobody within 15 yd, which is out of Nether Beam's 13 yd jumps, and no Nether Vapor
-    // within 12 yd, a bot skips any move shorter than 4 yd.
-    constexpr float chainDangerDistance = 15.0f;
+    // A bot clear of Nether Beam's jumps and of every Nether Vapor skips any push under 4 yd.
     constexpr float minMoveDistance = 4.0f;
-    if (closestDist > chainDangerDistance && !isNearVapor &&
+    if (closestDist > NETHER_BEAM_CLEARANCE && !isNearVapor &&
         std::sqrt(pushX * pushX + pushY * pushY + pushZ * pushZ) < minMoveDistance)
     {
         return false;
@@ -2889,7 +2868,9 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
         return false;
     }
 
-    targetZ = std::clamp(targetZ, targetFloorZ + minHoverHeight, targetFloorZ + maxHoverHeight);
+    targetZ = std::clamp(
+        targetZ, targetFloorZ + GRAVITY_LAPSE_MIN_HOVER_HEIGHT,
+        targetFloorZ + GRAVITY_LAPSE_MAX_HOVER_HEIGHT);
 
     if (!bot->GetMap()->CheckCollisionAndGetValidCoords(
             bot, botX, botY, botZ, targetX, targetY, targetZ, false))

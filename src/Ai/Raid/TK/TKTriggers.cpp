@@ -502,12 +502,6 @@ bool KaelthasSunstriderLegendaryWeaponsWereLostTrigger::IsActive()
     return false;
 }
 
-bool KaelthasSunstriderHasEnteredTheFightTrigger::IsActiveInEncounter()
-{
-    Unit* kaelthas = GetEncounterBoss();
-    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
-}
-
 bool KaelthasSunstriderShouldRecordPullTrigger::IsActiveInEncounter()
 {
     if (!IsMechanicTrackerBot(bot, MAP_TEMPEST_KEEP))
@@ -530,6 +524,19 @@ bool KaelthasSunstriderAssistTankPullHoldIsActiveTrigger::IsActiveInEncounter()
     return IsKaelthasAssistTankPullHoldActive(bot, GetEncounterBoss());
 }
 
+bool KaelthasSunstriderFlameStrikeIsNearTrigger::IsActiveInEncounter()
+{
+    Unit* kaelthas = GetEncounterBoss();
+    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_FINAL &&
+        GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_CLEARANCE);
+}
+
+bool KaelthasSunstriderHasEnteredTheFightTrigger::IsActiveInEncounter()
+{
+    Unit* kaelthas = GetEncounterBoss();
+    return kaelthas && GetKaelthasTkPhase(kaelthas) == PHASE_FINAL;
+}
+
 bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
 {
     if (PlayerbotAI::IsCaster(bot))
@@ -549,21 +556,7 @@ bool KaelthasSunstriderRaidMemberIsMindControlledTrigger::IsActiveInEncounter()
         return false;
     }
 
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
-
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && member != bot &&
-            member->HasAura(Id(TkSpells::SPELL_KAELTHAS_MIND_CONTROL)))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    return GetNearestMindControlledPlayer(bot);
 }
 
 // Gravity Lapse (34480) launches a bot straight up, and it comes back down by itself unless the

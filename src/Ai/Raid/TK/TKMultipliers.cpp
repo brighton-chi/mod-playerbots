@@ -798,7 +798,7 @@ float KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier::GetValueInEncoun
         return 1.0f;
 
     if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
+        !dynamic_cast<CastReachTargetSpellAction*>(action) && !IsKillingSpree(bot, action))
     {
         return 1.0f;
     }
@@ -837,5 +837,5 @@ float KaelthasSunstriderHoldMeleeNearHazardsMultiplier::GetValueInEncounter(Acti
         return 0.0f;
 
     return PlayerbotAI::IsDps(bot) &&
-        GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_BUFFER_DISTANCE) ? 0.0f : 1.0f;
+        GetNearestFlameStrikeInRadius(bot, FLAME_STRIKE_HOLD_DISTANCE) ? 0.0f : 1.0f;
 }

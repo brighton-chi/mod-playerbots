@@ -150,11 +150,11 @@ public:
         creators["kael'thas sunstrider assist tank select boss"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_assist_tank_select_boss;
 
-        creators["kael'thas sunstrider tanks position boss"] =
-            &RaidTempestKeepActionContext::kaelthas_sunstrider_tanks_position_boss;
-
         creators["kael'thas sunstrider avoid flame strike"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_avoid_flame_strike;
+
+        creators["kael'thas sunstrider tanks position boss"] =
+            &RaidTempestKeepActionContext::kaelthas_sunstrider_tanks_position_boss;
 
         creators["kael'thas sunstrider assign final phase target"] =
             &RaidTempestKeepActionContext::kaelthas_sunstrider_assign_final_phase_target;
@@ -356,13 +356,13 @@ private:
     {
         return new KaelthasSunstriderAssistTankSelectBossAction(botAI);
     }
-    static Action* kaelthas_sunstrider_tanks_position_boss(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderTanksPositionBossAction(botAI);
-    }
     static Action* kaelthas_sunstrider_avoid_flame_strike(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderAvoidFlameStrikeAction(botAI);
+    }
+    static Action* kaelthas_sunstrider_tanks_position_boss(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderTanksPositionBossAction(botAI);
     }
     static Action* kaelthas_sunstrider_assign_final_phase_target(PlayerbotAI* botAI)
     {

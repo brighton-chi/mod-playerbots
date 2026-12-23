@@ -161,9 +161,11 @@ void RaidTempestKeepStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("kael'thas sunstrider assist tank pull hold is active",
         { NextAction("kael'thas sunstrider assist tank select boss", ACTION_RAID) }));
 
+    triggers.push_back(new TriggerNode("kael'thas sunstrider flame strike is near",
+        { NextAction("kael'thas sunstrider avoid flame strike", ACTION_EMERGENCY + 8) }));
+
     triggers.push_back(new TriggerNode("kael'thas sunstrider has entered the fight",
-        { NextAction("kael'thas sunstrider avoid flame strike", ACTION_EMERGENCY + 8),
-          NextAction("kael'thas sunstrider tanks position boss", ACTION_RAID),
+        { NextAction("kael'thas sunstrider tanks position boss", ACTION_RAID),
           NextAction("kael'thas sunstrider assign final phase target", ACTION_RAID) }));
 
     triggers.push_back(new TriggerNode("kael'thas sunstrider raid member is mind controlled",
@@ -217,8 +219,7 @@ void RaidTempestKeepStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     multipliers.push_back(new KaelthasSunstriderDisableDisperseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStayAtWaitingPositionMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderPrepareForPhase3Multiplier(botAI));
-    multipliers.push_back(
-        new KaelthasSunstriderSuppressAssistTankPullThreatMultiplier(botAI));
+    multipliers.push_back(new KaelthasSunstriderSuppressAssistTankPullThreatMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderSuppressAdvisorTankAoeThreatMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderStaySpreadDuringGravityLapseMultiplier(botAI));
     multipliers.push_back(new KaelthasSunstriderHoldMeleeNearHazardsMultiplier(botAI));

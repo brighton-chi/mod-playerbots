@@ -446,15 +446,6 @@ public:
     bool Execute(Event event) override;
 };
 
-class KaelthasSunstriderTanksPositionBossAction : public AttackAction
-{
-public:
-    KaelthasSunstriderTanksPositionBossAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "kael'thas sunstrider tanks position boss") {}
-    bool Execute(Event event) override;
-    bool isUseful() override;
-};
-
 class KaelthasSunstriderAvoidFlameStrikeAction : public MovementAction
 {
 public:
@@ -464,6 +455,15 @@ public:
 
 private:
     std::optional<Position> FindMeleeExit(Unit* flameStrike);
+};
+
+class KaelthasSunstriderTanksPositionBossAction : public AttackAction
+{
+public:
+    KaelthasSunstriderTanksPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "kael'thas sunstrider tanks position boss") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class KaelthasSunstriderAssignFinalPhaseTargetAction : public AttackAction

@@ -146,14 +146,17 @@ public:
         creators["kael'thas sunstrider legendary weapons were lost"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_legendary_weapons_were_lost;
 
-        creators["kael'thas sunstrider has entered the fight"] =
-            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_has_entered_the_fight;
-
         creators["kael'thas sunstrider should record pull"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_should_record_pull;
 
         creators["kael'thas sunstrider assist tank pull hold is active"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_assist_tank_pull_hold_is_active;
+
+        creators["kael'thas sunstrider flame strike is near"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_flame_strike_is_near;
+
+        creators["kael'thas sunstrider has entered the fight"] =
+            &RaidTempestKeepTriggerContext::kaelthas_sunstrider_has_entered_the_fight;
 
         creators["kael'thas sunstrider raid member is mind controlled"] =
             &RaidTempestKeepTriggerContext::kaelthas_sunstrider_raid_member_is_mind_controlled;
@@ -337,10 +340,6 @@ private:
     {
         return new KaelthasSunstriderLegendaryWeaponsWereLostTrigger(botAI);
     }
-    static Trigger* kaelthas_sunstrider_has_entered_the_fight(PlayerbotAI* botAI)
-    {
-        return new KaelthasSunstriderHasEnteredTheFightTrigger(botAI);
-    }
     static Trigger* kaelthas_sunstrider_should_record_pull(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderShouldRecordPullTrigger(botAI);
@@ -348,6 +347,14 @@ private:
     static Trigger* kaelthas_sunstrider_assist_tank_pull_hold_is_active(PlayerbotAI* botAI)
     {
         return new KaelthasSunstriderAssistTankPullHoldIsActiveTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_flame_strike_is_near(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderFlameStrikeIsNearTrigger(botAI);
+    }
+    static Trigger* kaelthas_sunstrider_has_entered_the_fight(PlayerbotAI* botAI)
+    {
+        return new KaelthasSunstriderHasEnteredTheFightTrigger(botAI);
     }
     static Trigger* kaelthas_sunstrider_raid_member_is_mind_controlled(PlayerbotAI* botAI)
     {

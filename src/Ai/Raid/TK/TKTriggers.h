@@ -501,18 +501,6 @@ public:
     bool IsActive() override;
 };
 
-class KaelthasSunstriderHasEnteredTheFightTrigger : public TempestKeepEncounterTrigger
-{
-public:
-    KaelthasSunstriderHasEnteredTheFightTrigger(PlayerbotAI* botAI)
-        : TempestKeepEncounterTrigger(
-            botAI, "kael'thas sunstrider has entered the fight",
-            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
 class KaelthasSunstriderShouldRecordPullTrigger : public TempestKeepEncounterTrigger
 {
 public:
@@ -531,6 +519,30 @@ public:
     KaelthasSunstriderAssistTankPullHoldIsActiveTrigger(PlayerbotAI* botAI)
         : TempestKeepEncounterTrigger(
             botAI, "kael'thas sunstrider assist tank pull hold is active",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class KaelthasSunstriderFlameStrikeIsNearTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderFlameStrikeIsNearTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider flame strike is near",
+            TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class KaelthasSunstriderHasEnteredTheFightTrigger : public TempestKeepEncounterTrigger
+{
+public:
+    KaelthasSunstriderHasEnteredTheFightTrigger(PlayerbotAI* botAI)
+        : TempestKeepEncounterTrigger(
+            botAI, "kael'thas sunstrider has entered the fight",
             TkHelpers::TkBosses::DATA_KAELTHAS_SUNSTRIDER) {}
 
 protected:
