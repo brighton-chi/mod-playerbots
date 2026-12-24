@@ -365,19 +365,13 @@ bool ReliquaryOfSoulsHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
         return false;
 
-    Unit* desire = GetReliquaryEssence(bot, "essence of desire");
-    if (desire && desire->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
-        return true;
-
-    Unit* anger = GetReliquaryEssence(bot, "essence of anger");
-    return anger && anger->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT;
+    return GetReliquaryMisdirectTarget(bot);
 }
 
 bool ReliquaryOfSoulsShouldPositionForSufferingTrigger::IsActiveInEncounter()
 {
-    Unit* suffering = GetReliquaryEssence(bot, "essence of suffering");
-    return suffering && !suffering->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE) &&
-        IsOutOfSufferingPosition(bot, suffering);
+    Unit* suffering = GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING);
+    return IsReliquaryEssenceAttackable(suffering) && GetSufferingMoveDistance(bot, suffering);
 }
 
 bool ReliquaryOfSoulsHealersShouldAttackSufferingTrigger::IsActiveInEncounter()
@@ -389,8 +383,8 @@ bool ReliquaryOfSoulsHealersShouldAttackSufferingTrigger::IsActiveInEncounter()
     if (bot->getClass() == CLASS_PRIEST && botAI->HasStrategy("disc", BOT_STATE_COMBAT))
         return false;
 
-    Unit* suffering = GetReliquaryEssence(bot, "essence of suffering");
-    return suffering && !suffering->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+    return IsReliquaryEssenceAttackable(
+        GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING));
 }
 
 bool ReliquaryOfSoulsEssenceOfDesireHasRuneShieldTrigger::IsActiveInEncounter()
@@ -398,16 +392,19 @@ bool ReliquaryOfSoulsEssenceOfDesireHasRuneShieldTrigger::IsActiveInEncounter()
     if (bot->getClass() != CLASS_MAGE)
         return false;
 
-    Unit* desire = GetReliquaryEssence(bot, "essence of desire");
+    Unit* desire = GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_DESIRE);
     return desire && desire->HasAura(Id(BtSpells::SPELL_RUNE_SHIELD));
 }
 
 bool ReliquaryOfSoulsEssenceOfDesireCastingDeadenTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_WARRIOR || !PlayerbotAI::IsTank(bot))
+    if (bot->getClass() != CLASS_WARRIOR || !PlayerbotAI::IsTank(bot) ||
+        bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_SPELL_REFLECTION)))
+    {
         return false;
+    }
 
-    Unit* desire = GetReliquaryEssence(bot, "essence of desire");
+    Unit* desire = GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_DESIRE);
     if (!desire)
         return false;
 

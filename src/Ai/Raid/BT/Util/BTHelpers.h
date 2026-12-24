@@ -15,7 +15,6 @@
 #include <array>
 #include <cmath>
 #include <optional>
-#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -128,6 +127,7 @@ enum class BtSpells : uint32
     SPELL_MIND_FREEZE                     = 47528,
 
     // Druid
+    SPELL_BARKSKIN                        = 22812,
     SPELL_TREE_OF_LIFE                    = 33891,
 
     // Hunter
@@ -140,7 +140,9 @@ enum class BtSpells : uint32
     SPELL_SPELLSTEAL                      = 30449,
 
     // Paladin
+    SPELL_AVENGING_WRATH                  = 31884,
     SPELL_DIVINE_SHIELD                   = 642,
+    SPELL_JUDGEMENT_OF_LIGHT              = 20271,
 
     // Priest
     SPELL_DISPERSION                      = 47585,
@@ -186,7 +188,9 @@ enum class BtNpcs : uint32
     NPC_GURTOGG_BLOODBOIL         = 22948,
 
     // Reliquary of Souls
+    NPC_ESSENCE_OF_SUFFERING      = 23418,
     NPC_ESSENCE_OF_DESIRE         = 23419,
+    NPC_ESSENCE_OF_ANGER          = 23420,
 
     // Illidari Council
     NPC_GATHIOS_THE_SHATTERER     = 22949,
@@ -500,31 +504,38 @@ inline constexpr float SUFFERING_TANK_MAX_DISTANCE = 7.0f;
 inline constexpr float SUFFERING_MELEE_DISTANCE = 10.0f;
 inline constexpr float SUFFERING_MELEE_MIN_DISTANCE = 9.0f;
 inline constexpr float SUFFERING_RANGED_DISTANCE = 15.0f;
-// Non-mage dispellers wait this long into each Rune Shield to dispel to leave a window for mages
-// to Spellsteal.
+
+// Hunters and shamans don't dispel Rune Shield until this long after each cast, so mages have a
+// chance to Spellsteal it first.
 inline constexpr uint32 RUNE_SHIELD_MAGE_PRIORITY_MS = 2 * IN_MILLISECONDS;
 
-Unit* GetReliquaryEssence(Player* bot, std::string_view essence);
-bool IsSufferingFixateTank(Player* bot);
-bool IsOutOfSufferingPosition(Player* bot, Unit* suffering);
+Unit* GetReliquaryEssence(Player* bot, BtNpcs essence);
+bool IsReliquaryEssenceAttackable(Unit* essence);
+Unit* GetReliquaryMisdirectTarget(Player* bot);
+std::optional<float> GetSufferingMoveDistance(Player* bot, Unit* suffering);
 
 // Mother Shahraz
 
 // The tank arrives from the statue side, so stopping short would leave Shahraz nearer the statue.
 inline constexpr float SHAHRAZ_TANK_POSITION_TOLERANCE = 0.5f;
-// How far her victim may stand from the tank position and still count as her being positioned for
-// purposes of melee DPS joining the fight.
+// Shahraz counts as positioned, so melee DPS join the fight, once her victim is this close to the
+// tank position.
 inline constexpr float SHAHRAZ_POSITIONED_DISTANCE = 3.0f;
-inline constexpr float SHAHRAZ_OFF_TANK_DISTANCE = 2.0f;
 // Below this HP percent, Shahraz is considered positioned regardless of whether she is at the tank
 // position. This exists so that a human tank who does not take her to the designated position
 // does not cause melee DPS to wait out of range the whole fight.
 inline constexpr float SHAHRAZ_MELEE_ENGAGE_HEALTH_PCT = 90.0f;
-inline constexpr float SHAHRAZ_FATAL_ATTRACTION_STEP_DISTANCE = 5.0f;
+// Tanks other than Shahraz's victim stand this close to her victim to split Saber Lash. It hits her
+// victim and up to two more players or pets, who have to be in front of her and within 11.5 yd of
+// her victim (10 yd plus a player's 1.5 yd combat reach, 11.95 yd with Bloodlust).
+inline constexpr float SHAHRAZ_ASSIST_TANK_DISTANCE = 2.0f;
+// The statue is over a bot this close to the ranged position, but not over one much farther away.
+inline constexpr float SHAHRAZ_RANGED_POSITION_TOLERANCE = 1.0f;
 
 inline Position const SHAHRAZ_TANK_POSITION       = { 960.438f, 178.989f, 192.826f };
+// The tank goes through this position first to get around the statue.
 inline Position const SHAHRAZ_TRANSITION_POSITION = { 951.327f, 179.550f, 192.550f };
-inline Position const SHAHRAZ_RANGED_POSITION     = { 935.267f, 175.459f, 192.821f };
+inline Position const SHAHRAZ_RANGED_POSITION     = { 935.020f, 175.710f, 192.821f };
 
 bool IsShahrazBeingPositioned(Unit* shahraz);
 

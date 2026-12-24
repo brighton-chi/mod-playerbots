@@ -413,10 +413,6 @@ public:
     ReliquaryOfSoulsAdjustDistanceFromSufferingAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "reliquary of souls adjust distance from suffering") {}
     bool Execute(Event event) override;
-
-private:
-    bool MoveToDistanceFromSuffering(Unit* suffering, float distance);
-    bool RangedMoveAwayFromBoss(Unit* suffering);
 };
 
 class ReliquaryOfSoulsHealersDpsSufferingAction : public Action
@@ -449,24 +445,15 @@ public:
     bool Execute(Event event) override;
 };
 
-class MotherShahrazMeleeDpsWaitAtSafePositionAction : public MovementAction
+// Used for ranged all fight, and for melee DPS until the tank has Shahraz in position.
+class MotherShahrazMoveToRangedPositionAction : public MovementAction
 {
 public:
-    MotherShahrazMeleeDpsWaitAtSafePositionAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "mother shahraz melee dps wait at safe position") {}
+    MotherShahrazMoveToRangedPositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "mother shahraz move to ranged position") {}
     bool Execute(Event event) override;
 };
 
-class MotherShahrazPositionRangedUnderStatueAction : public MovementAction
-{
-public:
-    MotherShahrazPositionRangedUnderStatueAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "mother shahraz position ranged under statue") {}
-    bool Execute(Event event) override;
-};
-
-// Holders run away from the ranged position, in GUID order: with two, one to each side; with
-// three, the first straight away and the other two to each side.
 class MotherShahrazBreakFatalAttractionAction : public MovementAction
 {
 public:

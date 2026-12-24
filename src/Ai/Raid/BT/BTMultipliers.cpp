@@ -33,7 +33,6 @@
 #include <algorithm>
 #include <initializer_list>
 #include <limits>
-#include <string_view>
 
 using namespace BtHelpers;
 using namespace EncounterHelpers;
@@ -81,24 +80,19 @@ float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
         }
         case BtBosses::DATA_RELIQUARY_OF_SOULS:
         {
-            Unit* essence = nullptr;
-            for (std::string_view name : {
-                     "essence of suffering",
-                     "essence of desire",
-                     "essence of anger",
+            // Hold cooldowns until 95% on each essence and between essences.
+            for (BtNpcs entry : {
+                     BtNpcs::NPC_ESSENCE_OF_SUFFERING,
+                     BtNpcs::NPC_ESSENCE_OF_DESIRE,
+                     BtNpcs::NPC_ESSENCE_OF_ANGER,
                  })
             {
-                Unit* unit = GetReliquaryEssence(bot, name);
-                // After being defeated, an Essence stays on threat lists while it returns to the
-                // Reliquary with 1 HP. This prevents cooldowns from being used during that period.
-                if (unit && !unit->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
-                {
-                    essence = unit;
-                    break;
-                }
+                Unit* essence = GetReliquaryEssence(bot, entry);
+                if (IsReliquaryEssenceAttackable(essence))
+                    return essence->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
             }
 
-            return !essence || essence->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
+            return 0.0f;
         }
         // Supremus: The kite phase is mainly a survival phase, so save cooldowns.
         case BtBosses::DATA_SUPREMUS:
@@ -124,7 +118,7 @@ float BlackTempleDisableKillingSpreeMultiplier::GetValueInEncounter(Action* acti
     if (!IsKillingSpree(bot, action))
         return 1.0f;
 
-    return GetReliquaryEssence(bot, "essence of suffering") ||
+    return GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING) ||
         GetBtBoss(bot, BtBosses::DATA_SUPREMUS) ? 0.0f : 1.0f;
 }
 
@@ -156,9 +150,15 @@ float BlackTempleNoThreatRedirectsMultiplier::GetValueInEncounter(Action* action
     return target->HasAura(Id(BtSpells::SPELL_BOSS_FEL_RAGE)) ? 0.0f : 1.0f;
 }
 
+// Mother Shahraz's first Saber Lash comes 4s into the fight, so her assist tanks have to join the
+// main tank during the hold to split it. See SHAHRAZ_ASSIST_TANK_DISTANCE. The action that moves
+// them there doesn't attack her until the hold ends so it can be allowed without generating threat.
 float BlackTempleSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<AttackAction*>(action))
+        return 1.0f;
+
+    if (dynamic_cast<MotherShahrazTanksPositionBossUnderPillarAction*>(action))
         return 1.0f;
 
     return IsAssistTankPullHoldActive(bot) ? 0.0f : 1.0f;
@@ -433,7 +433,9 @@ float GurtoggBloodboilHoldThreatMultiplier::GetValueInEncounter(Action* action)
 
 float ReliquaryOfSoulsDoNotWasteHealingMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<CastTreeFormAction*>(action) &&
+    bool const isHealingItem = dynamic_cast<UseItemAction*>(action) &&
+        (action->getName() == "healthstone" || action->getName() == "healing potion");
+    if (!isHealingItem && !dynamic_cast<CastTreeFormAction*>(action) &&
         !dynamic_cast<CastHealingSpellAction*>(action))
     {
         return 1.0f;
@@ -445,7 +447,7 @@ float ReliquaryOfSoulsDoNotWasteHealingMultiplier::GetValueInEncounter(Action* a
         return 1.0f;
     }
 
-    return GetReliquaryEssence(bot, "essence of suffering") ? 0.0f : 1.0f;
+    return GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING) ? 0.0f : 1.0f;
 }
 
 // Tank face, set behind, and disperse move melee around Suffering, which can mess with the
@@ -458,7 +460,7 @@ float ReliquaryOfSoulsControlMeleeMovementMultiplier::GetValueInEncounter(Action
     if (!dynamic_cast<CombatFormationMoveAction*>(action))
         return 1.0f;
 
-    return GetReliquaryEssence(bot, "essence of suffering") ? 0.0f : 1.0f;
+    return GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING) ? 0.0f : 1.0f;
 }
 
 float ReliquaryOfSoulsLetMagesStealRuneShieldMultiplier::GetValueInEncounter(Action* action)
@@ -494,7 +496,7 @@ float ReliquaryOfSoulsSaveSpellReflectionForDeadenMultiplier::GetValueInEncounte
     if (!dynamic_cast<CastSpellReflectionAction*>(action))
         return 1.0f;
 
-    return GetReliquaryEssence(bot, "essence of desire") ? 0.0f : 1.0f;
+    return GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_DESIRE) ? 0.0f : 1.0f;
 }
 
 // Mother Shahraz

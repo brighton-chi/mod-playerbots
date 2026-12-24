@@ -161,10 +161,10 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("mother shahraz tanks position boss under pillar", ACTION_RAID + 1) }));
 
     triggers.push_back(new TriggerNode("mother shahraz being positioned",
-        { NextAction("mother shahraz melee dps wait at safe position", ACTION_EMERGENCY + 1) }));
+        { NextAction("mother shahraz move to ranged position", ACTION_EMERGENCY + 1) }));
 
     triggers.push_back(new TriggerNode("mother shahraz ranged should position under statue",
-        { NextAction("mother shahraz position ranged under statue", ACTION_RAID + 1) }));
+        { NextAction("mother shahraz move to ranged position", ACTION_RAID + 1) }));
 
     triggers.push_back(new TriggerNode("mother shahraz fatal attraction",
         { NextAction("mother shahraz break fatal attraction", ACTION_EMERGENCY + 10) }));

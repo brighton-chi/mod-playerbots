@@ -1277,66 +1277,42 @@ bool GurtoggBloodboilStopAttackingAction::Execute(Event /*event*/)
 
 bool ReliquaryOfSoulsMisdirectToMainTankAction::Execute(Event /*event*/)
 {
-    Unit* desire = GetReliquaryEssence(bot, "essence of desire");
-    Unit* anger = GetReliquaryEssence(bot, "essence of anger");
-    if (!desire && !anger)
+    Unit* essence = GetReliquaryMisdirectTarget(bot);
+    if (!essence)
         return false;
 
     Player* mainTank = GetGroupMainTank(bot);
     if (!mainTank || !mainTank->IsAlive())
         return false;
 
-    Unit* target = desire ? desire : anger;
-    return target->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT &&
-        MisdirectToTank(botAI, target, mainTank);
+    return MisdirectToTank(botAI, essence, mainTank);
 }
 
 bool ReliquaryOfSoulsAdjustDistanceFromSufferingAction::Execute(Event /*event*/)
 {
-    Unit* suffering = GetReliquaryEssence(bot, "essence of suffering");
-    if (!suffering)
+    Unit* suffering = GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING);
+    std::optional<float> const distance = GetSufferingMoveDistance(bot, suffering);
+    if (!distance)
         return false;
 
-    float const distance = bot->GetExactDist2d(suffering);
-    if (IsSufferingFixateTank(bot))
+    if (PlayerbotAI::IsRanged(bot))
     {
-        return distance > SUFFERING_TANK_MAX_DISTANCE &&
-            MoveToDistanceFromSuffering(suffering, SUFFERING_TANK_DISTANCE);
+        constexpr uint32 minInterval = 0;
+        return FleePosition(suffering->GetPosition(), *distance, minInterval);
     }
 
-    if (PlayerbotAI::IsMelee(bot))
-    {
-        return distance < SUFFERING_MELEE_MIN_DISTANCE &&
-            MoveToDistanceFromSuffering(suffering, SUFFERING_MELEE_DISTANCE);
-    }
-
-    return RangedMoveAwayFromBoss(suffering);
-}
-
-bool ReliquaryOfSoulsAdjustDistanceFromSufferingAction::MoveToDistanceFromSuffering(
-    Unit* suffering, float distance)
-{
     float const angle = suffering->GetAngle(bot);
-    float const x = suffering->GetPositionX() + distance * std::cos(angle);
-    float const y = suffering->GetPositionY() + distance * std::sin(angle);
+    float const x = suffering->GetPositionX() + *distance * std::cos(angle);
+    float const y = suffering->GetPositionY() + *distance * std::sin(angle);
 
     return MoveTo(
         MAP_BLACK_TEMPLE, x, y, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
-bool ReliquaryOfSoulsAdjustDistanceFromSufferingAction::RangedMoveAwayFromBoss(Unit* suffering)
-{
-    if (bot->GetExactDist2d(suffering) >= SUFFERING_RANGED_DISTANCE)
-        return false;
-
-    constexpr uint32 minInterval = 0;
-    return FleePosition(suffering->GetPosition(), SUFFERING_RANGED_DISTANCE, minInterval);
-}
-
 bool ReliquaryOfSoulsHealersDpsSufferingAction::Execute(Event /*event*/)
 {
-    Unit* suffering = GetReliquaryEssence(bot, "essence of suffering");
+    Unit* suffering = GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_SUFFERING);
     if (!suffering)
         return false;
 
@@ -1350,23 +1326,22 @@ bool ReliquaryOfSoulsHealersDpsSufferingAction::Execute(Event /*event*/)
                     Id(BtSpells::SPELL_TREE_OF_LIFE), ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
             }
 
-            if (botAI->CanCastSpell("barkskin", bot) && botAI->CastSpell("barkskin", bot))
+            constexpr uint32 barkskin = Id(BtSpells::SPELL_BARKSKIN);
+            if (botAI->CanCastSpell(barkskin, bot) && botAI->CastSpell(barkskin, bot))
                 return true;
 
             return CastOnSuffering(suffering, "wrath");
         }
         case CLASS_PALADIN:
         {
-            if (botAI->CanCastSpell("avenging wrath", bot) &&
-                botAI->CastSpell("avenging wrath", bot))
-            {
+            constexpr uint32 avengingWrath = Id(BtSpells::SPELL_AVENGING_WRATH);
+            if (botAI->CanCastSpell(avengingWrath, bot) && botAI->CastSpell(avengingWrath, bot))
                 return true;
-            }
 
             return CastOnSuffering(suffering, "exorcism") ||
                 CastOnSuffering(suffering, "hammer of wrath") ||
                 CastOnSuffering(suffering, "holy shock") ||
-                CastOnSuffering(suffering, "judgement of light");
+                CastOnSuffering(suffering, Id(BtSpells::SPELL_JUDGEMENT_OF_LIGHT));
         }
         case CLASS_PRIEST:
             return CastOnSuffering(suffering, "smite");
@@ -1394,7 +1369,7 @@ bool ReliquaryOfSoulsHealersDpsSufferingAction::CastOnSuffering(Unit* suffering,
 
 bool ReliquaryOfSoulsSpellstealRuneShieldAction::Execute(Event /*event*/)
 {
-    Unit* desire = GetReliquaryEssence(bot, "essence of desire");
+    Unit* desire = GetReliquaryEssence(bot, BtNpcs::NPC_ESSENCE_OF_DESIRE);
     if (!desire)
         return false;
 
@@ -1411,17 +1386,25 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
     if (!shahraz)
         return false;
 
-    if (AI_VALUE(Unit*, "current target") != shahraz)
+    // Assist tanks don't attack during the pull hold, so the main tank can build threat. They still
+    // have to stand with Shahraz's victim to share Saber Lash. See SHAHRAZ_ASSIST_TANK_DISTANCE.
+    if (IsAssistTankPullHoldActive(bot))
+    {
+        if (SelectTarget(botAI, shahraz))
+            return true;
+    }
+    else if (AI_VALUE(Unit*, "current target") != shahraz)
+    {
         return Attack(shahraz);
+    }
 
     Unit* victim = shahraz->GetVictim();
     if (!victim)
         return false;
 
-    // Saber Lash is split between Shahraz's victim and the two closest to it.
     if (victim != bot)
     {
-        if (bot->GetExactDist2d(victim) <= SHAHRAZ_OFF_TANK_DISTANCE)
+        if (bot->GetExactDist2d(victim) <= SHAHRAZ_ASSIST_TANK_DISTANCE)
             return false;
 
         return MoveTo(
@@ -1462,24 +1445,13 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-bool MotherShahrazMeleeDpsWaitAtSafePositionAction::Execute(Event /*event*/)
-{
-    Position const& position = SHAHRAZ_RANGED_POSITION;
-    if (bot->GetExactDist2d(position) <= BT_ARRIVAL_DISTANCE)
-        return false;
-
-    return MoveTo(
-        MAP_BLACK_TEMPLE, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
-        false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
-}
-
 // The standard strategy is to stand under something that keeps you from flying too high from
-// Sinister Beam to limit fall damage. In the case of bots, collision does not work properly, and
-// they do not take fall damage, so the positioning is just for simulation.
-bool MotherShahrazPositionRangedUnderStatueAction::Execute(Event /*event*/)
+// Sinister Beam to limit fall damage. Bots do not take fall damage, so the positioning is mostly
+// for simulation.
+bool MotherShahrazMoveToRangedPositionAction::Execute(Event /*event*/)
 {
     Position const& position = SHAHRAZ_RANGED_POSITION;
-    if (bot->GetExactDist2d(position) <= BT_ARRIVAL_DISTANCE)
+    if (bot->GetExactDist2d(position) <= SHAHRAZ_RANGED_POSITION_TOLERANCE)
         return false;
 
     return MoveTo(
@@ -1487,40 +1459,43 @@ bool MotherShahrazPositionRangedUnderStatueAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
+// Fatal Attraction ends on a player once nobody else who has it is within 25 yd. Bots that have it
+// run away from the ranged position, in GUID order: with two players, one to each side; with three,
+// the first straight away and the other two to each side.
 bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
 {
     std::vector<Player*> const attractedPlayers = GetAttractedPlayers();
     if (attractedPlayers.size() < 2)
         return false;
 
-    auto const botIt = std::find(attractedPlayers.begin(), attractedPlayers.end(), bot);
+    auto const botIt = std::ranges::find(attractedPlayers, bot);
     if (botIt == attractedPlayers.end())
         return false;
 
-    auto const index = std::distance(attractedPlayers.begin(), botIt);
+    // Turns from straight away. Two players skip the first one.
     constexpr float quarterTurn = static_cast<float>(M_PI) / 2.0f;
-    float spreadAngle = SHAHRAZ_RANGED_POSITION.GetAngle(bot);
+    constexpr std::array turns = { 0.0f, quarterTurn, -quarterTurn };
+    size_t turnIndex = static_cast<size_t>(std::distance(attractedPlayers.begin(), botIt));
     if (attractedPlayers.size() == 2)
-        spreadAngle += index ? -quarterTurn : quarterTurn;
-    else if (index)
-        spreadAngle += index == 1 ? quarterTurn : -quarterTurn;
+        ++turnIndex;
 
+    float const spreadAngle = SHAHRAZ_RANGED_POSITION.GetAngle(bot) +
+        turns[std::min(turnIndex, turns.size() - 1)];
+
+    constexpr float stepDistance = 5.0f;
     constexpr uint8 numCandidates = 9;
     constexpr float angleStep = static_cast<float>(M_PI) / 8.0f;
     for (uint8 i = 0; i < numCandidates; ++i)
     {
         int8 const side = (i % 2) ? 1 : -1;
         float const angle = spreadAngle + side * ((i + 1) / 2) * angleStep;
-        float const x = bot->GetPositionX() +
-            std::cos(angle) * SHAHRAZ_FATAL_ATTRACTION_STEP_DISTANCE;
-        float const y = bot->GetPositionY() +
-            std::sin(angle) * SHAHRAZ_FATAL_ATTRACTION_STEP_DISTANCE;
+        float const x = bot->GetPositionX() + std::cos(angle) * stepDistance;
+        float const y = bot->GetPositionY() + std::sin(angle) * stepDistance;
 
         float stepX;
         float stepY;
         float stepZ;
-        if (CanTakeStepTowards(
-                bot, x, y, SHAHRAZ_FATAL_ATTRACTION_STEP_DISTANCE, stepX, stepY, stepZ))
+        if (CanTakeStepTowards(bot, x, y, stepDistance, stepX, stepY, stepZ))
         {
             return MoveTo(
                 MAP_BLACK_TEMPLE, stepX, stepY, stepZ, false, false, false, false,
@@ -1541,12 +1516,17 @@ std::vector<Player*> MotherShahrazBreakFatalAttractionAction::GetAttractedPlayer
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION)))
+        if (member && bot->IsInMap(member) &&
+            member->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION)))
+        {
             attractedPlayers.push_back(member);
+        }
     }
 
-    std::sort(attractedPlayers.begin(), attractedPlayers.end(),
-        [](Player* a, Player* b) { return a->GetGUID() < b->GetGUID(); });
+    std::ranges::sort(attractedPlayers, [](Player* first, Player* second)
+    {
+        return first->GetGUID() < second->GetGUID();
+    });
 
     return attractedPlayers;
 }

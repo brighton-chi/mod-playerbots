@@ -26,6 +26,7 @@
 #include <limits>
 #include <list>
 #include <mutex>
+#include <string_view>
 #include <tuple>
 
 using namespace EncounterHelpers;
@@ -128,6 +129,7 @@ std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot)
         case BtBosses::DATA_HIGH_WARLORD_NAJENTUS:
         case BtBosses::DATA_SUPREMUS:
         case BtBosses::DATA_TERON_GOREFIEND:
+        case BtBosses::DATA_MOTHER_SHAHRAZ:
             return boss;
         default:
             return std::nullopt;
@@ -166,7 +168,7 @@ uint32 GetAuraElapsedMs(Aura const* aura)
     return aura ? static_cast<uint32>(aura->GetMaxDuration() - aura->GetDuration()) : 0;
 }
 
-// Turn the bot to the unit unless it is already in the bot's front 90°.
+// Turn the bot to the unit unless the unit is already in a 90° arc in front of the bot.
 void FaceUnit(Player* bot, Unit* unit)
 {
     if (unit && !bot->HasInArc(static_cast<float>(M_PI) / 2.0f, unit))
@@ -1225,29 +1227,74 @@ Position GetBotPointInGurtoggRectangle(Player* bot, Position const& center)
 
 // Reliquary of Souls
 
+namespace
+{
+
+constexpr std::string_view EssenceName(BtNpcs essence)
+{
+    switch (essence)
+    {
+        case BtNpcs::NPC_ESSENCE_OF_SUFFERING:
+            return "essence of suffering";
+        case BtNpcs::NPC_ESSENCE_OF_DESIRE:
+            return "essence of desire";
+        case BtNpcs::NPC_ESSENCE_OF_ANGER:
+            return "essence of anger";
+        default:
+            return {};
+    }
+}
+
+} // end anonymous namespace (Reliquary of Souls)
+
 // Null until the essence is in combat, about 4s after it emerges.
-Unit* GetReliquaryEssence(Player* bot, std::string_view essence)
+Unit* GetReliquaryEssence(Player* bot, BtNpcs essence)
 {
-    return FindThreatTarget(bot, essence);
+    return FindThreatTarget(bot, EssenceName(essence));
 }
 
-bool IsSufferingFixateTank(Player* bot)
+// A defeated essence stays on threat lists while it returns to the Reliquary with 1 HP.
+bool IsReliquaryEssenceAttackable(Unit* essence)
 {
-    return PlayerbotAI::IsTank(bot) && bot->GetHealthPct() > SUFFERING_TANK_MIN_HEALTH_PCT;
+    return essence && !essence->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
 }
 
-bool IsOutOfSufferingPosition(Player* bot, Unit* suffering)
+// Essence of Suffering ignores threat, so hunters misdirect only Desire and Anger.
+Unit* GetReliquaryMisdirectTarget(Player* bot)
+{
+    for (BtNpcs entry : { BtNpcs::NPC_ESSENCE_OF_DESIRE, BtNpcs::NPC_ESSENCE_OF_ANGER })
+    {
+        Unit* essence = GetReliquaryEssence(bot, entry);
+        if (essence && essence->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT)
+            return essence;
+    }
+
+    return nullptr;
+}
+
+// The distance from Suffering that the bot should move to, or nothing if it is already in position.
+std::optional<float> GetSufferingMoveDistance(Player* bot, Unit* suffering)
 {
     if (!suffering)
-        return false;
+        return std::nullopt;
 
-    if (IsSufferingFixateTank(bot))
-        return bot->GetExactDist2d(suffering) > SUFFERING_TANK_MAX_DISTANCE;
+    float const distance = bot->GetExactDist2d(suffering);
+    if (PlayerbotAI::IsTank(bot) && bot->GetHealthPct() > SUFFERING_TANK_MIN_HEALTH_PCT)
+    {
+        if (distance > SUFFERING_TANK_MAX_DISTANCE)
+            return SUFFERING_TANK_DISTANCE;
+    }
+    else if (PlayerbotAI::IsMelee(bot))
+    {
+        if (distance < SUFFERING_MELEE_MIN_DISTANCE)
+            return SUFFERING_MELEE_DISTANCE;
+    }
+    else if (distance < SUFFERING_RANGED_DISTANCE)
+    {
+        return SUFFERING_RANGED_DISTANCE;
+    }
 
-    if (PlayerbotAI::IsMelee(bot))
-        return bot->GetExactDist2d(suffering) < SUFFERING_MELEE_MIN_DISTANCE;
-
-    return PlayerbotAI::IsRanged(bot) && bot->GetExactDist2d(suffering) < SUFFERING_RANGED_DISTANCE;
+    return std::nullopt;
 }
 
 // Mother Shahraz
