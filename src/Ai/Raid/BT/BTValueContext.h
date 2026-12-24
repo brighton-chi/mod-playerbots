@@ -34,11 +34,7 @@ public:
             botAI, "shadowmoon reavers", BtHelpers::SHADOWMOON_REAVER_CACHE_INTERVAL_MS) {}
 
 protected:
-    GuidVector Calculate() override
-    {
-        return BtHelpers::FindAttackerGuidsWithEntry(
-            botAI, BtHelpers::Id(BtHelpers::BtNpcs::NPC_SHADOWMOON_REAVER));
-    }
+    GuidVector Calculate() override { return BtHelpers::FindShadowmoonReaverGuids(botAI); }
 };
 
 // Supremus

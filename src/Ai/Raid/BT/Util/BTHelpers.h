@@ -206,11 +206,6 @@ enum class BtNpcs : uint32
     NPC_FLAME_CRASH               = 23336,
     NPC_SHADOW_DEMON              = 23375,
     NPC_PARASITIC_SHADOWFIEND     = 23498,
-
-    // Pets that PetAI keeps at spell range while they have mana to cast
-    NPC_IMP                       = 416,
-    NPC_WATER_ELEMENTAL_TEMP      = 510,
-    NPC_WATER_ELEMENTAL_PERM      = 37994,
 };
 
 enum class BtItems : uint32
@@ -235,14 +230,13 @@ enum class BtObjects : uint32
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float BT_ARRIVAL_DISTANCE = 2.0f;
 // Assist tanks hold threat until this long after the boss first targets a player, so the main tank
-// can build threat while moving the boss to its position. Used only for the
-// bosses in GetAssistTankPullHoldBoss.
+// can build threat while moving the boss to its position. Used only for the bosses in
+// GetAssistTankPullHoldBoss.
 inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
 Unit* GetBtBoss(Player* bot, BtBosses boss);
 std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot);
 bool IsAssistTankPullHoldActive(Player* bot);
-GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry);
 uint8 GetHunterBotIndex(Player* bot);
 uint32 GetAuraElapsedMs(Aura const* aura);
 void FaceUnit(Player* bot, Unit* unit);
@@ -276,6 +270,7 @@ Unit* FindEngagedSisterOfPain(PlayerbotAI* botAI);
 bool IsSisterOfPainHeld(PlayerbotAI* botAI, Unit* unit);
 Unit* GetSisterOfPainPetTarget(PlayerbotAI* botAI, Unit* pain, Creature* pet);
 
+GuidVector FindShadowmoonReaverGuids(PlayerbotAI* botAI);
 bool IsShadowmoonReaverUnsafeForMagic(Unit* unit);
 bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI);
 bool PruneShadowmoonReaverAbsorptionStarts(Player* bot);

@@ -39,6 +39,18 @@ using namespace EncounterHelpers;
 
 // Shared
 
+namespace
+{
+
+// Set behind is also a CombatFormationMoveAction, but it only moves melee behind their target.
+bool IsDisperseOrTankFace(Action* action)
+{
+    return dynamic_cast<CombatFormationMoveAction*>(action) &&
+        !dynamic_cast<SetBehindTargetAction*>(action);
+}
+
+} // end anonymous namespace (Shared)
+
 float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsDpsCooldownAction(bot, action))
@@ -61,22 +73,12 @@ float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
 
     switch (bossInProgress)
     {
-        case BtBosses::DATA_ILLIDAN_STORMRAGE:
+        case BtBosses::DATA_SUPREMUS:
         {
-            // At 62%, Bloodlust and all cooldowns are freed.
-            if (boss->GetHealthPct() <= ILLIDAN_DPS_COOLDOWN_RELEASE_HEALTH_PCT)
-                return 1.0f;
-
-            if (bot->getClass() == CLASS_SHAMAN &&
-                (dynamic_cast<CastHeroismAction*>(action) ||
-                 dynamic_cast<CastBloodlustAction*>(action)))
-            {
+            // The kite phase is mainly a survival phase, so save cooldowns.
+            if (IsSupremusKitePhase(boss))
                 return 0.0f;
-            }
-
-            // Above 95%, cooldowns other than Bloodlust can be used, then disable them until 62%
-            // (i.e., get one use in and then save until phase 3, when cooldowns should be back up).
-            return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 1.0f : 0.0f;
+            break;
         }
         case BtBosses::DATA_RELIQUARY_OF_SOULS:
         {
@@ -94,12 +96,22 @@ float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
 
             return 0.0f;
         }
-        // Supremus: The kite phase is mainly a survival phase, so save cooldowns.
-        case BtBosses::DATA_SUPREMUS:
+        case BtBosses::DATA_ILLIDAN_STORMRAGE:
         {
-            if (IsSupremusKitePhase(boss))
+            // At 62%, Bloodlust and all cooldowns are freed.
+            if (boss->GetHealthPct() <= ILLIDAN_DPS_COOLDOWN_RELEASE_HEALTH_PCT)
+                return 1.0f;
+
+            if (bot->getClass() == CLASS_SHAMAN &&
+                (dynamic_cast<CastHeroismAction*>(action) ||
+                 dynamic_cast<CastBloodlustAction*>(action)))
+            {
                 return 0.0f;
-            break;
+            }
+
+            // Above 95%, cooldowns other than Bloodlust can be used, then disable them until 62%
+            // (i.e., get one use in and then save until phase 3, when cooldowns should be back up).
+            return boss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 1.0f : 0.0f;
         }
         // For all remaining bosses (other than Shade of Akama), hold cooldowns until 95%.
         default:
@@ -122,7 +134,7 @@ float BlackTempleDisableKillingSpreeMultiplier::GetValueInEncounter(Action* acti
         GetBtBoss(bot, BtBosses::DATA_SUPREMUS) ? 0.0f : 1.0f;
 }
 
-// Shade of Akama and its Channelers and Sorcerers are not tankable, and Fel Rage fixes Gurtogg on
+// Shade of Akama and his Channelers and Sorcerers are not tankable, and Fel Rage fixes Gurtogg on
 // its target, so either way, a taunt or Misdirection is useless.
 float BlackTempleNoThreatRedirectsMultiplier::GetValueInEncounter(Action* action)
 {
@@ -218,10 +230,7 @@ float ShadowmoonReaverHoldChargeBuildingSpellsMultiplier::GetValue(Action* actio
 
 float HighWarlordNajentusDisableDisperseAndTankFaceMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!dynamic_cast<CombatFormationMoveAction*>(action))
-        return 1.0f;
-
-    return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
+    return IsDisperseOrTankFace(action) ? 0.0f : 1.0f;
 }
 
 // Tidal Shield makes Naj'entus invalid, causing bots to drop combat. Stop them from breaking their
@@ -286,9 +295,7 @@ float SupremusDoNotReachThroughFireMultiplier::GetValueInEncounter(Action* actio
 // Avoid aoe is blocked because SupremusMoveAwayFromFireAction handles all of Supremus's fire.
 float SupremusControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isDisperseOrTankFace = dynamic_cast<CombatFormationMoveAction*>(action) &&
-        !dynamic_cast<SetBehindTargetAction*>(action);
-    if (!isDisperseOrTankFace && !dynamic_cast<AvoidAoeAction*>(action))
+    if (!IsDisperseOrTankFace(action) && !dynamic_cast<AvoidAoeAction*>(action))
         return 1.0f;
 
     return GetEncounterBoss() ? 0.0f : 1.0f;
@@ -321,14 +328,9 @@ float TeronGorefiendControlMovementMultiplier::GetValueInEncounter(Action* actio
     bool const isRangedReach =
         PlayerbotAI::IsRanged(bot) && dynamic_cast<ReachTargetAction*>(action);
 
-    if (!isRangedReach && !dynamic_cast<CombatFormationMoveAction*>(action) &&
-        !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action) &&
-        !IsBlinkOrDisengage(bot, action))
-    {
-        return 1.0f;
-    }
-
-    return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
+    return isRangedReach || IsDisperseOrTankFace(action) ||
+        dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
+        IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
 }
 
 float TeronGorefiendMarkedBotOnlyMoveToDieMultiplier::GetValueInEncounter(Action* action)
@@ -367,14 +369,8 @@ float GurtoggBloodboilControlMovementMultiplier::GetValueInEncounter(Action* act
         return dynamic_cast<AttackAction*>(action) ? 1.0f : 0.0f;
     }
 
-    if (!dynamic_cast<CombatFormationMoveAction*>(action) &&
-        !dynamic_cast<FollowAction*>(action) &&
-        !dynamic_cast<FleeAction*>(action) && !IsBlinkOrDisengage(bot, action))
-    {
-        return 1.0f;
-    }
-
-    return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
+    return IsDisperseOrTankFace(action) || dynamic_cast<FollowAction*>(action) ||
+        dynamic_cast<FleeAction*>(action) || IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
 }
 
 // Gurtogg should stay on the Fel Rage target until Fel Rage ends, so that player should not use
@@ -513,10 +509,7 @@ float MotherShahrazControlMovementMultiplier::GetValueInEncounter(Action* action
         return IsShahrazBeingPositioned(GetEncounterBoss()) ? 0.0f : 1.0f;
     }
 
-    if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action))
-        return 1.0f;
-
-    return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
+    return IsDisperseOrTankFace(action) || IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
 }
 
 float MotherShahrazFatalAttractionRunAwayMultiplier::GetValueInEncounter(Action* action)
@@ -524,8 +517,11 @@ float MotherShahrazFatalAttractionRunAwayMultiplier::GetValueInEncounter(Action*
     if (!bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION)))
         return 1.0f;
 
-    if (!dynamic_cast<MovementAction*>(action))
+    if (!dynamic_cast<MovementAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
+    {
         return 1.0f;
+    }
 
     return dynamic_cast<MotherShahrazBreakFatalAttractionAction*>(action) ? 1.0f : 0.0f;
 }
@@ -1118,10 +1114,8 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetTankMovementValu
 float IllidanStormrageControlMovementAndTargetingMultiplier::GetNonTankMovementValue(
     Unit* illidan, IllidanPhase phase, Action* action)
 {
-    if ((dynamic_cast<CombatFormationMoveAction*>(action) &&
-         !dynamic_cast<SetBehindTargetAction*>(action)) ||
-        dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsBlinkOrDisengage(bot, action))
+    if (IsDisperseOrTankFace(action) || dynamic_cast<FollowAction*>(action) ||
+        dynamic_cast<FleeAction*>(action) || IsBlinkOrDisengage(bot, action))
     {
         return 0.0f;
     }

@@ -425,8 +425,11 @@ bool MotherShahrazShouldBeTankedTrigger::IsActiveInEncounter()
 
 bool MotherShahrazBeingPositionedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot))
+    if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot) ||
+        bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION)))
+    {
         return false;
+    }
 
     return IsShahrazBeingPositioned(GetEncounterBoss());
 }

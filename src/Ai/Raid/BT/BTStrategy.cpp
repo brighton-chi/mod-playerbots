@@ -424,6 +424,18 @@ void AppendShadowyConstructExclusions(Player* bot, GuidSet& exclusions)
     exclusions.insert(constructGuids.begin(), constructGuids.end());
 }
 
+// Exclude secondary DoTs on Zerevor to not take aggro from the mage tank at pull (and after pull,
+// Zerevor will be out of range anyway).
+void AppendZerevorDebuffExclusion(Player* bot, GuidSet& exclusions)
+{
+    Player* mageTank = GetZerevorMageTank(bot);
+    if (!mageTank || mageTank == bot)
+        return;
+
+    if (Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR))
+        exclusions.insert(zerevor->GetGUID());
+}
+
 void AppendIllidanMeleeExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
 {
     Player* bot = botAI->GetBot();
@@ -448,18 +460,6 @@ void AppendIllidanMeleeExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
     exclusions.insert(illidan->GetGUID());
     if (Unit* demon = GetShadowDemonMovingToWarlockTank(botAI))
         exclusions.insert(demon->GetGUID());
-}
-
-// Exclude secondary DoTs on Zerevor to not take aggro from the mage tank at pull (and after pull,
-// Zerevor will be out of range anyway).
-void AppendZerevorDebuffExclusion(Player* bot, GuidSet& exclusions)
-{
-    Player* mageTank = GetZerevorMageTank(bot);
-    if (!mageTank || mageTank == bot)
-        return;
-
-    if (Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR))
-        exclusions.insert(zerevor->GetGUID());
 }
 
 } // end anonymous namespace

@@ -199,6 +199,8 @@ bool BlackTemplePositionBossAction::Execute(Event /*event*/)
     if (!GetStepToPosition(bot, _position, BT_ARRIVAL_DISTANCE, boss, moveX, moveY, backwards))
         return false;
 
+    // For Gurtogg's Fel Rage target, who can be a caster.
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
@@ -1779,6 +1781,7 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
             if (GetPathStepTowardUnit(
                     bot, zerevor, SPELLSTEAL_RANGE, PATH_STEP_DISTANCE, stepX, stepY))
             {
+                bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
                 return MoveTo(
                     MAP_BLACK_TEMPLE, stepX, stepY, bot->GetPositionZ(), false, false, false, false,
                     MovementPriority::MOVEMENT_COMBAT, true, false);
@@ -1809,6 +1812,7 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
         return false;
     }
 
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
@@ -1916,6 +1920,7 @@ bool IllidariCouncilNonTanksAvoidZerevorAction::Execute(Event /*event*/)
         return false;
     }
 
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
         MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_FORCED, true, backwards);

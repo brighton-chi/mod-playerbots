@@ -115,23 +115,6 @@ bool IsAssistTankPullHoldActive(Player* bot)
         GetMSTimeDiffToNow(*state->bossPullMs) < ASSIST_TANK_PULL_HOLD_MS;
 }
 
-GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry)
-{
-    GuidVector matchingGuids;
-    for (ObjectGuid const& attackerGuid :
-         botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet())
-    {
-        if (attackerGuid.GetEntry() != entry)
-            continue;
-
-        Unit* attacker = botAI->GetUnit(attackerGuid);
-        if (attacker && attacker->IsAlive())
-            matchingGuids.push_back(attackerGuid);
-    }
-
-    return matchingGuids;
-}
-
 // The hunter bot's place in group order among the living hunter bots (0 = first, 1 = second, etc.)
 uint8 GetHunterBotIndex(Player* bot)
 {
@@ -375,6 +358,23 @@ Unit* GetSisterOfPainPetTarget(PlayerbotAI* botAI, Unit* pain, Creature* pet)
     return target;
 }
 
+GuidVector FindShadowmoonReaverGuids(PlayerbotAI* botAI)
+{
+    GuidVector reaverGuids;
+    for (ObjectGuid const& attackerGuid :
+         botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->RefGet())
+    {
+        if (attackerGuid.GetEntry() != Id(BtNpcs::NPC_SHADOWMOON_REAVER))
+            continue;
+
+        Unit* reaver = botAI->GetUnit(attackerGuid);
+        if (reaver && reaver->IsAlive())
+            reaverGuids.push_back(attackerGuid);
+    }
+
+    return reaverGuids;
+}
+
 // True while magic would risk building a Chaotic Charge: (1) during Spell Absorption, (2) before
 // the first Spell Absorption is cast, and (3) in the margin before the earliest possible recast.
 bool IsShadowmoonReaverUnsafeForMagic(Unit* unit)
@@ -419,7 +419,7 @@ bool IsAnyShadowmoonReaverUnsafeForMagic(PlayerbotAI* botAI)
     return false;
 }
 
-// Erases the Spell Absorption timing of Reavers that are dead or despawned.
+// Erase the Spell Absorption timing of Reavers that are dead or despawned.
 bool PruneShadowmoonReaverAbsorptionStarts(Player* bot)
 {
     std::lock_guard lock(btStateMutex);
@@ -3124,6 +3124,8 @@ Unit* GetShadowDemonForMeleeToAttack(PlayerbotAI* botAI, Unit* from)
     return nearest;
 }
 
+// Imps and water elementals stay at spell range while they have mana to cast, so they pick a Shadow
+// Demon the way ranged DPS do.
 Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Creature* pet)
 {
     if (!pet)
