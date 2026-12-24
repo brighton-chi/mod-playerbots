@@ -1908,15 +1908,17 @@ std::vector<std::pair<float, Position>> GetDemonFormRow(
     return row;
 }
 
+// Each list is in GUID order, with the first ahead of the second. The index wraps round slotCount,
+// so in the unlikely event that there are more bots than available slots, they start stacking up.
 int32 GetIllidanRosterIndex(
     std::vector<ObjectGuid> first, std::vector<ObjectGuid> second, ObjectGuid guid,
     size_t slotCount)
 {
-    std::sort(first.begin(), first.end());
-    std::sort(second.begin(), second.end());
+    std::ranges::sort(first);
+    std::ranges::sort(second);
     first.insert(first.end(), second.begin(), second.end());
 
-    auto const it = std::find(first.begin(), first.end(), guid);
+    auto const it = std::ranges::find(first, guid);
     if (it == first.end())
         return -1;
 
@@ -2417,9 +2419,8 @@ Position GetClosestPointOnSegment(
         start.GetPositionX() + along * dx, start.GetPositionY() + along * dy, start.GetPositionZ());
 }
 
-Position GetGrateSlot(size_t index)
+Position GetGrateSlot(size_t slot)
 {
-    size_t const slot = index % ILLIDAN_RANGED_SLOT_COUNT;
     if (slot == 0)
         return ILLIDAN_GRATE_CENTER;
 
@@ -2500,8 +2501,7 @@ DemonFormLayout GetDemonFormLayout(Unit& illidan)
     return layout;
 }
 
-// The index wraps round slotCount, so in the unlikely event that there are more bots than available
-// slots, they start stacking up.
+// Phases 3 and 5: healers first, then ranged DPS. Phase 4: ranged DPS other than the warlock tank.
 int32 GetIllidanRangedIndex(Player* player, size_t slotCount, bool inDemonForm)
 {
     if (!player)
@@ -2586,8 +2586,9 @@ int32 GetIllidanMeleeIndex(Player* bot, size_t slotCount)
 }
 
 // Phases 3 and 5: the grate slot by roster, except the bot indexed to the slot that is closest to
-// the warlock tank's Demon Form position (measured as of the start of the phase) swaps slots with
-// the warlock tank to facilitate a shorter move by the warlock tank to its phase 4 position.
+// the warlock tank's Demon Form position swaps slots with the warlock tank to facilitate a shorter
+// move by the warlock tank to its phase 4 position. That position moves with Illidan, so the
+// closest slot can change during the phase.
 int32 GetIllidanGrateIndex(Player* bot, Unit* illidan)
 {
     if (!illidan)

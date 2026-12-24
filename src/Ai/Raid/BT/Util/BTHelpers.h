@@ -687,7 +687,7 @@ enum class IllidanDpsHold : uint8
     DemonFormNoPush, // just above 30% HP in Demon Form: everyone but the warlock tank
 };
 
-// Where the main tank is dragging Illidan to in Phases 1, 3, and 5.
+// Where the main tank is dragging Illidan to in phases 1, 3, and 5.
 enum class IllidanTankLead : uint8
 {
     None,
@@ -846,7 +846,8 @@ inline constexpr float ILLIDAN_PICKUP_DISTANCE = 15.0f;
 inline constexpr float ILLIDAN_PICKUP_LEAD_RADIUS = 28.0f;
 inline constexpr float ILLIDAN_LANDING_LEAD_ANGLE = 0.0f;
 
-// A Flame Crash this close to the main tank is considered cast on it, triggering a ring move.
+// A Flame Crash this close to the main tank is considered cast on it, triggering a ring move. The
+// fire burns everybody within 7 yd, and the other 2 yd are a margin.
 inline constexpr float ILLIDAN_FLAME_CRASH_ON_TANK_DISTANCE = 9.0f;
 // On each Flame Crash, the main tank moves to the ring point this far counterclockwise of Illidan.
 // Illidan chases once the main tank gets about 9.5 yd away, and the net result is that each move
@@ -872,13 +873,14 @@ inline constexpr float ILLIDAN_STEP_IN_POSITION_DISTANCE = 9.0f;
 
 // Ranged, healer, and melee positions
 
-// Phases 3 and 5: 6 ranged positions at 6 yd radius and 12 at 12 yd, in that fill order.
+// Phases 3 and 5: a ranged position at the grate center, 6 at 6 yd from it, and 12 at 12 yd, in
+// that fill order.
 inline constexpr size_t ILLIDAN_GRATE_INNER_SLOT_COUNT = 6;
 inline constexpr size_t ILLIDAN_GRATE_OUTER_SLOT_COUNT = 12;
 inline constexpr float ILLIDAN_GRATE_INNER_RADIUS = 6.0f;
 inline constexpr float ILLIDAN_GRATE_OUTER_RADIUS = 12.0f;
 inline constexpr size_t ILLIDAN_RANGED_SLOT_COUNT =
-    1 + ILLIDAN_GRATE_INNER_SLOT_COUNT + ILLIDAN_GRATE_OUTER_SLOT_COUNT; // phases 3 and 5
+    1 + ILLIDAN_GRATE_INNER_SLOT_COUNT + ILLIDAN_GRATE_OUTER_SLOT_COUNT;
 
 // Phase 4: 15 ranged DPS positions, 8 healer positions, and 13 melee positions.
 inline constexpr size_t ILLIDAN_DEMON_RANGED_DPS_SLOT_COUNT = 15;
@@ -936,7 +938,7 @@ inline constexpr float ILLIDAN_SHADOW_BLAST_CLEARANCE = ILLIDAN_SHADOW_BLAST_HAZ
 inline constexpr float ILLIDAN_WARLOCK_POSITION_DISTANCE = 31.0f;
 inline constexpr float ILLIDAN_WARLOCK_POSITION_ANGLE = 75.0f * static_cast<float>(M_PI) / 180.0f;
 // When the Seed of Corruption and/or warlock tank Searing Pain action is active, use Life Tap when
-// below 20% mana and above 50% HP to ensure enough mana to cast the applicable spell.
+// below 20% mana and above 75% HP to ensure enough mana to cast the applicable spell.
 inline constexpr float ILLIDAN_LIFE_TAP_MANA_PCT = 20.0f;
 inline constexpr float ILLIDAN_LIFE_TAP_HEALTH_PCT = 75.0f;
 
@@ -960,7 +962,7 @@ inline Position const ILLIDAN_PULL_TANK_POSITION =     { 691.521f, 305.455f, 353
 
 inline Position const ILLIDAN_LANDING_POSITION =       { 676.648f, 304.761f, 354.189f };
 // As Illidan lands, everyone waits south of the landing position (6 yd away for the main tank and
-// 22 yd away for everybody else).
+// about 23 yd away for everybody else).
 inline Position const ILLIDAN_LANDING_TANK_POSITION =  { 670.648f, 304.761f, 353.920f };
 inline Position const ILLIDAN_LANDING_STACK_POSITION = { 654.021f, 305.455f, 353.790f };
 
@@ -1037,7 +1039,7 @@ Position GetIllidanSettlePosition(Unit& illidan);
 Position GetClosestPointOnSegment(
     Position const& start, Position const& end, Position const& point);
 
-Position GetGrateSlot(size_t index);
+Position GetGrateSlot(size_t slot);
 DemonFormLayout GetDemonFormLayout(Unit& illidan);
 int32 GetIllidanRangedIndex(Player* player, size_t slotCount, bool inDemonForm);
 int32 GetIllidanHealerIndex(Player* bot, size_t slotCount);

@@ -673,9 +673,10 @@ public:
     }
 
 private:
-    bool FindDemonFormPosition(Unit* illidan, Position& position);
-    bool FindRingPosition(Unit* illidan, BtHelpers::IllidanPhase phase, Position& position);
+    bool FindDemonFormPosition(Unit* illidan, bool isMoveIn, Position& position);
+    bool UpdateRingLead(Unit* illidan, BtHelpers::IllidanPhase phase, Position& position);
     void StartRingLead(Unit* illidan, BtHelpers::IllidanPhase phase);
+    bool IsIllidanShortOfLead(Unit& illidan);
     void RouteRoundIllidan(Unit& illidan, Position& position);
 
     std::optional<uint32> _phaseStartMs;

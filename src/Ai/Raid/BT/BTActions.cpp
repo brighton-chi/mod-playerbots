@@ -2072,16 +2072,11 @@ bool IllidanStormrageMisdirectToTanksAction::Execute(Event /*event*/)
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
+    if (IsIllidanHumanoid(phase))
+        return MisdirectToTank(botAI, illidan, GetGroupMainTank(bot));
 
-    if (phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Maiev)
-    {
-        Player* mainTank = GetGroupMainTank(bot);
-        return mainTank && mainTank->IsAlive() && MisdirectToTank(botAI, illidan, mainTank);
-    }
-
-    if (phase == IllidanPhase::Flying && TryMisdirectToFlameTanks())
-        return true;
+    if (phase == IllidanPhase::Flying)
+        return TryMisdirectToFlameTanks();
 
     return phase == IllidanPhase::Demon && TryMisdirectToWarlockTank(illidan);
 }
@@ -2119,32 +2114,29 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    if (phase != IllidanPhase::Landing && phase != IllidanPhase::Demon &&
-        phase != IllidanPhase::MaievArrival && AI_VALUE(Unit*, "current target") != illidan)
-    {
+    bool const isHumanoid = IsIllidanHumanoid(phase);
+    if (isHumanoid && AI_VALUE(Unit*, "current target") != illidan)
         return Attack(illidan);
-    }
 
     BtInstanceState const* state = FindBtState(illidan->GetInstanceId());
     std::optional<uint32> const phaseStartMs = state ? state->illidanPhaseStartMs : std::nullopt;
     if (phaseStartMs != _phaseStartMs)
     {
         _phaseStartMs = phaseStartMs;
-        // At a phase change, a step cut short by the Demon Form is kept, so the tank finishes it in
-        // the next humanoid phase rather than settling on the Flame Crash that started it.
+        // At a phase change, a step cut short by Demon Form or Maiev's arrival is kept, so the tank
+        // finishes it in the next humanoid phase rather than settling on the Flame Crash that
+        // started it.
         IllidanPhase const before = GetIllidanPhaseBefore(illidan, phase);
-        float const shortfall = Position::NormalizeOrientation(
-            GetGrateAngle(_leadPosition) - GetGrateAngle(*illidan));
-        bool const isStep =
-            (_lead == IllidanTankLead::Step || _lead == IllidanTankLead::StepAgain) &&
-            shortfall > ILLIDAN_RING_LEAD_ANGLE - ILLIDAN_RING_SHORT_STEP_ANGLE &&
-            shortfall < static_cast<float>(M_PI);
-        bool const keepsStep = isStep && (phase == IllidanPhase::Demon ||
-            before == IllidanPhase::Demon || before == IllidanPhase::MaievArrival);
+        bool const isStep = _lead == IllidanTankLead::Step || _lead == IllidanTankLead::StepAgain;
+        bool const keepsStep = isStep && IsIllidanShortOfLead(*illidan) &&
+            (phase == IllidanPhase::Demon || before == IllidanPhase::Demon ||
+             before == IllidanPhase::MaievArrival);
         if (!keepsStep)
             _lead = IllidanTankLead::None;
     }
 
+    bool const isMoveIn = phase == IllidanPhase::Demon &&
+        IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS);
     Position position;
     if (phase == IllidanPhase::Landing)
     {
@@ -2152,6 +2144,9 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
     }
     else if (phase == IllidanPhase::MaievArrival)
     {
+        // Shadow Prison does not wipe threat, but Illidan ignores each player's threat until that
+        // player causes threat again after it ends. One hit brings back all of the main tank's
+        // threat, so the main tank hits him before moving.
         if (bot->GetVictim() == illidan && bot->IsWithinMeleeRange(illidan) &&
             !IsOnlineOnIllidanThreatList(illidan, bot))
         {
@@ -2165,7 +2160,10 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
     }
     else if (phase == IllidanPhase::Demon)
     {
-        if (!FindDemonFormPosition(illidan, position))
+        if (isMoveIn && (AI_VALUE(Unit*, "current target") || bot->GetVictim()))
+            StandDown(botAI);
+
+        if (!FindDemonFormPosition(illidan, isMoveIn, position))
             return false;
     }
     else if (illidan->GetVictim() == bot && !DoIllidanTanksHaveAggro(bot, illidan, phase))
@@ -2173,14 +2171,12 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
         FaceUnit(bot, illidan);
         return false;
     }
-    else if (illidan->GetVictim() != bot || !FindRingPosition(illidan, phase, position))
+    else if (illidan->GetVictim() != bot || !UpdateRingLead(illidan, phase, position))
     {
         return false;
     }
 
-    bool const canBackOff = phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Maiev;
-    if (canBackOff)
+    if (isHumanoid)
         RouteRoundIllidan(*illidan, position);
 
     if (bot->GetExactDist2d(position) <= ILLIDAN_POSITION_TOLERANCE)
@@ -2191,9 +2187,7 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
 
     // In Demon Form, the move to its melee slot also steps to allow the main tank to move from a
     // dead Shadow Demon to the next to attack without returning to the slot.
-    bool const isStepped = canBackOff ||
-        (phase == IllidanPhase::Demon &&
-         !IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS));
+    bool const isStepped = isHumanoid || (phase == IllidanPhase::Demon && !isMoveIn);
     if (!isStepped)
     {
         return MoveTo(
@@ -2216,19 +2210,13 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_FORCED, true, backwards);
 }
 
-// The main tank behaves the same as other melee during Demon Form until the move-in to prepare for
-// the next humanoid phase, at which time the main tank drops its target.
+// The main tank behaves the same as other melee during Demon Form until it moves in to prepare for
+// the next humanoid phase. Return false if it is attacking an add before then.
 bool IllidanStormrageMainTankRepositionBossAction::FindDemonFormPosition(
-    Unit* illidan, Position& position)
+    Unit* illidan, bool isMoveIn, Position& position)
 {
-    bool const isMoveIn = IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS);
     Unit* target = AI_VALUE(Unit*, "current target");
-    uint32 const targetEntry = target && target->IsAlive() ? target->GetEntry() : 0;
-    bool const isOnAdd = targetEntry == Id(BtNpcs::NPC_SHADOW_DEMON) ||
-        targetEntry == Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND);
-    if (isMoveIn && (target || bot->GetVictim()))
-        StandDown(botAI);
-    else if (!isMoveIn && isOnAdd)
+    if (!isMoveIn && target && target->IsAlive() && IsIllidanAdd(target))
         return false;
 
     DemonFormLayout const layout = GetDemonFormLayout(*illidan);
@@ -2252,58 +2240,47 @@ bool IllidanStormrageMainTankRepositionBossAction::FindDemonFormPosition(
     return true;
 }
 
-bool IllidanStormrageMainTankRepositionBossAction::FindRingPosition(
+// Start, continue, or end a lead, which is a move by the main tank to make Illidan follow it (see
+// IllidanTankLead for each kind). Set the position the main tank should move to, or return false if
+// it should stay where it is.
+bool IllidanStormrageMainTankRepositionBossAction::UpdateRingLead(
     Unit* illidan, IllidanPhase phase, Position& position)
 {
     StartRingLead(illidan, phase);
 
-    // Where Illidan ends up depends on when the main tank stops, so no destination is chosen while
-    // he is still moving.
-    if (illidan->isMoving())
+    bool const isLeading = _lead != IllidanTankLead::None;
+    if (isLeading && bot->GetExactDist2d(_leadPosition) > ILLIDAN_POSITION_TOLERANCE)
     {
-        if (_lead == IllidanTankLead::None ||
-            bot->GetExactDist2d(_leadPosition) <= ILLIDAN_POSITION_TOLERANCE)
-        {
-            return false;
-        }
-
         position = _leadPosition;
         return true;
     }
 
-    bool const isLeading = _lead != IllidanTankLead::None;
-    float const shortfall = _lead == IllidanTankLead::Step ?
-        Position::NormalizeOrientation(GetGrateAngle(_leadPosition) - GetGrateAngle(*illidan)) :
-        0.0f;
-    if (isLeading && bot->GetExactDist2d(_leadPosition) > ILLIDAN_POSITION_TOLERANCE)
-    {
-        position = _leadPosition;
-    }
-    else if (isLeading && illidan->IsNonMeleeSpellCast(false))
-    {
-        // A cast (Draw Soul often follows a Flame Crash) holds Illidan in place. He follows the
-        // tank to the lead point once it ends, so the tank waits there for him.
+    // Where Illidan ends up depends on when the main tank stops, so no destination is chosen while
+    // he is still moving.
+    if (illidan->isMoving())
         return false;
-    }
-    // The cast branch above stopped him following the tank, so he came only part of the way and
-    // stopped short of the lead point. Lead the same step again from where he stands now.
-    else if (shortfall > ILLIDAN_RING_LEAD_ANGLE - ILLIDAN_RING_SHORT_STEP_ANGLE &&
-        shortfall < static_cast<float>(M_PI))
+
+    // A cast (Draw Soul often follows a Flame Crash) holds Illidan in place. He follows the tank to
+    // the lead point once it ends, so the tank waits there for him.
+    if (isLeading && illidan->IsNonMeleeSpellCast(false))
+        return false;
+
+    // If a cast stopped Illidan from following the tank, he came only part of the way and stopped
+    // short of the lead point. Lead the same step again from where he stands now.
+    if (_lead == IllidanTankLead::Step && IsIllidanShortOfLead(*illidan))
     {
         _leadPosition = GetRingPoint(
             GetGrateAngle(*illidan) + ILLIDAN_RING_LEAD_ANGLE, ILLIDAN_RING_RADIUS);
         _lead = IllidanTankLead::StepAgain;
         position = _leadPosition;
+        return true;
     }
+
     // The final position after a single sequence of steps is outward of wherever Illidan stopped.
     // With the main tank within Illidan's combat reach at this time, the purpose is just to turn
     // him away from the raid.
-    else
-    {
-        _lead = IllidanTankLead::None;
-        position = GetIllidanSettlePosition(*illidan);
-    }
-
+    _lead = IllidanTankLead::None;
+    position = GetIllidanSettlePosition(*illidan);
     return true;
 }
 
@@ -2347,6 +2324,16 @@ void IllidanStormrageMainTankRepositionBossAction::StartRingLead(
         _leadPosition = GetRingPoint(ILLIDAN_OPENING_LEAD_ANGLE, ILLIDAN_OPENING_LEAD_RADIUS);
         _lead = IllidanTankLead::Opening;
     }
+}
+
+// Return true if Illidan moved less than ILLIDAN_RING_SHORT_STEP_ANGLE of the step. If the angle
+// left is 180° or more, he is past the lead point.
+bool IllidanStormrageMainTankRepositionBossAction::IsIllidanShortOfLead(Unit& illidan)
+{
+    float const angleLeft =
+        Position::NormalizeOrientation(GetGrateAngle(_leadPosition) - GetGrateAngle(illidan));
+    return angleLeft > ILLIDAN_RING_LEAD_ANGLE - ILLIDAN_RING_SHORT_STEP_ANGLE &&
+        angleLeft < static_cast<float>(M_PI);
 }
 
 // See comments to ILLIDAN_BACK_OFF_DISTANCE and ILLIDAN_ROUND_STEP_ANGLE in BTHelpers.h.
@@ -2827,9 +2814,6 @@ bool IllidanStormrageSpreadRangedAction::Execute(Event /*event*/)
     if (IsWaitingForLastMove(priority))
         return false;
 
-    if (HasParasiticShadowfiend(bot))
-        return false;
-
     Unit* illidan = GetBtBoss(bot, BtBosses::DATA_ILLIDAN_STORMRAGE);
     if (!illidan)
         return false;
@@ -2855,8 +2839,10 @@ bool IllidanStormrageSpreadRangedAction::Execute(Event /*event*/)
 
         if (!PlayerbotAI::IsHeal(bot))
         {
-            float const reach =
-                botAI->GetRange("spell") + bot->GetCombatReach() + illidan->GetCombatReach();
+            // The tolerance comes off the range so that a bot that stops that far short of the
+            // position is still in range.
+            float const reach = GetStandardSpellRange(botAI) - ILLIDAN_POSITION_TOLERANCE +
+                bot->GetCombatReach() + illidan->GetCombatReach();
             float const distance = illidan->GetExactDist2d(position);
             if (distance > reach)
             {

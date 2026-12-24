@@ -926,8 +926,8 @@ bool IsTargetingIllidanAdd(PlayerbotAI* botAI)
 
 } // end anonymous namespace (Illidan Stormrage)
 
-// During Illidan's speech, bots move only to their pull places. Not gated on the encounter, which
-// starts as the speech ends.
+// During Illidan's speech, bots move only to their pull positions. Not gated on the encounter,
+// which starts as the speech ends.
 float IllidanStormrageHoldPullPositionsMultiplier::GetValue(Action* action)
 {
     if (botAI->GetState() == BOT_STATE_COMBAT || bot->GetMapId() != MAP_BLACK_TEMPLE)

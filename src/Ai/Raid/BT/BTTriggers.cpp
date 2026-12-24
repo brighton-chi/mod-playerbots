@@ -648,11 +648,8 @@ bool IllidanStormrageHunterShouldMisdirectTrigger::IsActiveInEncounter()
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    if (phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Maiev)
-    {
+    if (IsIllidanHumanoid(phase))
         return IsIllidanPhaseStartWithin(*illidan, phase, ILLIDAN_MAIN_TANK_PICKUP_MS);
-    }
 
     return phase == IllidanPhase::Flying || phase == IllidanPhase::Demon;
 }
@@ -936,24 +933,17 @@ bool IllidanStormrageRangedShouldSpreadTrigger::IsActiveInEncounter()
         return false;
 
     Unit* illidan = GetEncounterBoss();
-    if (!illidan)
+    if (!illidan || HasParasiticShadowfiend(bot))
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
+    if (phase != IllidanPhase::Demon)
+        return IsIllidanHumanoid(phase);
 
-    if (phase == IllidanPhase::Demon)
-    {
-        if (IsIllidanWarlockTank(bot))
-            return false;
+    if (IsIllidanWarlockTank(bot))
+        return false;
 
-        if (!PlayerbotAI::IsHeal(bot) && GetShadowDemonMovingToWarlockTank(botAI))
-            return false;
-
-        return true;
-    }
-
-    return phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Maiev;
+    return PlayerbotAI::IsHeal(bot) || !GetShadowDemonMovingToWarlockTank(botAI);
 }
 
 // A Demon fixated on the warlock tank is a 5-alarm fire so all ranged DPS are freed from their
