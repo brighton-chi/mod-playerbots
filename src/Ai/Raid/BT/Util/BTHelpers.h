@@ -419,15 +419,19 @@ bool ShouldFocusShadeOfAkamaAdds(Player* bot);
 
 // Teron Gorefiend
 
+// The ranged arc is centered on the tank position.
+inline constexpr float GOREFIEND_RANGED_ARC_RADIUS = 12.0f;
+inline constexpr float GOREFIEND_RANGED_ARC_CENTER = 0.0f; // due north
+inline constexpr float GOREFIEND_RANGED_ARC_SPAN = 2.0f * static_cast<float>(M_PI) / 5.0f; // 72°
+
 // The run from the balcony to a far corner takes about 12.5s.
 inline constexpr int32 GOREFIEND_SHADOW_OF_DEATH_MOVE_MS = 15 * IN_MILLISECONDS;
 // Spirit Chains and Spirit Volley hit within 12 yd of the spirit. The spirit moves to this close
-// before casting (the buffer is for reaction delay and movement of constructs).
+// before casting (the buffer is for reaction delay and movement of Constructs).
 inline constexpr float GOREFIEND_SPIRIT_AOE_DISTANCE = 10.0f;
 // Spirit Lance's lowest damage. Constructs within one Lance of the highest health count as even.
 inline constexpr uint32 GOREFIEND_SPIRIT_LANCE_MIN_DAMAGE = 6175;
-inline constexpr uint32 GOREFIEND_CONSTRUCT_CACHE_INTERVAL_MS = 1000;
-inline constexpr uint32 GOREFIEND_SPIRIT_CONSTRUCT_CACHE_INTERVAL_MS = 200;
+inline constexpr uint32 GOREFIEND_CONSTRUCT_CACHE_INTERVAL_MS = 200;
 // From Gorefiend's tank position, about 90 yd reaches the far corners.
 inline constexpr float GOREFIEND_CONSTRUCT_SEARCH_RADIUS = 100.0f;
 
@@ -451,9 +455,9 @@ inline constexpr float GURTOGG_RANGED_HALF_DEPTH = 2.0f;
 // Rotation groups wait until this long after a Bloodboil lands to swap. Mostly for realism.
 inline constexpr uint32 GURTOGG_ROTATION_DELAY_MS = 2 * IN_MILLISECONDS;
 // During Fel Rage, Arcing Smash is a cone about 11.5 yd deep in front of Gurtogg (10 yd radius plus
-// the victim's reach). He faces the Fel Rage target and chases it to 14 yd, so the cone covers the
-// ground between them and reaches at most about 9 yd from that player. Everyone else in front of
-// him steps off his line to that player to keep this far away (a generous distance).
+// the victim's reach). He faces the Fel Rage target and chases it to 14 yd, so no part of the cone
+// is more than about 14 yd from that player. Everyone else in front of him steps off his line to
+// that player to keep this far away.
 inline constexpr float GURTOGG_FEL_RAGE_AVOID_DISTANCE = 15.0f;
 // The step goes 1 yd farther than the distance the trigger fires at, so small rounding and
 // imprecision don't leave the bot just inside it, firing the trigger again.
@@ -463,12 +467,12 @@ inline constexpr float GURTOGG_FEL_RAGE_AVOID_MARGIN = 1.0f;
 inline constexpr float GURTOGG_FEL_RAGE_MELEE_DISTANCE = 5.0f;
 inline constexpr float GURTOGG_FEL_RAGE_MELEE_TOLERANCE = 2.0f;
 inline constexpr float GURTOGG_FEL_RAGE_MELEE_SIDE_ANGLE = 2.0f * static_cast<float>(M_PI) / 3.0f;
-// For this long into Fel Rage, bots behind him keep away too, to allow the Fel Rage target to
+// For this long into Fel Rage, bots behind Gurtogg keep away too, to allow the Fel Rage target to
 // reach the tank position.
 inline constexpr uint32 GURTOGG_FEL_RAGE_EARLY_AVOID_MS = 5 * IN_MILLISECONDS;
 // Bewildering Strike confuses his victim for 8s and switches his target to second on his threat
-// list (threat is not dropped). Everyone stays below 80% of the second highest tank's threat to
-// ensure that a tank is targeted upon Bewildering Strike.
+// list (threat is not dropped). DPS stay below 80% of the second highest tank's threat to ensure
+// that a tank is targeted upon Bewildering Strike.
 inline constexpr float GURTOGG_THREAT_HOLD_RATIO = 0.8f;
 inline constexpr uint32 GURTOGG_TANK_THREAT_CACHE_INTERVAL_MS = 1000;
 
@@ -482,11 +486,8 @@ bool IsGurtoggFelRageTarget(Player* player);
 Position GetGurtoggFelRageMeleePosition(Player* bot, Unit& gurtogg, Unit& felRageTarget);
 float FindGurtoggSecondTankThreat(Player* bot);
 bool IsGurtoggThreatHoldActive(PlayerbotAI* botAI, Unit* gurtogg);
-bool IsInGurtoggRectangle(
-    Position const& point, Position const& center, Position const& facing, float halfWidth,
-    float halfDepth);
-Position GetBotPointInGurtoggRectangle(
-    Player* bot, Position const& center, Position const& facing, float halfWidth, float halfDepth);
+bool IsInGurtoggRectangle(Position const& point, Position const& center);
+Position GetBotPointInGurtoggRectangle(Player* bot, Position const& center);
 
 // Reliquary of Souls
 
@@ -957,7 +958,7 @@ bool DoIllidanTanksHaveAggro(Player* bot, Unit* illidan, IllidanPhase phase);
 bool IsIllidanPickupPending(Player* bot, Unit* illidan);
 bool IsIllidanPickupExemptTarget(Unit* target, bool isAoe);
 bool ShouldIllidanPetsBePassive(Player* bot, Unit* illidan);
-bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell const* channel);
+bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell* channel);
 float GetGrateAngle(Position const& position);
 Position GetRingPoint(float angle, float radius);
 Position GetIllidanSettlePosition(Unit& illidan);

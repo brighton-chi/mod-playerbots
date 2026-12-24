@@ -296,7 +296,7 @@ float SupremusControlMovementMultiplier::GetValueInEncounter(Action* action)
 
 // Shade of Akama
 
-// The platform where Shade starts is out of LoS of bots next to it, causing melee to drop their
+// The platform where Shade starts is out of sight of bots next to it, causing melee to drop their
 // targets on the way up.
 float ShadeOfAkamaDoNotDropOutOfSightTargetMultiplier::GetValueInEncounter(Action* action)
 {
@@ -377,24 +377,38 @@ float GurtoggBloodboilControlMovementMultiplier::GetValueInEncounter(Action* act
     return dynamic_cast<SetBehindTargetAction*>(action) ? 1.0f : 0.0f;
 }
 
-// Gurtogg is fixated on the Fel Rage target, so it should not use threat drop abilities.
+// Gurtogg should stay on the Fel Rage target until Fel Rage ends, so that player should not use
+// abilities that drop threat or make it an invalid target.
 float GurtoggBloodboilFelRageTargetHoldsAggroMultiplier::GetValueInEncounter(Action* action)
 {
     if (!IsGurtoggFelRageTarget(bot))
         return 1.0f;
 
-    // Feign Death, Fade, Invisibility, Vanish, Cower and Soulshatter are left out: their trigger
-    // is "medium threat", which needs two attackers on the bot, and Gurtogg has no adds.
-    // NOTE: Need to add those abilities now (except Cower since it's pet). There is a PR to fix
-    // the trigger so it fires whenever a boss looks at the bot. Don't search that PR. Just take me
-    // at my word here. Add FD, fade, invisibility, vanish, soul shatter, and divine protection too.
-    // Also may need to stop paladins from casting hand of protection (?) on bot.
-    bool const dropsThreat =
-        dynamic_cast<CastIceBlockAction*>(action) ||
-        dynamic_cast<CastDivineShieldAction*>(action) ||
-        dynamic_cast<CastFeintAction*>(action);
-
-    return dropsThreat ? 0.0f : 1.0f;
+    switch (bot->getClass())
+    {
+        case CLASS_DRUID:
+            return dynamic_cast<CastCowerAction*>(action) ? 0.0f : 1.0f;
+        case CLASS_HUNTER:
+            return dynamic_cast<CastFeignDeathAction*>(action) ? 0.0f : 1.0f;
+        case CLASS_MAGE:
+        {
+            return dynamic_cast<CastIceBlockAction*>(action) ||
+                dynamic_cast<CastInvisibilityAction*>(action) ? 0.0f : 1.0f;
+        }
+        case CLASS_PALADIN:
+            return dynamic_cast<CastDivineShieldAction*>(action) ? 0.0f : 1.0f;
+        case CLASS_PRIEST:
+            return dynamic_cast<CastFadeAction*>(action) ? 0.0f : 1.0f;
+        case CLASS_ROGUE:
+        {
+            return dynamic_cast<CastFeintAction*>(action) ||
+                dynamic_cast<CastVanishAction*>(action) ? 0.0f : 1.0f;
+        }
+        case CLASS_WARLOCK:
+            return dynamic_cast<CastSoulshatterAction*>(action) ? 0.0f : 1.0f;
+        default:
+            return 1.0f;
+    }
 }
 
 float GurtoggBloodboilHoldThreatMultiplier::GetValueInEncounter(Action* action)
@@ -896,7 +910,7 @@ bool IsIllidanShadowBlastOnBot(Unit* illidan, Player* bot)
     if (!illidan)
         return false;
 
-    Spell const* spell = illidan->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    Spell* spell = illidan->GetCurrentSpell(CURRENT_GENERIC_SPELL);
     return spell && spell->m_spellInfo->Id == Id(BtSpells::SPELL_SHADOW_BLAST) &&
         spell->m_targets.GetUnitTargetGUID() == bot->GetGUID();
 }

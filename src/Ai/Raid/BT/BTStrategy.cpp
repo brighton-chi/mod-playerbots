@@ -410,14 +410,13 @@ void AppendShadeOfAkamaAddExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
     }
 }
 
-// Shadowy Constructs can be damaged only by a Spirit of Vengeance.
-void AppendShadowyConstructExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
+// Shadowy Constructs can be damaged only by a Vengeful Spirit.
+void AppendShadowyConstructExclusions(Player* bot, GuidSet& exclusions)
 {
-    if (botAI->GetBot()->HasAura(Id(BtSpells::SPELL_SPIRITUAL_VENGEANCE)))
+    if (bot->HasAura(Id(BtSpells::SPELL_SPIRITUAL_VENGEANCE)))
         return;
 
-    auto const& constructGuids = botAI->GetAiObjectContext()
-        ->GetValue<GuidVector>("teron gorefiend shadowy constructs")->RefGet();
+    GuidVector const& constructGuids = GetShadowyConstructGuids(bot);
     exclusions.insert(constructGuids.begin(), constructGuids.end());
 }
 
@@ -494,7 +493,7 @@ void RaidBlackTempleStrategy::AppendTargetExclusions(
         }
         case BtBosses::DATA_TERON_GOREFIEND:
         {
-            AppendShadowyConstructExclusions(botAI, exclusions);
+            AppendShadowyConstructExclusions(bot, exclusions);
             break;
         }
         case BtBosses::DATA_ILLIDARI_COUNCIL:

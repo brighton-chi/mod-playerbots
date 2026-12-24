@@ -679,12 +679,11 @@ float SupremusKiteBossAction::SimulateChase(
     return NEVER_CAUGHT;
 }
 
-// If Molten Flame is chasing the bot in the tank phase, run around Supremus until the flame stops.
-// Running straight back would take the bot out of heal range.
-//
-// Otherwise, move straight to the nearest point at least 1 yd outside the clearance around
-// Supremus's fire. A bot that isn't burning yet takes only a route that stays out of the damage and
-// waits if there isn't one. A burning bot takes the route with the least fire on it.
+// If Molten Flame is chasing the bot in the tank phase, run around Supremus until the flame stops,
+// because running straight back tends to take the bot out of heal range. Otherwise, move straight
+// to the nearest point at least 1 yd outside the clearance around Supremus's fire. A bot that isn't
+// burning yet takes a route only if it stays out of fire. A burning bot takes the route with the
+// least fire on it.
 bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
 {
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
@@ -974,8 +973,8 @@ bool SupremusReachAroundFireAction::Execute(Event /*event*/)
 
 // Shade of Akama
 
-// Channelers stand on a platform out of sight from below, and Attack refuses a target out of
-// sight, so a bot follows the path toward its target until it can see it.
+// Channelers stand on a platform out of sight from below, and Attack refuses a target out of sight,
+// so a bot follows the path toward its target until it can see it.
 bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*event*/)
 {
     Unit* target = GetShadeOfAkamaKillTarget(botAI);
@@ -1009,14 +1008,15 @@ bool ShadeOfAkamaAttackAndMarkChannelersAndSorcerersAction::Execute(Event /*even
 
 // Teron Gorefiend
 
-// Assume positions in arc at the edge of the balcony (farthest from Constructs).
+// Spread ranged along an arc at the edge of the balcony, farthest from the Constructs.
 bool TeronGorefiendPositionRangedOnBalconyAction::Execute(Event /*event*/)
 {
     Group* group = bot->GetGroup();
     if (!group)
         return false;
 
-    std::vector<Player*> rangedMembers;
+    size_t count = 0;
+    size_t botIndex = 0;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
@@ -1026,27 +1026,21 @@ bool TeronGorefiendPositionRangedOnBalconyAction::Execute(Event /*event*/)
             continue;
         }
 
-        rangedMembers.push_back(member);
+        if (member == bot)
+            botIndex = count;
+
+        ++count;
     }
 
-    if (rangedMembers.empty())
-        return false;
+    constexpr float arcStart = GOREFIEND_RANGED_ARC_CENTER - GOREFIEND_RANGED_ARC_SPAN / 2.0f;
+    float const angle = count <= 1 ? GOREFIEND_RANGED_ARC_CENTER :
+        arcStart + GOREFIEND_RANGED_ARC_SPAN * static_cast<float>(botIndex) /
+            static_cast<float>(count - 1);
 
-    size_t const count = rangedMembers.size();
-    auto const findIt = std::find(rangedMembers.begin(), rangedMembers.end(), bot);
-    size_t const botIndex = (findIt != rangedMembers.end()) ?
-        std::distance(rangedMembers.begin(), findIt) : 0;
-
-    constexpr float arcSpan = 2.0f * static_cast<float>(M_PI) / 5.0f;
-    constexpr float arcCenter = 0.0f; // due North
-    constexpr float arcStart = arcCenter - arcSpan / 2.0f;
-
-    constexpr float radius = 12.0f;
-    float const angle = (count == 1) ? arcCenter :
-        (arcStart + arcSpan * static_cast<float>(botIndex) / static_cast<float>(count - 1));
-
-    float const targetX = GOREFIEND_TANK_POSITION.GetPositionX() + radius * std::cos(angle);
-    float const targetY = GOREFIEND_TANK_POSITION.GetPositionY() + radius * std::sin(angle);
+    float const targetX =
+        GOREFIEND_TANK_POSITION.GetPositionX() + GOREFIEND_RANGED_ARC_RADIUS * std::cos(angle);
+    float const targetY =
+        GOREFIEND_TANK_POSITION.GetPositionY() + GOREFIEND_RANGED_ARC_RADIUS * std::sin(angle);
 
     if (bot->GetExactDist2d(targetX, targetY) <= BT_ARRIVAL_DISTANCE)
         return false;
@@ -1058,13 +1052,10 @@ bool TeronGorefiendPositionRangedOnBalconyAction::Execute(Event /*event*/)
 
 bool TeronGorefiendAvoidShadowOfDeathAction::Execute(Event /*event*/)
 {
-    if (bot->getClass() == CLASS_HUNTER)
-    {
-        uint32 const feignDeath = Id(BtSpells::SPELL_FEIGN_DEATH);
-        return botAI->CanCastSpell(feignDeath, bot) && botAI->CastSpell(feignDeath, bot);
-    }
+    uint32 const spellId = bot->getClass() == CLASS_HUNTER ?
+        Id(BtSpells::SPELL_FEIGN_DEATH) : AI_VALUE2(uint32, "spell id", "vanish");
 
-    return botAI->CanCastSpell("vanish", bot) && botAI->CastSpell("vanish", bot);
+    return botAI->CanCastSpell(spellId, bot) && botAI->CastSpell(spellId, bot);
 }
 
 bool TeronGorefiendMoveToCornerToDieAction::Execute(Event /*event*/)
@@ -1100,15 +1091,7 @@ bool TeronGorefiendDestroyShadowyConstructsAction::Execute(Event /*event*/)
         bool moving = false;
         if (!spirit->IsWithinMeleeRange(gorefiend))
         {
-            float const distance = spirit->GetExactDist2d(gorefiend);
-            float const moveDistance = distance - gorefiend->GetCombatReach();
-            float const dX = gorefiend->GetPositionX() - spirit->GetPositionX();
-            float const dY = gorefiend->GetPositionY() - spirit->GetPositionY();
-
-            spirit->GetMotionMaster()->MovePoint(
-                0, spirit->GetPositionX() + dX / distance * moveDistance,
-                spirit->GetPositionY() + dY / distance * moveDistance, spirit->GetPositionZ());
-
+            MoveSpiritTowards(spirit, gorefiend, gorefiend->GetCombatReach());
             moving = true;
         }
 
@@ -1117,18 +1100,10 @@ bool TeronGorefiendDestroyShadowyConstructsAction::Execute(Event /*event*/)
     }
 
     bool moving = false;
-    float const distanceToLead = spirit->GetExactDist2d(leadConstruct);
-    if (distanceToLead > GOREFIEND_SPIRIT_AOE_DISTANCE)
+    if (spirit->GetExactDist2d(leadConstruct) > GOREFIEND_SPIRIT_AOE_DISTANCE)
     {
         constexpr float aoeMargin = 2.0f;
-        float const moveDistance = distanceToLead - GOREFIEND_SPIRIT_AOE_DISTANCE + aoeMargin;
-        float const dX = leadConstruct->GetPositionX() - spirit->GetPositionX();
-        float const dY = leadConstruct->GetPositionY() - spirit->GetPositionY();
-
-        spirit->GetMotionMaster()->MovePoint(
-            0, spirit->GetPositionX() + dX / distanceToLead * moveDistance,
-            spirit->GetPositionY() + dY / distanceToLead * moveDistance, spirit->GetPositionZ());
-
+        MoveSpiritTowards(spirit, leadConstruct, GOREFIEND_SPIRIT_AOE_DISTANCE - aoeMargin);
         moving = true;
     }
     else if (CastVengefulSpiritSpell(spirit, leadConstruct, Id(BtSpells::SPELL_SPIRIT_VOLLEY)) ||
@@ -1141,9 +1116,20 @@ bool TeronGorefiendDestroyShadowyConstructsAction::Execute(Event /*event*/)
         spirit, GetLanceTarget(gorefiend, constructs), Id(BtSpells::SPELL_SPIRIT_LANCE)) || moving;
 }
 
-// A grid search is used because when a player controls the spirit, its body stays alive where the
-// spirit spawned. The player does not have LoS to Teron from the corner, so a standard 'attackers'
-// search, which is centered on the player and not the spirit, loses constructs near Teron.
+// Move the spirit in a straight line to stopDistance from the target's center.
+void TeronGorefiendDestroyShadowyConstructsAction::MoveSpiritTowards(
+    Unit* spirit, Unit* target, float stopDistance) const
+{
+    float const distance = spirit->GetExactDist2d(target);
+    float const moveDistance = distance - stopDistance;
+    float const dX = target->GetPositionX() - spirit->GetPositionX();
+    float const dY = target->GetPositionY() - spirit->GetPositionY();
+
+    spirit->GetMotionMaster()->MovePoint(
+        0, spirit->GetPositionX() + dX / distance * moveDistance,
+        spirit->GetPositionY() + dY / distance * moveDistance, spirit->GetPositionZ());
+}
+
 std::vector<Unit*> TeronGorefiendDestroyShadowyConstructsAction::GetConstructs() const
 {
     std::vector<Unit*> constructs;
@@ -1175,10 +1161,10 @@ Unit* TeronGorefiendDestroyShadowyConstructsAction::GetLeadConstruct(
     return leadConstruct;
 }
 
-// The goal is to keep the constructs bunched up and take them down together. Lance breaks Chains,
+// The goal is to keep the Constructs bunched up and take them down together. Lance breaks Chains,
 // so while any are chained, Lance frees the one farthest from Teron. Otherwise, Lance targets the
-// construct nearest Teron among those within one Lance of damage (6175) of the highest HP. This
-// spreads Lance's 9s slow across the constructs.
+// Construct nearest Teron among those within one Lance of damage (6175) of the highest HP. This
+// spreads Lance's 9s slow across the Constructs.
 Unit* TeronGorefiendDestroyShadowyConstructsAction::GetLanceTarget(
     Unit* gorefiend, std::vector<Unit*> const& constructs) const
 {
@@ -1223,15 +1209,10 @@ Unit* TeronGorefiendDestroyShadowyConstructsAction::GetLanceTarget(
 bool GurtoggBloodboilRotateRangedGroupsAction::Execute(Event /*event*/)
 {
     Position const& center = GetGurtoggBloodboilPosition(bot);
-    if (IsInGurtoggRectangle(
-            bot->GetPosition(), center, GURTOGG_TANK_POSITION, GURTOGG_RANGED_HALF_WIDTH,
-            GURTOGG_RANGED_HALF_DEPTH))
-    {
+    if (IsInGurtoggRectangle(bot->GetPosition(), center))
         return false;
-    }
 
-    Position const point = GetBotPointInGurtoggRectangle(
-        bot, center, GURTOGG_TANK_POSITION, GURTOGG_RANGED_HALF_WIDTH, GURTOGG_RANGED_HALF_DEPTH);
+    Position const point = GetBotPointInGurtoggRectangle(bot, center);
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
     return MoveTo(
@@ -1255,6 +1236,8 @@ bool GurtoggBloodboilMeleeMoveBehindAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
+// Step sideways off Gurtogg's line to the Fel Rage target, the axis of Arcing Smash, so a bot ahead
+// of a moving Fel Rage target isn't pushed along in front of it.
 bool GurtoggBloodboilRangedMoveOutOfFrontalConeAction::Execute(Event /*event*/)
 {
     Unit* gurtogg = GetBtBoss(bot, BtBosses::DATA_GURTOGG_BLOODBOIL);

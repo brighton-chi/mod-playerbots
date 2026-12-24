@@ -297,27 +297,21 @@ bool GurtoggBloodboilShouldBeTankedTrigger::IsActiveInEncounter()
 
 bool GurtoggBloodboilShouldPositionForBloodboilTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsRanged(bot))
+    if (!PlayerbotAI::IsRanged(bot) || IsGurtoggFelRageTarget(bot))
         return false;
 
     // Bloodboil is not cast during Fel Rage.
     Unit* gurtogg = GetEncounterBoss();
-    if (!gurtogg || gurtogg->HasAura(Id(BtSpells::SPELL_BOSS_FEL_RAGE)))
-        return false;
-
-    return !IsGurtoggFelRageTarget(bot);
+    return gurtogg && !gurtogg->HasAura(Id(BtSpells::SPELL_BOSS_FEL_RAGE));
 }
 
 bool GurtoggBloodboilMeleeShouldStayBehindTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsMelee(bot))
+    if (!PlayerbotAI::IsMelee(bot) || IsGurtoggFelRageTarget(bot))
         return false;
 
     Unit* gurtogg = GetEncounterBoss();
     if (!gurtogg)
-        return false;
-
-    if (IsGurtoggFelRageTarget(bot))
         return false;
 
     Player* felRageTarget = GetGurtoggFelRageTarget(gurtogg);

@@ -127,6 +127,7 @@ std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot)
     {
         case BtBosses::DATA_HIGH_WARLORD_NAJENTUS:
         case BtBosses::DATA_SUPREMUS:
+        case BtBosses::DATA_TERON_GOREFIEND:
             return boss;
         default:
             return std::nullopt;
@@ -273,8 +274,8 @@ bool CanBuildChaoticCharge(SpellInfo const* spellInfo, bool triggered, uint8 dep
 
 } // end anonymous namespace (Trash)
 
-// Grid search instead of attackers, which has an LoS check. Sisters are often up stairs or around
-// corners, which could delay the skull's application through attackers.
+// Grid search instead of attackers, which has a line of sight check. Sisters are often up stairs or
+// around corners, which could delay the skull's application through attackers.
 GuidVector FindSisterOfPleasureGuids(Player* bot)
 {
     std::list<Creature*> sisters;
@@ -997,6 +998,9 @@ bool CastVengefulSpiritSpell(Unit* spirit, Unit* target, uint32 spellId)
     return true;
 }
 
+// The search is around the tank position because a bot that controls a spirit leaves its own body
+// in the far corner, out of line of sight of Teron. The standard attackers list is built around the
+// bot's body, so it misses Constructs near Teron.
 GuidVector FindShadowyConstructGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
@@ -1008,7 +1012,7 @@ GuidVector const& GetShadowyConstructGuids(Player* bot)
 {
     return GetInstanceObjectList(
         BtState(bot->GetInstanceId()).gorefiendConstructs,
-        GOREFIEND_SPIRIT_CONSTRUCT_CACHE_INTERVAL_MS, bot, FindShadowyConstructGuids);
+        GOREFIEND_CONSTRUCT_CACHE_INTERVAL_MS, bot, FindShadowyConstructGuids);
 }
 
 // Gurtogg Bloodboil
@@ -1045,7 +1049,7 @@ std::vector<std::vector<Player*>> GetGurtoggRangedRotationGroups(Player* bot)
 }
 
 // Next soakers: the group hit longest ago, determined by the lowest mean Bloodboil time left.
-GuidVector FindGurtoggBloodboilSoakerGuids(Player* bot)
+std::vector<Player*> FindGurtoggBloodboilSoakers(Player* bot)
 {
     std::vector<std::vector<Player*>> const groups = GetGurtoggRangedRotationGroups(bot);
     std::vector<Player*> const* soakers = nullptr;
@@ -1074,23 +1078,15 @@ GuidVector FindGurtoggBloodboilSoakerGuids(Player* bot)
         }
     }
 
-    GuidVector soakerGuids;
-    if (soakers)
-    {
-        for (Player* member : *soakers)
-            soakerGuids.push_back(member->GetGUID());
-    }
-
-    return soakerGuids;
+    return soakers ? *soakers : std::vector<Player*>{};
 }
 
 } // end anonymous namespace (Gurtogg Bloodboil)
 
 Position const& GetGurtoggBloodboilPosition(Player* bot)
 {
-    GuidVector const soakers = FindGurtoggBloodboilSoakerGuids(bot);
-    bool const isSoaker =
-        std::find(soakers.begin(), soakers.end(), bot->GetGUID()) != soakers.end();
+    std::vector<Player*> const soakers = FindGurtoggBloodboilSoakers(bot);
+    bool const isSoaker = std::ranges::find(soakers, bot) != soakers.end();
     return isSoaker ? GURTOGG_SOAKER_POSITION : GURTOGG_RANGED_POSITION;
 }
 
@@ -1186,23 +1182,21 @@ bool IsGurtoggThreatHoldActive(PlayerbotAI* botAI, Unit* gurtogg)
 
 // The rectangle is a space in which bots can be given a randomized (by GUID) position. There are
 // two rectangles drawn, one for the 5 Bloodboil soakers and the other for other ranged bots.
-bool IsInGurtoggRectangle(
-    Position const& point, Position const& center, Position const& facing, float halfWidth,
-    float halfDepth)
+bool IsInGurtoggRectangle(Position const& point, Position const& center)
 {
-    float const angle = center.GetAngle(&facing);
+    float const angle = center.GetAngle(&GURTOGG_TANK_POSITION);
     float const dX = point.GetPositionX() - center.GetPositionX();
     float const dY = point.GetPositionY() - center.GetPositionY();
     float const depth = dX * std::cos(angle) + dY * std::sin(angle);
     float const width = -dX * std::sin(angle) + dY * std::cos(angle);
-    return std::fabs(depth) <= halfDepth && std::fabs(width) <= halfWidth;
+    return std::fabs(depth) <= GURTOGG_RANGED_HALF_DEPTH &&
+        std::fabs(width) <= GURTOGG_RANGED_HALF_WIDTH;
 }
 
 // This function actually assigns the position. The rectangle approach is way overbaked for
 // executing the strategy, but the result is intended to create realism by making bot positioning
 // seem more random and natural (within required bounds).
-Position GetBotPointInGurtoggRectangle(
-    Player* bot, Position const& center, Position const& facing, float halfWidth, float halfDepth)
+Position GetBotPointInGurtoggRectangle(Player* bot, Position const& center)
 {
     constexpr float edgeInset = 0.5f;
 
@@ -1213,9 +1207,9 @@ Position GetBotPointInGurtoggRectangle(
     float const widthFraction = static_cast<float>(hash & 0xFFFF) / 0xFFFF * 2.0f - 1.0f;
     float const depthFraction = static_cast<float>((hash >> 32) & 0xFFFF) / 0xFFFF * 2.0f - 1.0f;
 
-    float const angle = center.GetAngle(&facing);
-    float const width = widthFraction * std::max(halfWidth - edgeInset, 0.0f);
-    float const depth = depthFraction * std::max(halfDepth - edgeInset, 0.0f);
+    float const angle = center.GetAngle(&GURTOGG_TANK_POSITION);
+    float const width = widthFraction * (GURTOGG_RANGED_HALF_WIDTH - edgeInset);
+    float const depth = depthFraction * (GURTOGG_RANGED_HALF_DEPTH - edgeInset);
     float x = center.GetPositionX() + depth * std::cos(angle) - width * std::sin(angle);
     float y = center.GetPositionY() + depth * std::sin(angle) + width * std::cos(angle);
     float z = bot->GetPositionZ();
@@ -2241,7 +2235,7 @@ bool ShouldIllidanPetsBePassive(Player* bot, Unit* illidan)
 // results in Illidan immediately killing the channeler before the main tank can pick him up. The
 // main culprit is Evocation. So everybody other than the main tank should cancel a channel (other
 // than single-target damage on an add).
-bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell const* channel)
+bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell* channel)
 {
     if (!illidan || !channel || !IsIllidanPickupPending(bot, illidan))
         return false;

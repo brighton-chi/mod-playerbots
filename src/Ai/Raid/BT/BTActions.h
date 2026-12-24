@@ -349,14 +349,15 @@ public:
     bool Execute(Event event) override;
 };
 
-class TeronGorefiendDestroyShadowyConstructsAction : public MovementAction
+class TeronGorefiendDestroyShadowyConstructsAction : public Action
 {
 public:
     TeronGorefiendDestroyShadowyConstructsAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "teron gorefiend destroy shadowy constructs") {}
+        : Action(botAI, "teron gorefiend destroy shadowy constructs") {}
     bool Execute(Event event) override;
 
 private:
+    void MoveSpiritTowards(Unit* spirit, Unit* target, float stopDistance) const;
     std::vector<Unit*> GetConstructs() const;
     Unit* GetLeadConstruct(Unit* gorefiend, std::vector<Unit*> const& constructs) const;
     Unit* GetLanceTarget(Unit* gorefiend, std::vector<Unit*> const& constructs) const;
@@ -380,8 +381,6 @@ public:
     bool Execute(Event event) override;
 };
 
-// Steps sideways off his line to the Fel Rage target, the axis of Arcing Smash, so a bot ahead
-// of a moving target isn't pushed along in front of it.
 class GurtoggBloodboilRangedMoveOutOfFrontalConeAction : public MovementAction
 {
 public:

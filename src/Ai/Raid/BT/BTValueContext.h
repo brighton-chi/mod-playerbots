@@ -57,24 +57,6 @@ protected:
     }
 };
 
-// Teron Gorefiend
-
-class TeronGorefiendShadowyConstructsValue : public CalculatedValue<GuidVector>
-{
-public:
-    TeronGorefiendShadowyConstructsValue(PlayerbotAI* botAI)
-        : CalculatedValue<GuidVector>(
-            botAI, "teron gorefiend shadowy constructs",
-            BtHelpers::GOREFIEND_CONSTRUCT_CACHE_INTERVAL_MS) {}
-
-protected:
-    GuidVector Calculate() override
-    {
-        return BtHelpers::FindAttackerGuidsWithEntry(
-            botAI, BtHelpers::Id(BtHelpers::BtNpcs::NPC_SHADOWY_CONSTRUCT));
-    }
-};
-
 // Gurtogg Bloodboil
 
 class GurtoggBloodboilSecondTankThreatValue : public FloatCalculatedValue
@@ -126,8 +108,6 @@ public:
         creators["sisters of pleasure"] = &RaidBlackTempleValueContext::sisters_of_pleasure;
         creators["shadowmoon reavers"] = &RaidBlackTempleValueContext::shadowmoon_reavers;
         creators["supremus hazards"] = &RaidBlackTempleValueContext::supremus_hazards;
-        creators["teron gorefiend shadowy constructs"] =
-            &RaidBlackTempleValueContext::teron_gorefiend_shadowy_constructs;
         creators["gurtogg bloodboil second tank threat"] =
             &RaidBlackTempleValueContext::gurtogg_bloodboil_second_tank_threat;
         creators["illidan stormrage infected players"] =
@@ -148,10 +128,6 @@ private:
     static UntypedValue* supremus_hazards(PlayerbotAI* botAI)
     {
         return new SupremusHazardsValue(botAI);
-    }
-    static UntypedValue* teron_gorefiend_shadowy_constructs(PlayerbotAI* botAI)
-    {
-        return new TeronGorefiendShadowyConstructsValue(botAI);
     }
     static UntypedValue* gurtogg_bloodboil_second_tank_threat(PlayerbotAI* botAI)
     {
