@@ -187,6 +187,9 @@ public:
         creators["illidari council mage tank healer should reposition"] =
             &RaidBlackTempleTriggerContext::illidari_council_mage_tank_healer_should_reposition;
 
+        creators["illidari council mage tank should be healed"] =
+            &RaidBlackTempleTriggerContext::illidari_council_mage_tank_should_be_healed;
+
         creators["illidari council ranged interrupter should reposition"] =
             &RaidBlackTempleTriggerContext::illidari_council_ranged_interrupter_should_reposition;
 
@@ -528,6 +531,10 @@ private:
     static Trigger* illidari_council_mage_tank_healer_should_reposition(PlayerbotAI* botAI)
     {
         return new IllidariCouncilMageTankHealerShouldRepositionTrigger(botAI);
+    }
+    static Trigger* illidari_council_mage_tank_should_be_healed(PlayerbotAI* botAI)
+    {
+        return new IllidariCouncilMageTankShouldBeHealedTrigger(botAI);
     }
     static Trigger* illidari_council_ranged_interrupter_should_reposition(PlayerbotAI* botAI)
     {

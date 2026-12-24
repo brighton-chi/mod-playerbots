@@ -448,27 +448,24 @@ bool MotherShahrazFatalAttractionTrigger::IsActiveInEncounter()
 
 bool IllidariCouncilGathiosShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
-        return false;
-
-    if (!GetIllidariCouncilMembers(bot).gathios)
-        return false;
-
-    return PlayerbotAI::IsMainTank(bot);
+    return IsGathiosTank(bot) && GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER);
 }
 
 bool IllidariCouncilGathiosCastingJudgementOfCommandTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_WARRIOR || !PlayerbotAI::IsTank(bot))
+    if (bot->getClass() != CLASS_WARRIOR || !IsGathiosTank(bot) ||
+        bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_SPELL_REFLECTION)))
+    {
         return false;
+    }
 
-    Unit* gathios = GetIllidariCouncilMembers(bot).gathios;
+    Unit* gathios = GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER);
     if (!gathios || !gathios->HasAura(Id(BtSpells::SPELL_GATHIOS_SEAL_OF_COMMAND)))
         return false;
 
     Spell* judgement = gathios->FindCurrentSpellBySpellId(Id(BtSpells::SPELL_GATHIOS_JUDGEMENT));
     return judgement && judgement->getState() == SPELL_STATE_PREPARING &&
-        judgement->m_targets.GetUnitTarget() == bot && PlayerbotAI::IsMainTank(bot);
+        judgement->m_targets.GetUnitTarget() == bot;
 }
 
 bool IllidariCouncilMalandeCastingCircleOfHealingTrigger::IsActiveInEncounter()
@@ -498,42 +495,53 @@ bool IllidariCouncilMalandeCastingCircleOfHealingTrigger::IsActiveInEncounter()
 
 bool IllidariCouncilMalandeShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    return PlayerbotAI::IsTank(bot) && GetIllidariCouncilMembers(bot).malande &&
-        PlayerbotAI::IsAssistTankOfIndex(bot, 0, false);
+    return IsMalandeTank(bot) && GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE);
 }
 
 bool IllidariCouncilVerasShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsTank(bot))
+    if (!IsVerasTank(bot))
         return false;
 
-    Unit* veras = GetIllidariCouncilMembers(bot).veras;
-    if (!veras || IsVerasVanished(veras))
-        return false;
-
-    return PlayerbotAI::IsAssistTankOfIndex(bot, 1, false);
+    Unit* veras = GetIllidariCouncilMember(bot, BtNpcs::NPC_VERAS_DARKSHADOW);
+    return veras && !IsVerasVanished(veras);
 }
 
 bool IllidariCouncilZerevorShouldBeTankedByMageTrigger::IsActiveInEncounter()
 {
-    return IsZerevorMageTank(bot) && GetIllidariCouncilMembers(bot).zerevor;
+    return IsZerevorMageTank(bot) &&
+        GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
 }
 
 bool IllidariCouncilMageTankHealerShouldRepositionTrigger::IsActiveInEncounter()
 {
-    if (!PlayerbotAI::IsHeal(bot))
+    if (!IsMageTankHealer(bot))
         return false;
 
-    Unit* zerevor = GetIllidariCouncilMembers(bot).zerevor;
-    if (!zerevor)
-        return false;
-
-    if (!PlayerbotAI::IsAssistHealOfIndex(bot, 0, true) || !IsZerevorOnMageTank(bot, zerevor))
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
+    if (!IsZerevorOnMageTank(bot, zerevor))
         return false;
 
     Player* mageTank = GetZerevorMageTank(bot);
     return !IsMageTankHealerPositionSafe(bot->GetPosition(), mageTank, zerevor) ||
         !bot->IsWithinLOSInMap(mageTank);
+}
+
+// The "party member to heal" value can pick a badly hurt party member out of the healer's reach,
+// and the healer doesn't move to reach that player while Zerevor is on the mage tank. Healers don't
+// pick another target if they can't reach the first, so the healer might not heal anyone. In that
+// case, make it heal the mage tank (provided that the mage tank could use a heal).
+bool IllidariCouncilMageTankShouldBeHealedTrigger::IsActiveInEncounter()
+{
+    if (!IsMageTankHealer(bot))
+        return false;
+
+    Player* mageTank = GetZerevorMageTank(bot);
+    if (!mageTank || mageTank->GetHealthPct() >= MAGE_TANK_HEAL_PCT)
+        return false;
+
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
+    return IsZerevorOnMageTank(bot, zerevor);
 }
 
 bool IllidariCouncilRangedInterrupterShouldRepositionTrigger::IsActiveInEncounter()
@@ -550,18 +558,15 @@ bool IllidariCouncilNonTanksShouldAvoidZerevorTrigger::IsActiveInEncounter()
     if (PlayerbotAI::IsTank(bot) || IsZerevorMageTank(bot))
         return false;
 
-    Unit* zerevor = GetIllidariCouncilMembers(bot).zerevor;
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
     if (!zerevor || bot->GetExactDist2d(zerevor) >= ZEREVOR_ARCANE_EXPLOSION_CLEARANCE)
         return false;
 
-    Player* mageTank = GetZerevorMageTank(bot);
-    if (!mageTank)
+    if (!GetZerevorMageTank(bot))
         return false;
 
-    if (zerevor->GetVictim() == mageTank && PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
-        return false;
-
-    return true;
+    // The mage tank's healer has its own positioning action while Zerevor is on the mage tank.
+    return !IsMageTankHealer(bot) || !IsZerevorOnMageTank(bot, zerevor);
 }
 
 bool IllidariCouncilRangedShouldSpreadTrigger::IsActiveInEncounter()
@@ -569,10 +574,10 @@ bool IllidariCouncilRangedShouldSpreadTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsRanged(bot))
         return false;
 
-    if (!GetIllidariCouncilMembers(bot).zerevor)
+    if (!GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR))
         return false;
 
-    if (IsZerevorMageTank(bot) || PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
+    if (IsZerevorMageTank(bot) || IsMageTankHealer(bot))
         return false;
 
     return !HasDangerousCouncilAura(bot) &&
@@ -603,8 +608,7 @@ bool IllidariCouncilShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
     if (!members.gathios)
         return false;
 
-    if ((PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot)) ||
-        PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ||
+    if (IsGathiosTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ||
         IsZerevorMageTank(bot))
     {
         return false;

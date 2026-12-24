@@ -599,6 +599,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class IllidariCouncilMageTankShouldBeHealedTrigger : public BlackTempleEncounterTrigger
+{
+public:
+    IllidariCouncilMageTankShouldBeHealedTrigger(PlayerbotAI* botAI)
+        : BlackTempleEncounterTrigger(
+            botAI, "illidari council mage tank should be healed",
+            BtHelpers::BtBosses::DATA_ILLIDARI_COUNCIL) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class IllidariCouncilRangedInterrupterShouldRepositionTrigger : public BlackTempleEncounterTrigger
 {
 public:

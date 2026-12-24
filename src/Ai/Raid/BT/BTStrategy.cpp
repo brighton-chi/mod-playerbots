@@ -195,6 +195,10 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("illidari council mage tank healer should reposition",
         { NextAction("illidari council position mage tank healer", ACTION_RAID + 1) }));
 
+    // Lower than any standard heal so this action runs only if all default heals failed.
+    triggers.push_back(new TriggerNode("illidari council mage tank should be healed",
+        { NextAction("illidari council heal mage tank", ACTION_LIGHT_HEAL - 1.0f) }));
+
     triggers.push_back(new TriggerNode("illidari council ranged interrupter should reposition",
         { NextAction("illidari council position to interrupt malande", ACTION_RAID) }));
 
@@ -450,14 +454,11 @@ void AppendIllidanMeleeExclusions(PlayerbotAI* botAI, GuidSet& exclusions)
 // Zerevor will be out of range anyway).
 void AppendZerevorDebuffExclusion(Player* bot, GuidSet& exclusions)
 {
-    if (!IsBossInProgress(bot, MAP_BLACK_TEMPLE, Id(BtBosses::DATA_ILLIDARI_COUNCIL)))
-        return;
-
     Player* mageTank = GetZerevorMageTank(bot);
     if (!mageTank || mageTank == bot)
         return;
 
-    if (Unit* zerevor = GetIllidariCouncilMembers(bot).zerevor)
+    if (Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR))
         exclusions.insert(zerevor->GetGUID());
 }
 

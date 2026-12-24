@@ -535,8 +535,12 @@ float MotherShahrazFatalAttractionRunAwayMultiplier::GetValueInEncounter(Action*
 float IllidariCouncilControlMovementAndTargetingMultiplier::GetValueInEncounter(Action* action)
 {
     bool const inCombat = botAI->GetState() == BOT_STATE_COMBAT;
-    if (dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action))
-        return inCombat && GetIllidariCouncilMembers(bot).gathios ? 0.0f : 1.0f;
+    if (dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action) ||
+        dynamic_cast<TankAssistAction*>(action))
+    {
+        return inCombat && GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ?
+            0.0f : 1.0f;
+    }
 
     if (PlayerbotAI::IsTank(bot))
         return inCombat ? GetTankValue(action) : 1.0f;
@@ -550,12 +554,13 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetTankValue(Action*
     {
         // Save Spell Reflection for Judgement of Command via BlackTempleCastSpellReflectionAction.
         if (dynamic_cast<CastSpellReflectionAction*>(action))
-            return GetIllidariCouncilMembers(bot).gathios ? 0.0f : 1.0f;
+            return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ? 0.0f : 1.0f;
 
         if (dynamic_cast<CastVigilanceAction*>(action))
         {
-            if (!GetIllidariCouncilMembers(bot).gathios)
+            if (!GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER))
                 return 1.0f;
+
             // Do not siphon aggro from the mage tank.
             Player* mageTank = GetZerevorMageTank(bot);
             return mageTank && action->GetTarget() == mageTank ? 0.0f : 1.0f;
@@ -572,15 +577,12 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetTankValue(Action*
     }
 
     IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    Unit* gathios = members.gathios;
-    Unit* zerevor = members.zerevor;
-    Unit* malande = members.malande;
-    if (!gathios || !zerevor || !malande)
+    if (!members.gathios)
         return 1.0f;
 
     if (isAoeThreat)
     {
-        if (zerevor->GetVictim() == bot)
+        if (members.zerevor && members.zerevor->GetVictim() == bot)
             return 0.0f;
 
         return IsAnotherCouncilMemberWithin(
@@ -599,30 +601,32 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetTankValue(Action*
             return 0.0f;
 
         Unit* target = action->GetTarget();
-        if (target == malande)
-            return PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ? 1.0f : 0.0f;
+        if (!target)
+            return 0.0f;
 
-        return target && target == members.veras &&
-            PlayerbotAI::IsAssistTankOfIndex(bot, 1, false) ? 1.0f : 0.0f;
+        if (target == members.malande)
+            return IsMalandeTank(bot) ? 1.0f : 0.0f;
+
+        return target == members.veras && IsVerasTank(bot) ? 1.0f : 0.0f;
     }
 
     // The council tanks handle hazards via encounter actions.
     if (isAvoidAoe)
     {
-        if (PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, false))
+        if (IsGathiosTank(bot) || IsMalandeTank(bot))
             return 0.0f;
 
-        return members.veras && !IsVerasVanished(members.veras) &&
-            PlayerbotAI::IsAssistTankOfIndex(bot, 1, false) ? 0.0f : 1.0f;
+        return members.veras && !IsVerasVanished(members.veras) && IsVerasTank(bot) ? 0.0f : 1.0f;
     }
 
     // The Malande tank is the only one without a planned position, so it is allowed to tank face.
-    // Tank face arcs around Malande, so while she stands in a patch it moves the tank back into it,
-    // undoing the Focus Malande action's step out.
-    if (dynamic_cast<TankFaceAction*>(action) && PlayerbotAI::IsAssistTankOfIndex(bot, 0, false))
+    // Tank face arcs around Malande, so while a patch reaches into her melee range, it can move the
+    // tank back into the patch, undoing the Focus Malande action's step out.
+    if (members.malande && dynamic_cast<TankFaceAction*>(action) && IsMalandeTank(bot))
     {
-        float const reach = bot->GetMeleeRange(malande) + COUNCIL_PATCH_MARGIN;
-        return IsInCouncilPatch(*malande, gathios, zerevor, reach) ? 0.0f : 1.0f;
+        float const reach = bot->GetMeleeRange(members.malande) + COUNCIL_PATCH_MARGIN;
+        return IsInCouncilPatch(*members.malande, members.gathios, members.zerevor, reach) ?
+            0.0f : 1.0f;
     }
 
     return 0.0f;
@@ -642,8 +646,8 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetNonTankValue(Acti
 
     if (dynamic_cast<ReachSpellAction*>(action))
     {
-        return IsCircleRangedInterrupter(bot) && GetIllidariCouncilMembers(bot).malande ?
-            0.0f : 1.0f;
+        return IsCircleRangedInterrupter(bot) &&
+            GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE) ? 0.0f : 1.0f;
     }
 
     if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action) &&
@@ -653,37 +657,31 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetNonTankValue(Acti
         return PlayerbotAI::IsHeal(bot) ? GetHealerValue(action) : 1.0f;
     }
 
-    return GetIllidariCouncilMembers(bot).gathios ? 0.0f : 1.0f;
+    return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ? 0.0f : 1.0f;
 }
 
 // The mage tank's healer moves only by its own positioning action when Zerevor is on the mage tank,
 // and no other healer attempts to reach the mage tank to heal it.
 float IllidariCouncilControlMovementAndTargetingMultiplier::GetHealerValue(Action* action)
 {
-    bool const isHealReach = dynamic_cast<ReachPartyMemberToHealAction*>(action);
-    bool const isHealerMove = dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<AttackAction*>(action) &&
-        !dynamic_cast<IllidariCouncilPositionMageTankHealerAction*>(action);
-    if (!isHealReach && !isHealerMove)
-        return 1.0f;
-
-    IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    if (!members.zerevor)
-        return 1.0f;
-
-    bool const isMageTankHealer = PlayerbotAI::IsAssistHealOfIndex(bot, 0, true);
-
-    if (isHealReach && !isMageTankHealer)
+    if (!dynamic_cast<MovementAction*>(action) || dynamic_cast<AttackAction*>(action) ||
+        dynamic_cast<IllidariCouncilPositionMageTankHealerAction*>(action))
     {
-        Player* mageTank = GetZerevorMageTank(bot);
-        if (mageTank && AI_VALUE(Unit*, "party member to heal") == mageTank)
-            return 0.0f;
+        return 1.0f;
     }
 
-    if (isHealerMove)
-        return isMageTankHealer && IsZerevorOnMageTank(bot, members.zerevor) ? 0.0f : 1.0f;
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
+    if (!zerevor)
+        return 1.0f;
 
-    return 1.0f;
+    if (IsMageTankHealer(bot))
+        return IsZerevorOnMageTank(bot, zerevor) ? 0.0f : 1.0f;
+
+    if (!dynamic_cast<ReachPartyMemberToHealAction*>(action))
+        return 1.0f;
+
+    Player* mageTank = GetZerevorMageTank(bot);
+    return mageTank && AI_VALUE(Unit*, "party member to heal") == mageTank ? 0.0f : 1.0f;
 }
 
 // Melee wait if any part of their target's melee ring (plus padding) is in Arcane Explosion range.
@@ -693,12 +691,12 @@ bool IllidariCouncilControlMovementAndTargetingMultiplier::IsMeleeTargetNearZere
     if (!target)
         return false;
 
-    Unit* zerevor = GetIllidariCouncilMembers(bot).zerevor;
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
     if (!zerevor)
         return false;
 
-    return zerevor->GetExactDist2d(
-        target) < ZEREVOR_ARCANE_EXPLOSION_CLEARANCE + bot->GetMeleeRange(target);
+    float const clearance = ZEREVOR_ARCANE_EXPLOSION_CLEARANCE + bot->GetMeleeRange(target);
+    return zerevor->GetExactDist2d(target) < clearance;
 }
 
 float IllidariCouncilDisableMageTankActionsMultiplier::GetValueInEncounter(Action* action)
@@ -716,7 +714,7 @@ float IllidariCouncilDisableMageTankActionsMultiplier::GetValueInEncounter(Actio
     if (!IsZerevorMageTank(bot))
         return 1.0f;
 
-    return GetIllidariCouncilMembers(bot).zerevor ? 0.0f : 1.0f;
+    return GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR) ? 0.0f : 1.0f;
 }
 
 // Dampen Magic is the only buff on the council that can be dispelled, and the mage tank steals it.

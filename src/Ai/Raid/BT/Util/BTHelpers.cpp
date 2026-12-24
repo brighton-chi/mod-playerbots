@@ -69,38 +69,6 @@ constexpr std::string_view BossName(BtBosses boss)
     }
 }
 
-// The Council members add the raid to their threat lists only at the pull, not every 5s like most
-// bosses. So a resurrected bot can't find a member through its own threat list until it attacks or
-// is attacked by that member, or casts on an ally in the fight. Being blind to some members can
-// cause undesired behaviors (e.g., a bot attacks the wrong member because it doesn't see its
-// assigned one). To solve this, on a miss for any member, we check groupmates' threat lists for it.
-//
-// This approach is cheap here only because the members share a health pool and die together. So if
-// one is on a bot's threat list, all four are present, and the first living groupmate is likely to
-// have all members on its list. In other council fights, where members die separately, misses are
-// normal, and this approach would result in frequent inefficient full-raid scans.
-Unit* FindCouncilMember(Player* bot, std::string_view name)
-{
-    if (Unit* member = FindThreatTarget(bot, name))
-        return member;
-
-    Group* group = bot->GetGroup();
-    if (!group)
-        return nullptr;
-
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* player = ref->GetSource();
-        if (!player || player == bot || !player->IsAlive() || !bot->IsInMap(player))
-            continue;
-
-        if (Unit* member = FindThreatTarget(player, name))
-            return member;
-    }
-
-    return nullptr;
-}
-
 } // end anonymous namespace (Shared)
 
 Unit* GetBtBoss(Player* bot, BtBosses boss)
@@ -111,7 +79,7 @@ Unit* GetBtBoss(Player* bot, BtBosses boss)
     // The Council has no single boss unit, and Empyreal Balance shares the members' health, so
     // Gathios's health percentage is used to represent the Council's as a whole.
     if (boss == BtBosses::DATA_ILLIDARI_COUNCIL)
-        return FindCouncilMember(bot, "gathios the shatterer");
+        return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER);
 
     return FindThreatTarget(bot, BossName(boss));
 }
@@ -1314,10 +1282,26 @@ bool IsShahrazBeingPositioned(Unit* shahraz)
 namespace
 {
 
-// A blocked ray stops at the obstacle and still counts as success, so a point that returns short
-// means the move is blocked. Both callers compute the point rather than using a fixed position
-// (mage tank healer, Malande tank) and need it clear of the council patches, so a candidate that
-// clamps short is rejected instead of handed to MoveTo, which would stop the bot inside a patch.
+constexpr std::string_view CouncilMemberName(BtNpcs member)
+{
+    switch (member)
+    {
+        case BtNpcs::NPC_GATHIOS_THE_SHATTERER:
+            return "gathios the shatterer";
+        case BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR:
+            return "high nethermancer zerevor";
+        case BtNpcs::NPC_LADY_MALANDE:
+            return "lady malande";
+        case BtNpcs::NPC_VERAS_DARKSHADOW:
+            return "veras darkshadow";
+        default:
+            return {};
+    }
+}
+
+// If an obstacle or a ledge is in the way, CheckCollisionAndGetValidCoords can still return true,
+// with the point moved back to it. That could leave the point in a patch, so a point that moved is
+// rejected.
 bool CanMoveStraightTo(Player* bot, Position const& point)
 {
     constexpr float clampTolerance = 0.5f;
@@ -1332,6 +1316,43 @@ bool CanMoveStraightTo(Player* bot, Position const& point)
     }
 
     return point.GetExactDist2d(x, y) <= clampTolerance;
+}
+
+// Search rings of 16 points each around the center for the safe point closest to the bot. The bot
+// must also be able to move straight to it.
+template <typename SafetyCheck>
+bool FindRingPosition(
+    Player* bot, Position const& center, std::initializer_list<float> radii,
+    SafetyCheck const& isSafe, Position& destination)
+{
+    constexpr uint8 pointsPerRing = 16;
+
+    std::vector<Position> points;
+    for (float radius : radii)
+    {
+        for (uint8 i = 0; i < pointsPerRing; ++i)
+        {
+            float const angle = 2.0f * static_cast<float>(M_PI) * i / pointsPerRing;
+            points.emplace_back(
+                center.GetPositionX() + radius * std::cos(angle),
+                center.GetPositionY() + radius * std::sin(angle), bot->GetPositionZ());
+        }
+    }
+
+    std::ranges::sort(points, {}, [bot](Position const& point)
+    {
+        return bot->GetExactDist2d(point);
+    });
+
+    auto const it = std::ranges::find_if(points, [&](Position const& point)
+    {
+        return isSafe(point) && CanMoveStraightTo(bot, point);
+    });
+    if (it == points.end())
+        return false;
+
+    destination = *it;
+    return true;
 }
 
 bool IsGroupMemberNear(Player* bot, Position const& point, float radius)
@@ -1370,14 +1391,52 @@ float GetMalandeInterrupterTargetRange(PlayerbotAI* botAI)
 
 } // end anonymous namespace (Illidari Council)
 
+// The Council members add the raid to their threat lists only at the pull, not every 5s like most
+// bosses. So a resurrected bot can't find a member through its own threat list until it attacks or
+// is attacked by that member, or casts on an ally in the fight. Being blind to some members can
+// cause undesired behaviors (e.g., a bot attacks the wrong member because it doesn't see its
+// assigned one). To solve this, on a miss for any member, we check groupmates' threat lists for it.
+//
+// This approach is cheap here only because the members share a health pool and die together. So if
+// one is on a bot's threat list, all four are present, and the first living groupmate is likely to
+// have all members on its list. In other council fights, where members die separately, misses are
+// normal, and this approach would result in frequent inefficient full-raid scans.
+Unit* GetIllidariCouncilMember(Player* bot, BtNpcs member)
+{
+    std::string_view const name = CouncilMemberName(member);
+    if (Unit* unit = FindThreatTarget(bot, name))
+        return unit;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* player = ref->GetSource();
+        if (!player || player == bot || !player->IsAlive() || !bot->IsInMap(player))
+            continue;
+
+        if (Unit* unit = FindThreatTarget(player, name))
+            return unit;
+    }
+
+    return nullptr;
+}
+
 IllidariCouncilMembers GetIllidariCouncilMembers(Player* bot)
 {
     return {
-        FindCouncilMember(bot, "gathios the shatterer"),
-        FindCouncilMember(bot, "lady malande"),
-        FindCouncilMember(bot, "high nethermancer zerevor"),
-        FindCouncilMember(bot, "veras darkshadow"),
+        GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER),
+        GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE),
+        GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR),
+        GetIllidariCouncilMember(bot, BtNpcs::NPC_VERAS_DARKSHADOW),
     };
+}
+
+bool IsVerasVanished(Unit* veras)
+{
+    return veras && veras->HasAura(Id(BtSpells::SPELL_VERAS_VANISH));
 }
 
 bool UpdateIllidariCouncilClassRoleAnnouncement(PlayerbotAI* botAI)
@@ -1405,13 +1464,41 @@ bool IsZerevorMageTank(Player* player)
     return state && IsClassRolePlayer(player, state->zerevorMageTank);
 }
 
+bool IsZerevorOnMageTank(Player* bot, Unit* zerevor)
+{
+    if (!zerevor)
+        return false;
+
+    Player* mageTank = GetZerevorMageTank(bot);
+    return mageTank && zerevor->GetVictim() == mageTank;
+}
+
+bool IsMageTankHealer(Player* player)
+{
+    return player && PlayerbotAI::IsAssistHealOfIndex(player, 0, true);
+}
+
+bool IsGathiosTank(Player* player)
+{
+    return player && PlayerbotAI::IsTank(player) && PlayerbotAI::IsMainTank(player);
+}
+
+bool IsMalandeTank(Player* player)
+{
+    return player && PlayerbotAI::IsAssistTankOfIndex(player, 0, false);
+}
+
+bool IsVerasTank(Player* player)
+{
+    return player && PlayerbotAI::IsAssistTankOfIndex(player, 1, false);
+}
+
 bool IsIllidariCouncilDpsHoldActive(Player* bot)
 {
     if (!IsIllidariCouncilPetHoldActive(bot))
         return false;
 
-    return !((PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot)) ||
-        PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ||
+    return !(IsGathiosTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ||
         PlayerbotAI::IsAssistTankOfIndex(bot, 1, false) || IsZerevorMageTank(bot));
 }
 
@@ -1424,6 +1511,28 @@ bool IsIllidariCouncilPetHoldActive(Player* bot)
         GetMSTimeDiffToNow(*state->councilDpsWaitStartMs) < COUNCIL_DPS_WAIT_MS;
 }
 
+// Whether a council member the bot isn't attacking is within range of the bot or the target.
+// Avenger's Shield and Death and Decay are centered on the target, which can be 30 yd from the bot.
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range)
+{
+    Player* bot = botAI->GetBot();
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* ownTarget = AI_VALUE(Unit*, "current target");
+    IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
+    for (Unit* member : { members.gathios, members.malande, members.zerevor, members.veras })
+    {
+        if (!member || member == ownTarget)
+            continue;
+
+        if (bot->GetDistance(member) < range || (target && target->GetDistance(member) < range))
+            return true;
+    }
+
+    return false;
+}
+
+// Whether the bot is taking damage from a patch right now. For anything else, such as Malande or a
+// point the bot could move to, use IsInCouncilPatch.
 bool HasDangerousCouncilAura(Player* bot)
 {
     static constexpr std::array dangerousAuras = {
@@ -1439,22 +1548,6 @@ bool HasDangerousCouncilAura(Player* bot)
     }
 
     return false;
-}
-
-bool IsVerasVanished(Unit* veras)
-{
-    return veras && veras->HasAura(Id(BtSpells::SPELL_VERAS_VANISH));
-}
-
-bool CanInterruptCircleOfHealing(Unit* malande)
-{
-    if (!malande)
-        return false;
-
-    Spell* circle =
-        malande->FindCurrentSpellBySpellId(Id(BtSpells::SPELL_MALANDE_CIRCLE_OF_HEALING));
-    return circle && circle->getState() == SPELL_STATE_PREPARING &&
-        circle->GetCastTime() - circle->GetCastTimeRemaining() >= CIRCLE_OF_HEALING_REACTION_MS;
 }
 
 // Blizzard and Flamestrike are each on a 40s timer, 20s apart, and a patch lasts 12s, so only one
@@ -1481,10 +1574,8 @@ bool IsInZerevorPatch(Unit* zerevor, Position const& point, float margin)
 
 bool IsInCouncilPatch(Position const& point, Unit* gathios, Unit* zerevor, float margin)
 {
-    if (!gathios || !zerevor)
-        return false;
-
-    DynamicObject* consecration = gathios->GetDynObject(Id(BtSpells::SPELL_GATHIOS_CONSECRATION));
+    DynamicObject* consecration = gathios ?
+        gathios->GetDynObject(Id(BtSpells::SPELL_GATHIOS_CONSECRATION)) : nullptr;
     if (consecration && consecration->GetExactDist2d(point) < consecration->GetRadius() + margin)
         return true;
 
@@ -1494,6 +1585,78 @@ bool IsInCouncilPatch(Position const& point, Unit* gathios, Unit* zerevor, float
 bool IsMalandeInCouncilPatch(Unit* malande, Unit* gathios, Unit* zerevor)
 {
     return malande && gathios && zerevor && IsInCouncilPatch(*malande, gathios, zerevor);
+}
+
+bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Position& destination)
+{
+    if (!zerevor)
+        return false;
+
+    auto const isSafe = [&](Position const& point)
+    {
+        return !IsInCouncilPatch(point, gathios, zerevor, COUNCIL_PATCH_MARGIN);
+    };
+
+    return FindRingPosition(bot, *zerevor, { ZEREVOR_AVOID_DISTANCE }, isSafe, destination);
+}
+
+// In healing range of the mage tank but out of reach of a Blizzard centered on it, out of Arcane
+// Explosion range, and not standing in a patch.
+bool IsMageTankHealerPositionSafe(Position const& point, Player* mageTank, Unit* zerevor)
+{
+    if (!mageTank || !zerevor)
+        return false;
+
+    float const toMageTank = mageTank->GetExactDist2d(point);
+    if (toMageTank > MAGE_TANK_HEALER_MAX_DISTANCE || toMageTank < MAGE_TANK_HEALER_MIN_DISTANCE)
+        return false;
+
+    return zerevor->GetExactDist2d(point) >= ZEREVOR_ARCANE_EXPLOSION_CLEARANCE &&
+        !IsInZerevorPatch(zerevor, point, COUNCIL_PATCH_MARGIN);
+}
+
+bool FindMageTankHealerPosition(
+    Player* bot, Player* mageTank, Unit* zerevor, Position& destination)
+{
+    if (!mageTank || !zerevor)
+        return false;
+
+    auto const isSafe = [&](Position const& point)
+    {
+        return IsMageTankHealerPositionSafe(point, mageTank, zerevor) &&
+            mageTank->IsWithinLOS(
+                point.GetPositionX(), point.GetPositionY(), point.GetPositionZ());
+    };
+
+    // Both rings are inside the healer's minimum and maximum distances from the mage tank.
+    return FindRingPosition(bot, *mageTank, { 16.0f, 24.0f }, isSafe, destination);
+}
+
+bool FindMalandeTankPosition(
+    Player* bot, Unit* malande, Unit* gathios, Unit* zerevor, Position& destination)
+{
+    if (!malande)
+        return false;
+
+    auto const isSafe = [&](Position const& point)
+    {
+        return !IsInCouncilPatch(point, gathios, zerevor, COUNCIL_PATCH_MARGIN);
+    };
+
+    float const meleeRange = bot->GetMeleeRange(malande);
+    return FindRingPosition(
+        bot, *malande, { 0.5f * meleeRange, 0.85f * meleeRange }, isSafe, destination);
+}
+
+bool CanInterruptCircleOfHealing(Unit* malande)
+{
+    if (!malande)
+        return false;
+
+    Spell* circle =
+        malande->FindCurrentSpellBySpellId(Id(BtSpells::SPELL_MALANDE_CIRCLE_OF_HEALING));
+    return circle && circle->getState() == SPELL_STATE_PREPARING &&
+        circle->GetCastTime() - circle->GetCastTimeRemaining() >= CIRCLE_OF_HEALING_REACTION_MS;
 }
 
 // Ranged interrupt only when melee is unable to (when Malande is under Blessing of Protection
@@ -1606,177 +1769,32 @@ bool FindMalandeInterruptPosition(
     return true;
 }
 
-bool IsZerevorOnMageTank(Player* bot, Unit* zerevor)
+// CanCastSpell accepts any spell a pet knows without checking range or cooldown, so check manually.
+uint32 GetReadySpellLock(Creature* pet, Unit* target)
 {
-    if (!zerevor)
-        return false;
+    if (!pet || !target || !pet->IsAlive() || pet->GetEntry() != NPC_FELHUNTER)
+        return 0;
 
-    Player* mageTank = GetZerevorMageTank(bot);
-    return mageTank && zerevor->GetVictim() == mageTank;
-}
+    static constexpr std::array spellLockRanks = {
+        Id(BtSpells::SPELL_SPELL_LOCK_2),
+        Id(BtSpells::SPELL_SPELL_LOCK_1),
+    };
 
-bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Position& destination)
-{
-    if (!zerevor)
-        return false;
-
-    constexpr uint8 pointCount = 16;
-
-    std::vector<Position> candidates;
-    for (uint8 i = 0; i < pointCount; ++i)
+    for (uint32 spellLock : spellLockRanks)
     {
-        float const angle = 2.0f * static_cast<float>(M_PI) * i / pointCount;
-        Position const point(
-            zerevor->GetPositionX() + ZEREVOR_AVOID_DISTANCE * std::cos(angle),
-            zerevor->GetPositionY() + ZEREVOR_AVOID_DISTANCE * std::sin(angle),
-            bot->GetPositionZ());
-
-        if (!IsInCouncilPatch(point, gathios, zerevor, COUNCIL_PATCH_MARGIN))
-            candidates.push_back(point);
-    }
-
-    std::sort(
-        candidates.begin(), candidates.end(),
-        [bot](Position const& a, Position const& b)
-        {
-            return bot->GetExactDist2d(a) < bot->GetExactDist2d(b);
-        });
-
-    for (Position const& candidate : candidates)
-    {
-        if (!CanMoveStraightTo(bot, candidate))
+        if (!pet->HasSpell(spellLock))
             continue;
 
-        destination = candidate;
-        return true;
-    }
-
-    return false;
-}
-
-// Within heal range of the mage tank, clear of Arcane Explosion, and not standing in a patch.
-bool IsMageTankHealerPositionSafe(Position const& point, Player* mageTank, Unit* zerevor)
-{
-    if (!mageTank || !zerevor)
-        return false;
-
-    float const toMageTank = mageTank->GetExactDist2d(point);
-    if (toMageTank > MAGE_TANK_HEALER_MAX_DISTANCE || toMageTank < MAGE_TANK_HEALER_MIN_DISTANCE)
-        return false;
-
-    return zerevor->GetExactDist2d(point) >= ZEREVOR_ARCANE_EXPLOSION_CLEARANCE &&
-        !IsInZerevorPatch(zerevor, point, COUNCIL_PATCH_MARGIN);
-}
-
-bool FindMageTankHealerPosition(
-    Player* bot, Player* mageTank, Unit* zerevor, Position& destination)
-{
-    if (!mageTank || !zerevor)
-        return false;
-
-    static constexpr std::array ringRadii = { 16.0f, 24.0f };
-    constexpr uint8 pointsPerRing = 16;
-
-    std::vector<Position> candidates;
-    for (float radius : ringRadii)
-    {
-        for (uint8 i = 0; i < pointsPerRing; ++i)
+        if (pet->GetSpellHistory()->HasCooldown(spellLock) ||
+            !IsInSpellReach(pet, target, spellLock) || !pet->IsWithinLOSInMap(target))
         {
-            float const angle = 2.0f * static_cast<float>(M_PI) * i / pointsPerRing;
-            Position const point(
-                mageTank->GetPositionX() + radius * std::cos(angle),
-                mageTank->GetPositionY() + radius * std::sin(angle), bot->GetPositionZ());
-            if (IsMageTankHealerPositionSafe(point, mageTank, zerevor))
-                candidates.push_back(point);
-        }
-    }
-
-    std::sort(
-        candidates.begin(), candidates.end(),
-        [bot](Position const& a, Position const& b)
-        {
-            return bot->GetExactDist2d(a) < bot->GetExactDist2d(b);
-        });
-
-    for (Position const& candidate : candidates)
-    {
-        if (!CanMoveStraightTo(bot, candidate) ||
-            !mageTank->IsWithinLOS(
-                candidate.GetPositionX(), candidate.GetPositionY(), candidate.GetPositionZ()))
-        {
-            continue;
+            return 0;
         }
 
-        destination = candidate;
-        return true;
+        return spellLock;
     }
 
-    return false;
-}
-
-bool FindMalandeTankPosition(
-    Player* bot, Unit* malande, Unit* gathios, Unit* zerevor, Position& destination)
-{
-    if (!malande || !gathios || !zerevor)
-        return false;
-
-    static constexpr std::array ringFractions = { 0.5f, 0.85f };
-    constexpr uint8 pointsPerRing = 16;
-    float const meleeRange = bot->GetMeleeRange(malande);
-
-    std::vector<Position> candidates;
-    for (float fraction : ringFractions)
-    {
-        float const radius = meleeRange * fraction;
-        for (uint8 i = 0; i < pointsPerRing; ++i)
-        {
-            float const angle = 2.0f * static_cast<float>(M_PI) * i / pointsPerRing;
-            Position const point(
-                malande->GetPositionX() + radius * std::cos(angle),
-                malande->GetPositionY() + radius * std::sin(angle), bot->GetPositionZ());
-
-            if (!IsInCouncilPatch(point, gathios, zerevor, COUNCIL_PATCH_MARGIN))
-                candidates.push_back(point);
-        }
-    }
-
-    std::sort(
-        candidates.begin(), candidates.end(),
-        [bot](Position const& a, Position const& b)
-        {
-            return bot->GetExactDist2d(a) < bot->GetExactDist2d(b);
-        });
-
-    for (Position const& candidate : candidates)
-    {
-        if (!CanMoveStraightTo(bot, candidate))
-            continue;
-
-        destination = candidate;
-        return true;
-    }
-
-    return false;
-}
-
-// Whether a council member the bot isn't attacking is within range of the bot or the target.
-// Avenger's Shield and Death and Decay are centered on the target, which can be 30 yd from the bot.
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range)
-{
-    Player* bot = botAI->GetBot();
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    Unit* ownTarget = AI_VALUE(Unit*, "current target");
-    IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    for (Unit* member : { members.gathios, members.malande, members.zerevor, members.veras })
-    {
-        if (!member || member == ownTarget)
-            continue;
-
-        if (bot->GetDistance(member) < range || (target && target->GetDistance(member) < range))
-            return true;
-    }
-
-    return false;
+    return 0;
 }
 
 // Felhunters stay on Malande for Spell Lock; other pets attack their master's target, or Gathios
@@ -1804,34 +1822,6 @@ Unit* GetCouncilPetTarget(PlayerbotAI* botAI, Creature* pet)
     }
 
     return pet->IsValidAttackTarget(target) ? target : nullptr;
-}
-
-// CanCastSpell accepts any spell a pet knows without checking range or cooldown, so check manually.
-uint32 GetReadySpellLock(Creature* pet, Unit* target)
-{
-    if (!pet || !target || !pet->IsAlive() || pet->GetEntry() != NPC_FELHUNTER)
-        return 0;
-
-    static constexpr std::array spellLockRanks = {
-        Id(BtSpells::SPELL_SPELL_LOCK_2),
-        Id(BtSpells::SPELL_SPELL_LOCK_1),
-    };
-
-    for (uint32 spellLock : spellLockRanks)
-    {
-        if (!pet->HasSpell(spellLock))
-            continue;
-
-        if (pet->GetSpellHistory()->HasCooldown(spellLock) ||
-            !IsInSpellReach(pet, target, spellLock) || !pet->IsWithinLOSInMap(target))
-        {
-            return 0;
-        }
-
-        return spellLock;
-    }
-
-    return 0;
 }
 
 // Illidan Stormrage <The Betrayer>

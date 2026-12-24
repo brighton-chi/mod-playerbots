@@ -196,6 +196,7 @@ enum class BtNpcs : uint32
     NPC_GATHIOS_THE_SHATTERER     = 22949,
     NPC_HIGH_NETHERMANCER_ZEREVOR = 22950,
     NPC_LADY_MALANDE              = 22951,
+    NPC_VERAS_DARKSHADOW          = 22952,
 
     // Illidan Stormrage <The Betrayer>
     NPC_ILLIDAN_STORMRAGE         = 22917,
@@ -541,6 +542,14 @@ bool IsShahrazBeingPositioned(Unit* shahraz);
 
 // Illidari Council
 
+struct IllidariCouncilMembers
+{
+    Unit* gathios = nullptr;
+    Unit* malande = nullptr;
+    Unit* zerevor = nullptr;
+    Unit* veras = nullptr;
+};
+
 inline constexpr EncounterHelpers::ClassRole ZEREVOR_MAGE_TANK_ROLE = {
     .playerClass = CLASS_MAGE,
     .role = { "class_role_zerevor_mage_tank", "Zerevor mage tank" },
@@ -550,38 +559,46 @@ inline constexpr EncounterHelpers::ClassRole ZEREVOR_MAGE_TANK_ROLE = {
 inline constexpr float COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
 // 175 yd extends to the top of the steps leading to the courtyard outside the Council's room.
 inline constexpr float COUNCIL_CLASS_ROLE_REARM_DISTANCE = 175.0f;
-inline constexpr float COUNCIL_MEMBER_SEARCH_RADIUS = COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE;
+
 inline constexpr uint32 COUNCIL_DPS_WAIT_MS = 5 * IN_MILLISECONDS; // on pull
 // Tanks don't use AoE threat abilities if a council member they aren't attacking is this close to
 // them or their target. None of them reach farther than 10 yd, including Death and Decay and each
 // jump of Avenger's Shield.
 inline constexpr float COUNCIL_AOE_THREAT_CLEARANCE = 15.0f;
-// A minor spread is maintained by ranged when clear of hazards to avoid the next one hitting too
-// many bots at once.
-inline constexpr float COUNCIL_RANGED_SPREAD_DISTANCE = 4.0f;
-// HealDistance is 38.5 yd by default. This is the mage tank healer's manually imposed version.
-inline constexpr float MAGE_TANK_HEALER_MAX_DISTANCE = 38.0f;
-// Far enough that a patch centered on the mage tank can't reach the healer: 11.5 yd (10 yd radius
-// plus a player's 1.5 yd combat reach, 11.95 yd with Bloodlust), with another yard of margin.
-inline constexpr float MAGE_TANK_HEALER_MIN_DISTANCE = 12.5f;
-// A step toward the mage tank stops here, not at MIN_DISTANCE: path steps stop a little inside
-// their stop distance, which would put the healer just inside the minimum. The extra half yard
-// also covers path steps measured in 3D against this 2D minimum.
-inline constexpr float MAGE_TANK_HEALER_STEP_STOP_DISTANCE = MAGE_TANK_HEALER_MIN_DISTANCE + 0.5f;
-// Zerevor casts Arcane Explosion when anyone is within 10 yd, plus both combat reaches (14.65 yd,
-// 15.1 yd with Bloodlust).
-inline constexpr float ZEREVOR_ARCANE_EXPLOSION_CLEARANCE = 16.0f;
-// Non-tanks closer than the safe distance move away to this distance from Zerevor.
-inline constexpr float ZEREVOR_AVOID_DISTANCE = 18.0f;
+
 // A patch hits a player whose center is within its radius plus the player's 1.5 yd combat reach
 // (1.95 yd with Bloodlust), and we add another yard for good measure.
 inline constexpr float COUNCIL_PATCH_MARGIN = 2.5f;
+// Zerevor casts Arcane Explosion when anyone is within 10 yd, plus both combat reaches (14.65 yd,
+// 15.1 yd with Bloodlust).
+inline constexpr float ZEREVOR_ARCANE_EXPLOSION_CLEARANCE = 16.0f;
+// Non-tanks closer to Zerevor than ZEREVOR_ARCANE_EXPLOSION_CLEARANCE move out to this distance.
+inline constexpr float ZEREVOR_AVOID_DISTANCE = 18.0f;
+// A minor spread is maintained by ranged when clear of hazards to avoid the next one hitting too
+// many bots at once.
+inline constexpr float COUNCIL_RANGED_SPREAD_DISTANCE = 4.0f;
+
+inline constexpr float SPELLSTEAL_RANGE = 30.0f;
+// HealDistance is 38.5 yd by default. This is the mage tank healer's manually imposed version.
+inline constexpr float MAGE_TANK_HEALER_MAX_DISTANCE = 38.0f;
+// Far enough that a Blizzard centered on the mage tank can't reach the healer: 11.5 yd (10 yd
+// radius plus a player's 1.5 yd combat reach, 11.95 yd with Bloodlust), with another yard of
+// margin. Flamestrike reaches no farther.
+inline constexpr float MAGE_TANK_HEALER_MIN_DISTANCE = 12.5f;
+// A step toward the mage tank stops here, not at MAGE_TANK_HEALER_MIN_DISTANCE, because path steps
+// stop a little inside their stop distance, which would put the healer just inside the minimum. The
+// extra half yard also covers path steps measured in 3D against this 2D minimum.
+inline constexpr float MAGE_TANK_HEALER_STEP_STOP_DISTANCE = MAGE_TANK_HEALER_MIN_DISTANCE + 0.5f;
+// If the healer's standard heals fail, it heals the mage tank directly while the mage tank's health
+// is below this percent.
+inline constexpr float MAGE_TANK_HEAL_PCT = 70.0f;
+
+inline constexpr float COUNCIL_MEMBER_SEARCH_RADIUS = COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE;
 // Manual delay to interrupt a Circle of Healing cast in progress.
 inline constexpr int32 CIRCLE_OF_HEALING_REACTION_MS = 200;
 // A ranged interrupter casting at the same time that Malande is casting Circle of Healing will stop
 // its cast if it would end with less than this time left on Circle of Healing's cast.
 inline constexpr int32 CIRCLE_OF_HEALING_CASTER_MARGIN_MS = 500;
-inline constexpr float SPELLSTEAL_RANGE = 30.0f;
 inline constexpr float COUNTERSPELL_RANGE = 30.0f;
 inline constexpr float WIND_SHEAR_RANGE = 25.0f;
 // Mages and elemental shamans aim this far inside their interrupt's range of Malande.
@@ -602,41 +619,43 @@ inline std::array const ZEREVOR_TANK_POSITIONS = {
     Position{ 644.597f, 338.875f, 271.688f },
 };
 
-struct IllidariCouncilMembers
-{
-    Unit* gathios = nullptr;
-    Unit* malande = nullptr;
-    Unit* zerevor = nullptr;
-    Unit* veras = nullptr;
-};
-
+Unit* GetIllidariCouncilMember(Player* bot, BtNpcs member);
 IllidariCouncilMembers GetIllidariCouncilMembers(Player* bot);
+bool IsVerasVanished(Unit* veras);
+
 bool UpdateIllidariCouncilClassRoleAnnouncement(PlayerbotAI* botAI);
 Player* GetZerevorMageTank(Player* bot);
 bool IsZerevorMageTank(Player* player);
+bool IsZerevorOnMageTank(Player* bot, Unit* zerevor);
+bool IsMageTankHealer(Player* player);
+bool IsGathiosTank(Player* player);
+bool IsMalandeTank(Player* player);
+bool IsVerasTank(Player* player);
+
 bool IsIllidariCouncilDpsHoldActive(Player* bot);
 bool IsIllidariCouncilPetHoldActive(Player* bot);
+bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
+
 bool HasDangerousCouncilAura(Player* bot);
-bool IsVerasVanished(Unit* veras);
-bool CanInterruptCircleOfHealing(Unit* malande);
 bool IsInZerevorPatch(Unit* zerevor, Position const& point, float margin = 0.0f);
 bool IsInCouncilPatch(Position const& point, Unit* gathios, Unit* zerevor, float margin = 0.0f);
 bool IsMalandeInCouncilPatch(Unit* malande, Unit* gathios, Unit* zerevor);
-bool ShouldRangedInterruptCircleOfHealing(Unit* malande, Unit* gathios, Unit* zerevor);
-bool IsCircleRangedInterrupter(Player* bot);
-bool IsInMalandeInterruptPosition(PlayerbotAI* botAI, Unit* malande);
-bool FindMalandeInterruptPosition(
-    PlayerbotAI* botAI, IllidariCouncilMembers const& members, Position& destination);
-bool IsZerevorOnMageTank(Player* bot, Unit* zerevor);
 bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Position& destination);
 bool IsMageTankHealerPositionSafe(Position const& point, Player* mageTank, Unit* zerevor);
 bool FindMageTankHealerPosition(
     Player* bot, Player* mageTank, Unit* zerevor, Position& destination);
 bool FindMalandeTankPosition(
     Player* bot, Unit* malande, Unit* gathios, Unit* zerevor, Position& destination);
-bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
-Unit* GetCouncilPetTarget(PlayerbotAI* botAI, Creature* pet);
+
+bool CanInterruptCircleOfHealing(Unit* malande);
+bool ShouldRangedInterruptCircleOfHealing(Unit* malande, Unit* gathios, Unit* zerevor);
+bool IsCircleRangedInterrupter(Player* bot);
+bool IsInMalandeInterruptPosition(PlayerbotAI* botAI, Unit* malande);
+bool FindMalandeInterruptPosition(
+    PlayerbotAI* botAI, IllidariCouncilMembers const& members, Position& destination);
 uint32 GetReadySpellLock(Creature* pet, Unit* target);
+
+Unit* GetCouncilPetTarget(PlayerbotAI* botAI, Creature* pet);
 
 // Illidan Stormrage <The Betrayer>
 

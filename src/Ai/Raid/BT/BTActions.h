@@ -558,6 +558,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class IllidariCouncilHealMageTankAction : public Action
+{
+public:
+    IllidariCouncilHealMageTankAction(PlayerbotAI* botAI)
+        : Action(botAI, "illidari council heal mage tank") {}
+    bool Execute(Event event) override;
+};
+
 class IllidariCouncilPositionToInterruptMalandeAction : public MovementAction
 {
 public:
@@ -619,6 +627,7 @@ public:
     IllidariCouncilAnnounceClassRolesAction(PlayerbotAI* botAI)
         : Action(botAI, "illidari council announce class roles") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 // Illidan Stormrage <The Betrayer>

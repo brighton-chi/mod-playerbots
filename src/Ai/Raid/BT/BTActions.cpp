@@ -1625,7 +1625,7 @@ bool IllidariCouncilMisdirectToTanksAction::Execute(Event /*event*/)
 
 bool IllidariCouncilMainTankPositionGathiosAction::Execute(Event /*event*/)
 {
-    Unit* gathios = GetIllidariCouncilMembers(bot).gathios;
+    Unit* gathios = GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER);
     if (!gathios)
         return false;
 
@@ -1748,14 +1748,8 @@ bool IllidariCouncilFirstAssistTankFocusMalandeAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != malande)
         return Attack(malande);
 
-    if (!HasDangerousCouncilAura(bot) || !bot->IsWithinMeleeRange(malande))
-        return false;
-
-    if (!members.gathios || !members.zerevor)
-        return false;
-
-    if (!IsInCouncilPatch(
-            bot->GetPosition(), members.gathios, members.zerevor, COUNCIL_PATCH_MARGIN))
+    if (!HasDangerousCouncilAura(bot) || !bot->IsWithinMeleeRange(malande) ||
+        !IsInCouncilPatch(*bot, members.gathios, members.zerevor, COUNCIL_PATCH_MARGIN))
     {
         return false;
     }
@@ -1772,7 +1766,7 @@ bool IllidariCouncilFirstAssistTankFocusMalandeAction::Execute(Event /*event*/)
 
 bool IllidariCouncilSecondAssistTankPositionVerasAction::Execute(Event /*event*/)
 {
-    Unit* veras = GetIllidariCouncilMembers(bot).veras;
+    Unit* veras = GetIllidariCouncilMember(bot, BtNpcs::NPC_VERAS_DARKSHADOW);
     if (!veras)
         return false;
 
@@ -1802,24 +1796,23 @@ bool IllidariCouncilSecondAssistTankPositionVerasAction::Execute(Event /*event*/
 
 bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
 {
-    Unit* zerevor = GetIllidariCouncilMembers(bot).zerevor;
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
     if (!zerevor)
         return false;
 
-    if (bot->HasAura(Id(BtSpells::SPELL_VIGILANCE)))
-    {
-        bot->RemoveOwnedAura(
-            Id(BtSpells::SPELL_VIGILANCE), ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
-    }
+    // Warrior bots don't cast Vigilance on the mage tank during the fight, but the mage tank could
+    // still have it from before the pull.
+    bot->RemoveOwnedAura(
+        Id(BtSpells::SPELL_VIGILANCE), ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
 
     if (AI_VALUE(Unit*, "current target") != zerevor && Attack(zerevor))
         return true;
 
-    constexpr uint32 spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
     // The mage tank needs Dampen Magic to survive Zerevor, so stealing it is top priority. A
     // custom move is needed since CanCastSpell does not reject a target out of range.
     if (zerevor->HasAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC)))
     {
+        constexpr uint32 spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
         if (!IsInSpellReach(bot, zerevor, spellsteal))
         {
             float stepX;
@@ -1849,9 +1842,9 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
 
     float moveX;
     float moveY;
-    bool backwards; // not used: the mage tank never moves backwards
+    bool backwards;
     if (!GetStepToPosition(
-            bot, ZEREVOR_TANK_POSITIONS[_tankStep], BT_ARRIVAL_DISTANCE, zerevor, moveX, moveY,
+            bot, ZEREVOR_TANK_POSITIONS[_tankStep], BT_ARRIVAL_DISTANCE, nullptr, moveX, moveY,
             backwards))
     {
         return false;
@@ -1859,7 +1852,7 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
 
     return MoveTo(
         MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
-        MovementPriority::MOVEMENT_COMBAT, true, false);
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
 bool IllidariCouncilPositionMageTankHealerAction::Execute(Event /*event*/)
@@ -1869,7 +1862,7 @@ bool IllidariCouncilPositionMageTankHealerAction::Execute(Event /*event*/)
         return false;
 
     Player* mageTank = GetZerevorMageTank(bot);
-    Unit* zerevor = GetIllidariCouncilMembers(bot).zerevor;
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
     if (!mageTank || !zerevor)
         return false;
 
@@ -1892,6 +1885,38 @@ bool IllidariCouncilPositionMageTankHealerAction::Execute(Event /*event*/)
     return MoveTo(
         MAP_BLACK_TEMPLE, stepX, stepY, bot->GetPositionZ(), false, false, false, false, priority,
         true, false);
+}
+
+bool IllidariCouncilHealMageTankAction::Execute(Event /*event*/)
+{
+    Player* mageTank = GetZerevorMageTank(bot);
+    if (!mageTank)
+        return false;
+
+    auto const castHeal = [&](char const* name)
+    {
+        uint32 const spellId = AI_VALUE2(uint32, "spell id", name);
+        return IsInSpellReach(bot, mageTank, spellId) &&
+            botAI->CanCastSpell(spellId, mageTank) && botAI->CastSpell(spellId, mageTank);
+    };
+
+    // Each class uses its main single-target heal with a cast time. Druids use Regrowth because
+    // they don't get Nourish until level 80. They don't use Healing Touch because it sucks.
+    switch (bot->getClass())
+    {
+        case CLASS_DRUID:
+            // Casting Regrowth again would waste what's left of the first one, so try Swiftmend.
+            return (botAI->HasAura("regrowth", mageTank) && castHeal("swiftmend")) ||
+                castHeal("regrowth");
+        case CLASS_PALADIN:
+            return castHeal("holy light");
+        case CLASS_PRIEST:
+            return castHeal("greater heal");
+        case CLASS_SHAMAN:
+            return castHeal("healing wave");
+        default:
+            return false;
+    }
 }
 
 bool IllidariCouncilPositionToInterruptMalandeAction::Execute(Event /*event*/)
@@ -2051,8 +2076,12 @@ bool IllidariCouncilManageDpsTimerAction::Execute(Event /*event*/)
 
 bool IllidariCouncilAnnounceClassRolesAction::Execute(Event /*event*/)
 {
-    return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE) &&
-        UpdateIllidariCouncilClassRoleAnnouncement(botAI);
+    return UpdateIllidariCouncilClassRoleAnnouncement(botAI);
+}
+
+bool IllidariCouncilAnnounceClassRolesAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }
 
 // Illidan Stormrage <The Betrayer>

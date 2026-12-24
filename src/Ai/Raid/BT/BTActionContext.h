@@ -182,6 +182,9 @@ public:
         creators["illidari council position mage tank healer"] =
             &RaidBlackTempleActionContext::illidari_council_position_mage_tank_healer;
 
+        creators["illidari council heal mage tank"] =
+            &RaidBlackTempleActionContext::illidari_council_heal_mage_tank;
+
         creators["illidari council position to interrupt malande"] =
             &RaidBlackTempleActionContext::illidari_council_position_to_interrupt_malande;
 
@@ -534,6 +537,10 @@ private:
     static Action* illidari_council_position_mage_tank_healer(PlayerbotAI* botAI)
     {
         return new IllidariCouncilPositionMageTankHealerAction(botAI);
+    }
+    static Action* illidari_council_heal_mage_tank(PlayerbotAI* botAI)
+    {
+        return new IllidariCouncilHealMageTankAction(botAI);
     }
     static Action* illidari_council_position_to_interrupt_malande(PlayerbotAI* botAI)
     {
