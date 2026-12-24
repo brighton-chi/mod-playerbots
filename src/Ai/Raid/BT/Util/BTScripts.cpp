@@ -162,8 +162,8 @@ public:
     }
 };
 
-// During a period when melee cannot interrupt Malande (Blessing of Protection, or a hazard patch on
-// her), ranged that can interrupt Lady Malande's Circle of Healing stop their own casts to do it.
+// During a period when melee cannot interrupt Malande (see ShouldRangedInterruptCircleOfHealing),
+// ranged that can interrupt Lady Malande's Circle of Healing stop their own casts to do it.
 class IllidariCouncilCircleOfHealingSpellListenerScript : public AllSpellScript
 {
 public:

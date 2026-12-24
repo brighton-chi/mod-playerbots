@@ -684,19 +684,14 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetHealerValue(Actio
     return mageTank && AI_VALUE(Unit*, "party member to heal") == mageTank ? 0.0f : 1.0f;
 }
 
-// Melee wait if any part of their target's melee ring (plus padding) is in Arcane Explosion range.
 bool IllidariCouncilControlMovementAndTargetingMultiplier::IsMeleeTargetNearZerevor()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target)
         return false;
 
-    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
-    if (!zerevor)
-        return false;
-
-    float const clearance = ZEREVOR_ARCANE_EXPLOSION_CLEARANCE + bot->GetMeleeRange(target);
-    return zerevor->GetExactDist2d(target) < clearance;
+    return IsTooCloseToZerevorForMelee(
+        bot, target, GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR));
 }
 
 float IllidariCouncilDisableMageTankActionsMultiplier::GetValueInEncounter(Action* action)
@@ -747,11 +742,11 @@ float IllidariCouncilHoldMisdirectionAndDispelsMultiplier::GetValueInEncounter(A
             return 1.0f;
     }
 
-    return GetIllidariCouncilMembers(bot).gathios ? 0.0f : 1.0f;
+    return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ? 0.0f : 1.0f;
 }
 
-// Ranged interrupts are saved for Circle of Healing. Melee ones are gated by a range check
-// because otherwise cast failed due to being out of range still turns the bot toward its target.
+// Ranged interrupts are saved for Circle of Healing. Melee ones are gated by a range check because
+// CastSpell selects the target and turns the bot toward it before the cast fails for range.
 float IllidariCouncilManageInterruptsMultiplier::GetValueInEncounter(Action* action)
 {
     switch (bot->getClass())
@@ -788,7 +783,7 @@ float IllidariCouncilManageInterruptsMultiplier::GetValueInEncounter(Action* act
             if (!healerInterrupt)
                 return 1.0f;
 
-            Unit* malande = GetIllidariCouncilMembers(bot).malande;
+            Unit* malande = GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE);
             if (!malande)
                 return 1.0f;
 
@@ -799,7 +794,7 @@ float IllidariCouncilManageInterruptsMultiplier::GetValueInEncounter(Action* act
             return 1.0f;
     }
 
-    return GetIllidariCouncilMembers(bot).malande ? 0.0f : 1.0f;
+    return GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE) ? 0.0f : 1.0f;
 }
 
 float IllidariCouncilHoldDpsMultiplier::GetValueInEncounter(Action* action)

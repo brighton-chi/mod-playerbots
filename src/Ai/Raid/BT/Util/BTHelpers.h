@@ -94,7 +94,7 @@ enum class BtSpells : uint32
 
     // Gathios the Shatterer
     SPELL_GATHIOS_BLESSING_OF_PROTECTION  = 41450,
-    SPELL_BLESSING_OF_SPELL_WARDING       = 41451,
+    SPELL_GATHIOS_SPELL_WARDING           = 41451,
     SPELL_GATHIOS_JUDGEMENT               = 41467,
     SPELL_GATHIOS_SEAL_OF_COMMAND         = 41469,
     SPELL_GATHIOS_CONSECRATION            = 41541,
@@ -244,6 +244,7 @@ Unit* GetBtBoss(Player* bot, BtBosses boss);
 std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot);
 bool IsAssistTankPullHoldActive(Player* bot);
 GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry);
+uint8 GetHunterBotIndex(Player* bot);
 uint32 GetAuraElapsedMs(Aura const* aura);
 void FaceUnit(Player* bot, Unit* unit);
 
@@ -593,7 +594,9 @@ inline constexpr float MAGE_TANK_HEALER_STEP_STOP_DISTANCE = MAGE_TANK_HEALER_MI
 // is below this percent.
 inline constexpr float MAGE_TANK_HEAL_PCT = 70.0f;
 
-inline constexpr float COUNCIL_MEMBER_SEARCH_RADIUS = COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE;
+// Measured from Malande to find Gathios and Zerevor when she starts casting Circle of Healing. The
+// Council's evade boundary is an ellipse 190 yd long, so they are never farther from her than that.
+inline constexpr float COUNCIL_MEMBER_SEARCH_RADIUS = 190.0f;
 // Manual delay to interrupt a Circle of Healing cast in progress.
 inline constexpr int32 CIRCLE_OF_HEALING_REACTION_MS = 200;
 // A ranged interrupter casting at the same time that Malande is casting Circle of Healing will stop
@@ -603,8 +606,8 @@ inline constexpr float COUNTERSPELL_RANGE = 30.0f;
 inline constexpr float WIND_SHEAR_RANGE = 25.0f;
 // Mages and elemental shamans aim this far inside their interrupt's range of Malande.
 inline constexpr float CIRCLE_INTERRUPTER_RANGE_MARGIN = 2.0f;
-// The strategy needs extra spacing and thus assumes all Elemental Shamans have taken Elemental
-// Reach, which is part of the standard ele pve bot build.
+// The strategy needs extra spacing and thus assumes all elemental shamans have taken Elemental
+// Reach, which is part of the standard "ele pve" bot build.
 inline constexpr float ELEMENTAL_REACH_BONUS_RANGE = 6.0f;
 
 inline std::array const GATHIOS_TANK_POSITIONS = {
@@ -636,10 +639,11 @@ bool IsIllidariCouncilDpsHoldActive(Player* bot);
 bool IsIllidariCouncilPetHoldActive(Player* bot);
 bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range);
 
+bool IsTooCloseToZerevorForMelee(Player* bot, Unit* target, Unit* zerevor);
 bool HasDangerousCouncilAura(Player* bot);
 bool IsInZerevorPatch(Unit* zerevor, Position const& point, float margin = 0.0f);
 bool IsInCouncilPatch(Position const& point, Unit* gathios, Unit* zerevor, float margin = 0.0f);
-bool IsMalandeInCouncilPatch(Unit* malande, Unit* gathios, Unit* zerevor);
+bool IsMalandeUnsafeForMelee(Unit* malande, Unit* gathios, Unit* zerevor);
 bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Position& destination);
 bool IsMageTankHealerPositionSafe(Position const& point, Player* mageTank, Unit* zerevor);
 bool FindMageTankHealerPosition(

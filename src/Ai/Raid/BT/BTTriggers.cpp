@@ -477,20 +477,19 @@ bool IllidariCouncilMalandeCastingCircleOfHealingTrigger::IsActiveInEncounter()
         return false;
     }
 
-    if (!PlayerbotAI::IsDps(bot) || IsZerevorMageTank(bot))
+    if (PlayerbotAI::IsHeal(bot) || IsZerevorMageTank(bot))
         return false;
 
-    IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    if (!members.malande || !members.gathios || !members.zerevor)
+    Unit* malande = GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE);
+    if (!CanInterruptCircleOfHealing(malande))
         return false;
 
-    if (PlayerbotAI::IsRanged(bot) &&
-        !ShouldRangedInterruptCircleOfHealing(members.malande, members.gathios, members.zerevor))
-    {
-        return false;
-    }
+    if (!PlayerbotAI::IsRanged(bot))
+        return true;
 
-    return CanInterruptCircleOfHealing(members.malande);
+    return ShouldRangedInterruptCircleOfHealing(
+        malande, GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER),
+        GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR));
 }
 
 bool IllidariCouncilMalandeShouldBeTankedTrigger::IsActiveInEncounter()
@@ -549,7 +548,7 @@ bool IllidariCouncilRangedInterrupterShouldRepositionTrigger::IsActiveInEncounte
     if (!IsCircleRangedInterrupter(bot) || bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
         return false;
 
-    Unit* malande = GetIllidariCouncilMembers(bot).malande;
+    Unit* malande = GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE);
     return malande && !IsInMalandeInterruptPosition(botAI, malande);
 }
 
@@ -584,6 +583,14 @@ bool IllidariCouncilRangedShouldSpreadTrigger::IsActiveInEncounter()
         GetNearestPlayerInRadius(bot, COUNCIL_RANGED_SPREAD_DISTANCE);
 }
 
+bool IllidariCouncilShouldManagePetAggressionTrigger::IsActiveInEncounter()
+{
+    if (!HasControllableMinion(bot))
+        return false;
+
+    return IsMinionStanceWrongForHold(bot, IsIllidariCouncilPetHoldActive(bot));
+}
+
 bool IllidariCouncilPetShouldSwitchTargetTrigger::IsActiveInEncounter()
 {
     Guardian* pet = bot->GetGuardianPet();
@@ -594,36 +601,32 @@ bool IllidariCouncilPetShouldSwitchTargetTrigger::IsActiveInEncounter()
     return target && pet->GetVictim() != target;
 }
 
-bool IllidariCouncilShouldManagePetAggressionTrigger::IsActiveInEncounter()
-{
-    if (!HasControllableMinion(bot))
-        return false;
-
-    return IsMinionStanceWrongForHold(bot, IsIllidariCouncilPetHoldActive(bot));
-}
-
 bool IllidariCouncilShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
 {
-    IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    if (!members.gathios)
+    if (!GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER))
         return false;
 
-    if (IsGathiosTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ||
-        IsZerevorMageTank(bot))
-    {
+    if (IsGathiosTank(bot) || IsMalandeTank(bot) || IsZerevorMageTank(bot))
         return false;
-    }
 
     // The Veras tank is included in the DPS assignment action when Veras is vanished.
-    if (!PlayerbotAI::IsAssistTankOfIndex(bot, 1, false))
+    if (!IsVerasTank(bot))
         return true;
 
-    return !members.veras || IsVerasVanished(members.veras);
+    Unit* veras = GetIllidariCouncilMember(bot, BtNpcs::NPC_VERAS_DARKSHADOW);
+    return !veras || IsVerasVanished(veras);
 }
 
 bool IllidariCouncilShouldManageDpsTimerTrigger::IsActiveInEncounter()
 {
-    return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE) && GetIllidariCouncilMembers(bot).gathios;
+    if (!IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
+        return false;
+
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    if (state && state->councilDpsWaitStartMs)
+        return false;
+
+    return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER);
 }
 
 // Illidan Stormrage <The Betrayer>

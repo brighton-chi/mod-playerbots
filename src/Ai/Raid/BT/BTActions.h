@@ -474,9 +474,6 @@ private:
 
 // Illidari Council
 
-// Hunter bots in group order: the first, and any after the fourth, misdirect Zerevor to the mage
-// tank; the second, Malande to the first assist tank; the third, Gathios to the main tank; and the
-// fourth, Veras to the second assist tank.
 class IllidariCouncilMisdirectToTanksAction : public Action
 {
 public:
@@ -512,6 +509,7 @@ public:
     bool Execute(Event event) override;
 
 private:
+    bool CastInterrupt(Unit* malande, uint32 spellId);
     bool CastWarriorInterrupt(Unit* malande);
 };
 
@@ -582,14 +580,6 @@ public:
     bool Execute(Event event) override;
 };
 
-class IllidariCouncilCommandPetTargetAction : public AttackAction
-{
-public:
-    IllidariCouncilCommandPetTargetAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "illidari council command pet target") {}
-    bool Execute(Event event) override;
-};
-
 class IllidariCouncilSetPetStanceAction : public Action
 {
 public:
@@ -600,6 +590,14 @@ public:
 
 private:
     std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
+};
+
+class IllidariCouncilCommandPetTargetAction : public Action
+{
+public:
+    IllidariCouncilCommandPetTargetAction(PlayerbotAI* botAI)
+        : Action(botAI, "illidari council command pet target") {}
+    bool Execute(Event event) override;
 };
 
 class IllidariCouncilAssignDpsTargetsAction : public AttackAction
@@ -648,7 +646,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool TryMisdirectToFlameTanks(Group* group);
+    bool TryMisdirectToFlameTanks();
     bool TryMisdirectToWarlockTank(Unit* illidan);
 };
 

@@ -131,6 +131,30 @@ GuidVector FindAttackerGuidsWithEntry(PlayerbotAI* botAI, uint32 entry)
     return matchingGuids;
 }
 
+// The hunter bot's place in group order among the living hunter bots (0 = first, 1 = second, etc.)
+uint8 GetHunterBotIndex(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return 0;
+
+    uint8 index = 0;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member == bot)
+            break;
+
+        if (member && member->IsAlive() && bot->IsInMap(member) &&
+            member->getClass() == CLASS_HUNTER && GET_PLAYERBOT_AI(member))
+        {
+            ++index;
+        }
+    }
+
+    return index;
+}
+
 uint32 GetAuraElapsedMs(Aura const* aura)
 {
     return aura ? static_cast<uint32>(aura->GetMaxDuration() - aura->GetDuration()) : 0;
@@ -1364,8 +1388,11 @@ bool IsGroupMemberNear(Player* bot, Position const& point, float radius)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member != bot && member->IsAlive() && member->GetExactDist2d(point) < radius)
+        if (member && member != bot && member->IsAlive() && bot->IsInMap(member) &&
+            member->GetExactDist2d(point) < radius)
+        {
             return true;
+        }
     }
 
     return false;
@@ -1498,12 +1525,12 @@ bool IsIllidariCouncilDpsHoldActive(Player* bot)
     if (!IsIllidariCouncilPetHoldActive(bot))
         return false;
 
-    return !(IsGathiosTank(bot) || PlayerbotAI::IsAssistTankOfIndex(bot, 0, false) ||
-        PlayerbotAI::IsAssistTankOfIndex(bot, 1, false) || IsZerevorMageTank(bot));
+    return !IsGathiosTank(bot) && !IsMalandeTank(bot) && !IsVerasTank(bot) &&
+        !IsZerevorMageTank(bot);
 }
 
-// The pull hold's window, whatever the bot's role, from engage until COUNCIL_DPS_WAIT_MS after the
-// tracker stamps it. Every pet is held for all of it, the Zerevor mage tank's included.
+// The hold starts with the encounter and ends COUNCIL_DPS_WAIT_MS after the mechanic tracker
+// records the pull. It covers every bot's pets, including the Zerevor mage tank's.
 bool IsIllidariCouncilPetHoldActive(Player* bot)
 {
     BtInstanceState const* state = FindBtState(bot->GetInstanceId());
@@ -1529,6 +1556,17 @@ bool IsAnotherCouncilMemberWithin(PlayerbotAI* botAI, Unit* target, float range)
     }
 
     return false;
+}
+
+// Melee can't approach the target if any part of its melee ring (plus padding) is in Arcane
+// Explosion range.
+bool IsTooCloseToZerevorForMelee(Player* bot, Unit* target, Unit* zerevor)
+{
+    if (!target || !zerevor)
+        return false;
+
+    float const clearance = ZEREVOR_ARCANE_EXPLOSION_CLEARANCE + bot->GetMeleeRange(target);
+    return zerevor->GetExactDist2d(target) < clearance;
 }
 
 // Whether the bot is taking damage from a patch right now. For anything else, such as Malande or a
@@ -1582,9 +1620,16 @@ bool IsInCouncilPatch(Position const& point, Unit* gathios, Unit* zerevor, float
     return IsInZerevorPatch(zerevor, point, margin);
 }
 
-bool IsMalandeInCouncilPatch(Unit* malande, Unit* gathios, Unit* zerevor)
+// Whether Malande is too close to Zerevor or in a patch, so all melee DPS leave her.
+bool IsMalandeUnsafeForMelee(Unit* malande, Unit* gathios, Unit* zerevor)
 {
-    return malande && gathios && zerevor && IsInCouncilPatch(*malande, gathios, zerevor);
+    if (!malande)
+        return false;
+
+    if (zerevor && zerevor->GetExactDist2d(malande) < ZEREVOR_ARCANE_EXPLOSION_CLEARANCE)
+        return true;
+
+    return IsInCouncilPatch(*malande, gathios, zerevor);
 }
 
 bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Position& destination)
@@ -1659,20 +1704,21 @@ bool CanInterruptCircleOfHealing(Unit* malande)
         circle->GetCastTime() - circle->GetCastTimeRemaining() >= CIRCLE_OF_HEALING_REACTION_MS;
 }
 
-// Ranged interrupt only when melee is unable to (when Malande is under Blessing of Protection
-// or is standing in a hazard patch).
+// Ranged interrupt only when melee is unable to (when Malande is under Blessing of Protection,
+// is standing in a hazard patch, or is too close to Zerevor), and never when she is under Blessing
+// of Spell Warding, which makes her immune to their interrupts.
 bool ShouldRangedInterruptCircleOfHealing(Unit* malande, Unit* gathios, Unit* zerevor)
 {
-    if (!malande || malande->HasAura(Id(BtSpells::SPELL_BLESSING_OF_SPELL_WARDING)))
+    if (!malande || malande->HasAura(Id(BtSpells::SPELL_GATHIOS_SPELL_WARDING)))
         return false;
 
     return malande->HasAura(Id(BtSpells::SPELL_GATHIOS_BLESSING_OF_PROTECTION)) ||
-        IsMalandeInCouncilPatch(malande, gathios, zerevor);
+        IsMalandeUnsafeForMelee(malande, gathios, zerevor);
 }
 
+// Warlocks also interrupt but do so with felhunters, so they do not need special positioning.
 bool IsCircleRangedInterrupter(Player* bot)
 {
-    // Warlocks also interrupt but do so with Felhunters, so they do not need special positioning.
     uint8 const botClass = bot->getClass();
     if (botClass != CLASS_MAGE && botClass != CLASS_SHAMAN)
         return false;
@@ -1695,7 +1741,7 @@ bool IsInMalandeInterruptPosition(PlayerbotAI* botAI, Unit* malande)
     if (!target || bot->IsWithinCombatRange(target, targetRange + CONTACT_DISTANCE))
         return true;
 
-    // Interrupt range to Malande wins if no point is in range of Malande and Gathios.
+    // If no point is in range of both Malande and the bot's target, prefer Malande for interrupts.
     float const targetRadius = targetRange + bot->GetCombatReach() + target->GetCombatReach();
     return target->GetExactDist2d(malande) >=
         GetMalandeInterruptRingRadius(bot, *malande) + targetRadius;
@@ -1740,12 +1786,10 @@ bool FindMalandeInterruptPosition(
             candidates.push_back(point);
     }
 
-    std::sort(
-        candidates.begin(), candidates.end(),
-        [bot](Position const& a, Position const& b)
-        {
-            return bot->GetExactDist2d(a) < bot->GetExactDist2d(b);
-        });
+    std::ranges::sort(candidates, {}, [bot](Position const& point)
+    {
+        return bot->GetExactDist2d(point);
+    });
 
     for (Position const& candidate : candidates)
     {
@@ -1761,11 +1805,12 @@ bool FindMalandeInterruptPosition(
         return true;
     }
 
-    Position const nearestTarget = getRingPoint(axisAngle);
-    if (!isClearOfHazards(nearestTarget))
+    // If no point works, take the one closest to the bot's target, even if a groupmate is near it.
+    Position const fallback = getRingPoint(axisAngle);
+    if (!isClearOfHazards(fallback))
         return false;
 
-    destination = nearestTarget;
+    destination = fallback;
     return true;
 }
 
@@ -1801,27 +1846,23 @@ uint32 GetReadySpellLock(Creature* pet, Unit* target)
 // when the master has no target the pet can attack. Nothing during the pull hold.
 Unit* GetCouncilPetTarget(PlayerbotAI* botAI, Creature* pet)
 {
-    if (!pet || IsIllidariCouncilPetHoldActive(botAI->GetBot()))
+    Player* bot = botAI->GetBot();
+    if (!pet || IsIllidariCouncilPetHoldActive(bot))
         return nullptr;
 
-    IllidariCouncilMembers const members = GetIllidariCouncilMembers(botAI->GetBot());
-    if (!members.gathios)
-        return nullptr;
-
-    Unit* target = members.gathios;
-    if (pet->GetEntry() == NPC_FELHUNTER && members.malande)
+    if (pet->GetEntry() == NPC_FELHUNTER)
     {
-        target = members.malande;
-    }
-    else
-    {
-        AiObjectContext* context = botAI->GetAiObjectContext();
-        Unit* ownerTarget = AI_VALUE(Unit*, "current target");
-        if (ownerTarget && ownerTarget->IsAlive() && pet->IsValidAttackTarget(ownerTarget))
-            target = ownerTarget;
+        Unit* malande = GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE);
+        return malande && pet->IsValidAttackTarget(malande) ? malande : nullptr;
     }
 
-    return pet->IsValidAttackTarget(target) ? target : nullptr;
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* ownerTarget = AI_VALUE(Unit*, "current target");
+    if (ownerTarget && ownerTarget->IsAlive() && pet->IsValidAttackTarget(ownerTarget))
+        return ownerTarget;
+
+    Unit* gathios = GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER);
+    return gathios && pet->IsValidAttackTarget(gathios) ? gathios : nullptr;
 }
 
 // Illidan Stormrage <The Betrayer>

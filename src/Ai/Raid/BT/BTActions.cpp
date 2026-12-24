@@ -1564,63 +1564,33 @@ std::vector<Player*> MotherShahrazBreakFatalAttractionAction::GetAttractedPlayer
 
 // Illidari Council
 
+// Hunter bots in group order: the first, and any after the fourth, misdirect Zerevor to the mage
+// tank; the second, Malande to the first assist tank; the third, Gathios to the main tank; and the
+// fourth, Veras to the second assist tank.
 bool IllidariCouncilMisdirectToTanksAction::Execute(Event /*event*/)
 {
-    Group* group = bot->GetGroup();
-    if (!group)
-        return false;
-
-    std::vector<Player*> hunters;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    BtNpcs councilMember = BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR;
+    Player* tank = nullptr;
+    switch (GetHunterBotIndex(bot))
     {
-        Player* member = ref->GetSource();
-        if (member && member->IsAlive() && bot->IsInMap(member) &&
-            member->getClass() == CLASS_HUNTER && GET_PLAYERBOT_AI(member))
-        {
-            hunters.push_back(member);
-        }
-    }
-
-    int8 hunterIndex = -1;
-    for (size_t i = 0; i < hunters.size(); ++i)
-    {
-        if (hunters[i] == bot)
-        {
-            hunterIndex = static_cast<int8>(i);
+        case 1:
+            councilMember = BtNpcs::NPC_LADY_MALANDE;
+            tank = GetGroupAssistTank(bot, 0);
             break;
-        }
-    }
-    if (hunterIndex == -1)
-        return false;
-
-    IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    Unit* councilTarget = nullptr;
-    Player* tankTarget = nullptr;
-    if (hunterIndex == 0 || hunterIndex >= 4)
-    {
-        councilTarget = members.zerevor;
-        tankTarget = GetZerevorMageTank(bot);
-    }
-    else if (hunterIndex == 1)
-    {
-        councilTarget = members.malande;
-        tankTarget = GetGroupAssistTank(bot, 0);
-    }
-    else if (hunterIndex == 2)
-    {
-        councilTarget = members.gathios;
-        tankTarget = GetGroupMainTank(bot);
-    }
-    else if (hunterIndex == 3)
-    {
-        councilTarget = members.veras;
-        tankTarget = GetGroupAssistTank(bot, 1);
+        case 2:
+            councilMember = BtNpcs::NPC_GATHIOS_THE_SHATTERER;
+            tank = GetGroupMainTank(bot);
+            break;
+        case 3:
+            councilMember = BtNpcs::NPC_VERAS_DARKSHADOW;
+            tank = GetGroupAssistTank(bot, 1);
+            break;
+        default:
+            tank = GetZerevorMageTank(bot);
+            break;
     }
 
-    if (!tankTarget || !tankTarget->IsAlive())
-        return false;
-
-    return MisdirectToTank(botAI, councilTarget, tankTarget);
+    return tank && MisdirectToTank(botAI, GetIllidariCouncilMember(bot, councilMember), tank);
 }
 
 bool IllidariCouncilMainTankPositionGathiosAction::Execute(Event /*event*/)
@@ -1658,41 +1628,31 @@ bool IllidariCouncilMainTankPositionGathiosAction::Execute(Event /*event*/)
 
 bool IllidariCouncilInterruptCircleOfHealingAction::Execute(Event /*event*/)
 {
-    Unit* malande = GetIllidariCouncilMembers(bot).malande;
+    Unit* malande = GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE);
     if (!malande)
         return false;
-
-    // CanCastSpell does not reject targets that are out of range. The cast fails at CastSpell, and
-    // for every interrupt here but Counterspell, a failed cast still turns the bot toward its
-    // target. Hence, we do an upfront range check.
-    auto const castInterrupt = [&](uint32 spellId)
-    {
-        return IsInSpellReach(bot, malande, spellId) && botAI->CanCastSpell(spellId, malande) &&
-            botAI->CastSpell(spellId, malande);
-    };
 
     switch (bot->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-            return castInterrupt(Id(BtSpells::SPELL_MIND_FREEZE));
+            return CastInterrupt(malande, Id(BtSpells::SPELL_MIND_FREEZE));
         case CLASS_MAGE:
         {
             constexpr uint32 counterspell = Id(BtSpells::SPELL_COUNTERSPELL);
-            bool const inReach = IsInSpellReach(bot, malande, counterspell);
-            if (inReach && bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) &&
-                !bot->GetSpellHistory()->HasCooldown(counterspell))
+            if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL) &&
+                !bot->GetSpellHistory()->HasCooldown(counterspell) &&
+                IsInSpellReach(bot, malande, counterspell))
             {
                 bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
                 return true;
             }
 
-            return inReach && botAI->CanCastSpell(counterspell, malande) &&
-                botAI->CastSpell(counterspell, malande);
+            return CastInterrupt(malande, counterspell);
         }
         case CLASS_ROGUE:
-            return castInterrupt(Id(BtSpells::SPELL_KICK));
+            return CastInterrupt(malande, Id(BtSpells::SPELL_KICK));
         case CLASS_SHAMAN:
-            return castInterrupt(Id(BtSpells::SPELL_WIND_SHEAR));
+            return CastInterrupt(malande, Id(BtSpells::SPELL_WIND_SHEAR));
         case CLASS_WARLOCK:
         {
             Pet* pet = bot->GetPet();
@@ -1706,23 +1666,22 @@ bool IllidariCouncilInterruptCircleOfHealingAction::Execute(Event /*event*/)
     }
 }
 
-// Pummel requires Berserker Stance. This makes Arms Warriors stance change, which keeps 10 rage
+bool IllidariCouncilInterruptCircleOfHealingAction::CastInterrupt(Unit* malande, uint32 spellId)
+{
+    return IsInSpellReach(bot, malande, spellId) && botAI->CanCastSpell(spellId, malande) &&
+        botAI->CastSpell(spellId, malande);
+}
+
+// Pummel requires Berserker Stance. This makes arms warriors stance change, which keeps 10 rage
 // from Stance Mastery (Pummel's cost), allowing Pummel to be cast on the next tick.
 bool IllidariCouncilInterruptCircleOfHealingAction::CastWarriorInterrupt(Unit* malande)
 {
     constexpr uint32 pummel = Id(BtSpells::SPELL_PUMMEL);
     if (bot->GetShapeshiftForm() == FORM_BERSERKERSTANCE)
-    {
-        return IsInSpellReach(bot, malande, pummel) && botAI->CanCastSpell(pummel, malande) &&
-            botAI->CastSpell(pummel, malande);
-    }
+        return CastInterrupt(malande, pummel);
 
-    constexpr uint32 shieldBash = Id(BtSpells::SPELL_SHIELD_BASH);
-    if (IsInSpellReach(bot, malande, shieldBash) && botAI->CanCastSpell(shieldBash, malande) &&
-        botAI->CastSpell(shieldBash, malande))
-    {
+    if (CastInterrupt(malande, Id(BtSpells::SPELL_SHIELD_BASH)))
         return true;
-    }
 
     if (PlayerbotAI::IsTank(bot))
         return false;
@@ -1962,13 +1921,6 @@ bool IllidariCouncilNonTanksAvoidZerevorAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_FORCED, true, backwards);
 }
 
-bool IllidariCouncilCommandPetTargetAction::Execute(Event /*event*/)
-{
-    Guardian* pet = bot->GetGuardianPet();
-    Unit* target = GetCouncilPetTarget(botAI, pet);
-    return target && CommandPetAttack(pet, target);
-}
-
 bool IllidariCouncilSetPetStanceAction::Execute(Event /*event*/)
 {
     return SetMinionStancesForHold(
@@ -1982,28 +1934,30 @@ bool IllidariCouncilSetPetStanceAction::ResetPetStance()
     return restored;
 }
 
+bool IllidariCouncilCommandPetTargetAction::Execute(Event /*event*/)
+{
+    Guardian* pet = bot->GetGuardianPet();
+    Unit* target = GetCouncilPetTarget(botAI, pet);
+    return target && CommandPetAttack(pet, target);
+}
+
 bool IllidariCouncilAssignDpsTargetsAction::Execute(Event /*event*/)
 {
-    // Select a target without attacking while the DPS hold is active.
-    bool const isDpsHeld = IsIllidariCouncilDpsHoldActive(bot);
-
     IllidariCouncilMembers const members = GetIllidariCouncilMembers(bot);
-    Unit* veras = members.veras;
-    if (IsVerasVanished(veras))
-        veras = nullptr;
-
-    bool const isCaster = PlayerbotAI::IsCaster(bot);
-    uint32 const immunity = isCaster ? Id(BtSpells::SPELL_BLESSING_OF_SPELL_WARDING) :
-        Id(BtSpells::SPELL_GATHIOS_BLESSING_OF_PROTECTION);
-
     Unit* gathios = members.gathios;
     Unit* malande = members.malande;
     Unit* zerevor = members.zerevor;
     if (!gathios || !malande || !zerevor)
         return false;
 
+    Unit* veras = IsVerasVanished(members.veras) ? nullptr : members.veras;
+
+    bool const isCaster = PlayerbotAI::IsCaster(bot);
+    uint32 const immunity = isCaster ? Id(BtSpells::SPELL_GATHIOS_SPELL_WARDING) :
+        Id(BtSpells::SPELL_GATHIOS_BLESSING_OF_PROTECTION);
+
     Unit* target = nullptr;
-    if (zerevor && PlayerbotAI::IsAssistHealOfIndex(bot, 0, true))
+    if (IsMageTankHealer(bot))
     {
         target = zerevor;
     }
@@ -2011,27 +1965,29 @@ bool IllidariCouncilAssignDpsTargetsAction::Execute(Event /*event*/)
     {
         // Casters prefer Gathios because Veras has spell resistance. But switch off any target that
         // becomes temporarily immune.
-        if (gathios && !gathios->HasAura(immunity))
+        if (!gathios->HasAura(immunity))
             target = gathios;
         else if (veras && !veras->HasAura(immunity))
             target = veras;
-        else if (malande && !malande->HasAura(immunity))
+        else if (!malande->HasAura(immunity))
             target = malande;
     }
     else if (ShouldAttackMalande(malande, gathios, zerevor))
     {
         // Rogues, warriors, DKs, and enhancement shamans attack Malande for interrupt duty. Rogues
-        // and Warriors switch off when she has Blessing of Protection; DKs and shamans stay since
-        // their interrupts still work. Everybody switches off when she is in a hazard patch.
+        // and warriors switch off when she has Blessing of Protection; DKs and shamans stay since
+        // their interrupts still work. Everybody switches off when she is in a hazard patch or too
+        // close to Zerevor.
         target = malande;
     }
-    // Remainder: Hunters, cats, retribution paladins, and unassigned bears and paladin tanks.
-    // Attack Veras if present and not immune. Otherwise, attack Gathios.
+    // Everybody else (hunters, cats, retribution paladins, unassigned bears and paladin tanks, and
+    // melee that switched off Malande) attacks Veras if he is present and not immune. Otherwise,
+    // they attack Gathios.
     else if (veras && !veras->HasAura(immunity))
     {
         target = veras;
     }
-    else if (gathios && !gathios->HasAura(immunity))
+    else if (!gathios->HasAura(immunity))
     {
         target = gathios;
     }
@@ -2039,17 +1995,19 @@ bool IllidariCouncilAssignDpsTargetsAction::Execute(Event /*event*/)
     if (!target || AI_VALUE(Unit*, "current target") == target)
         return false;
 
-    return isDpsHeld ? SelectTarget(botAI, target) : Attack(target);
+    // Select a target without attacking while the DPS hold is active.
+    return IsIllidariCouncilDpsHoldActive(bot) ? SelectTarget(botAI, target) : Attack(target);
 }
 
 bool IllidariCouncilAssignDpsTargetsAction::ShouldAttackMalande(
     Unit* malande, Unit* gathios, Unit* zerevor)
 {
-    if (zerevor->GetExactDist2d(malande) < ZEREVOR_ARCANE_EXPLOSION_CLEARANCE ||
-        IsMalandeInCouncilPatch(malande, gathios, zerevor))
-    {
+    if (IsMalandeUnsafeForMelee(malande, gathios, zerevor))
         return false;
-    }
+
+    // Melee can't move to Malande this close to Zerevor, so only those already on her stay.
+    if (IsTooCloseToZerevorForMelee(bot, malande, zerevor) && !bot->IsWithinMeleeRange(malande))
+        return false;
 
     switch (bot->getClass())
     {
@@ -2066,12 +2024,7 @@ bool IllidariCouncilAssignDpsTargetsAction::ShouldAttackMalande(
 
 bool IllidariCouncilManageDpsTimerAction::Execute(Event /*event*/)
 {
-    Unit* gathios = GetIllidariCouncilMembers(bot).gathios;
-    if (!gathios)
-        return false;
-
-    return EmplaceIfUnset(
-        BtState(gathios->GetMap()->GetInstanceId()).councilDpsWaitStartMs, getMSTime());
+    return EmplaceIfUnset(BtState(bot->GetInstanceId()).councilDpsWaitStartMs, getMSTime());
 }
 
 bool IllidariCouncilAnnounceClassRolesAction::Execute(Event /*event*/)
@@ -2109,17 +2062,13 @@ bool IllidanStormragePositionOnGrateDuringSpeechAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-// Hunters misdirect onto the main tank at each Phase 1, 3 and 5 start, and onto the warlock tank in
-// Demon Form. During phase 2, the second hunter bot by GUID misdirects the West Flame to its tank,
-// and the first and any others misdirect the East Flame (which is killed first).
+// Hunters misdirect onto the main tank at phase 1 start and each phase 3 and 5 start, and onto the
+// warlock tank in Demon Form. During phase 2, the second hunter bot in group order misdirects the
+// West Flame, and the first and any others misdirect the East Flame (which is killed first).
 bool IllidanStormrageMisdirectToTanksAction::Execute(Event /*event*/)
 {
     Unit* illidan = GetBtBoss(bot, BtBosses::DATA_ILLIDAN_STORMRAGE);
     if (!illidan)
-        return false;
-
-    Group* group = bot->GetGroup();
-    if (!group)
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
@@ -2131,33 +2080,16 @@ bool IllidanStormrageMisdirectToTanksAction::Execute(Event /*event*/)
         return mainTank && mainTank->IsAlive() && MisdirectToTank(botAI, illidan, mainTank);
     }
 
-    if (phase == IllidanPhase::Flying && TryMisdirectToFlameTanks(group))
+    if (phase == IllidanPhase::Flying && TryMisdirectToFlameTanks())
         return true;
 
     return phase == IllidanPhase::Demon && TryMisdirectToWarlockTank(illidan);
 }
 
-bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToFlameTanks(Group* group)
+bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToFlameTanks()
 {
-    GuidVector hunters;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && member->IsAlive() && bot->IsInMap(member) &&
-            member->getClass() == CLASS_HUNTER && GET_PLAYERBOT_AI(member))
-        {
-            hunters.push_back(member->GetGUID());
-        }
-    }
-
-    std::sort(hunters.begin(), hunters.end());
-    auto const it = std::find(hunters.begin(), hunters.end(), bot->GetGUID());
-    if (it == hunters.end())
-        return false;
-
     // Each hunter acts as soon as its own Flame is up.
-    auto const hunterIndex = std::distance(hunters.begin(), it);
-    bool const isEast = hunterIndex != 1;
+    bool const isEast = GetHunterBotIndex(bot) != 1;
     auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
     Unit* flame = isEast ? eastFlame : westFlame;
     if (!flame || flame->GetHealthPct() <= BOSS_ENGAGED_HEALTH_PCT)
