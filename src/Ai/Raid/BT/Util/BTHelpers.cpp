@@ -1991,7 +1991,7 @@ bool IsIllidanTank(Player* player)
     return player && PlayerbotAI::IsTank(player) && PlayerbotAI::IsMainTank(player);
 }
 
-// Illidan, the Flames of Azzinoth, the Parasitic Shadowfiends, and the Eye Blast trigger.
+// Illidan, the Flames of Azzinoth, Blazes, Parasitic Shadowfiends, and the Eye Blast trigger.
 GuidVector FindIllidanUnitGuids(Player* bot)
 {
     return FindCreatureGuidsAround(
@@ -2000,6 +2000,7 @@ GuidVector FindIllidanUnitGuids(Player* bot)
             Id(BtNpcs::NPC_FLAME_OF_AZZINOTH),
             Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND),
             Id(BtNpcs::NPC_ILLIDAN_DB_TARGET),
+            Id(BtNpcs::NPC_BLAZE),
         });
 }
 
@@ -2648,12 +2649,12 @@ int32 GetIllidanGrateStackIndex(Player* bot)
     return GetIllidanRosterIndex(bots, {}, bot->GetGUID(), ILLIDAN_GRATE_POSITIONS.size());
 }
 
-Aura* GetParasiticShadowfiendAura(Player* player)
+Aura const* GetParasiticShadowfiendAura(Player* player)
 {
     if (!player)
         return nullptr;
 
-    if (Aura* aura = player->GetAura(Id(BtSpells::SPELL_PARASITIC_SHADOWFIEND_PRIMARY)))
+    if (Aura const* aura = player->GetAura(Id(BtSpells::SPELL_PARASITIC_SHADOWFIEND_PRIMARY)))
         return aura;
 
     return player->GetAura(Id(BtSpells::SPELL_PARASITIC_SHADOWFIEND_SECONDARY));
@@ -2664,7 +2665,6 @@ bool HasParasiticShadowfiend(Player* player)
     return GetParasiticShadowfiendAura(player);
 }
 
-// A Shadowfiend has a 1 yd combat reach.
 Unit* GetNearestParasiticShadowfiend(PlayerbotAI* botAI, Unit* unit)
 {
     if (!unit)
@@ -2707,7 +2707,7 @@ bool IsNearNewParasiticShadowfiend(PlayerbotAI* botAI)
 
         Unit* shadowfiend = botAI->GetUnit(guid);
         if (shadowfiend && shadowfiend->IsAlive() &&
-            bot->GetExactDist2d(shadowfiend) <= ILLIDAN_SHADOWFIEND_BIRTHER_DISTANCE &&
+            bot->GetExactDist2d(shadowfiend) <= ILLIDAN_NEW_SHADOWFIEND_DISTANCE &&
             shadowfiend->GetHealthPct() >= ILLIDAN_SHADOWFIEND_FINISH_HEALTH_PCT)
         {
             return true;
@@ -2781,8 +2781,7 @@ bool IsExemptFromIllidanInfectionRun(Unit* illidan, Player* player)
     if (illidan->GetVictim() == player || IsIllidanTank(player))
         return true;
 
-    return GetIllidanPhase(illidan) == IllidanPhase::Demon &&
-        GetIllidanWarlockTank(player) == player;
+    return GetIllidanPhase(illidan) == IllidanPhase::Demon && IsIllidanWarlockTank(player);
 }
 
 // A bot infected in phase 1 that still has the debuff when phase 2 starts will stay at the
@@ -2818,7 +2817,7 @@ GuidVector FindIllidanTrapHunterGuids(Player* bot)
         }
     }
 
-    std::sort(trapHunters.begin(), trapHunters.end());
+    std::ranges::sort(trapHunters);
     return trapHunters;
 }
 
@@ -2831,11 +2830,8 @@ bool IsIllidanTrapHunterReady(Player* hunter)
 
 bool IsIllidanTrapHunterOnDuty(Player* bot)
 {
-    if (bot->getClass() != CLASS_HUNTER || HasParasiticShadowfiend(bot) ||
-        bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)))
-    {
+    if (bot->getClass() != CLASS_HUNTER || !IsIllidanTrapHunterReady(bot))
         return false;
-    }
 
     auto const* infections = FindIllidanInfections(bot->GetInstanceId());
     if (!infections)
@@ -2850,38 +2846,33 @@ bool IsIllidanTrapHunterOnDuty(Player* bot)
     return false;
 }
 
+// Return true for a trap that is not yet sprung, or for a sprung one with enough time left.
 bool IsFrostTrapAt(Player* bot, Position const& infectionPosition, int32 minDurationMs)
 {
-    std::list<GameObject*> traps;
-    bot->GetGameObjectListWithEntryInGrid(
-        traps, Id(BtObjects::GO_FROST_TRAP), ILLIDAN_ADD_SEARCH_RADIUS);
-    for (GameObject* trap : traps)
+    GuidVector const trapGuids = FindGameObjectGuidsAround(
+        bot, infectionPosition, ILLIDAN_FROST_TRAP_DISTANCE, { Id(BtObjects::GO_FROST_TRAP) });
+    for (ObjectGuid const& guid : trapGuids)
     {
-        if (trap->isSpawned() &&
-            trap->GetExactDist2d(infectionPosition) <= ILLIDAN_FROST_TRAP_DISTANCE)
-        {
+        GameObject* trap = ObjectAccessor::GetGameObject(*bot, guid);
+        if (trap && trap->isSpawned())
             return true;
-        }
     }
 
-    std::list<WorldObject*> objects;
-    Acore::AllWorldObjectsInRange check(bot, ILLIDAN_ADD_SEARCH_RADIUS);
-    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
-        bot, objects, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
-    Cell::VisitObjects(bot, searcher, ILLIDAN_ADD_SEARCH_RADIUS);
-
-    for (WorldObject* object : objects)
+    auto isCoveringPatch = [&](WorldObject* object)
     {
         DynamicObject* patch = object->ToDynObject();
-        if (patch && patch->GetSpellId() == Id(BtSpells::SPELL_FROST_TRAP_AURA) &&
+        return patch && patch->GetSpellId() == Id(BtSpells::SPELL_FROST_TRAP_AURA) &&
             patch->GetExactDist2d(infectionPosition) < patch->GetRadius() &&
-            patch->GetDuration() >= minDurationMs)
-        {
-            return true;
-        }
-    }
+            patch->GetDuration() >= minDurationMs && bot->InSamePhase(patch);
+    };
+    std::list<WorldObject*> patches;
+    Acore::WorldObjectListSearcher<decltype(isCoveringPatch)> searcher(
+        bot, patches, isCoveringPatch, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
+    Cell::VisitObjects(
+        infectionPosition.GetPositionX(), infectionPosition.GetPositionY(), bot->GetMap(),
+        searcher, ILLIDAN_FROST_TRAP_ICE_SEARCH_RADIUS);
 
-    return false;
+    return !patches.empty();
 }
 
 bool IsWestFlameOfAzzinothTank(Player* player)
@@ -2964,7 +2955,7 @@ bool IsPositionInEyeBlastDangerArea(Position const& pos, EyeBlastDangerArea cons
         return false;
 
     Position const closest = GetClosestPointOnSegment(area.start, area.end, pos);
-    return pos.GetExactDist2d(closest) < area.width;
+    return pos.GetExactDist2d(closest) < area.clearance;
 }
 
 bool IsPathInEyeBlastDangerArea(

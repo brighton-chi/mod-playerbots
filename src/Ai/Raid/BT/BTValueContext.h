@@ -79,13 +79,10 @@ public:
     IllidanStormrageInfectedPlayersValue(PlayerbotAI* botAI)
         : CalculatedValue<GuidVector>(
             botAI, "illidan stormrage infected players",
-            BtHelpers::ILLIDAN_PARASITIC_SHADOWFIEND_CACHE_INTERVAL_MS) {}
+            BtHelpers::ILLIDAN_INFECTED_PLAYER_CACHE_INTERVAL_MS) {}
 
 protected:
-    GuidVector Calculate() override
-    {
-        return BtHelpers::FindInfectedPlayerGuids(bot);
-    }
+    GuidVector Calculate() override { return BtHelpers::FindInfectedPlayerGuids(bot); }
 };
 
 class IllidanStormrageTrapHuntersValue : public CalculatedValue<GuidVector>

@@ -105,7 +105,7 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
     Action* flameTankAction = context->GetAction("illidan stormrage assist tanks handle flames");
     if (flameTankAction &&
         static_cast<IllidanStormrageAssistTanksHandleFlamesAction*>(
-            flameTankAction)->ResetTankStep())
+            flameTankAction)->ResetEncounterState())
     {
         reset = true;
     }
@@ -2389,6 +2389,8 @@ bool IllidanStormrageIsolateBotWithInfectionAction::Execute(Event /*event*/)
     return HunterSetFrostTrap();
 }
 
+// Return true even if the cast fails, so the hunter stays at the infection position while it waits
+// for the global cooldown.
 bool IllidanStormrageIsolateBotWithInfectionAction::HunterSetFrostTrap()
 {
     uint32 const frostTrap = Id(BtSpells::SPELL_FROST_TRAP);
@@ -2409,8 +2411,10 @@ bool IllidanStormrageIsolateBotWithInfectionAction::HunterSetFrostTrap()
     return true;
 }
 
-// The infection position is fixed when an infection is recorded, so it doesn't move with Illidan in
-// the middle of an infection, but it does move counterclockwise between infections as Illidan does.
+// Record each new infection while there is an infection position, look for a trap hunter until one
+// is ready, and drop an entry once its infection is gone. The infection position is fixed when an
+// infection is recorded, so it doesn't move with Illidan in the middle of an infection, but it does
+// move counterclockwise between infections as Illidan does.
 bool IllidanStormrageTrackInfectionsAction::Execute(Event /*event*/)
 {
     Unit* illidan = GetBtBoss(bot, BtBosses::DATA_ILLIDAN_STORMRAGE);
@@ -2422,6 +2426,12 @@ bool IllidanStormrageTrackInfectionsAction::Execute(Event /*event*/)
     IllidanPhase const phase = GetIllidanPhase(illidan);
     bool const hasInfectionPosition =
         phase != IllidanPhase::MaievArrival && phase != IllidanPhase::Flying;
+    if (!FindIllidanInfections(bot->GetInstanceId()) &&
+        (infectedGuids.empty() || !hasInfectionPosition))
+    {
+        return false;
+    }
+
     std::optional<std::unordered_map<ObjectGuid, IllidanInfection>>& infectionsField =
         BtState(bot->GetInstanceId()).illidanInfections;
 
@@ -2431,8 +2441,7 @@ bool IllidanStormrageTrackInfectionsAction::Execute(Event /*event*/)
         infections,
         [&infectedGuids](auto const& entry)
         {
-            return std::find(
-                infectedGuids.begin(), infectedGuids.end(), entry.first) == infectedGuids.end();
+            return std::ranges::find(infectedGuids, entry.first) == infectedGuids.end();
         });
 
     if (hasInfectionPosition)
@@ -2526,10 +2535,13 @@ bool IllidanStormrageTrackInfectionsAction::FindTrapHunter(
 // Flame is killed but the West tank dies, in which case the East tank attempts to take over.
 bool IllidanStormrageAssistTanksHandleFlamesAction::Execute(Event /*event*/)
 {
+    // Only RepositionToAvoidEyeBlast sets this again, so it lasts only while the tank is crossing.
+    // A tank that was stopped partway has to check again whether it has time to cross.
+    bool const wasCrossingBeam = std::exchange(_isCrossingBeam, false) && bot->isMoving();
+
     Unit* flame = GetAssignedFlameOfAzzinoth(bot);
     if (!flame)
     {
-        constexpr float eyeBlastTriggerRadius = 30.0f;
         // An unrecorded Flame hasn't spawned yet, so the tank waits by its glaive.
         bool const isEast = IsEastFlameOfAzzinothTank(bot);
         BtInstanceState const* state = FindBtState(bot->GetInstanceId());
@@ -2554,11 +2566,11 @@ bool IllidanStormrageAssistTanksHandleFlamesAction::Execute(Event /*event*/)
         if (isRecorded)
         {
             EyeBlastDangerArea const dangerArea = GetEyeBlastDangerArea(bot);
-            if (dangerArea.width > 0.0f &&
-                bot->GetExactDist2d(dangerArea.start) <= eyeBlastTriggerRadius)
+            if (dangerArea.clearance > 0.0f && bot->GetExactDist2d(dangerArea.start) <=
+                    ILLIDAN_EYE_BLAST_GRATE_RETURN_REACT_DISTANCE)
             {
                 if (IsPositionInEyeBlastDangerArea(bot->GetPosition(), dangerArea))
-                    return RepositionToAvoidEyeBlast(dangerArea);
+                    return RepositionToAvoidEyeBlast(dangerArea, wasCrossingBeam);
 
                 if (IsPathInEyeBlastDangerArea(bot->GetPosition(), position, dangerArea))
                     return false;
@@ -2577,24 +2589,24 @@ bool IllidanStormrageAssistTanksHandleFlamesAction::Execute(Event /*event*/)
     if (flame->GetVictim() != bot)
         return false;
 
-    // An Eye Blast beam that is within 18 yd of the tank triggers the tank moving out of the beam's
-    // path and ignoring Blaze steps.
-    constexpr float eyeBlastReactRadius = 18.0f;
     EyeBlastDangerArea const dangerArea = GetEyeBlastDangerArea(bot);
-    bool const isHeadNear =
-        dangerArea.width > 0.0f && bot->GetExactDist2d(dangerArea.start) <= eyeBlastReactRadius;
+    bool const isHeadNear = dangerArea.clearance > 0.0f &&
+        bot->GetExactDist2d(dangerArea.start) <= ILLIDAN_EYE_BLAST_REACT_DISTANCE;
     if (isHeadNear && IsPositionInEyeBlastDangerArea(bot->GetPosition(), dangerArea))
-        return RepositionToAvoidEyeBlast(dangerArea);
+        return RepositionToAvoidEyeBlast(dangerArea, wasCrossingBeam);
 
     return RepositionToAvoidBlaze(flame, isHeadNear ? &dangerArea : nullptr);
 }
 
+// Step out perpendicularly from the beam's path on the near side. If that would take the tank too
+// close to a grate stack, cross to the far side instead, provided that the far side is clear of
+// stacks and there is enough time to get across. A tank that is already crossing does not check the
+// time again, because the beam getting closer would turn it back toward the stack. If both sides
+// fail their conditions, move to the near side regardless. Risking fire on a grate stack is the
+// lesser of two evils since the beam will one-shot the tank.
 bool IllidanStormrageAssistTanksHandleFlamesAction::RepositionToAvoidEyeBlast(
-    EyeBlastDangerArea const& dangerArea)
+    EyeBlastDangerArea const& dangerArea, bool wasCrossingBeam)
 {
-    if (!IsPositionInEyeBlastDangerArea(bot->GetPosition(), dangerArea))
-        return false;
-
     float const dx = dangerArea.end.GetPositionX() - dangerArea.start.GetPositionX();
     float const dy = dangerArea.end.GetPositionY() - dangerArea.start.GetPositionY();
     float const length = dangerArea.start.GetExactDist2d(dangerArea.end);
@@ -2606,7 +2618,7 @@ bool IllidanStormrageAssistTanksHandleFlamesAction::RepositionToAvoidEyeBlast(
 
     float const distToLine = bot->GetExactDist2d(closest);
     constexpr float sidestepMargin = 0.5f;
-    float const moveDist = (dangerArea.width - distToLine) + sidestepMargin;
+    float const moveDist = (dangerArea.clearance - distToLine) + sidestepMargin;
 
     float const rawDirX = px - closest.GetPositionX();
     float const rawDirY = py - closest.GetPositionY();
@@ -2614,35 +2626,26 @@ bool IllidanStormrageAssistTanksHandleFlamesAction::RepositionToAvoidEyeBlast(
     float const dirX = rawDirLength == 0.0f ? -(dy / length) : rawDirX / rawDirLength;
     float const dirY = rawDirLength == 0.0f ? dx / length : rawDirY / rawDirLength;
 
-    constexpr float minGrateDistance = 10.0f;
     auto const isTooCloseToStack = [](Position const& position)
     {
-        return std::any_of(
-            ILLIDAN_GRATE_POSITIONS.begin(), ILLIDAN_GRATE_POSITIONS.end(),
-            [&position](Position const& stack)
-            {
-                return position.GetExactDist2d(stack) < minGrateDistance;
-            });
+        return std::ranges::any_of(ILLIDAN_GRATE_POSITIONS, [&position](Position const& stack)
+        {
+            return position.GetExactDist2d(stack) < ILLIDAN_EYE_BLAST_GRATE_STACK_DISTANCE;
+        });
     };
 
-    // When a beam is incoming, step out perpendicularly from the beam's path on the near side.
-    // If the near side movement would take the tank to within 10 yd of a grate stack, then move
-    // perpendicularly to the far side, provided that the far side movement would be clear of stacks
-    // and the head is still 13 yd short of the point where the tank would cross (enough time to get
-    // across). If both sides fail their conditions, move to the near side regardless. Risking fire
-    // on a grate stack is the lesser of two evils since the beam will one-shot the tank.
     float const safeZ = bot->GetPositionZ();
     Position safePosition(px + dirX * moveDist, py + dirY * moveDist, safeZ);
     if (isTooCloseToStack(safePosition))
     {
-        constexpr float crossingClearance = 7.0f;
-        float const crossDist = distToLine + dangerArea.width + sidestepMargin;
+        float const crossDist = distToLine + dangerArea.clearance + sidestepMargin;
         Position const otherSide(px - dirX * crossDist, py - dirY * crossDist, safeZ);
-        if (!isTooCloseToStack(otherSide) &&
-            closest.GetExactDist2d(dangerArea.start) >=
-                ILLIDAN_EYE_BLAST_HAZARD_RADIUS + crossingClearance)
+        bool const hasTimeToCross = closest.GetExactDist2d(dangerArea.start) >=
+            ILLIDAN_EYE_BLAST_HAZARD_RADIUS + ILLIDAN_EYE_BLAST_CROSSING_DISTANCE;
+        if (!isTooCloseToStack(otherSide) && (wasCrossingBeam || hasTimeToCross))
         {
             safePosition = otherSide;
+            _isCrossingBeam = true;
         }
     }
 
@@ -2654,29 +2657,15 @@ bool IllidanStormrageAssistTanksHandleFlamesAction::RepositionToAvoidEyeBlast(
 bool IllidanStormrageAssistTanksHandleFlamesAction::RepositionToAvoidBlaze(
     Unit* flame, EyeBlastDangerArea const* dangerArea)
 {
-    if (flame->GetVictim() != bot || !bot->IsWithinMeleeRange(flame))
+    if (!bot->IsWithinMeleeRange(flame))
         return false;
 
     auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
     auto const& waypoints =
         flame == eastFlame ? ILLIDAN_E_GLAIVE_TANK_POSITIONS : ILLIDAN_W_GLAIVE_TANK_POSITIONS;
 
-    constexpr float blazeRadius = 8.0f; // Exact hazard radius (no reaches are added)
-    constexpr float blazeMargin = 1.0f;
-    bool blazeNearby = false;
-    for (auto const& triggerGuid : context->GetValue<GuidVector>("possible triggers")->RefGet())
-    {
-        Unit* unit = botAI->GetUnit(triggerGuid);
-        if (unit && unit->GetEntry() == Id(BtNpcs::NPC_BLAZE) &&
-            bot->GetExactDist(unit) <= blazeRadius + blazeMargin)
-        {
-            blazeNearby = true;
-            break;
-        }
-    }
-
     constexpr float arrivalDist = 0.2f;
-    if (blazeNearby && bot->GetExactDist2d(waypoints[_tankStep]) <= arrivalDist)
+    if (bot->GetExactDist2d(waypoints[_tankStep]) <= arrivalDist && IsNearBlaze())
         _tankStep = (_tankStep + 1) % waypoints.size();
 
     float moveX;
@@ -2695,6 +2684,18 @@ bool IllidanStormrageAssistTanksHandleFlamesAction::RepositionToAvoidBlaze(
     return MoveTo(
         MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
+}
+
+bool IllidanStormrageAssistTanksHandleFlamesAction::IsNearBlaze()
+{
+    return std::ranges::any_of(GetIllidanUnits(bot), [this](ObjectGuid const& guid)
+    {
+        if (guid.GetEntry() != Id(BtNpcs::NPC_BLAZE))
+            return false;
+
+        Unit* blaze = botAI->GetUnit(guid);
+        return blaze && blaze->IsAlive() && bot->GetExactDist(blaze) <= ILLIDAN_BLAZE_CLEARANCE;
+    });
 }
 
 // Illidan's numerous phases and threat drops make it a very sensitive fight with respect to initial
@@ -3144,7 +3145,8 @@ Unit* IllidanStormrageAssignTargetPriorityAction::FindShadowfiendForRanged(Illid
     if (!shadowfiend)
         return nullptr;
 
-    float const minDistance = phase == IllidanPhase::Flying ? 5.0f : 10.0f;
+    float const minDistance = phase == IllidanPhase::Flying ?
+        ILLIDAN_SHADOWFIEND_RANGED_MIN_DISTANCE_PHASE_2 : ILLIDAN_SHADOWFIEND_RANGED_MIN_DISTANCE;
     return bot->GetDistance(shadowfiend) > minDistance &&
         IsWithinStandardSpellRange(botAI, shadowfiend) ? shadowfiend : nullptr;
 }

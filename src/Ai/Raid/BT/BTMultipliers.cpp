@@ -1146,6 +1146,10 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetNonTankMovementV
 // Near a new Shadowfiend, don't attack it, cast AoE, or heal. Switching targets is fine.
 float IllidanStormrageHoldNearNewShadowfiendMultiplier::GetValueInEncounter(Action* action)
 {
+    // GetTarget returns the target that this action would switch from.
+    if (dynamic_cast<IllidanStormrageAssignTargetPriorityAction*>(action))
+        return 1.0f;
+
     auto castSpellAction = dynamic_cast<CastSpellAction*>(action);
     bool const isAttackAction = dynamic_cast<AttackAction*>(action);
     if (!castSpellAction && !isAttackAction)

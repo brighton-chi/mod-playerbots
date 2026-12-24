@@ -717,20 +717,24 @@ public:
     IllidanStormrageAssistTanksHandleFlamesAction(PlayerbotAI* botAI)
         : AttackAction(botAI, "illidan stormrage assist tanks handle flames") {}
     bool Execute(Event event) override;
-    bool ResetTankStep()
+    bool ResetEncounterState()
     {
-        if (_tankStep == 0)
+        if (_tankStep == 0 && !_isCrossingBeam)
             return false;
 
         _tankStep = 0;
+        _isCrossingBeam = false;
         return true;
     }
 
 private:
-    bool RepositionToAvoidEyeBlast(BtHelpers::EyeBlastDangerArea const& dangerArea);
+    bool RepositionToAvoidEyeBlast(
+        BtHelpers::EyeBlastDangerArea const& dangerArea, bool wasCrossingBeam);
     bool RepositionToAvoidBlaze(Unit* flame, BtHelpers::EyeBlastDangerArea const* dangerArea);
+    bool IsNearBlaze();
 
     uint8 _tankStep = 0;
+    bool _isCrossingBeam = false;
 };
 
 class IllidanStormrageSetPetStanceAction : public Action

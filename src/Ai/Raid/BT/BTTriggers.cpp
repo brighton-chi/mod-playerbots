@@ -682,7 +682,7 @@ bool IllidanStormrageParasiticShadowfiendOnGroupMemberTrigger::IsActiveInEncount
         return false;
 
     Unit* illidan = GetEncounterBoss();
-    if (!illidan || illidan->GetVictim() == bot)
+    if (!illidan)
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
@@ -695,58 +695,9 @@ bool IllidanStormrageParasiticShadowfiendOnGroupMemberTrigger::IsActiveInEncount
     return !IsExemptFromIllidanInfectionRun(illidan, bot);
 }
 
-// The mechanic tracker records each new infection while there is an infection position, keeps
-// looking for a trap hunter while none is ready, and drops an entry once the infection is gone.
 bool IllidanStormrageShouldTrackInfectionsTrigger::IsActiveInEncounter()
 {
-    if (!IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
-        return false;
-
-    Unit* illidan = GetEncounterBoss();
-    if (!illidan)
-        return false;
-
-    auto const& infectedGuids = context
-        ->GetValue<GuidVector>("illidan stormrage infected players")->RefGet();
-    IllidanPhase const phase = GetIllidanPhase(illidan);
-    bool const hasInfectionPosition =
-        phase != IllidanPhase::MaievArrival && phase != IllidanPhase::Flying;
-    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
-
-    if (infections)
-    {
-        for (auto const& [player, infection] : *infections)
-        {
-            if (std::find(
-                    infectedGuids.begin(), infectedGuids.end(), player) == infectedGuids.end())
-            {
-                return true;
-            }
-
-            if (!hasInfectionPosition)
-                continue;
-
-            if (!infection.isTrapAssigned)
-                return true;
-
-            if (infection.hunterGuid.IsEmpty())
-                continue;
-
-            if (IsExemptFromIllidanInfectionRun(illidan, ObjectAccessor::GetPlayer(*bot, player)) ||
-                !IsIllidanTrapHunterReady(ObjectAccessor::GetPlayer(*bot, infection.hunterGuid)))
-            {
-                return true;
-            }
-        }
-    }
-
-    for (auto const& infectedGuid : infectedGuids)
-    {
-        if (hasInfectionPosition && (!infections || !infections->contains(infectedGuid)))
-            return true;
-    }
-
-    return false;
+    return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }
 
 bool IllidanStormrageFlamesOfAzzinothShouldBeTankedTrigger::IsActiveInEncounter()
@@ -799,8 +750,7 @@ bool IllidanStormragePetShouldAttackShadowfiendTrigger::IsActiveInEncounter()
         if (GetShadowDemonForPetToAttack(botAI, pet))
             return false;
     }
-    else if (phase == IllidanPhase::Initial || phase == IllidanPhase::Flying ||
-        phase == IllidanPhase::Grounded || phase == IllidanPhase::Maiev ||
+    else if (IsIllidanHumanoid(phase) || phase == IllidanPhase::Flying ||
         phase == IllidanPhase::Dying)
     {
         // During phase 2, pets clean up any residual Shadowfiends but otherwise remain passive to
@@ -843,13 +793,7 @@ bool IllidanStormrageShouldPositionAboveGrateTrigger::IsActiveInEncounter()
     if (!illidan || GetIllidanPhase(illidan) != IllidanPhase::Flying)
         return false;
 
-    if (IsIllidanInfectionPositionKeptInFlight(bot))
-        return false;
-
-    if (!PlayerbotAI::IsTank(bot))
-        return true;
-
-    return !IsFlameOfAzzinothTank(bot);
+    return !IsFlameOfAzzinothTank(bot) && !IsIllidanInfectionPositionKeptInFlight(bot);
 }
 
 // Ice Block, Divine Shield, and Cloak of Shadows each clear Dark Barrage and Agonizing Flames.

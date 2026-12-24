@@ -720,11 +720,13 @@ struct IllidanInfection
     bool isTrapAssigned = false;
 };
 
+// The part of an Eye Blast beam's path that is still ahead of it. The clearance is how far bots
+// keep from that line, or 0 if there is no beam.
 struct EyeBlastDangerArea
 {
     Position start;
     Position end;
-    float width;
+    float clearance;
 };
 
 // A Shadow Demon and the player it has paralyzed and is moving to.
@@ -756,12 +758,11 @@ inline constexpr float ILLIDAN_STAIRWELL_Z = 341.0f;
 inline constexpr float ILLIDAN_CLASS_ROLE_REARM_DISTANCE = COUNCIL_CLASS_ROLE_REARM_DISTANCE;
 
 inline constexpr uint32 ILLIDAN_UNIT_CACHE_INTERVAL_MS = 200;
-inline constexpr uint32 ILLIDAN_PARASITIC_SHADOWFIEND_CACHE_INTERVAL_MS = 200;
+inline constexpr uint32 ILLIDAN_INFECTED_PLAYER_CACHE_INTERVAL_MS = 200;
 inline constexpr uint32 ILLIDAN_TRAP_HUNTER_CACHE_INTERVAL_MS = 1000;
 inline constexpr uint32 ILLIDAN_SHADOW_DEMON_CACHE_INTERVAL_MS = 200;
 // Covers the whole summit, because Shadowfiends go wherever players do. The summit's doors, its
-// farthest points from the grate center, are 94 yd away. The search is around the grate center,
-// except for Frost Traps, which are searched for around the bot.
+// farthest points from the grate center, are 94 yd away. The search is around the grate center.
 inline constexpr float ILLIDAN_ADD_SEARCH_RADIUS = 100.0f;
 // Bots this close to Illidan move to their pull positions during his speech. Akama stands 81 yd
 // from him when the raid talks to Akama to start it.
@@ -786,8 +787,9 @@ inline constexpr uint32 ILLIDAN_MAIN_TANK_PICKUP_MS = 3 * IN_MILLISECONDS;
 // for the phase 2 to 3 transition, as Illidan keeps the main tank as his victim from phase 1.
 inline constexpr float ILLIDAN_TANK_AGGRO_THREAT = 2000.0f;
 // Hold DPS for this long from the West Flame spawning (~0.7s before the East). This is especially
-// important for the first 2s after spawn because the Flame is passive. The hold is longer than for
-// main tank phases because Flame tanks need lots of fire resistance, which hurts threat generation.
+// important for the first 2s after spawn because the Flame is defensive, so it goes after whoever
+// hits it first. The hold is longer than for main tank phases because Flame tanks need lots of fire
+// resistance, which hurts threat generation.
 inline constexpr uint32 ILLIDAN_FLAME_DPS_WAIT_MS = 6 * IN_MILLISECONDS;
 
 // Demon Form ends, with a threat reset, this long after the transform starts (active for 60s).
@@ -889,13 +891,20 @@ inline constexpr size_t ILLIDAN_MELEE_SLOT_COUNT = 13;
 
 // Shadowfiends
 
-// No Shadowfiend debuff, yet a live Shadowfiend this close, is treated as the Shadowfiend having
-// just been born. Acting can re-infect the bot. Used to hold AoE, heals, and pets.
-inline constexpr float ILLIDAN_SHADOWFIEND_BIRTHER_DISTANCE = 8.0f;
+// If a bot without the debuff is this close to a live Shadowfiend, the Shadowfiend is treated as
+// having just spawned from that bot. Drawing its aggro would re-infect the bot, so the bot does not
+// attack it, cast AoE, heal, or send a pet at it.
+inline constexpr float ILLIDAN_NEW_SHADOWFIEND_DISTANCE = 8.0f;
 // Below 50% HP, a Shadowfiend is considered to have built aggro on a target, reducing the risk of
-// immediately infecting an adjacent bot, and thus the birther can act again and melee can attack it
-// if it moves into melee range.
+// immediately infecting an adjacent bot. Thus, the bot it spawned from can act again, and melee can
+// attack it if it moves into melee range.
 inline constexpr float ILLIDAN_SHADOWFIEND_FINISH_HEALTH_PCT = 50.0f;
+// Ranged attack a Shadowfiend only if it is farther away than this, edge to edge (its combat reach
+// is 1 yd), because a closer one would reach and infect a bot that drew its aggro almost at once.
+// The distance is shorter in phase 2 because the north grate stack is only about 9 yd edge to edge
+// from the other two, and ranged need to attack Shadowfiends that spawn there.
+inline constexpr float ILLIDAN_SHADOWFIEND_RANGED_MIN_DISTANCE = 10.0f;
+inline constexpr float ILLIDAN_SHADOWFIEND_RANGED_MIN_DISTANCE_PHASE_2 = 5.0f;
 
 // Phases 1, 3, and 5 position: on the main tank's ring, 135° counterclockwise of Illidan, past
 // Draw Soul's reach along the ring (110° at 31 yd). Also far enough to be out of Shadow Blast range
@@ -912,18 +921,39 @@ inline constexpr float ILLIDAN_DEMON_INFECTION_POSITION_ANGLE =
 // A sprung trap at the infection position covers an infection if it outlasts the debuff by 5s. This
 // essentially is the minimum acceptable duration of the slow on the Shadowfiends (design choice).
 inline constexpr int32 ILLIDAN_FROST_TRAP_SLOW_MS = 5 * IN_MILLISECONDS;
-// A Frost Trap not yet sprung that is 3 yd from the infection position is considered to cover it.
+// An unsprung Frost Trap within 3 yd of the infection position is considered to cover it.
 inline constexpr float ILLIDAN_FROST_TRAP_DISTANCE = 3.0f;
+// How far from the infection position to search for a sprung trap that covers it. The ice has a
+// radius of 10 yd, or 12 yd with Glyph of Frost Trap.
+inline constexpr float ILLIDAN_FROST_TRAP_ICE_SEARCH_RADIUS = 12.0f;
 
 // Flames of Azzinoth and Eye Blast
 
-// Assist tank indices for the Flames of Azzinoth, as GetGroupAssistTank() and IsAssistTankOfIndex()
-// number them.
+// Assist tank indices for the Flames of Azzinoth, as numbered by IsAssistTankOfIndex, which counts
+// dead tanks too. Thus, a tank keeps its own Flame if the other tank dies, and takes the dead
+// tank's Flame only after its own is dead.
 inline constexpr uint8 ILLIDAN_WEST_FLAME_TANK_INDEX = 0;
 inline constexpr uint8 ILLIDAN_EAST_FLAME_TANK_INDEX = 1;
 // The Eye Blast beam's radius, which bots keep clear of by an extra 3 yd.
 inline constexpr float ILLIDAN_EYE_BLAST_HAZARD_RADIUS = 6.0f;
 inline constexpr float ILLIDAN_EYE_BLAST_CLEARANCE = ILLIDAN_EYE_BLAST_HAZARD_RADIUS + 3.0f;
+// A Flame tank reacts to a beam within 18 yd of it: it moves out of the beam's path, or it does not
+// take a Blaze step into the path.
+inline constexpr float ILLIDAN_EYE_BLAST_REACT_DISTANCE = 18.0f;
+// A tank whose Flame is dead reacts from farther away, because its move back to the grate stack is
+// a single long one that is not held once it has started.
+inline constexpr float ILLIDAN_EYE_BLAST_GRATE_RETURN_REACT_DISTANCE = 30.0f;
+// A Flame tank moving out of a beam's path avoids ending closer than this to a grate stack, so that
+// a Blaze, which spawns on the tank and burns everybody within 8 yd, does not reach the stack.
+inline constexpr float ILLIDAN_EYE_BLAST_GRATE_STACK_DISTANCE = 10.0f;
+// To avoid the stack, the tank crosses to the other side of the path if the beam's edge is still at
+// least this far from where the tank would cross, which gives it enough time to get across.
+inline constexpr float ILLIDAN_EYE_BLAST_CROSSING_DISTANCE = 7.0f;
+
+// Blaze burns everybody within 8 yd, center to center. A Flame tank on one of its steps moves to
+// the next if a Blaze is within 1 yd more than that.
+inline constexpr float ILLIDAN_BLAZE_HAZARD_RADIUS = 8.0f;
+inline constexpr float ILLIDAN_BLAZE_CLEARANCE = ILLIDAN_BLAZE_HAZARD_RADIUS + 1.0f;
 
 // Demon Form
 
@@ -1047,7 +1077,7 @@ int32 GetIllidanMeleeIndex(Player* bot, size_t slotCount);
 int32 GetIllidanGrateIndex(Player* bot, Unit* illidan);
 int32 GetIllidanGrateStackIndex(Player* bot);
 
-Aura* GetParasiticShadowfiendAura(Player* player);
+Aura const* GetParasiticShadowfiendAura(Player* player);
 bool HasParasiticShadowfiend(Player* player);
 Unit* GetNearestParasiticShadowfiend(PlayerbotAI* botAI, Unit* unit);
 bool IsNearNewParasiticShadowfiend(PlayerbotAI* botAI);
