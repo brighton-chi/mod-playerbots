@@ -2716,7 +2716,7 @@ bool IllidanStormrageSetPetStanceAction::ResetPetStance()
 
 bool IllidanStormrageCommandPetAttackAddAction::Execute(Event /*event*/)
 {
-    Pet* pet = bot->GetPet();
+    Guardian* pet = bot->GetGuardianPet();
     if (!pet)
         return false;
 
@@ -2725,7 +2725,7 @@ bool IllidanStormrageCommandPetAttackAddAction::Execute(Event /*event*/)
     if (isNearNewShadowfiend && victim &&
         victim->GetEntry() == Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND))
     {
-        botAI->PetFollow();
+        CallBackPets(bot);
         return true;
     }
 
@@ -2959,13 +2959,13 @@ bool IllidanStormrageWarlockTankHandleDemonFormAction::Execute(Event /*event*/)
     if (!illidan)
         return false;
 
-    if (bot->HasAura(Id(BtSpells::SPELL_VIGILANCE)))
-    {
-        bot->RemoveOwnedAura(
-            Id(BtSpells::SPELL_VIGILANCE), ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
-    }
+    // Warrior bots don't cast Vigilance on the warlock tank during the fight, but the warlock tank
+    // could still have it from before the pull.
+    bot->RemoveOwnedAura(
+        Id(BtSpells::SPELL_VIGILANCE), ObjectGuid::Empty, 0, AURA_REMOVE_BY_CANCEL);
 
-    if (botAI->CanCastSpell("shadow ward", bot) && botAI->CastSpell("shadow ward", bot))
+    uint32 const shadowWard = AI_VALUE2(uint32, "spell id", "shadow ward");
+    if (botAI->CanCastSpell(shadowWard, bot) && botAI->CastSpell(shadowWard, bot))
         return true;
 
     if (CastIllidanLifeTapIfLow(botAI))
@@ -2992,7 +2992,7 @@ bool IllidanStormrageSeedShadowDemonsAction::Execute(Event /*event*/)
 {
     if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
     {
-        bot->CastStop();
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         return true;
     }
 
@@ -3004,11 +3004,8 @@ bool IllidanStormrageSeedShadowDemonsAction::Execute(Event /*event*/)
     return target && botAI->CanCastSpell(seed, target) && botAI->CastSpell(seed, target);
 }
 
-// Seed of Corruption priority: (1) the Demon the ranged target rule picks for the bot, then (2) any
-// Demon. Each must be in spell range and not already seeded by the bot.
 Unit* IllidanStormrageSeedShadowDemonsAction::FindSeedTarget(uint32 seed)
 {
-    auto const& shadowDemons = GetShadowDemons(bot);
     SpellReach const reach = GetSpellReach(bot, seed);
     auto const canSeed = [this, seed, &reach](Unit* demon)
     {
@@ -3020,7 +3017,7 @@ Unit* IllidanStormrageSeedShadowDemonsAction::FindSeedTarget(uint32 seed)
     if (canSeed(assignedDemon))
         return assignedDemon;
 
-    for (ShadowDemon const& shadowDemon : shadowDemons)
+    for (ShadowDemon const& shadowDemon : GetShadowDemons(bot))
     {
         Unit* demon = botAI->GetUnit(shadowDemon.demonGuid);
         if (canSeed(demon))
@@ -3078,9 +3075,6 @@ bool IllidanStormrageAssignTargetPriorityAction::Execute(Event /*event*/)
 std::vector<Unit*> IllidanStormrageAssignTargetPriorityAction::GetTargetsInPriorityOrder(
     Unit* illidan, IllidanPhase phase)
 {
-    bool const isGrounded = phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Maiev;
-
     if (phase == IllidanPhase::Demon)
     {
         if (IsIllidanWarlockTank(bot))
@@ -3099,33 +3093,27 @@ std::vector<Unit*> IllidanStormrageAssignTargetPriorityAction::GetTargetsInPrior
             };
         }
     }
-    else if (PlayerbotAI::IsRanged(bot))
+
+    bool const isRanged = PlayerbotAI::IsRanged(bot);
+    if (IsIllidanHumanoid(phase))
     {
-        if (isGrounded)
-        {
-            return { FindShadowfiendForRanged(phase), illidan };
-        }
-        else if (phase == IllidanPhase::Flying)
-        {
-            auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
-            return { FindShadowfiendForRanged(phase), eastFlame, westFlame };
-        }
-    }
-    else if (isGrounded)
-    {
-        return { FindShadowfiendForMelee(), illidan };
-    }
-    // Melee stay at a grate stack in phase 2, so they attack any Flame in melee range only.
-    else if (phase == IllidanPhase::Flying)
-    {
-        auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
         return {
-            eastFlame && bot->IsWithinMeleeRange(eastFlame) ? eastFlame : nullptr,
-            westFlame && bot->IsWithinMeleeRange(westFlame) ? westFlame : nullptr,
+            isRanged ? FindShadowfiendForRanged(phase) : FindShadowfiendForMelee(), illidan,
         };
     }
 
-    return {};
+    if (phase != IllidanPhase::Flying)
+        return {};
+
+    auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
+    if (isRanged)
+        return { FindShadowfiendForRanged(phase), eastFlame, westFlame };
+
+    // Melee stay at a grate stack in phase 2, so they attack a Flame only if it is in melee range.
+    return {
+        eastFlame && bot->IsWithinMeleeRange(eastFlame) ? eastFlame : nullptr,
+        westFlame && bot->IsWithinMeleeRange(westFlame) ? westFlame : nullptr,
+    };
 }
 
 // Melee attack a Shadowfiend only to finish one off (<50% HP) that is in melee range. Care is

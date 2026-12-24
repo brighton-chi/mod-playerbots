@@ -21,6 +21,7 @@
 #include "ThreatHelpers.h"
 #include "ThreatManager.h"
 #include <algorithm>
+#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
@@ -1880,8 +1881,10 @@ Position GetDemonFormPoint(Position const& illidan, float distance, float angle)
         illidan.GetPositionY() + distance * std::sin(bearing), illidan.GetPositionZ());
 }
 
-// One row of Demon Form positions 6 yd apart, from highAngle down, each with its angle. All are
-// clear of Shadow Blast targeted at the warlock position and are within 36 yd of the grate center.
+// One row of Demon Form positions, from highAngle down, each with its angle. They are 6 yd apart
+// because Flame Burst burns everybody within 5 yd of each player. All are clear of Shadow Blast on
+// the warlock tank. The limit of 36 yd from the grate center keeps them on the floor if Illidan is
+// rooted near the center (the floor's closest edge is 37.7 yd away, due south).
 std::vector<std::pair<float, Position>> GetDemonFormRow(
     Position const& illidan, Position const& warlockTankPosition, float distance, float highAngle,
     float lowAngle, bool halfStepIn)
@@ -1914,8 +1917,8 @@ int32 GetIllidanRosterIndex(
     std::vector<ObjectGuid> first, std::vector<ObjectGuid> second, ObjectGuid guid,
     size_t slotCount)
 {
-    std::ranges::sort(first);
-    std::ranges::sort(second);
+    std::ranges::sort(first, std::less{});
+    std::ranges::sort(second, std::less{});
     first.insert(first.end(), second.begin(), second.end());
 
     auto const it = std::ranges::find(first, guid);
@@ -2462,12 +2465,6 @@ DemonFormLayout GetDemonFormLayout(Unit& illidan)
     layout.mainTankStepInPosition = GetDemonFormPoint(
         illidan, ILLIDAN_STEP_IN_POSITION_DISTANCE, ILLIDAN_PICKUP_POSITION_ANGLE);
 
-    auto const fromWarlockSide =
-        [](std::pair<float, Position> const& a, std::pair<float, Position> const& b)
-    {
-        return a.first > b.first;
-    };
-
     std::vector<std::pair<float, Position>> front;
     std::vector<std::pair<float, Position>> rear;
     for (size_t i = 0; i < frontRows.size(); ++i)
@@ -2483,14 +2480,14 @@ DemonFormLayout GetDemonFormLayout(Unit& illidan)
         rear.insert(rear.end(), rearRow.begin(), rearRow.end());
     }
 
-    std::stable_sort(front.begin(), front.end(), fromWarlockSide);
+    std::ranges::stable_sort(front, std::ranges::greater{}, &std::pair<float, Position>::first);
     if (front.size() > ILLIDAN_DEMON_RANGED_DPS_SLOT_COUNT)
         front.resize(ILLIDAN_DEMON_RANGED_DPS_SLOT_COUNT);
 
     for (std::pair<float, Position> const& slot : front)
         layout.rangedDpsSlots.push_back(slot.second);
 
-    std::stable_sort(rear.begin(), rear.end(), fromWarlockSide);
+    std::ranges::stable_sort(rear, std::ranges::greater{}, &std::pair<float, Position>::first);
     for (size_t i = 0; i < rear.size(); ++i)
     {
         if (i < ILLIDAN_HEALER_SLOT_COUNT)
@@ -2817,7 +2814,7 @@ GuidVector FindIllidanTrapHunterGuids(Player* bot)
         }
     }
 
-    std::ranges::sort(trapHunters);
+    std::ranges::sort(trapHunters, std::less{});
     return trapHunters;
 }
 
@@ -3035,17 +3032,14 @@ Unit* GetShadowDemonForRangedToAttack(PlayerbotAI* botAI, Unit* from)
     if (!from)
         return nullptr;
 
-    // A Demon moves 4 yd/s, so 1 yd is a quarter second of movement.
+    // A Shadow Demon moves 4 yd/s, so 1 yd is a quarter second of movement.
     constexpr float targetDistanceStep = 1.0f;
-    constexpr uint32 fixatedOnWarlock = 0;
-    constexpr uint32 moving = 1;
-    constexpr uint32 idle = 2;
 
     auto const& shadowDemons = GetShadowDemons(botAI->GetBot());
     ObjectGuid const warlockTank = GetIllidanWarlockTankGuid(botAI->GetBot());
 
     Unit* best = nullptr;
-    std::tuple<uint32, uint32, float> bestKey = { std::numeric_limits<uint32>::max(), 0, 0.0f };
+    std::tuple<ShadowDemonRank, uint32, float> bestKey;
     for (ShadowDemon const& shadowDemon : shadowDemons)
     {
         Unit* demon = botAI->GetUnit(shadowDemon.demonGuid);
@@ -3054,16 +3048,17 @@ Unit* GetShadowDemonForRangedToAttack(PlayerbotAI* botAI, Unit* from)
 
         Unit* target =
             shadowDemon.targetGuid.IsEmpty() ? nullptr : botAI->GetUnit(shadowDemon.targetGuid);
-        uint32 rank = idle;
+        ShadowDemonRank rank = ShadowDemonRank::Idle;
         uint32 step = 0;
         if (target && target->IsAlive())
         {
-            rank = shadowDemon.targetGuid == warlockTank ? fixatedOnWarlock : moving;
+            rank = shadowDemon.targetGuid == warlockTank ?
+                ShadowDemonRank::FixatedOnWarlockTank : ShadowDemonRank::Moving;
             step = static_cast<uint32>(demon->GetExactDist2d(target) / targetDistanceStep);
         }
 
-        std::tuple<uint32, uint32, float> const key = { rank, step, from->GetExactDist2d(demon) };
-        if (key < bestKey)
+        std::tuple const key = { rank, step, from->GetExactDist2d(demon) };
+        if (!best || key < bestKey)
         {
             bestKey = key;
             best = demon;
@@ -3095,7 +3090,8 @@ Unit* GetShadowDemonMovingToWarlockTank(PlayerbotAI* botAI)
 }
 
 // Melee attack the closest Shadow Demon that is moving to a paralyzed target, but never one on the
-// warlock tank (it is impossible for melee to attack it without being in Shadow Blast's radius).
+// warlock tank (it is impossible for melee to attack it without being in the radius of Aura of
+// Dread or Shadow Blast).
 Unit* GetShadowDemonForMeleeToAttack(PlayerbotAI* botAI, Unit* from)
 {
     if (!from)
@@ -3128,7 +3124,7 @@ Unit* GetShadowDemonForMeleeToAttack(PlayerbotAI* botAI, Unit* from)
     return nearest;
 }
 
-Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Pet* pet)
+Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Creature* pet)
 {
     if (!pet)
         return nullptr;
@@ -3155,7 +3151,9 @@ bool CastIllidanLifeTapIfLow(PlayerbotAI* botAI)
         return false;
     }
 
-    return botAI->CanCastSpell("life tap", bot) && botAI->CastSpell("life tap", bot);
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    uint32 const lifeTap = AI_VALUE2(uint32, "spell id", "life tap");
+    return botAI->CanCastSpell(lifeTap, bot) && botAI->CastSpell(lifeTap, bot);
 }
 
 // Shared encounter state

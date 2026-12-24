@@ -1329,8 +1329,9 @@ float IllidanStormrageDisableAoeOnShadowDemonsMultiplier::GetValueInEncounter(Ac
     return GetShadowDemons(bot).empty() ? 1.0f : 0.0f;
 }
 
-// Lets the bot cast on a Demon or Shadowfiend even with the +threat strategy, which reads an add
-// no tank has hit as 100% threat.
+// Let the bot cast on a Shadow Demon or Shadowfiend even with the +threat strategy, which reads an
+// add no tank has hit as 100% threat. The flag is set in a multiplier because +threat clears it on
+// every action it checks.
 float IllidanStormrageNeglectThreatOnAddsMultiplier::GetValueInEncounter(Action* action)
 {
     if (action->getThreatType() == Action::ActionThreatType::None ||

@@ -724,7 +724,7 @@ bool IllidanStormrageShouldManagePetAggressionTrigger::IsActiveInEncounter()
 // Pets are ideal for killing Shadowfiends because they cannot be infected.
 bool IllidanStormragePetShouldAttackShadowfiendTrigger::IsActiveInEncounter()
 {
-    Pet* pet = bot->GetPet();
+    Guardian* pet = bot->GetGuardianPet();
     if (!pet || !pet->IsAlive())
         return false;
 
@@ -772,7 +772,7 @@ bool IllidanStormragePetShouldAttackShadowfiendTrigger::IsActiveInEncounter()
 
 bool IllidanStormragePetShouldAttackShadowDemonTrigger::IsActiveInEncounter()
 {
-    Pet* pet = bot->GetPet();
+    Guardian* pet = bot->GetGuardianPet();
     if (!pet || !pet->IsAlive())
         return false;
 
@@ -890,8 +890,8 @@ bool IllidanStormrageRangedShouldSpreadTrigger::IsActiveInEncounter()
     return PlayerbotAI::IsHeal(bot) || !GetShadowDemonMovingToWarlockTank(botAI);
 }
 
-// A Demon fixated on the warlock tank is a 5-alarm fire so all ranged DPS are freed from their
-// assigned positions to move into range to attack it.
+// A Shadow Demon fixated on the warlock tank is a 5-alarm fire so all ranged DPS are freed from
+// their assigned positions to move into range to attack it.
 bool IllidanStormrageRangedShouldReachShadowDemonTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsRangedDps(bot))
@@ -936,7 +936,8 @@ bool IllidanStormrageWarlockShouldTankDemonFormTrigger::IsActiveInEncounter()
 }
 
 // Every warlock, the tank included, casts Seed of Corruption on the Shadow Demons while two or more
-// are alive. They all move toward the raid, so a Seed going off on one usually hits others.
+// are alive. The Demons spawn 30s after Illidan finishes transforming and all move toward the raid,
+// so a Seed going off on one usually hits others.
 bool IllidanStormrageWarlockShouldSeedShadowDemonsTrigger::IsActiveInEncounter()
 {
     if (bot->getClass() != CLASS_WARLOCK)
@@ -944,9 +945,6 @@ bool IllidanStormrageWarlockShouldSeedShadowDemonsTrigger::IsActiveInEncounter()
 
     Unit* illidan = GetEncounterBoss();
     if (!illidan || GetIllidanPhase(illidan) != IllidanPhase::Demon || HasParasiticShadowfiend(bot))
-        return false;
-
-    if (IsIllidanPhaseStartWithin(*illidan, IllidanPhase::Demon, ILLIDAN_SHADOW_DEMON_SPAWN_MS))
         return false;
 
     if (GetShadowDemons(bot).size() < 2)
@@ -968,17 +966,13 @@ bool IllidanStormrageShouldAssignTargetPriorityTrigger::IsActiveInEncounter()
     if (!PlayerbotAI::IsTank(bot))
         return true;
 
-    if (phase != IllidanPhase::Initial && phase != IllidanPhase::Grounded &&
-        phase != IllidanPhase::Demon && phase != IllidanPhase::Maiev)
+    if (IsIllidanTank(bot))
     {
-        return false;
+        return phase == IllidanPhase::Demon &&
+            !IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS);
     }
 
-    if (!IsIllidanTank(bot))
-        return true;
-
-    return phase == IllidanPhase::Demon &&
-        !IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS);
+    return IsIllidanHumanoid(phase) || phase == IllidanPhase::Demon;
 }
 
 bool IllidanStormrageShouldTrackPhasesTrigger::IsActiveInEncounter()

@@ -22,7 +22,6 @@
 
 class Aura;
 class Creature;
-class Pet;
 class Player;
 class Spell;
 class SpellInfo;
@@ -697,6 +696,14 @@ enum class IllidanTankLead : uint8
     StepAgain, // a second time on a Flame Crash if Illidan stops short (casting Draw Soul)
 };
 
+// The order in which ranged DPS attack Shadow Demons.
+enum class ShadowDemonRank : uint8
+{
+    FixatedOnWarlockTank,
+    Moving,
+    Idle,
+};
+
 // Phase 4 positions, calculated from where Demon Form roots Illidan and the line from him through
 // the grate center. Ranged DPS slots are in spell reach of him and healer and melee slots behind
 // them, with healer slots on the warlock tank's side. All rows fill from the warlock tank's side
@@ -957,6 +964,8 @@ inline constexpr float ILLIDAN_BLAZE_CLEARANCE = ILLIDAN_BLAZE_HAZARD_RADIUS + 1
 
 // Demon Form
 
+// Aura of Dread hits everybody within 15 yd of Illidan every 2s, and Shadow Blast hits everybody
+// within 20 yd of his victim.
 inline constexpr float ILLIDAN_AURA_OF_DREAD_HAZARD_RADIUS = 15.0f;
 inline constexpr float ILLIDAN_AURA_OF_DREAD_CLEARANCE =
     ILLIDAN_AURA_OF_DREAD_HAZARD_RADIUS + 2.0f;
@@ -972,9 +981,6 @@ inline constexpr float ILLIDAN_WARLOCK_POSITION_ANGLE = 75.0f * static_cast<floa
 inline constexpr float ILLIDAN_LIFE_TAP_MANA_PCT = 20.0f;
 inline constexpr float ILLIDAN_LIFE_TAP_HEALTH_PCT = 75.0f;
 
-// Shadow Demons appear this long after the Demon Form transformation starts (30s into the active
-// portion of phase 4).
-inline constexpr uint32 ILLIDAN_SHADOW_DEMON_SPAWN_MS = 42230;
 // Melee hold their chase on a Shadow Demon until it is 10 yd from Illidan, so they meet it outside
 // Aura of Dread's clearance even at +15% run speed (Ret, Assassination, Unholy). Gap closers wait
 // until the Demon is 3 yd past that clearance. Sprint, Dash, and Spirit Walk are blocked.
@@ -1109,7 +1115,7 @@ std::vector<ShadowDemon> const& GetShadowDemons(Player* bot);
 Unit* GetShadowDemonForRangedToAttack(PlayerbotAI* botAI, Unit* from);
 Unit* GetShadowDemonMovingToWarlockTank(PlayerbotAI* botAI);
 Unit* GetShadowDemonForMeleeToAttack(PlayerbotAI* botAI, Unit* from);
-Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Pet* pet);
+Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Creature* pet);
 bool IsTargetingShadowDemon(PlayerbotAI* botAI);
 bool CastIllidanLifeTapIfLow(PlayerbotAI* botAI);
 
