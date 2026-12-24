@@ -136,6 +136,32 @@ public:
     }
 };
 
+// A player teleported by Fatal Attraction keeps casting, so a bot mid-cast stops the cast to run.
+class MotherShahrazFatalAttractionSpellListenerScript : public AllSpellScript
+{
+public:
+    MotherShahrazFatalAttractionSpellListenerScript()
+        : AllSpellScript("MotherShahrazFatalAttractionSpellListenerScript") {}
+
+    void OnSpellCast(
+        Spell* spell, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
+    {
+        if (!caster || spellInfo->Id != Id(BtSpells::SPELL_FATAL_ATTRACTION))
+            return;
+
+        Unit* target = spell->m_targets.GetUnitTarget();
+        Player* player = target ? target->ToPlayer() : nullptr;
+        if (!player || !player->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+            return;
+
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+        if (!botAI || !botAI->HasStrategy("blacktemple", BOT_STATE_COMBAT))
+            return;
+
+        botAI->RequestSpellInterrupt();
+    }
+};
+
 // During a period when melee cannot interrupt Malande (Blessing of Protection, or a hazard patch on
 // her), ranged that can interrupt Lady Malande's Circle of Healing stop their own casts to do it.
 class IllidariCouncilCircleOfHealingSpellListenerScript : public AllSpellScript
@@ -218,6 +244,7 @@ void AddSC_BlackTempleBotScripts()
 {
     new SupremusVolcanicEruptionSpellListenerScript();
     new ReliquaryOfSoulsRuneShieldSpellListenerScript();
+    new MotherShahrazFatalAttractionSpellListenerScript();
     new IllidariCouncilCircleOfHealingSpellListenerScript();
     new IllidanStormrageDemonTransformSpellListenerScript();
 }

@@ -63,6 +63,14 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
+    Action* fatalAttractionAction = context->GetAction("mother shahraz break fatal attraction");
+    if (fatalAttractionAction &&
+        static_cast<MotherShahrazBreakFatalAttractionAction*>(
+            fatalAttractionAction)->ResetEncounterState())
+    {
+        reset = true;
+    }
+
     Action* gathiosTankAction = context->GetAction("illidari council main tank position gathios");
     if (gathiosTankAction &&
         static_cast<IllidariCouncilMainTankPositionGathiosAction*>(
@@ -1459,28 +1467,23 @@ bool MotherShahrazMoveToRangedPositionAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-// Fatal Attraction ends on a player once nobody else who has it is within 25 yd. Bots that have it
-// run away from the ranged position, in GUID order: with two players, one to each side; with three,
-// the first straight away and the other two to each side.
+// Fatal Attraction ends on a player once nobody else who has it is within 25 yd. A bot picks its
+// direction once and keeps it, stepping around anything in the way.
 bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
 {
-    std::vector<Player*> const attractedPlayers = GetAttractedPlayers();
-    if (attractedPlayers.size() < 2)
+    Aura const* fatalAttraction = bot->GetAura(Id(BtSpells::SPELL_FATAL_ATTRACTION));
+    if (!fatalAttraction)
         return false;
 
-    auto const botIt = std::ranges::find(attractedPlayers, bot);
-    if (botIt == attractedPlayers.end())
-        return false;
+    if (_debuffStart != fatalAttraction->GetApplyTime())
+    {
+        std::optional<float> const runAngle = PickRunAngle();
+        if (!runAngle)
+            return false;
 
-    // Turns from straight away. Two players skip the first one.
-    constexpr float quarterTurn = static_cast<float>(M_PI) / 2.0f;
-    constexpr std::array turns = { 0.0f, quarterTurn, -quarterTurn };
-    size_t turnIndex = static_cast<size_t>(std::distance(attractedPlayers.begin(), botIt));
-    if (attractedPlayers.size() == 2)
-        ++turnIndex;
-
-    float const spreadAngle = SHAHRAZ_RANGED_POSITION.GetAngle(bot) +
-        turns[std::min(turnIndex, turns.size() - 1)];
+        _debuffStart = fatalAttraction->GetApplyTime();
+        _runAngle = *runAngle;
+    }
 
     constexpr float stepDistance = 5.0f;
     constexpr uint8 numCandidates = 9;
@@ -1488,7 +1491,7 @@ bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
     for (uint8 i = 0; i < numCandidates; ++i)
     {
         int8 const side = (i % 2) ? 1 : -1;
-        float const angle = spreadAngle + side * ((i + 1) / 2) * angleStep;
+        float const angle = _runAngle + side * ((i + 1) / 2) * angleStep;
         float const x = bot->GetPositionX() + std::cos(angle) * stepDistance;
         float const y = bot->GetPositionY() + std::sin(angle) * stepDistance;
 
@@ -1504,6 +1507,34 @@ bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
     }
 
     return false;
+}
+
+// A bot's direction depends on its place among the players with Fatal Attraction, sorted by GUID,
+// so no two bots pick the same one. With two players, they go 90° to either side of straight away
+// from the ranged position. With three, the first goes straight away, and the other two go 105° to
+// either side. A wider angle would get them apart sooner, but would take them closer to the ranged
+// position, and Fatal Attraction damages everybody within 15 yd of a player who has it.
+std::optional<float> MotherShahrazBreakFatalAttractionAction::PickRunAngle()
+{
+    std::vector<Player*> const attractedPlayers = GetAttractedPlayers();
+    if (attractedPlayers.size() < 2)
+        return std::nullopt;
+
+    auto const botIt = std::ranges::find(attractedPlayers, bot);
+    if (botIt == attractedPlayers.end())
+        return std::nullopt;
+
+    constexpr float pi = static_cast<float>(M_PI);
+    auto const index = std::distance(attractedPlayers.begin(), botIt);
+    float const awayAngle = SHAHRAZ_RANGED_POSITION.GetAngle(bot);
+    if (attractedPlayers.size() == 2)
+        return awayAngle + (index == 0 ? pi / 2.0f : -pi / 2.0f);
+
+    if (index == 0)
+        return awayAngle;
+
+    constexpr float sideTurn = pi * 7.0f / 12.0f; // 105°
+    return awayAngle + (index == 1 ? sideTurn : -sideTurn);
 }
 
 std::vector<Player*> MotherShahrazBreakFatalAttractionAction::GetAttractedPlayers()

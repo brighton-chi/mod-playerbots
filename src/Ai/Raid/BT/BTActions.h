@@ -13,6 +13,7 @@
 #include "EncounterHelpers.h"
 #include "MovementActions.h"
 #include "Unit.h"
+#include <ctime>
 #include <limits>
 #include <optional>
 #include <string>
@@ -460,9 +461,15 @@ public:
     MotherShahrazBreakFatalAttractionAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "mother shahraz break fatal attraction") {}
     bool Execute(Event event) override;
+    bool ResetEncounterState() { return EncounterHelpers::ResetIfSet(_debuffStart); }
 
 private:
+    std::optional<float> PickRunAngle();
     std::vector<Player*> GetAttractedPlayers();
+
+    // The Fatal Attraction that _runAngle was picked for.
+    std::optional<time_t> _debuffStart;
+    float _runAngle = 0.0f;
 };
 
 // Illidari Council
