@@ -277,8 +277,8 @@ public:
         creators["illidan stormrage should assign target priority"] =
             &RaidBlackTempleTriggerContext::illidan_stormrage_should_assign_target_priority;
 
-        creators["illidan stormrage should manage dps timers"] =
-            &RaidBlackTempleTriggerContext::illidan_stormrage_should_manage_dps_timers;
+        creators["illidan stormrage should track phases"] =
+            &RaidBlackTempleTriggerContext::illidan_stormrage_should_track_phases;
 
         creators["illidan stormrage should clear hazards before landing"] =
             &RaidBlackTempleTriggerContext::illidan_stormrage_should_clear_hazards_before_landing;
@@ -650,9 +650,9 @@ private:
     {
         return new IllidanStormrageShouldAssignTargetPriorityTrigger(botAI);
     }
-    static Trigger* illidan_stormrage_should_manage_dps_timers(PlayerbotAI* botAI)
+    static Trigger* illidan_stormrage_should_track_phases(PlayerbotAI* botAI)
     {
-        return new IllidanStormrageShouldManageDpsTimersTrigger(botAI);
+        return new IllidanStormrageShouldTrackPhasesTrigger(botAI);
     }
     static Trigger* illidan_stormrage_should_clear_hazards_before_landing(PlayerbotAI* botAI)
     {

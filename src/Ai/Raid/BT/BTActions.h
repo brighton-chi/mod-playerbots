@@ -859,11 +859,11 @@ private:
     Unit* FindShadowfiendForRanged(BtHelpers::IllidanPhase phase);
 };
 
-class IllidanStormrageManageDpsTimersAction : public Action
+class IllidanStormrageTrackPhasesAction : public Action
 {
 public:
-    IllidanStormrageManageDpsTimersAction(PlayerbotAI* botAI)
-        : Action(botAI, "illidan stormrage manage dps timers") {}
+    IllidanStormrageTrackPhasesAction(PlayerbotAI* botAI)
+        : Action(botAI, "illidan stormrage track phases") {}
     bool Execute(Event event) override;
 };
 
@@ -881,6 +881,7 @@ public:
     IllidanStormrageAnnounceClassRolesAction(PlayerbotAI* botAI)
         : Action(botAI, "illidan stormrage announce class roles") {}
     bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 #endif

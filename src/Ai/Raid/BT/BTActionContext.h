@@ -270,8 +270,8 @@ public:
         creators["illidan stormrage assign target priority"] =
             &RaidBlackTempleActionContext::illidan_stormrage_assign_target_priority;
 
-        creators["illidan stormrage manage dps timers"] =
-            &RaidBlackTempleActionContext::illidan_stormrage_manage_dps_timers;
+        creators["illidan stormrage track phases"] =
+            &RaidBlackTempleActionContext::illidan_stormrage_track_phases;
 
         creators["illidan stormrage clear hazards"] =
             &RaidBlackTempleActionContext::illidan_stormrage_clear_hazards;
@@ -657,9 +657,9 @@ private:
     {
         return new IllidanStormrageAssignTargetPriorityAction(botAI);
     }
-    static Action* illidan_stormrage_manage_dps_timers(PlayerbotAI* botAI)
+    static Action* illidan_stormrage_track_phases(PlayerbotAI* botAI)
     {
-        return new IllidanStormrageManageDpsTimersAction(botAI);
+        return new IllidanStormrageTrackPhasesAction(botAI);
     }
     static Action* illidan_stormrage_clear_hazards(PlayerbotAI* botAI)
     {

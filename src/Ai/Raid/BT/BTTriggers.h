@@ -946,12 +946,12 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class IllidanStormrageShouldManageDpsTimersTrigger : public BlackTempleEncounterTrigger
+class IllidanStormrageShouldTrackPhasesTrigger : public BlackTempleEncounterTrigger
 {
 public:
-    IllidanStormrageShouldManageDpsTimersTrigger(PlayerbotAI* botAI)
+    IllidanStormrageShouldTrackPhasesTrigger(PlayerbotAI* botAI)
         : BlackTempleEncounterTrigger(
-            botAI, "illidan stormrage should manage dps timers",
+            botAI, "illidan stormrage should track phases",
             BtHelpers::BtBosses::DATA_ILLIDAN_STORMRAGE) {}
 
 protected:

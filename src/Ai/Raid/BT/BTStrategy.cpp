@@ -285,8 +285,8 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("illidan stormrage should assign target priority",
         { NextAction("illidan stormrage assign target priority", ACTION_EMERGENCY + 1) }));
 
-    triggers.push_back(new TriggerNode("illidan stormrage should manage dps timers",
-        { NextAction("illidan stormrage manage dps timers", ACTION_EMERGENCY + 11) }));
+    triggers.push_back(new TriggerNode("illidan stormrage should track phases",
+        { NextAction("illidan stormrage track phases", ACTION_EMERGENCY + 11) }));
 
     triggers.push_back(new TriggerNode("illidan stormrage should clear hazards before landing",
         { NextAction("illidan stormrage clear hazards", ACTION_EMERGENCY + 10) }));

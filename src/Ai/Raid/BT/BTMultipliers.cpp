@@ -63,7 +63,7 @@ float BlackTempleDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     {
         case BtBosses::DATA_ILLIDAN_STORMRAGE:
         {
-            // At 62%, Bloodlust and all cooldowns are permanently freed.
+            // At 62%, Bloodlust and all cooldowns are freed.
             if (boss->GetHealthPct() <= ILLIDAN_DPS_COOLDOWN_RELEASE_HEALTH_PCT)
                 return 1.0f;
 
@@ -856,12 +856,14 @@ bool IsHeldIllidanHeal(Player* bot, Unit* illidan, Action* action)
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    if (phase == IllidanPhase::None)
+    if (phase == IllidanPhase::MaievArrival)
         return true;
 
     if (phase == IllidanPhase::Flying || GetIllidanDpsHold(bot, illidan) == IllidanDpsHold::None)
         return false;
 
+    // Heals do not cause any threat on a stunned creature, and Illidan is stunned while he is caged
+    // and for all but the last half second of his transform into Demon Form.
     if (illidan->HasUnitState(UNIT_STATE_CONTROLLED))
         return false;
 
@@ -872,6 +874,13 @@ bool IsAoeAction(Player* bot, Action* action)
 {
     return IsAoeThreatAction(bot, action) ||
         action->getThreatType() == Action::ActionThreatType::Aoe;
+}
+
+// Debuffs that pick their own target among the attackers, whatever the bot's current target is.
+bool IsAttackerDebuff(Action* action)
+{
+    return dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
+        dynamic_cast<CastDebuffSpellOnMeleeAttackerAction*>(action);
 }
 
 bool IsGuardianSummon(Player* bot, Action* action)
@@ -912,9 +921,7 @@ bool IsIllidanShadowBlastOnBot(Unit* illidan, Player* bot)
 
 bool IsTargetingIllidanAdd(PlayerbotAI* botAI)
 {
-    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
-    uint32 const entry = target ? target->GetEntry() : 0;
-    return entry == Id(BtNpcs::NPC_SHADOW_DEMON) || entry == Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND);
+    return IsIllidanAdd(botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get());
 }
 
 } // end anonymous namespace (Illidan Stormrage)
@@ -951,7 +958,8 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetValueInEncounter
     }
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    if (phase == IllidanPhase::None)
+    // Only the main tank moves, to get between Illidan and the raid.
+    if (phase == IllidanPhase::MaievArrival)
     {
         if (dynamic_cast<MovementAction*>(action) &&
             !dynamic_cast<IllidanStormrageMainTankRepositionBossAction*>(action))
@@ -959,8 +967,7 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetValueInEncounter
             return 0.0f;
         }
 
-        return dynamic_cast<DropTargetAction*>(action) && PlayerbotAI::IsTank(bot) &&
-            PlayerbotAI::IsMainTank(bot) ? 0.0f : 1.0f;
+        return dynamic_cast<DropTargetAction*>(action) && IsIllidanTank(bot) ? 0.0f : 1.0f;
     }
 
     if (phase == IllidanPhase::Demon &&
@@ -980,9 +987,9 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetValueInEncounter
         return isHeldMove && HasParasiticShadowfiend(bot) ? 0.0f : 1.0f;
     }
 
-    // Transforming from Demon to Humanoid phase does not end a pending Shadow Blast cast. The
-    // warlock tank needs to stay in the Demon Form position until the cast finishes, as moving
-    // to its phase 3/5 position early would result in Shadow Blast hitting the raid.
+    // Transforming back to humanoid form does not end a pending Shadow Blast cast. The warlock tank
+    // needs to stay in the Demon Form position until the cast finishes, as moving to its phase 3/5
+    // position early would result in Shadow Blast hitting the raid.
     if (phase != IllidanPhase::Demon && dynamic_cast<MovementAction*>(action) &&
         IsIllidanShadowBlastOnBot(illidan, bot))
     {
@@ -996,7 +1003,7 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetValueInEncounter
         if (phase == IllidanPhase::Flying || phase == IllidanPhase::Landing)
             return 0.0f;
 
-        if (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot))
+        if (!IsIllidanTank(bot))
             return 1.0f;
 
         // The main tank stays in its combat engine while waiting for Illidan to transform back to
@@ -1006,12 +1013,23 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetValueInEncounter
             IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS) ? 0.0f : 1.0f;
     }
 
+    bool const inCombat = botAI->GetState() == BOT_STATE_COMBAT;
     bool const isTankAssist = dynamic_cast<TankAssistAction*>(action);
-    bool const isDpsAssist = dynamic_cast<DpsAssistAction*>(action);
-    if (isTankAssist || isDpsAssist || dynamic_cast<CastDebuffSpellOnAttackerAction*>(action))
+    if (isTankAssist || dynamic_cast<DpsAssistAction*>(action) ||
+        dynamic_cast<DpsAoeAction*>(action))
     {
-        return botAI->GetState() == BOT_STATE_COMBAT ?
-            GetTargetingValue(phase, action, isTankAssist, isDpsAssist) : 1.0f;
+        if (!inCombat)
+            return 1.0f;
+
+        bool const isBlocked = isTankAssist ? IsIllidanTank(bot) : PlayerbotAI::IsRanged(bot);
+        return phase == IllidanPhase::Landing && !isBlocked ? 1.0f : 0.0f;
+    }
+
+    // A DoT on an attacker would go on something other than the add, and the add must be focused.
+    if (inCombat && IsAttackerDebuff(action) &&
+        action->getThreatType() != Action::ActionThreatType::None && IsTargetingIllidanAdd(botAI))
+    {
+        return 0.0f;
     }
 
     if (PlayerbotAI::IsTank(bot))
@@ -1020,46 +1038,20 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetValueInEncounter
     return GetNonTankMovementValue(illidan, phase, action);
 }
 
-float IllidanStormrageControlMovementAndTargetingMultiplier::GetTargetingValue(
-    IllidanPhase phase, Action* action, bool isTankAssist, bool isDpsAssist)
-{
-    if (isTankAssist)
-        return phase == IllidanPhase::Landing && !PlayerbotAI::IsMainTank(bot) ? 1.0f : 0.0f;
-
-    if (isDpsAssist)
-    {
-        if (phase == IllidanPhase::Demon || PlayerbotAI::IsRanged(bot))
-            return 0.0f;
-
-        return phase == IllidanPhase::Initial || phase == IllidanPhase::Flying ||
-            phase == IllidanPhase::Grounded || phase == IllidanPhase::Maiev ? 0.0f : 1.0f;
-    }
-
-    if (action->getThreatType() == Action::ActionThreatType::None)
-        return 1.0f;
-
-    // A DoT on an attacker would go on something other than the add, and the add must be focused.
-    return IsTargetingIllidanAdd(botAI) ? 0.0f : 1.0f;
-}
-
 float IllidanStormrageControlMovementAndTargetingMultiplier::GetTankMovementValue(
     Unit* illidan, IllidanPhase phase, Action* action)
 {
     bool const isMove = dynamic_cast<MovementAction*>(action);
-    bool const isSpell = dynamic_cast<CastSpellAction*>(action);
-    if (!isMove && !isSpell)
+    if (!isMove && !dynamic_cast<CastSpellAction*>(action))
         return 1.0f;
 
     if (dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FollowAction*>(action))
         return 0.0f;
 
-    bool const isGapCloser = dynamic_cast<CastReachTargetSpellAction*>(action);
-
-    if (phase == IllidanPhase::Initial || phase == IllidanPhase::Landing ||
-        phase == IllidanPhase::Grounded || phase == IllidanPhase::Demon ||
-        phase == IllidanPhase::Maiev)
+    if (phase != IllidanPhase::Flying)
     {
-        if (!PlayerbotAI::IsMainTank(bot))
+        bool const isGapCloser = dynamic_cast<CastReachTargetSpellAction*>(action);
+        if (!IsIllidanTank(bot))
         {
             if (IsHeldIllidanReach(botAI, illidan, action, phase))
                 return 0.0f;
@@ -1070,13 +1062,10 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetTankMovementValu
             return isGapCloser || IsHeldAtIllidanLandingStack(action) ? 0.0f : 1.0f;
         }
 
-        // If Illidan aggros onto another player during the Humanoid phase, the main tank returns to
-        // standard tank assist and movement to try to pick Illidan back up.
-        if ((phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-             phase == IllidanPhase::Maiev) && illidan->GetVictim() != bot)
-        {
+        // If Illidan aggros onto another player in a humanoid phase, the main tank returns to
+        // standard movement to chase him and try to pick him back up.
+        if (IsIllidanHumanoid(phase) && illidan->GetVictim() != bot)
             return 1.0f;
-        }
 
         bool const canChaseDemon = phase == IllidanPhase::Demon &&
             !IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS) &&
@@ -1098,9 +1087,6 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetTankMovementValu
         return isGapCloser && !canChaseDemon ? 0.0f : 1.0f;
     }
 
-    if (phase != IllidanPhase::Flying)
-        return 1.0f;
-
     if (IsFlameOfAzzinothTank(bot))
     {
         if (!isMove)
@@ -1118,44 +1104,35 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetTankMovementValu
             return 0.0f;
         }
 
-        // Flame tanks rely on standard tank assist and movement to pick up their Flame if loose.
+        // Flame tanks rely on standard movement to pick up their Flame if loose.
         Unit* flame = GetAssignedFlameOfAzzinoth(bot);
         return flame && flame->GetVictim() != bot ? 1.0f : 0.0f;
     }
 
-    if (isMove)
-    {
-        return dynamic_cast<IllidanStormragePositionAboveGrateAction*>(action) ||
-            dynamic_cast<IllidanStormrageIsolateBotWithInfectionAction*>(action) ? 1.0f : 0.0f;
-    }
-
-    return isSpell ? 0.0f : 1.0f;
+    // The other tanks, main tank included, only wait out phase 2. They do not cast anything, not
+    // even defensives or shouts.
+    return dynamic_cast<IllidanStormragePositionAboveGrateAction*>(action) ||
+        dynamic_cast<IllidanStormrageIsolateBotWithInfectionAction*>(action) ? 1.0f : 0.0f;
 }
 
 float IllidanStormrageControlMovementAndTargetingMultiplier::GetNonTankMovementValue(
     Unit* illidan, IllidanPhase phase, Action* action)
 {
-    bool const isBlockedMove =
-        (dynamic_cast<CombatFormationMoveAction*>(action) &&
+    if ((dynamic_cast<CombatFormationMoveAction*>(action) &&
          !dynamic_cast<SetBehindTargetAction*>(action)) ||
         dynamic_cast<FollowAction*>(action) || dynamic_cast<FleeAction*>(action) ||
-        IsBlinkOrDisengage(bot, action);
-    bool const isPhaseMove = !isBlockedMove &&
-        (dynamic_cast<ReachTargetAction*>(action) ||
-         dynamic_cast<SetBehindTargetAction*>(action) ||
-         dynamic_cast<AvoidAoeAction*>(action) ||
-         dynamic_cast<CastReachTargetSpellAction*>(action) ||
-         IsKillingSpree(bot, action));
-    bool const isLandingMove = !isBlockedMove && IsHeldAtIllidanLandingStack(action);
-    if (!isBlockedMove && !isPhaseMove && !isLandingMove)
-        return 1.0f;
-
-    if (isBlockedMove)
+        IsBlinkOrDisengage(bot, action))
+    {
         return 0.0f;
+    }
 
-    // Everyone waits at the landing stack while he lands.
+    bool const isPhaseMove = dynamic_cast<ReachTargetAction*>(action) ||
+        dynamic_cast<SetBehindTargetAction*>(action) || dynamic_cast<AvoidAoeAction*>(action) ||
+        dynamic_cast<CastReachTargetSpellAction*>(action) || IsKillingSpree(bot, action);
+
+    // Everyone waits at the landing stack while Illidan lands.
     if (phase == IllidanPhase::Landing)
-        return 0.0f;
+        return isPhaseMove || IsHeldAtIllidanLandingStack(action) ? 0.0f : 1.0f;
 
     if (!isPhaseMove)
         return 1.0f;
@@ -1175,7 +1152,7 @@ float IllidanStormrageHoldNearNewShadowfiendMultiplier::GetValueInEncounter(Acti
         return 1.0f;
 
     // A DoT on an attacker picks its own target, possibly a Shadowfiend while Illidan is selected.
-    Unit* target = castSpellAction && !dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ?
+    Unit* target = castSpellAction && !IsAttackerDebuff(action) ?
         AI_VALUE(Unit*, "current target") : action->GetTarget();
     bool const isOnShadowfiend =
         target && target->GetEntry() == Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND);
@@ -1189,8 +1166,8 @@ float IllidanStormrageHoldNearNewShadowfiendMultiplier::GetValueInEncounter(Acti
     return IsNearNewParasiticShadowfiend(botAI) ? 0.0f : 1.0f;
 }
 
-// Guardians cannot be set passive like pets, so they are summoned only in Phases 3 and 5 (to keep
-// them from dying in Phase 4 and to save the cooldown through Phases 1 and 2), and not during any
+// Guardians cannot be set passive like pets, so they are summoned only in phases 3 and 5 (to keep
+// them from dying in phase 4 and to save the cooldown through phases 1 and 2), and not during any
 // DPS hold, which otherwise lets Mirror Image and Army of the Dead through as buffs.
 float IllidanStormrageHoldGuardianSummonsMultiplier::GetValueInEncounter(Action* action)
 {
@@ -1209,10 +1186,10 @@ float IllidanStormrageHoldGuardianSummonsMultiplier::GetValueInEncounter(Action*
 }
 
 // Shamans do not set totems during phase changes until the tanks have aggro, so the ones they
-// recalled are not set again at once. In phases 1, 3, and 5 they also do not set totems if
-// they are closer to the infection position than their nearest totem. Without this multiplier,
-// Shamans will drop their totems at the infection position (and then drop them again after they
-// return to their normal position).
+// recalled are not set again at once. In phases 1, 3, and 5, they also do not set totems if they
+// are closer to the infection position than their nearest totem. Without this multiplier, shamans
+// will drop their totems at the infection position (and then drop them again after they return to
+// their normal position).
 float IllidanStormrageHoldTotemsMultiplier::GetValueInEncounter(Action* action)
 {
     if (bot->getClass() != CLASS_SHAMAN ||
@@ -1230,11 +1207,8 @@ float IllidanStormrageHoldTotemsMultiplier::GetValueInEncounter(Action* action)
     if (IsIllidanTankAggroPending(illidan, phase))
         return 0.0f;
 
-    if (phase != IllidanPhase::Initial && phase != IllidanPhase::Grounded &&
-        phase != IllidanPhase::Maiev)
-    {
+    if (!IsIllidanHumanoid(phase))
         return 1.0f;
-    }
 
     float nearestTotem = std::numeric_limits<float>::max();
     bool hasTotem = false;
@@ -1259,7 +1233,8 @@ float IllidanStormrageHoldTotemsMultiplier::GetValueInEncounter(Action* action)
 float IllidanStormrageHoldDpsMultiplier::GetValueInEncounter(Action* action)
 {
     bool const isHeal = dynamic_cast<CastHealingSpellAction*>(action);
-    bool const isItem = dynamic_cast<UseItemAction*>(action); // for mana potions and gems
+    // Healing potions, healthstones, mana potions, and mana gems all cause threat.
+    bool const isItem = dynamic_cast<UseItemAction*>(action);
     if (!isHeal && !isItem &&
         (!IsDpsHoldCandidate(bot, action) ||
          dynamic_cast<IllidanStormrageAssignTargetPriorityAction*>(action)))
@@ -1273,7 +1248,7 @@ float IllidanStormrageHoldDpsMultiplier::GetValueInEncounter(Action* action)
 
     if (IsIllidanPickupPending(bot, illidan))
     {
-        if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
+        if (IsIllidanTank(bot))
             return 1.0f;
 
         if (isHeal || isItem)
@@ -1312,7 +1287,7 @@ float IllidanStormrageHoldDpsMultiplier::GetValueInEncounter(Action* action)
         return 1.0f;
 
     bool const isOnIllidan = AI_VALUE(Unit*, "current target") == illidan ||
-        dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
+        IsAttackerDebuff(action) ||
         (dynamic_cast<AttackAction*>(action) && action->GetTarget() == illidan);
 
     return isOnIllidan ? GetDpsHoldValue(bot, action) : 1.0f;

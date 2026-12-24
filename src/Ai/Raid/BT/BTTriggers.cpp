@@ -671,10 +671,10 @@ bool IllidanStormrageShouldBeTankedTrigger::IsActiveInEncounter()
         return false;
 
     // In Maiev's arrival, only once the tank is out of Shadow Prison.
-    if (phase == IllidanPhase::None && bot->HasAura(Id(BtSpells::SPELL_SHADOW_PRISON)))
+    if (phase == IllidanPhase::MaievArrival && bot->HasAura(Id(BtSpells::SPELL_SHADOW_PRISON)))
         return false;
 
-    return PlayerbotAI::IsMainTank(bot);
+    return IsIllidanTank(bot);
 }
 
 // An infected bot runs to the infection position, and so does a trap hunter on duty, to lay its
@@ -689,7 +689,7 @@ bool IllidanStormrageParasiticShadowfiendOnGroupMemberTrigger::IsActiveInEncount
         return false;
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    if (phase == IllidanPhase::None)
+    if (phase == IllidanPhase::MaievArrival)
         return false;
 
     if (phase == IllidanPhase::Flying && !IsIllidanInfectionPositionKeptInFlight(bot))
@@ -712,7 +712,8 @@ bool IllidanStormrageShouldTrackInfectionsTrigger::IsActiveInEncounter()
     auto const& infectedGuids = context
         ->GetValue<GuidVector>("illidan stormrage infected players")->RefGet();
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    bool const hasInfectionPosition = phase != IllidanPhase::None && phase != IllidanPhase::Flying;
+    bool const hasInfectionPosition =
+        phase != IllidanPhase::MaievArrival && phase != IllidanPhase::Flying;
     auto const* infections = FindIllidanInfections(bot->GetInstanceId());
 
     if (infections)
@@ -869,13 +870,10 @@ bool IllidanStormrageImmunityCanClearDebuffTrigger::IsActiveInEncounter()
     if (!isDarkBarrageDue && !bot->HasAura(Id(BtSpells::SPELL_AGONIZING_FLAMES)))
         return false;
 
-    if (isPaladin)
-    {
-        return !(PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot)) &&
-            !IsFlameOfAzzinothTank(bot);
-    }
+    if (isPaladin && (IsIllidanTank(bot) || IsFlameOfAzzinothTank(bot)))
+        return false;
 
-    return true;
+    return CanCastSelfImmunity(bot);
 }
 
 bool IllidanStormrageImmunityNoLongerNeededTrigger::IsActiveInEncounter()
@@ -913,7 +911,7 @@ bool IllidanStormrageShouldPositionForLandingTrigger::IsActiveInEncounter()
     if (!illidan || GetIllidanPhase(illidan) != IllidanPhase::Landing)
         return false;
 
-    if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
+    if (IsIllidanTank(bot))
         return false;
 
     return !HasParasiticShadowfiend(bot);
@@ -985,7 +983,7 @@ bool IllidanStormrageMeleeShouldStayAwayFromDemonFormTrigger::IsActiveInEncounte
     if (!illidan || GetIllidanPhase(illidan) != IllidanPhase::Demon || HasParasiticShadowfiend(bot))
         return false;
 
-    if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
+    if (IsIllidanTank(bot))
         return false;
 
     return !IsTargetingShadowDemon(botAI);
@@ -1026,8 +1024,11 @@ bool IllidanStormrageWarlockShouldSeedShadowDemonsTrigger::IsActiveInEncounter()
 bool IllidanStormrageShouldAssignTargetPriorityTrigger::IsActiveInEncounter()
 {
     Unit* illidan = GetEncounterBoss();
+    if (!illidan)
+        return false;
+
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    if (phase == IllidanPhase::None || phase == IllidanPhase::Dying)
+    if (phase == IllidanPhase::MaievArrival || phase == IllidanPhase::Dying)
         return false;
 
     if (!PlayerbotAI::IsTank(bot))
@@ -1039,14 +1040,14 @@ bool IllidanStormrageShouldAssignTargetPriorityTrigger::IsActiveInEncounter()
         return false;
     }
 
-    if (!PlayerbotAI::IsMainTank(bot))
+    if (!IsIllidanTank(bot))
         return true;
 
     return phase == IllidanPhase::Demon &&
         !IsIllidanDemonFormEnding(illidan, ILLIDAN_MAIN_TANK_MOVE_IN_MS);
 }
 
-bool IllidanStormrageShouldManageDpsTimersTrigger::IsActiveInEncounter()
+bool IllidanStormrageShouldTrackPhasesTrigger::IsActiveInEncounter()
 {
     return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }

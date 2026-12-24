@@ -1945,10 +1945,48 @@ Player* FindFlameOfAzzinothTank(Player* bot, bool isEast)
 
 } // end anonymous namespace (Illidan Stormrage)
 
-std::unordered_map<ObjectGuid, IllidanInfection> const* FindIllidanInfections(uint32 instanceId)
+// Illidan spawns right above the Illidari Council, so no announcement is made while Zerevor is
+// still alive (it could be any council member used for the check).
+bool UpdateIllidanClassRoleAnnouncement(PlayerbotAI* botAI)
 {
-    BtInstanceState const* state = FindBtState(instanceId);
-    return state && state->illidanInfections ? &*state->illidanInfections : nullptr;
+    BtInstanceState& state = BtState(botAI->GetBot()->GetInstanceId());
+    return UpdateClassRoleAnnouncement(
+        botAI, Id(BtNpcs::NPC_ILLIDAN_STORMRAGE), ILLIDAN_SPEECH_POSITION,
+        ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE, ILLIDAN_CLASS_ROLE_REARM_DISTANCE, {
+            { ILLIDAN_WARLOCK_TANK_ROLE, state.illidanWarlockTank },
+        }, Id(BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR));
+}
+
+ObjectGuid GetIllidanWarlockTankGuid(Player* player)
+{
+    if (!player)
+        return ObjectGuid::Empty;
+
+    BtInstanceState const* state = FindBtState(player->GetInstanceId());
+    return state ? GetClassRolePlayerGuid(state->illidanWarlockTank) : ObjectGuid::Empty;
+}
+
+Player* GetIllidanWarlockTank(Player* player)
+{
+    if (!player)
+        return nullptr;
+
+    BtInstanceState const* state = FindBtState(player->GetInstanceId());
+    return state ? GetClassRolePlayer(player, state->illidanWarlockTank) : nullptr;
+}
+
+bool IsIllidanWarlockTank(Player* bot)
+{
+    if (bot->getClass() != CLASS_WARLOCK)
+        return false;
+
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    return state && IsClassRolePlayer(bot, state->illidanWarlockTank);
+}
+
+bool IsIllidanTank(Player* player)
+{
+    return player && PlayerbotAI::IsTank(player) && PlayerbotAI::IsMainTank(player);
 }
 
 // Illidan, the Flames of Azzinoth, the Parasitic Shadowfiends, and the Eye Blast trigger.
@@ -1985,6 +2023,29 @@ Creature* GetLivingIllidanUnit(Player* bot, BtNpcs npc)
     return nullptr;
 }
 
+// The adds that aren't tanked. The Flames of Azzinoth are, so they don't count.
+bool IsIllidanAdd(Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    uint32 const entry = unit->GetEntry();
+    return entry == Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND) || entry == Id(BtNpcs::NPC_SHADOW_DEMON);
+}
+
+bool IsIllidanSpeechInProgress(Player* bot)
+{
+    if (IsEncounterInProgress(bot, MAP_BLACK_TEMPLE) ||
+        bot->GetExactDist(ILLIDAN_SPEECH_POSITION) > ILLIDAN_SPEECH_GATHER_DISTANCE)
+    {
+        return false;
+    }
+
+    Creature* illidan = GetLivingIllidanUnit(bot, BtNpcs::NPC_ILLIDAN_STORMRAGE);
+    return illidan && illidan->getStandState() == UNIT_STAND_STATE_STAND &&
+        illidan->HasUnitFlag(UNIT_FLAG_IMMUNE_TO_PC) && !illidan->IsInCombat();
+}
+
 IllidanPhase GetIllidanPhase(Unit* illidan)
 {
     if (!illidan)
@@ -1997,7 +2058,7 @@ IllidanPhase GetIllidanPhase(Unit* illidan)
     if (illidan->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
     {
         if (healthPct <= ILLIDAN_PHASE_5_HEALTH_PCT)
-            return IllidanPhase::None;
+            return IllidanPhase::MaievArrival;
 
         constexpr float landingPointTolerance = 0.2f;
         float x;
@@ -2034,17 +2095,11 @@ IllidanPhase GetIllidanPhase(Unit* illidan)
     return healthPct > ILLIDAN_PHASE_5_HEALTH_PCT ? IllidanPhase::Grounded : IllidanPhase::Maiev;
 }
 
-bool IsIllidanSpeechInProgress(Player* bot)
+// Phases 1, 3, and 5, while Illidan is on the ground, in humanoid form, and attacking.
+bool IsIllidanHumanoid(IllidanPhase phase)
 {
-    if (IsEncounterInProgress(bot, MAP_BLACK_TEMPLE) ||
-        bot->GetExactDist(ILLIDAN_SPEECH_POSITION) > ILLIDAN_SPEECH_SEARCH_RADIUS)
-    {
-        return false;
-    }
-
-    Creature* illidan = GetLivingIllidanUnit(bot, BtNpcs::NPC_ILLIDAN_STORMRAGE);
-    return illidan && illidan->getStandState() == UNIT_STAND_STATE_STAND &&
-        illidan->HasUnitFlag(UNIT_FLAG_IMMUNE_TO_PC) && !illidan->IsInCombat();
+    return phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
+        phase == IllidanPhase::Maiev;
 }
 
 // Written by the mechanic tracker, or at the Demon Form transform by a spell listener. True if the
@@ -2057,15 +2112,10 @@ bool RecordIllidanPhase(uint32 instanceId, IllidanPhase phase)
 
     state.illidanPreviousPhase = state.illidanLastPhase.value_or(IllidanPhase::None);
     state.illidanLastPhase = phase;
-    if (phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Demon || phase == IllidanPhase::Maiev)
-    {
+    if (IsIllidanHumanoid(phase) || phase == IllidanPhase::Demon)
         state.illidanPhaseStartMs = getMSTime();
-    }
     else if (phase == IllidanPhase::Flying)
-    {
         ResetIfSet(state.illidanPhaseStartMs);
-    }
 
     if (phase != IllidanPhase::Flying)
         ResetIfSet(state.illidanFlamePhaseStartMs);
@@ -2074,6 +2124,7 @@ bool RecordIllidanPhase(uint32 instanceId, IllidanPhase phase)
     return true;
 }
 
+// A phase that the mechanic tracker hasn't recorded yet counts as having just started.
 bool IsIllidanPhaseStartWithin(Unit& illidan, IllidanPhase phase, uint32 durationMs)
 {
     BtInstanceState const* state = FindBtState(illidan.GetInstanceId());
@@ -2132,10 +2183,8 @@ IllidanDpsHold GetIllidanHoldWindow(Unit* illidan)
             IllidanDpsHold::DemonFormStart : IllidanDpsHold::None;
     }
 
-    bool const isAfterReset = phase == IllidanPhase::Initial || phase == IllidanPhase::Grounded ||
-        phase == IllidanPhase::Maiev;
-
-    return isAfterReset && IsIllidanPhaseStartWithin(*illidan, phase, ILLIDAN_MAIN_TANK_PICKUP_MS) ?
+    return IsIllidanHumanoid(phase) &&
+        IsIllidanPhaseStartWithin(*illidan, phase, ILLIDAN_MAIN_TANK_PICKUP_MS) ?
         IllidanDpsHold::AfterReset : IllidanDpsHold::None;
 }
 
@@ -2151,8 +2200,7 @@ IllidanDpsHold GetIllidanDpsHold(Player* bot, Unit* illidan)
     }
     else if (window == IllidanDpsHold::AfterReset)
     {
-        return PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot) ?
-            IllidanDpsHold::None : window;
+        return IsIllidanTank(bot) ? IllidanDpsHold::None : window;
     }
 
     return window;
@@ -2168,43 +2216,9 @@ bool IsFlameOfAzzinothDpsHeld(Unit* illidan)
         GetMSTimeDiffToNow(*state->illidanFlamePhaseStartMs) < ILLIDAN_FLAME_DPS_WAIT_MS;
 }
 
-bool IsOnlineOnIllidanThreatList(Unit* illidan, Player* bot)
-{
-    if (illidan) // I prefer an early return, but that produces a Sonar false positive...
-    {
-        for (ThreatReference const* ref : illidan->GetThreatMgr().GetUnsortedThreatList())
-        {
-            if (ref->GetVictim() == bot)
-                return ref->IsOnline();
-        }
-    }
-
-    return false;
-}
-
-// True from each phase change until the tracker sees the tanks have aggro, and through the landing
-// and Maiev's arrival, but never at the pull or in the death scene.
-bool IsIllidanTankAggroPending(Unit* illidan, IllidanPhase phase)
-{
-    if (!illidan)
-        return false;
-
-    if (phase == IllidanPhase::Landing || phase == IllidanPhase::None)
-        return true;
-
-    if (phase != IllidanPhase::Flying && phase != IllidanPhase::Grounded &&
-        phase != IllidanPhase::Demon && phase != IllidanPhase::Maiev)
-    {
-        return false;
-    }
-
-    BtInstanceState const* state = FindBtState(illidan->GetInstanceId());
-    return !state || state->illidanTankAggroPhase != phase;
-}
-
-// Each tank that should hold a creature must be its victim with ILLIDAN_TANK_AGGRO_THREAT.
+// Each tank that should hold a creature must be its victim, with ILLIDAN_TANK_AGGRO_THREAT on it.
 // Illidan: the main tank, or the warlock tank in Demon Form.
-// Flame of Azzinoth: its assigned assist tank, or the other Flame's tank if its assigned is dead.
+// Flame of Azzinoth: its assigned assist tank, or the other Flame's tank if its own is dead.
 bool DoIllidanTanksHaveAggro(Player* bot, Unit* illidan, IllidanPhase phase)
 {
     if (!illidan)
@@ -2259,6 +2273,23 @@ bool DoIllidanTanksHaveAggro(Player* bot, Unit* illidan, IllidanPhase phase)
     }
 }
 
+// True from each phase change until the tracker sees the tanks have aggro, and through the landing
+// and Maiev's arrival, but never at the pull or in the death scene.
+bool IsIllidanTankAggroPending(Unit* illidan, IllidanPhase phase)
+{
+    if (!illidan)
+        return false;
+
+    if (phase == IllidanPhase::Landing || phase == IllidanPhase::MaievArrival)
+        return true;
+
+    if (phase == IllidanPhase::Initial || phase == IllidanPhase::Dying)
+        return false;
+
+    BtInstanceState const* state = FindBtState(illidan->GetInstanceId());
+    return !state || state->illidanTankAggroPhase != phase;
+}
+
 bool IsIllidanPickupPending(Player* bot, Unit* illidan)
 {
     if (!illidan)
@@ -2290,11 +2321,23 @@ bool IsIllidanPickupPending(Player* bot, Unit* illidan)
 // Single-target damage on a Shadowfiend or a Shadow Demon is permitted at all times.
 bool IsIllidanPickupExemptTarget(Unit* target, bool isAoe)
 {
-    if (!target || isAoe)
+    return !isAoe && IsIllidanAdd(target);
+}
+
+// After a threat reset, a channel cast before the hold continues to build threat. This often
+// results in Illidan immediately killing the channeler before the main tank can pick him up. The
+// main culprit is Evocation. So everybody other than the main tank should cancel a channel (other
+// than single-target damage on an add).
+bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell* channel)
+{
+    if (!illidan || !channel || !IsIllidanPickupPending(bot, illidan))
         return false;
 
-    uint32 const entry = target->GetEntry();
-    return entry == Id(BtNpcs::NPC_PARASITIC_SHADOWFIEND) || entry == Id(BtNpcs::NPC_SHADOW_DEMON);
+    if (IsIllidanTank(bot))
+        return false;
+
+    return !IsIllidanPickupExemptTarget(
+        channel->m_targets.GetUnitTarget(), channel->GetSpellInfo()->IsAffectingArea());
 }
 
 bool ShouldIllidanPetsBePassive(Player* bot, Unit* illidan)
@@ -2309,20 +2352,32 @@ bool ShouldIllidanPetsBePassive(Player* bot, Unit* illidan)
         IsIllidanPickupPending(bot, illidan);
 }
 
-// After a threat reset, a channel cast before the hold continues to build threat. This often
-// results in Illidan immediately killing the channeler before the main tank can pick him up. The
-// main culprit is Evocation. So everybody other than the main tank should cancel a channel (other
-// than single-target damage on an add).
-bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell* channel)
+// Return true if a mage, paladin, or rogue can use Ice Block, Divine Shield, or Cloak of Shadows
+// now. The global cooldown is left out, because a bot held only by it can cast a moment later.
+bool CanCastSelfImmunity(Player* bot)
 {
-    if (!illidan || !channel || !IsIllidanPickupPending(bot, illidan))
+    uint32 const spellId = GetSelfImmunitySpell(bot);
+    if (!spellId || !bot->HasSpell(spellId) || bot->GetSpellHistory()->HasCooldown(spellId))
         return false;
 
-    if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
-        return false;
+    // Forbearance blocks Divine Shield, and Hypothermia Ice Block.
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    return spellInfo &&
+        !(spellInfo->ExcludeCasterAuraSpell && bot->HasAura(spellInfo->ExcludeCasterAuraSpell));
+}
 
-    return !IsIllidanPickupExemptTarget(
-        channel->m_targets.GetUnitTarget(), channel->GetSpellInfo()->IsAffectingArea());
+bool IsOnlineOnIllidanThreatList(Unit* illidan, Player* bot)
+{
+    if (illidan) // I prefer an early return, but that produces a Sonar false positive...
+    {
+        for (ThreatReference const* ref : illidan->GetThreatMgr().GetUnsortedThreatList())
+        {
+            if (ref->GetVictim() == bot)
+                return ref->IsOnline();
+        }
+    }
+
+    return false;
 }
 
 // The point's angle from the grate center: 0 north, increasing counterclockwise.
@@ -2343,6 +2398,23 @@ Position GetIllidanSettlePosition(Unit& illidan)
 {
     float const radius = ILLIDAN_GRATE_CENTER.GetExactDist2d(&illidan) + ILLIDAN_TANK_OFFSET;
     return GetRingPoint(GetGrateAngle(illidan), radius);
+}
+
+Position GetClosestPointOnSegment(
+    Position const& start, Position const& end, Position const& point)
+{
+    float const dx = end.GetPositionX() - start.GetPositionX();
+    float const dy = end.GetPositionY() - start.GetPositionY();
+    float const lengthSq = dx * dx + dy * dy;
+    if (lengthSq <= 0.0f)
+        return start;
+
+    float const along = std::clamp(
+        ((point.GetPositionX() - start.GetPositionX()) * dx +
+         (point.GetPositionY() - start.GetPositionY()) * dy) / lengthSq, 0.0f, 1.0f);
+
+    return Position(
+        start.GetPositionX() + along * dx, start.GetPositionY() + along * dy, start.GetPositionZ());
 }
 
 Position GetGrateSlot(size_t index)
@@ -2426,251 +2498,6 @@ DemonFormLayout GetDemonFormLayout(Unit& illidan)
     }
 
     return layout;
-}
-
-Position GetIllidanInfectionPosition(Unit& illidan, IllidanPhase phase)
-{
-    if (phase == IllidanPhase::Demon)
-    {
-        return GetDemonFormPoint(
-            illidan, ILLIDAN_DEMON_INFECTION_POSITION_DISTANCE,
-            ILLIDAN_DEMON_INFECTION_POSITION_ANGLE);
-    }
-
-    return GetRingPoint(
-        GetGrateAngle(illidan) + ILLIDAN_INFECTION_POSITION_ANGLE,
-        ILLIDAN_INFECTION_POSITION_DISTANCE);
-}
-
-// Every recorded infection shares one position, fixed when the first was recorded, so an infection
-// remaining as of a phase change keeps its position into the new phase. If none are recorded, this
-// returns the position an infection would be recorded at now.
-Position GetIllidanRecordedInfectionPosition(Player* bot, Unit& illidan, IllidanPhase phase)
-{
-    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
-    if (infections && !infections->empty())
-        return infections->begin()->second.position;
-
-    return GetIllidanInfectionPosition(illidan, phase);
-}
-
-std::pair<Unit*, Unit*> GetFlamesOfAzzinoth(Player* bot)
-{
-    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    if (!state)
-        return { nullptr, nullptr };
-
-    auto const findLivingFlame = [bot](std::optional<ObjectGuid> const& guid) -> Unit*
-    {
-        Unit* flame = guid ? ObjectAccessor::GetUnit(*bot, *guid) : nullptr;
-        return flame && flame->IsAlive() ? flame : nullptr;
-    };
-
-    return { findLivingFlame(state->eastFlameGuid), findLivingFlame(state->westFlameGuid) };
-}
-
-bool IsWestFlameOfAzzinothTank(Player* player)
-{
-    return player && PlayerbotAI::IsAssistTankOfIndex(player, ILLIDAN_WEST_FLAME_TANK_INDEX);
-}
-
-bool IsEastFlameOfAzzinothTank(Player* player)
-{
-    return player && PlayerbotAI::IsAssistTankOfIndex(player, ILLIDAN_EAST_FLAME_TANK_INDEX);
-}
-
-bool IsFlameOfAzzinothTank(Player* player)
-{
-    return IsEastFlameOfAzzinothTank(player) || IsWestFlameOfAzzinothTank(player);
-}
-
-Unit* GetAssignedFlameOfAzzinoth(Player* bot)
-{
-    bool const isEastTank = IsEastFlameOfAzzinothTank(bot);
-    if (!isEastTank && !IsWestFlameOfAzzinothTank(bot))
-        return nullptr;
-
-    auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
-    Unit* ownFlame = isEastTank ? eastFlame : westFlame;
-    if (ownFlame)
-        return ownFlame;
-
-    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    bool const isOwnFlameRecorded =
-        state && (isEastTank ? state->eastFlameGuid : state->westFlameGuid).has_value();
-    Unit* otherFlame = isEastTank ? westFlame : eastFlame;
-    if (!otherFlame || !isOwnFlameRecorded)
-        return nullptr;
-
-    Player* otherTank = FindFlameOfAzzinothTank(bot, !isEastTank);
-    return !otherTank || !otherTank->IsAlive() ? otherFlame : nullptr;
-}
-
-// Illidan spawns right above the Illidari Council, so no announcement is made while Zerevor is
-// still alive (it could be any council member used for the check).
-bool UpdateIllidanClassRoleAnnouncement(PlayerbotAI* botAI)
-{
-    BtInstanceState& state = BtState(botAI->GetBot()->GetInstanceId());
-    return UpdateClassRoleAnnouncement(
-        botAI, Id(BtNpcs::NPC_ILLIDAN_STORMRAGE), ILLIDAN_SPEECH_POSITION,
-        ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE, ILLIDAN_CLASS_ROLE_REARM_DISTANCE, {
-            { ILLIDAN_WARLOCK_TANK_ROLE, state.illidanWarlockTank },
-        }, Id(BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR));
-}
-
-ObjectGuid GetIllidanWarlockTankGuid(Player* player)
-{
-    if (!player)
-        return ObjectGuid::Empty;
-
-    BtInstanceState const* state = FindBtState(player->GetInstanceId());
-    return state ? GetClassRolePlayerGuid(state->illidanWarlockTank) : ObjectGuid::Empty;
-}
-
-Player* GetIllidanWarlockTank(Player* player)
-{
-    if (!player)
-        return nullptr;
-
-    BtInstanceState const* state = FindBtState(player->GetInstanceId());
-    return state ? GetClassRolePlayer(player, state->illidanWarlockTank) : nullptr;
-}
-
-bool IsIllidanWarlockTank(Player* bot)
-{
-    if (bot->getClass() != CLASS_WARLOCK)
-        return false;
-
-    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    return state && IsClassRolePlayer(bot, state->illidanWarlockTank);
-}
-
-bool CastIllidanLifeTapIfLow(PlayerbotAI* botAI)
-{
-    Player* bot = botAI->GetBot();
-    if (bot->GetPowerPct(POWER_MANA) >= ILLIDAN_LIFE_TAP_MANA_PCT ||
-        bot->GetHealthPct() <= ILLIDAN_LIFE_TAP_HEALTH_PCT)
-    {
-        return false;
-    }
-
-    return botAI->CanCastSpell("life tap", bot) && botAI->CastSpell("life tap", bot);
-}
-
-GuidVector FindIllidanTrapHunterGuids(Player* bot)
-{
-    Group* group = bot->GetGroup();
-    if (!group)
-        return {};
-
-    GuidVector trapHunters;
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-    {
-        Player* member = ref->GetSource();
-        if (member && bot->IsInMap(member) && member->getClass() == CLASS_HUNTER &&
-            GET_PLAYERBOT_AI(member))
-        {
-            trapHunters.push_back(member->GetGUID());
-        }
-    }
-
-    std::sort(trapHunters.begin(), trapHunters.end());
-    return trapHunters;
-}
-
-bool IsIllidanTrapHunterReady(Player* hunter)
-{
-    return hunter && hunter->IsAlive() &&
-        !hunter->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)) &&
-        !HasParasiticShadowfiend(hunter);
-}
-
-bool IsIllidanTrapHunterOnDuty(Player* bot)
-{
-    if (bot->getClass() != CLASS_HUNTER || HasParasiticShadowfiend(bot) ||
-        bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)))
-    {
-        return false;
-    }
-
-    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
-    if (!infections)
-        return false;
-
-    for (auto const& [infected, infection] : *infections)
-    {
-        if (infection.hunterGuid == bot->GetGUID())
-            return true;
-    }
-
-    return false;
-}
-
-// The bots that never run to the infection position (so Shadowfiends spawn where they stand):
-// Illidan's victim, the main tank, and the warlock tank in Demon Form.
-bool IsExemptFromIllidanInfectionRun(Unit* illidan, Player* player)
-{
-    if (!illidan || !player)
-        return false;
-
-    if (illidan->GetVictim() == player ||
-        (PlayerbotAI::IsTank(player) && PlayerbotAI::IsMainTank(player)))
-    {
-        return true;
-    }
-
-    return GetIllidanPhase(illidan) == IllidanPhase::Demon &&
-        GetIllidanWarlockTank(player) == player;
-}
-
-// A bot infected in phase 1 that still has the debuff when phase 2 starts will stay at the
-// infection position until its Shadowfiends spawn, and the trap hunter will still drop the trap.
-// Exception: The main tank will wait out the spawn at its position at takeoff since it never
-// would have gone to the infection position in the first place.
-bool IsIllidanInfectionPositionKeptInFlight(Player* bot)
-{
-    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
-    if (!infections)
-        return false;
-
-    if (HasParasiticShadowfiend(bot) && infections->contains(bot->GetGUID()))
-        return true;
-
-    return IsIllidanTrapHunterOnDuty(bot);
-}
-
-bool IsFrostTrapAt(Player* bot, Position const& infectionPosition, int32 minDurationMs)
-{
-    std::list<GameObject*> traps;
-    bot->GetGameObjectListWithEntryInGrid(
-        traps, Id(BtObjects::GO_FROST_TRAP), ILLIDAN_ADD_SEARCH_RADIUS);
-    for (GameObject* trap : traps)
-    {
-        if (trap->isSpawned() &&
-            trap->GetExactDist2d(infectionPosition) <= ILLIDAN_FROST_TRAP_DISTANCE)
-        {
-            return true;
-        }
-    }
-
-    std::list<WorldObject*> objects;
-    Acore::AllWorldObjectsInRange check(bot, ILLIDAN_ADD_SEARCH_RADIUS);
-    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
-        bot, objects, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
-    Cell::VisitObjects(bot, searcher, ILLIDAN_ADD_SEARCH_RADIUS);
-
-    for (WorldObject* object : objects)
-    {
-        DynamicObject* patch = object->ToDynObject();
-        if (patch && patch->GetSpellId() == Id(BtSpells::SPELL_FROST_TRAP_AURA) &&
-            patch->GetExactDist2d(infectionPosition) < patch->GetRadius() &&
-            patch->GetDuration() >= minDurationMs)
-        {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 // The index wraps round slotCount, so in the unlikely event that there are more bots than available
@@ -2911,6 +2738,255 @@ GuidVector FindInfectedPlayerGuids(Player* bot)
     return infected;
 }
 
+std::unordered_map<ObjectGuid, IllidanInfection> const* FindIllidanInfections(uint32 instanceId)
+{
+    BtInstanceState const* state = FindBtState(instanceId);
+    return state && state->illidanInfections ? &*state->illidanInfections : nullptr;
+}
+
+Position GetIllidanInfectionPosition(Unit& illidan, IllidanPhase phase)
+{
+    if (phase == IllidanPhase::Demon)
+    {
+        return GetDemonFormPoint(
+            illidan, ILLIDAN_DEMON_INFECTION_POSITION_DISTANCE,
+            ILLIDAN_DEMON_INFECTION_POSITION_ANGLE);
+    }
+
+    return GetRingPoint(
+        GetGrateAngle(illidan) + ILLIDAN_INFECTION_POSITION_ANGLE,
+        ILLIDAN_INFECTION_POSITION_DISTANCE);
+}
+
+// Every recorded infection shares one position, fixed when the first was recorded, so an infection
+// remaining as of a phase change keeps its position into the new phase. If none are recorded, this
+// returns the position an infection would be recorded at now.
+Position GetIllidanRecordedInfectionPosition(Player* bot, Unit& illidan, IllidanPhase phase)
+{
+    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
+    if (infections && !infections->empty())
+        return infections->begin()->second.position;
+
+    return GetIllidanInfectionPosition(illidan, phase);
+}
+
+// The bots that never run to the infection position (so Shadowfiends spawn where they stand):
+// Illidan's victim, the main tank, and the warlock tank in Demon Form.
+bool IsExemptFromIllidanInfectionRun(Unit* illidan, Player* player)
+{
+    if (!illidan || !player)
+        return false;
+
+    if (illidan->GetVictim() == player || IsIllidanTank(player))
+        return true;
+
+    return GetIllidanPhase(illidan) == IllidanPhase::Demon &&
+        GetIllidanWarlockTank(player) == player;
+}
+
+// A bot infected in phase 1 that still has the debuff when phase 2 starts will stay at the
+// infection position until its Shadowfiends spawn, and the trap hunter will still drop the trap.
+// Exception: The main tank will wait out the spawn at its position at takeoff since it never
+// would have gone to the infection position in the first place.
+bool IsIllidanInfectionPositionKeptInFlight(Player* bot)
+{
+    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
+    if (!infections)
+        return false;
+
+    if (HasParasiticShadowfiend(bot) && infections->contains(bot->GetGUID()))
+        return true;
+
+    return IsIllidanTrapHunterOnDuty(bot);
+}
+
+GuidVector FindIllidanTrapHunterGuids(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return {};
+
+    GuidVector trapHunters;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && bot->IsInMap(member) && member->getClass() == CLASS_HUNTER &&
+            GET_PLAYERBOT_AI(member))
+        {
+            trapHunters.push_back(member->GetGUID());
+        }
+    }
+
+    std::sort(trapHunters.begin(), trapHunters.end());
+    return trapHunters;
+}
+
+bool IsIllidanTrapHunterReady(Player* hunter)
+{
+    return hunter && hunter->IsAlive() &&
+        !hunter->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)) &&
+        !HasParasiticShadowfiend(hunter);
+}
+
+bool IsIllidanTrapHunterOnDuty(Player* bot)
+{
+    if (bot->getClass() != CLASS_HUNTER || HasParasiticShadowfiend(bot) ||
+        bot->GetSpellHistory()->HasCooldown(Id(BtSpells::SPELL_FROST_TRAP)))
+    {
+        return false;
+    }
+
+    auto const* infections = FindIllidanInfections(bot->GetInstanceId());
+    if (!infections)
+        return false;
+
+    for (auto const& [infected, infection] : *infections)
+    {
+        if (infection.hunterGuid == bot->GetGUID())
+            return true;
+    }
+
+    return false;
+}
+
+bool IsFrostTrapAt(Player* bot, Position const& infectionPosition, int32 minDurationMs)
+{
+    std::list<GameObject*> traps;
+    bot->GetGameObjectListWithEntryInGrid(
+        traps, Id(BtObjects::GO_FROST_TRAP), ILLIDAN_ADD_SEARCH_RADIUS);
+    for (GameObject* trap : traps)
+    {
+        if (trap->isSpawned() &&
+            trap->GetExactDist2d(infectionPosition) <= ILLIDAN_FROST_TRAP_DISTANCE)
+        {
+            return true;
+        }
+    }
+
+    std::list<WorldObject*> objects;
+    Acore::AllWorldObjectsInRange check(bot, ILLIDAN_ADD_SEARCH_RADIUS);
+    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
+        bot, objects, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
+    Cell::VisitObjects(bot, searcher, ILLIDAN_ADD_SEARCH_RADIUS);
+
+    for (WorldObject* object : objects)
+    {
+        DynamicObject* patch = object->ToDynObject();
+        if (patch && patch->GetSpellId() == Id(BtSpells::SPELL_FROST_TRAP_AURA) &&
+            patch->GetExactDist2d(infectionPosition) < patch->GetRadius() &&
+            patch->GetDuration() >= minDurationMs)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool IsWestFlameOfAzzinothTank(Player* player)
+{
+    return player && PlayerbotAI::IsAssistTankOfIndex(player, ILLIDAN_WEST_FLAME_TANK_INDEX);
+}
+
+bool IsEastFlameOfAzzinothTank(Player* player)
+{
+    return player && PlayerbotAI::IsAssistTankOfIndex(player, ILLIDAN_EAST_FLAME_TANK_INDEX);
+}
+
+bool IsFlameOfAzzinothTank(Player* player)
+{
+    return IsEastFlameOfAzzinothTank(player) || IsWestFlameOfAzzinothTank(player);
+}
+
+std::pair<Unit*, Unit*> GetFlamesOfAzzinoth(Player* bot)
+{
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    if (!state)
+        return { nullptr, nullptr };
+
+    auto const findLivingFlame = [bot](std::optional<ObjectGuid> const& guid) -> Unit*
+    {
+        Unit* flame = guid ? ObjectAccessor::GetUnit(*bot, *guid) : nullptr;
+        return flame && flame->IsAlive() ? flame : nullptr;
+    };
+
+    return { findLivingFlame(state->eastFlameGuid), findLivingFlame(state->westFlameGuid) };
+}
+
+Unit* GetAssignedFlameOfAzzinoth(Player* bot)
+{
+    bool const isEastTank = IsEastFlameOfAzzinothTank(bot);
+    if (!isEastTank && !IsWestFlameOfAzzinothTank(bot))
+        return nullptr;
+
+    auto const [eastFlame, westFlame] = GetFlamesOfAzzinoth(bot);
+    Unit* ownFlame = isEastTank ? eastFlame : westFlame;
+    if (ownFlame)
+        return ownFlame;
+
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    bool const isOwnFlameRecorded =
+        state && (isEastTank ? state->eastFlameGuid : state->westFlameGuid).has_value();
+    Unit* otherFlame = isEastTank ? westFlame : eastFlame;
+    if (!otherFlame || !isOwnFlameRecorded)
+        return nullptr;
+
+    Player* otherTank = FindFlameOfAzzinothTank(bot, !isEastTank);
+    return !otherTank || !otherTank->IsAlive() ? otherFlame : nullptr;
+}
+
+EyeBlastDangerArea GetEyeBlastDangerArea(Player* bot)
+{
+    Creature* eyeBlastTrigger = GetLivingIllidanUnit(bot, BtNpcs::NPC_ILLIDAN_DB_TARGET);
+    if (!eyeBlastTrigger)
+        return {};
+
+    Position const startPos = eyeBlastTrigger->GetPosition();
+
+    float destX;
+    float destY;
+    float destZ;
+    if (!eyeBlastTrigger->GetMotionMaster()->GetDestination(destX, destY, destZ))
+        return {};
+
+    Position const endPos(destX, destY, destZ);
+
+    if (startPos.GetExactDist2d(endPos) < ILLIDAN_MIN_SEGMENT_LENGTH)
+        return {};
+
+    return { startPos, endPos, ILLIDAN_EYE_BLAST_CLEARANCE };
+}
+
+bool IsPositionInEyeBlastDangerArea(Position const& pos, EyeBlastDangerArea const& area)
+{
+    if (area.start.GetExactDist2d(area.end) < ILLIDAN_MIN_SEGMENT_LENGTH)
+        return false;
+
+    Position const closest = GetClosestPointOnSegment(area.start, area.end, pos);
+    return pos.GetExactDist2d(closest) < area.width;
+}
+
+bool IsPathInEyeBlastDangerArea(
+    Position const& from, Position const& to, EyeBlastDangerArea const& area)
+{
+    constexpr float sampleSpacing = 1.0f;
+    float const length = from.GetExactDist2d(to);
+    int32 const samples = static_cast<int32>(length / sampleSpacing) + 1;
+    for (int32 i = 0; i <= samples; ++i)
+    {
+        float const fraction = static_cast<float>(i) / samples;
+        Position const point(
+            from.GetPositionX() + (to.GetPositionX() - from.GetPositionX()) * fraction,
+            from.GetPositionY() + (to.GetPositionY() - from.GetPositionY()) * fraction,
+            from.GetPositionZ());
+
+        if (IsPositionInEyeBlastDangerArea(point, area))
+            return true;
+    }
+
+    return false;
+}
+
 // A Shadow Demon's only target is the player it has paralyzed.
 std::vector<ShadowDemon> FindShadowDemons(Player* bot)
 {
@@ -3078,73 +3154,16 @@ bool IsTargetingShadowDemon(PlayerbotAI* botAI)
     return target && target->GetEntry() == Id(BtNpcs::NPC_SHADOW_DEMON);
 }
 
-Position GetClosestPointOnSegment(
-    Position const& start, Position const& end, Position const& point)
+bool CastIllidanLifeTapIfLow(PlayerbotAI* botAI)
 {
-    float const dx = end.GetPositionX() - start.GetPositionX();
-    float const dy = end.GetPositionY() - start.GetPositionY();
-    float const lengthSq = dx * dx + dy * dy;
-    if (lengthSq <= 0.0f)
-        return start;
-
-    float const along = std::clamp(
-        ((point.GetPositionX() - start.GetPositionX()) * dx +
-         (point.GetPositionY() - start.GetPositionY()) * dy) / lengthSq, 0.0f, 1.0f);
-
-    return Position(
-        start.GetPositionX() + along * dx, start.GetPositionY() + along * dy, start.GetPositionZ());
-}
-
-EyeBlastDangerArea GetEyeBlastDangerArea(Player* bot)
-{
-    Creature* eyeBlastTrigger = GetLivingIllidanUnit(bot, BtNpcs::NPC_ILLIDAN_DB_TARGET);
-    if (!eyeBlastTrigger)
-        return {};
-
-    Position const startPos = eyeBlastTrigger->GetPosition();
-
-    float destX;
-    float destY;
-    float destZ;
-    if (!eyeBlastTrigger->GetMotionMaster()->GetDestination(destX, destY, destZ))
-        return {};
-
-    Position const endPos(destX, destY, destZ);
-
-    if (startPos.GetExactDist2d(endPos) < ILLIDAN_MIN_SEGMENT_LENGTH)
-        return {};
-
-    return { startPos, endPos, ILLIDAN_EYE_BLAST_CLEARANCE };
-}
-
-bool IsPositionInEyeBlastDangerArea(Position const& pos, EyeBlastDangerArea const& area)
-{
-    if (area.start.GetExactDist2d(area.end) < ILLIDAN_MIN_SEGMENT_LENGTH)
-        return false;
-
-    Position const closest = GetClosestPointOnSegment(area.start, area.end, pos);
-    return pos.GetExactDist2d(closest) < area.width;
-}
-
-bool IsPathInEyeBlastDangerArea(
-    Position const& from, Position const& to, EyeBlastDangerArea const& area)
-{
-    constexpr float sampleSpacing = 1.0f;
-    float const length = from.GetExactDist2d(to);
-    int32 const samples = static_cast<int32>(length / sampleSpacing) + 1;
-    for (int32 i = 0; i <= samples; ++i)
+    Player* bot = botAI->GetBot();
+    if (bot->GetPowerPct(POWER_MANA) >= ILLIDAN_LIFE_TAP_MANA_PCT ||
+        bot->GetHealthPct() <= ILLIDAN_LIFE_TAP_HEALTH_PCT)
     {
-        float const fraction = static_cast<float>(i) / samples;
-        Position const point(
-            from.GetPositionX() + (to.GetPositionX() - from.GetPositionX()) * fraction,
-            from.GetPositionY() + (to.GetPositionY() - from.GetPositionY()) * fraction,
-            from.GetPositionZ());
-
-        if (IsPositionInEyeBlastDangerArea(point, area))
-            return true;
+        return false;
     }
 
-    return false;
+    return botAI->CanCastSpell("life tap", bot) && botAI->CastSpell("life tap", bot);
 }
 
 // Shared encounter state

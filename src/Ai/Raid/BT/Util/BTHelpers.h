@@ -665,24 +665,26 @@ Unit* GetCouncilPetTarget(PlayerbotAI* botAI, Creature* pet);
 
 enum class IllidanPhase : uint8
 {
-    None, // also Maiev's arrival scene
+    None, // no Illidan, or no phase recorded
     Initial, // phase 1
     Flying, // phase 2
     Landing, // transition from Illidan flying to his landing point until he is again selectable
     Grounded, // phase 3
     Demon, // phase 4
+    MaievArrival, // the scene at 30% HP, from Shadow Prison until he attacks again
     Maiev, // phase 5
     Dying, // the 1 HP death scene
 };
 
-// Damage on Illidan is held after each threat reset to facilitate clean pickups.
+// Damage on Illidan is held around threat resets to facilitate clean pickups, and near 30% HP in
+// Demon Form (see ILLIDAN_DEMON_FORM_NO_PUSH_HEALTH_PCT).
 enum class IllidanDpsHold : uint8
 {
     None,
     AfterReset,      // phase 1, 3, and 5 starts: everyone but the main tank
-    DemonFormStart,  // the transformation into Demon Form: everyone but the warlock tank
-    DemonFormEnd,    // the last 3s before Demon Form ends: everyone
-    DemonFormNoPush, // 30% to 33% HP in Demon Form: everyone but the warlock tank
+    DemonFormStart,  // the start of Demon Form: everyone but the warlock tank
+    DemonFormEnd,    // the last seconds of Demon Form: everyone
+    DemonFormNoPush, // just above 30% HP in Demon Form: everyone but the warlock tank
 };
 
 // Where the main tank is dragging Illidan to in Phases 1, 3, and 5.
@@ -693,13 +695,6 @@ enum class IllidanTankLead : uint8
     Opening,   // once at the pull, straight out and then clockwise 62°
     Step,      // on a Flame Crash
     StepAgain, // a second time on a Flame Crash if Illidan stops short (casting Draw Soul)
-};
-
-struct EyeBlastDangerArea
-{
-    Position start;
-    Position end;
-    float width;
 };
 
 // Phase 4 positions, calculated from where Demon Form roots Illidan and the line from him through
@@ -716,6 +711,22 @@ struct DemonFormLayout
     std::vector<Position> meleeSlots;
 };
 
+// One Shadowfiend infection, recorded by the mechanic tracker. Once the trap is assigned, hunter is
+// empty if a Frost Trap already covered the position, or once the hunter has laid its trap.
+struct IllidanInfection
+{
+    Position position;
+    ObjectGuid hunterGuid = ObjectGuid::Empty;
+    bool isTrapAssigned = false;
+};
+
+struct EyeBlastDangerArea
+{
+    Position start;
+    Position end;
+    float width;
+};
+
 // A Shadow Demon and the player it has paralyzed and is moving to.
 struct ShadowDemon
 {
@@ -730,15 +741,6 @@ struct ShadowDemonList
     std::vector<ShadowDemon> demons;
 };
 
-// One Shadowfiend infection, recorded by the mechanic tracker. Once the trap is assigned, hunter is
-// empty if a Frost Trap already covered the position, or once the hunter has laid its trap.
-struct IllidanInfection
-{
-    Position position;
-    ObjectGuid hunterGuid = ObjectGuid::Empty;
-    bool isTrapAssigned = false;
-};
-
 inline constexpr EncounterHelpers::ClassRole ILLIDAN_WARLOCK_TANK_ROLE = {
     .playerClass = CLASS_WARLOCK,
     .preferredSpec = WARLOCK_TAB_DEMONOLOGY,
@@ -750,37 +752,66 @@ inline constexpr EncounterHelpers::ClassRole ILLIDAN_WARLOCK_TANK_ROLE = {
 inline constexpr float ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE = 100.0f;
 // The height of the second landings of the double stairs leading to the Temple summit.
 inline constexpr float ILLIDAN_STAIRWELL_Z = 341.0f;
-// 175 yd rearm distance matches the Council's because Illidan's XY position is nearly identical.
-inline constexpr float ILLIDAN_CLASS_ROLE_REARM_DISTANCE = 175.0f;
+// Illidan's XY position is nearly identical to Zerevor's.
+inline constexpr float ILLIDAN_CLASS_ROLE_REARM_DISTANCE = COUNCIL_CLASS_ROLE_REARM_DISTANCE;
 
 inline constexpr uint32 ILLIDAN_UNIT_CACHE_INTERVAL_MS = 200;
 inline constexpr uint32 ILLIDAN_PARASITIC_SHADOWFIEND_CACHE_INTERVAL_MS = 200;
 inline constexpr uint32 ILLIDAN_TRAP_HUNTER_CACHE_INTERVAL_MS = 1000;
 inline constexpr uint32 ILLIDAN_SHADOW_DEMON_CACHE_INTERVAL_MS = 200;
+// Covers the whole summit, because Shadowfiends go wherever players do. The summit's doors, its
+// farthest points from the grate center, are 94 yd away. The search is around the grate center,
+// except for Frost Traps, which are searched for around the bot.
+inline constexpr float ILLIDAN_ADD_SEARCH_RADIUS = 100.0f;
+// Bots this close to Illidan move to their pull positions during his speech. Akama stands 81 yd
+// from him when the raid talks to Akama to start it.
+inline constexpr float ILLIDAN_SPEECH_GATHER_DISTANCE = 100.0f;
 
-inline constexpr float ILLIDAN_PHASE_2_HEALTH_PCT = 65.0f;
-inline constexpr float ILLIDAN_PHASE_5_HEALTH_PCT = 30.0f;
-inline constexpr float ILLIDAN_DPS_COOLDOWN_RELEASE_HEALTH_PCT = 62.0f;
-// Measured from the grate center, except the Frost Trap search, which is around the bot.
-inline constexpr float ILLIDAN_ADD_SEARCH_RADIUS = ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE;
-inline constexpr float ILLIDAN_SPEECH_SEARCH_RADIUS = ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE;
-// If a non-tank bot is below this health, assume that an immunity move is being used to survive an
-// imminent danger and thus do not cancel it.
-inline constexpr float ILLIDAN_KEEP_SELF_IMMUNITY_HEALTH_PCT = 50.0f;
 // The main tank stands only 6 yd out from Illidan, so its sideways error turns his facing (4.8° at
 // most here). An infected bot that stopped short would stop nearer the raid.
 inline constexpr float ILLIDAN_POSITION_TOLERANCE = 0.5f;
 inline constexpr float ILLIDAN_MIN_SEGMENT_LENGTH = 0.1f;
 
-// Phases 1, 3, and 5
+// Phases and holds
 
-// After a humanoid phase start with a threat reset, the main tank gets up to 3s to grab Illidan.
-// Hunters misdirect onto the main tank in that time.
+inline constexpr float ILLIDAN_PHASE_2_HEALTH_PCT = 65.0f;
+inline constexpr float ILLIDAN_PHASE_5_HEALTH_PCT = 30.0f;
+inline constexpr float ILLIDAN_DPS_COOLDOWN_RELEASE_HEALTH_PCT = 62.0f;
+
+// At the start of each humanoid phase, the main tank gets up to 3s to grab Illidan. Hunters
+// misdirect onto the main tank in that time.
 inline constexpr uint32 ILLIDAN_MAIN_TANK_PICKUP_MS = 3 * IN_MILLISECONDS;
 // Threat resets do not drop the victim. Thus, rather than considering the tank to have aggro when
 // it is the victim, require the tank to have built at least a bit of threat. This is most relevant
-// for the phase 2 to 3 transition, as Illidan keeps the main tank as its victim from phase 1.
+// for the phase 2 to 3 transition, as Illidan keeps the main tank as his victim from phase 1.
 inline constexpr float ILLIDAN_TANK_AGGRO_THREAT = 2000.0f;
+// Hold DPS for this long from the West Flame spawning (~0.7s before the East). This is especially
+// important for the first 2s after spawn because the Flame is passive. The hold is longer than for
+// main tank phases because Flame tanks need lots of fire resistance, which hurts threat generation.
+inline constexpr uint32 ILLIDAN_FLAME_DPS_WAIT_MS = 6 * IN_MILLISECONDS;
+
+// Demon Form ends, with a threat reset, this long after the transform starts (active for 60s).
+inline constexpr uint32 ILLIDAN_DEMON_FORM_DURATION_MS = 72230;
+// Threat is reset as the transform starts. This is an arbitrary wait that gives the warlock tank
+// time to get into position and build aggro.
+inline constexpr uint32 ILLIDAN_DEMON_FORM_DPS_WAIT_MS = 13 * IN_MILLISECONDS;
+inline constexpr uint32 ILLIDAN_DEMON_FORM_END_HOLD_MS = 3 * IN_MILLISECONDS;
+// Between 30% and 33% HP in Demon Form, only the warlock tank damages Illidan. Pushing him into
+// phase 5 while in Demon Form is very bad because he will return to humanoid form without a threat
+// wipe and will proceed to kill the warlock tank and then other ranged from phase 4 threat.
+inline constexpr float ILLIDAN_DEMON_FORM_NO_PUSH_HEALTH_PCT = 33.0f;
+
+// Immunities
+
+// The imposed delay for bots to remove Dark Barrage, so they don't unrealistically remove it before
+// the visual appears. This does cause bots to take one tick of damage (3000).
+inline constexpr uint32 ILLIDAN_DARK_BARRAGE_REACTION_MS = 1500;
+// If a bot is below this health, assume that an immunity move is being used to survive an imminent
+// danger and thus do not cancel it.
+inline constexpr float ILLIDAN_KEEP_SELF_IMMUNITY_HEALTH_PCT = 50.0f;
+
+// Main tank
+
 // The tank ring has a radius of 25 yd from the grate center and is where Illidan is positioned
 // throughout the encounter (moving around the ring to avoid Flame Crashes).
 inline constexpr float ILLIDAN_RING_RADIUS = 25.0f;
@@ -799,6 +830,24 @@ inline constexpr float ILLIDAN_BACK_OFF_DISTANCE = 5.0f;
 // tank never triggers the back step, which can cause Illidan to step past the ring and screw up the
 // positioning (including leaving some ranged out of spell range).
 inline constexpr float ILLIDAN_ROUND_STEP_ANGLE = 60.0f * static_cast<float>(M_PI) / 180.0f;
+
+// At the pull, the main tank leads Illidan 62° clockwise of due north at 27 yd. This starting
+// position allows phase 1 Flame Crashes to land in positions that leave phase 2 Flame tanking loops
+// clear of residual Flame Crashes (which last for 2 min).
+inline constexpr float ILLIDAN_OPENING_LEAD_ANGLE = -62.0f * static_cast<float>(M_PI) / 180.0f;
+inline constexpr float ILLIDAN_OPENING_LEAD_RADIUS = 27.0f;
+// A generous duration that stands for the pull still being in progress. The lead should be done
+// well in advance, and the first Flame Crash is not cast until 25 to 30s in.
+inline constexpr uint32 ILLIDAN_OPENING_LEAD_MS = 15 * IN_MILLISECONDS;
+// The lead that moves Illidan away from the grate center. With Illidan under 15 yd from the center
+// and no lead running, the main tank moves out to 28 yd on its own bearing (due north after a
+// landing), and he follows to 22 to 28 yd out.
+inline constexpr float ILLIDAN_PICKUP_DISTANCE = 15.0f;
+inline constexpr float ILLIDAN_PICKUP_LEAD_RADIUS = 28.0f;
+inline constexpr float ILLIDAN_LANDING_LEAD_ANGLE = 0.0f;
+
+// A Flame Crash this close to the main tank is considered cast on it, triggering a ring move.
+inline constexpr float ILLIDAN_FLAME_CRASH_ON_TANK_DISTANCE = 9.0f;
 // On each Flame Crash, the main tank moves to the ring point this far counterclockwise of Illidan.
 // Illidan chases once the main tank gets about 9.5 yd away, and the net result is that each move
 // is about 25° counterclockwise around the ring.
@@ -808,114 +857,7 @@ inline constexpr float ILLIDAN_RING_LEAD_ANGLE = 35.0f * static_cast<float>(M_PI
 // along the tank ring and facing incorrectly as a result. Thus, a step that moves less than the
 // correct case (recall about 25°) is a failure, and the main tank moves again.
 inline constexpr float ILLIDAN_RING_SHORT_STEP_ANGLE = 20.0f * static_cast<float>(M_PI) / 180.0f;
-// The lead that moves Illidan away from the grate center. With Illidan under 15 yd from the center
-// and no lead running, the main tank moves out to 28 yd on its own bearing (due north after a
-// landing), and he follows to 22 to 28 yd out.
-inline constexpr float ILLIDAN_PICKUP_DISTANCE = 15.0f;
-inline constexpr float ILLIDAN_PICKUP_LEAD_RADIUS = 28.0f;
-inline constexpr float ILLIDAN_LANDING_LEAD_ANGLE = 0.0f;
-// At the pull, the main tank leads Illidan 62° clockwise of due north at 27 yd. This starting
-// position allows phase 1 Flame Crashes to land in positions that leave phase 2 Flame tanking loops
-// clear of residual Flame Crashes (which last for 2 min).
-inline constexpr float ILLIDAN_OPENING_LEAD_ANGLE = -62.0f * static_cast<float>(M_PI) / 180.0f;
-inline constexpr float ILLIDAN_OPENING_LEAD_RADIUS = 27.0f;
-// A generous duration that stands for the pull still being in progress. The lead should be done
-// well in advance, and the first Flame Crash is not cast until 25 to 30s in.
-inline constexpr uint32 ILLIDAN_OPENING_LEAD_MS = 15 * IN_MILLISECONDS;
-// A Flame Crash this close to the main tank is considered cast on it, triggering a ring move.
-inline constexpr float ILLIDAN_FLAME_CRASH_ON_TANK_DISTANCE = 9.0f;
 
-// Non-main-tank positioning
-
-// Phases 3 and 5: 6 ranged positions at 6 yd radius and 12 at 12 yd, in that fill order.
-inline constexpr size_t ILLIDAN_GRATE_INNER_SLOT_COUNT = 6;
-inline constexpr size_t ILLIDAN_GRATE_OUTER_SLOT_COUNT = 12;
-inline constexpr float ILLIDAN_GRATE_INNER_RADIUS = 6.0f;
-inline constexpr float ILLIDAN_GRATE_OUTER_RADIUS = 12.0f;
-inline constexpr size_t ILLIDAN_RANGED_SLOT_COUNT =
-    1 + ILLIDAN_GRATE_INNER_SLOT_COUNT + ILLIDAN_GRATE_OUTER_SLOT_COUNT; // phases 3 and 5
-// Phase 4: 15 ranged DPS positions, 8 healer positions, and 13 melee positions.
-inline constexpr size_t ILLIDAN_DEMON_RANGED_DPS_SLOT_COUNT = 15;
-inline constexpr size_t ILLIDAN_HEALER_SLOT_COUNT = 8;
-inline constexpr size_t ILLIDAN_MELEE_SLOT_COUNT = 13;
-
-// Shadowfiends
-
-// A sprung trap at the infection position covers an infection if it outlasts the debuff by 5s. This
-// essentially is the minimum acceptable duration of the slow on the Shadowfiends (design choice).
-inline constexpr int32 ILLIDAN_FROST_TRAP_SLOW_MS = 5 * IN_MILLISECONDS;
-// A Frost Trap not yet sprung that is 3 yd from the infection position is considered to cover it.
-inline constexpr float ILLIDAN_FROST_TRAP_DISTANCE = 3.0f;
-// No Shadowfiend debuff, yet a live Shadowfiend this close, is treated as the Shadowfiend having
-// just been born. Acting can re-infect the bot. Used to hold AoE, heals, and pets.
-inline constexpr float ILLIDAN_SHADOWFIEND_BIRTHER_DISTANCE = 8.0f;
-// Below 50% HP, a Shadowfiend is considered to have built aggro on a target, reducing the risk of
-// immediately infecting an adjacent bot, and thus the birther can act again and melee can attack it
-// if it moves into melee range.
-inline constexpr float ILLIDAN_SHADOWFIEND_FINISH_HEALTH_PCT = 50.0f;
-// Phases 1, 3, and 5 position: on the main tank's ring, 135° counterclockwise of Illidan, past
-// Draw Soul's reach along the ring (110° at 31 yd). Also far enough to be out of Shadow Blast range
-// for a bot waiting out a residual phase 3/5 infection at the beginning of phase 4.
-inline constexpr float ILLIDAN_INFECTION_POSITION_DISTANCE = 31.0f;
-inline constexpr float ILLIDAN_INFECTION_POSITION_ANGLE =
-    135.0f * static_cast<float>(M_PI) / 180.0f;
-// Phase 4 position, for secondary infections (phase 4 has no primary infections): 53 yd from
-// Illidan and 10° off his inward line away from the warlock tank, behind the melee.
-inline constexpr float ILLIDAN_DEMON_INFECTION_POSITION_DISTANCE = 53.0f;
-inline constexpr float ILLIDAN_DEMON_INFECTION_POSITION_ANGLE =
-    -10.0f * static_cast<float>(M_PI) / 180.0f;
-
-// Phase 2
-
-// Assist tank indices for the Flames of Azzinoth, as GetGroupAssistTank() and IsAssistTankOfIndex()
-// number them.
-inline constexpr uint8 ILLIDAN_WEST_FLAME_TANK_INDEX = 0;
-inline constexpr uint8 ILLIDAN_EAST_FLAME_TANK_INDEX = 1;
-// The Eye Blast beam's radius, which bots keep clear of by an extra 3 yd.
-inline constexpr float ILLIDAN_EYE_BLAST_HAZARD_RADIUS = 6.0f;
-inline constexpr float ILLIDAN_EYE_BLAST_CLEARANCE = ILLIDAN_EYE_BLAST_HAZARD_RADIUS + 3.0f;
-// Hold DPS for this long from the West Flame spawning (~0.7s before the East). This is especially
-// important for the first 2s after spawn because the Flame is passive. The hold is longer than for
-// main tank phases because Flame tanks need lots of fire resistance, which hurts threat generation.
-inline constexpr uint32 ILLIDAN_FLAME_DPS_WAIT_MS = 6 * IN_MILLISECONDS;
-// The imposed delay for bots to remove Dark Barrage, so they don't unrealistically remove it before
-// the visual appears. This does cause bots to take one tick of damage (3000).
-inline constexpr uint32 ILLIDAN_DARK_BARRAGE_REACTION_MS = 1500;
-
-// Phase 4
-
-// Demon Form ends, with a threat reset, this long after the transform starts (active for 60s).
-inline constexpr uint32 ILLIDAN_DEMON_FORM_DURATION_MS = 72230;
-// Shadow Demons appear this long after the Demon Form transformation starts (30s into the active
-// portion of phase 4).
-inline constexpr uint32 ILLIDAN_SHADOW_DEMON_SPAWN_MS = 42230;
-// The transform to Demon Form takes 12.23s.
-inline constexpr uint32 ILLIDAN_DEMON_FORM_DPS_WAIT_MS = 13 * IN_MILLISECONDS;
-// Everyone stops attacking Illidan 3s before the end of Demon Form.
-inline constexpr uint32 ILLIDAN_DEMON_FORM_END_HOLD_MS = 3 * IN_MILLISECONDS;
-// Between 30% and 33% HP in Demon Form, only the warlock tank damages Illidan. Pushing him into
-// phase 5 while in Demon Form is very bad because he will return to humanoid form without a threat
-// wipe and will proceed to kill the warlock tank and then other ranged from phase 4 threat.
-inline constexpr float ILLIDAN_DEMON_FORM_NO_PUSH_HEALTH_PCT = 33.0f;
-inline constexpr float ILLIDAN_AURA_OF_DREAD_HAZARD_RADIUS = 15.0f;
-inline constexpr float ILLIDAN_AURA_OF_DREAD_CLEARANCE =
-    ILLIDAN_AURA_OF_DREAD_HAZARD_RADIUS + 2.0f;
-inline constexpr float ILLIDAN_SHADOW_BLAST_HAZARD_RADIUS = 20.0f;
-inline constexpr float ILLIDAN_SHADOW_BLAST_CLEARANCE = ILLIDAN_SHADOW_BLAST_HAZARD_RADIUS + 2.0f;
-// Melee hold their chase on a Shadow Demon until it is 10 yd from Illidan, so they meet it outside
-// Aura of Dread's clearance even at +15% run speed (Ret, Assassination, Unholy). Gap closers wait
-// until the Demon is 3 yd past that clearance. Sprint, Dash, and Spirit Walk are blocked.
-inline constexpr float ILLIDAN_SHADOW_DEMON_CHASE_DISTANCE = 10.0f;
-inline constexpr float ILLIDAN_SHADOW_DEMON_GAP_CLOSER_DISTANCE =
-    ILLIDAN_AURA_OF_DREAD_CLEARANCE + 3.0f;
-// When the Seed of Corruption and/or warlock tank Searing Pain action is active, use Life Tap when
-// below 20% mana and above 50% HP to ensure enough mana to cast the applicable spell.
-inline constexpr float ILLIDAN_LIFE_TAP_MANA_PCT = 20.0f;
-inline constexpr float ILLIDAN_LIFE_TAP_HEALTH_PCT = 75.0f;
-// The warlock tank's phase 4 position, 31 yd from Illidan and off his inward line. His reach is
-// only 1.5 yd in Demon Form, so a standard 30 yd spell (like Searing Pain) has a 33 yd range.
-inline constexpr float ILLIDAN_WARLOCK_POSITION_DISTANCE = 31.0f;
-inline constexpr float ILLIDAN_WARLOCK_POSITION_ANGLE = 75.0f * static_cast<float>(M_PI) / 180.0f;
 // 10s before the end of phase 4, the main tank moves to the pickup position in front of the raid,
 // just outside Aura of Dread and 22.5 yd from the warlock tank, to prepare for the phase 3/5
 // pickup. The move from a melee slot is 23 to 43 yd. There is no Flame Burst possible within the
@@ -928,17 +870,100 @@ inline constexpr float ILLIDAN_PICKUP_POSITION_ANGLE = 30.0f * static_cast<float
 inline constexpr uint32 ILLIDAN_MAIN_TANK_STEP_IN_MS = 1300;
 inline constexpr float ILLIDAN_STEP_IN_POSITION_DISTANCE = 9.0f;
 
+// Ranged, healer, and melee positions
+
+// Phases 3 and 5: 6 ranged positions at 6 yd radius and 12 at 12 yd, in that fill order.
+inline constexpr size_t ILLIDAN_GRATE_INNER_SLOT_COUNT = 6;
+inline constexpr size_t ILLIDAN_GRATE_OUTER_SLOT_COUNT = 12;
+inline constexpr float ILLIDAN_GRATE_INNER_RADIUS = 6.0f;
+inline constexpr float ILLIDAN_GRATE_OUTER_RADIUS = 12.0f;
+inline constexpr size_t ILLIDAN_RANGED_SLOT_COUNT =
+    1 + ILLIDAN_GRATE_INNER_SLOT_COUNT + ILLIDAN_GRATE_OUTER_SLOT_COUNT; // phases 3 and 5
+
+// Phase 4: 15 ranged DPS positions, 8 healer positions, and 13 melee positions.
+inline constexpr size_t ILLIDAN_DEMON_RANGED_DPS_SLOT_COUNT = 15;
+inline constexpr size_t ILLIDAN_HEALER_SLOT_COUNT = 8;
+inline constexpr size_t ILLIDAN_MELEE_SLOT_COUNT = 13;
+
+// Shadowfiends
+
+// No Shadowfiend debuff, yet a live Shadowfiend this close, is treated as the Shadowfiend having
+// just been born. Acting can re-infect the bot. Used to hold AoE, heals, and pets.
+inline constexpr float ILLIDAN_SHADOWFIEND_BIRTHER_DISTANCE = 8.0f;
+// Below 50% HP, a Shadowfiend is considered to have built aggro on a target, reducing the risk of
+// immediately infecting an adjacent bot, and thus the birther can act again and melee can attack it
+// if it moves into melee range.
+inline constexpr float ILLIDAN_SHADOWFIEND_FINISH_HEALTH_PCT = 50.0f;
+
+// Phases 1, 3, and 5 position: on the main tank's ring, 135° counterclockwise of Illidan, past
+// Draw Soul's reach along the ring (110° at 31 yd). Also far enough to be out of Shadow Blast range
+// for a bot waiting out a residual phase 3/5 infection at the beginning of phase 4.
+inline constexpr float ILLIDAN_INFECTION_POSITION_DISTANCE = 31.0f;
+inline constexpr float ILLIDAN_INFECTION_POSITION_ANGLE =
+    135.0f * static_cast<float>(M_PI) / 180.0f;
+// Phase 4 position, for secondary infections (phase 4 has no primary infections): 53 yd from
+// Illidan and 10° off his inward line away from the warlock tank, behind the melee.
+inline constexpr float ILLIDAN_DEMON_INFECTION_POSITION_DISTANCE = 53.0f;
+inline constexpr float ILLIDAN_DEMON_INFECTION_POSITION_ANGLE =
+    -10.0f * static_cast<float>(M_PI) / 180.0f;
+
+// A sprung trap at the infection position covers an infection if it outlasts the debuff by 5s. This
+// essentially is the minimum acceptable duration of the slow on the Shadowfiends (design choice).
+inline constexpr int32 ILLIDAN_FROST_TRAP_SLOW_MS = 5 * IN_MILLISECONDS;
+// A Frost Trap not yet sprung that is 3 yd from the infection position is considered to cover it.
+inline constexpr float ILLIDAN_FROST_TRAP_DISTANCE = 3.0f;
+
+// Flames of Azzinoth and Eye Blast
+
+// Assist tank indices for the Flames of Azzinoth, as GetGroupAssistTank() and IsAssistTankOfIndex()
+// number them.
+inline constexpr uint8 ILLIDAN_WEST_FLAME_TANK_INDEX = 0;
+inline constexpr uint8 ILLIDAN_EAST_FLAME_TANK_INDEX = 1;
+// The Eye Blast beam's radius, which bots keep clear of by an extra 3 yd.
+inline constexpr float ILLIDAN_EYE_BLAST_HAZARD_RADIUS = 6.0f;
+inline constexpr float ILLIDAN_EYE_BLAST_CLEARANCE = ILLIDAN_EYE_BLAST_HAZARD_RADIUS + 3.0f;
+
+// Demon Form
+
+inline constexpr float ILLIDAN_AURA_OF_DREAD_HAZARD_RADIUS = 15.0f;
+inline constexpr float ILLIDAN_AURA_OF_DREAD_CLEARANCE =
+    ILLIDAN_AURA_OF_DREAD_HAZARD_RADIUS + 2.0f;
+inline constexpr float ILLIDAN_SHADOW_BLAST_HAZARD_RADIUS = 20.0f;
+inline constexpr float ILLIDAN_SHADOW_BLAST_CLEARANCE = ILLIDAN_SHADOW_BLAST_HAZARD_RADIUS + 2.0f;
+
+// The warlock tank's phase 4 position, 31 yd from Illidan and off his inward line. His reach is
+// only 1.5 yd in Demon Form, so a standard 30 yd spell (like Searing Pain) has a 33 yd range.
+inline constexpr float ILLIDAN_WARLOCK_POSITION_DISTANCE = 31.0f;
+inline constexpr float ILLIDAN_WARLOCK_POSITION_ANGLE = 75.0f * static_cast<float>(M_PI) / 180.0f;
+// When the Seed of Corruption and/or warlock tank Searing Pain action is active, use Life Tap when
+// below 20% mana and above 50% HP to ensure enough mana to cast the applicable spell.
+inline constexpr float ILLIDAN_LIFE_TAP_MANA_PCT = 20.0f;
+inline constexpr float ILLIDAN_LIFE_TAP_HEALTH_PCT = 75.0f;
+
+// Shadow Demons appear this long after the Demon Form transformation starts (30s into the active
+// portion of phase 4).
+inline constexpr uint32 ILLIDAN_SHADOW_DEMON_SPAWN_MS = 42230;
+// Melee hold their chase on a Shadow Demon until it is 10 yd from Illidan, so they meet it outside
+// Aura of Dread's clearance even at +15% run speed (Ret, Assassination, Unholy). Gap closers wait
+// until the Demon is 3 yd past that clearance. Sprint, Dash, and Spirit Walk are blocked.
+inline constexpr float ILLIDAN_SHADOW_DEMON_CHASE_DISTANCE = 10.0f;
+inline constexpr float ILLIDAN_SHADOW_DEMON_GAP_CLOSER_DISTANCE =
+    ILLIDAN_AURA_OF_DREAD_CLEARANCE + 3.0f;
+
 // The actual position of an NPC_WORLD_TRIGGER (22515).
 inline Position const ILLIDAN_GRATE_CENTER =           { 676.021f, 305.455f, 353.582f };
+
 // Illidan's starting position where he kneels, holding the Skull of Gul'dan, then stands to chat.
 inline Position const ILLIDAN_SPEECH_POSITION =        { 705.732f, 304.988f, 353.925f };
 // The main tank waits here at the pull, 15.5 yd north of the center.
 inline Position const ILLIDAN_PULL_TANK_POSITION =     { 691.521f, 305.455f, 353.790f };
+
+inline Position const ILLIDAN_LANDING_POSITION =       { 676.648f, 304.761f, 354.189f };
 // As Illidan lands, everyone waits south of the landing position (6 yd away for the main tank and
 // 22 yd away for everybody else).
 inline Position const ILLIDAN_LANDING_TANK_POSITION =  { 670.648f, 304.761f, 353.920f };
 inline Position const ILLIDAN_LANDING_STACK_POSITION = { 654.021f, 305.455f, 353.790f };
-inline Position const ILLIDAN_LANDING_POSITION =       { 676.648f, 304.761f, 354.189f };
+
 inline Position const ILLIDAN_N_GRATE_POSITION =       { 682.100f, 306.000f, 353.192f };
 inline Position const ILLIDAN_E_GRATE_POSITION =       { 673.500f, 298.500f, 353.192f };
 inline Position const ILLIDAN_W_GRATE_POSITION =       { 672.400f, 312.500f, 353.192f };
@@ -960,6 +985,7 @@ inline std::array const ILLIDAN_E_GLAIVE_TANK_POSITIONS = {
     Position{ 685.600f, 289.700f, 354.000f },
     Position{ 669.100f, 288.200f, 354.000f },
 };
+
 // The West tank starts on its inner steps to allow maximum time for phase 1 Flame Crashes to
 // despawn and to ensure maximum time in range of the West stack position (so melee there can hit
 // the West Flame).
@@ -973,59 +999,79 @@ inline std::array const ILLIDAN_W_GLAIVE_TANK_POSITIONS = {
     Position{ 695.700f, 325.200f, 354.000f },
 };
 
-std::unordered_map<ObjectGuid, IllidanInfection> const* FindIllidanInfections(uint32 instanceId);
-GuidVector FindIllidanUnitGuids(Player* bot);
-GuidVector const& GetIllidanUnits(Player* bot);
-Creature* GetLivingIllidanUnit(Player* bot, BtNpcs npc);
-IllidanPhase GetIllidanPhase(Unit* illidan);
-bool IsIllidanSpeechInProgress(Player* bot);
-bool RecordIllidanPhase(uint32 instanceId, IllidanPhase phase);
-bool IsIllidanPhaseStartWithin(Unit& illidan, IllidanPhase phase, uint32 durationMs);
-IllidanPhase GetIllidanPhaseBefore(Unit* illidan, IllidanPhase phase);
-bool IsIllidanDemonFormEnding(Unit* illidan, uint32 durationMs);
-IllidanDpsHold GetIllidanHoldWindow(Unit* illidan);
-IllidanDpsHold GetIllidanDpsHold(Player* bot, Unit* illidan);
-bool IsFlameOfAzzinothDpsHeld(Unit* illidan);
-bool IsOnlineOnIllidanThreatList(Unit* illidan, Player* bot);
-bool IsIllidanTankAggroPending(Unit* illidan, IllidanPhase phase);
-bool DoIllidanTanksHaveAggro(Player* bot, Unit* illidan, IllidanPhase phase);
-bool IsIllidanPickupPending(Player* bot, Unit* illidan);
-bool IsIllidanPickupExemptTarget(Unit* target, bool isAoe);
-bool ShouldIllidanPetsBePassive(Player* bot, Unit* illidan);
-bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell* channel);
-float GetGrateAngle(Position const& position);
-Position GetRingPoint(float angle, float radius);
-Position GetIllidanSettlePosition(Unit& illidan);
-Position GetGrateSlot(size_t index);
-DemonFormLayout GetDemonFormLayout(Unit& illidan);
-Position GetIllidanInfectionPosition(Unit& illidan, IllidanPhase phase);
-Position GetIllidanRecordedInfectionPosition(Player* bot, Unit& illidan, IllidanPhase phase);
-std::pair<Unit*, Unit*> GetFlamesOfAzzinoth(Player* bot);
-bool IsWestFlameOfAzzinothTank(Player* player);
-bool IsEastFlameOfAzzinothTank(Player* player);
-bool IsFlameOfAzzinothTank(Player* player);
-Unit* GetAssignedFlameOfAzzinoth(Player* bot);
 bool UpdateIllidanClassRoleAnnouncement(PlayerbotAI* botAI);
 ObjectGuid GetIllidanWarlockTankGuid(Player* player);
 Player* GetIllidanWarlockTank(Player* player);
 bool IsIllidanWarlockTank(Player* bot);
-bool CastIllidanLifeTapIfLow(PlayerbotAI* botAI);
-GuidVector FindIllidanTrapHunterGuids(Player* bot);
-bool IsIllidanTrapHunterReady(Player* hunter);
-bool IsIllidanTrapHunterOnDuty(Player* bot);
-bool IsExemptFromIllidanInfectionRun(Unit* illidan, Player* player);
-bool IsIllidanInfectionPositionKeptInFlight(Player* bot);
-bool IsFrostTrapAt(Player* bot, Position const& infectionPosition, int32 minDurationMs);
+bool IsIllidanTank(Player* player);
+
+GuidVector FindIllidanUnitGuids(Player* bot);
+GuidVector const& GetIllidanUnits(Player* bot);
+Creature* GetLivingIllidanUnit(Player* bot, BtNpcs npc);
+bool IsIllidanAdd(Unit* unit);
+
+bool IsIllidanSpeechInProgress(Player* bot);
+IllidanPhase GetIllidanPhase(Unit* illidan);
+bool IsIllidanHumanoid(IllidanPhase phase);
+bool RecordIllidanPhase(uint32 instanceId, IllidanPhase phase);
+bool IsIllidanPhaseStartWithin(Unit& illidan, IllidanPhase phase, uint32 durationMs);
+IllidanPhase GetIllidanPhaseBefore(Unit* illidan, IllidanPhase phase);
+bool IsIllidanDemonFormEnding(Unit* illidan, uint32 durationMs);
+
+IllidanDpsHold GetIllidanHoldWindow(Unit* illidan);
+IllidanDpsHold GetIllidanDpsHold(Player* bot, Unit* illidan);
+bool IsFlameOfAzzinothDpsHeld(Unit* illidan);
+bool DoIllidanTanksHaveAggro(Player* bot, Unit* illidan, IllidanPhase phase);
+bool IsIllidanTankAggroPending(Unit* illidan, IllidanPhase phase);
+bool IsIllidanPickupPending(Player* bot, Unit* illidan);
+bool IsIllidanPickupExemptTarget(Unit* target, bool isAoe);
+bool IsIllidanPickupChannelHeld(Player* bot, Unit* illidan, Spell* channel);
+bool ShouldIllidanPetsBePassive(Player* bot, Unit* illidan);
+
+bool CanCastSelfImmunity(Player* bot);
+
+bool IsOnlineOnIllidanThreatList(Unit* illidan, Player* bot);
+float GetGrateAngle(Position const& position);
+Position GetRingPoint(float angle, float radius);
+Position GetIllidanSettlePosition(Unit& illidan);
+Position GetClosestPointOnSegment(
+    Position const& start, Position const& end, Position const& point);
+
+Position GetGrateSlot(size_t index);
+DemonFormLayout GetDemonFormLayout(Unit& illidan);
 int32 GetIllidanRangedIndex(Player* player, size_t slotCount, bool inDemonForm);
 int32 GetIllidanHealerIndex(Player* bot, size_t slotCount);
 int32 GetIllidanMeleeIndex(Player* bot, size_t slotCount);
 int32 GetIllidanGrateIndex(Player* bot, Unit* illidan);
 int32 GetIllidanGrateStackIndex(Player* bot);
+
 Aura* GetParasiticShadowfiendAura(Player* player);
 bool HasParasiticShadowfiend(Player* player);
 Unit* GetNearestParasiticShadowfiend(PlayerbotAI* botAI, Unit* unit);
 bool IsNearNewParasiticShadowfiend(PlayerbotAI* botAI);
 GuidVector FindInfectedPlayerGuids(Player* bot);
+
+std::unordered_map<ObjectGuid, IllidanInfection> const* FindIllidanInfections(uint32 instanceId);
+Position GetIllidanInfectionPosition(Unit& illidan, IllidanPhase phase);
+Position GetIllidanRecordedInfectionPosition(Player* bot, Unit& illidan, IllidanPhase phase);
+bool IsExemptFromIllidanInfectionRun(Unit* illidan, Player* player);
+bool IsIllidanInfectionPositionKeptInFlight(Player* bot);
+GuidVector FindIllidanTrapHunterGuids(Player* bot);
+bool IsIllidanTrapHunterReady(Player* hunter);
+bool IsIllidanTrapHunterOnDuty(Player* bot);
+bool IsFrostTrapAt(Player* bot, Position const& infectionPosition, int32 minDurationMs);
+
+bool IsWestFlameOfAzzinothTank(Player* player);
+bool IsEastFlameOfAzzinothTank(Player* player);
+bool IsFlameOfAzzinothTank(Player* player);
+std::pair<Unit*, Unit*> GetFlamesOfAzzinoth(Player* bot);
+Unit* GetAssignedFlameOfAzzinoth(Player* bot);
+
+EyeBlastDangerArea GetEyeBlastDangerArea(Player* bot);
+bool IsPositionInEyeBlastDangerArea(Position const& pos, EyeBlastDangerArea const& area);
+bool IsPathInEyeBlastDangerArea(
+    Position const& from, Position const& to, EyeBlastDangerArea const& area);
+
 std::vector<ShadowDemon> FindShadowDemons(Player* bot);
 std::vector<ShadowDemon> const& GetShadowDemons(Player* bot);
 Unit* GetShadowDemonForRangedToAttack(PlayerbotAI* botAI, Unit* from);
@@ -1033,12 +1079,7 @@ Unit* GetShadowDemonMovingToWarlockTank(PlayerbotAI* botAI);
 Unit* GetShadowDemonForMeleeToAttack(PlayerbotAI* botAI, Unit* from);
 Unit* GetShadowDemonForPetToAttack(PlayerbotAI* botAI, Pet* pet);
 bool IsTargetingShadowDemon(PlayerbotAI* botAI);
-Position GetClosestPointOnSegment(
-    Position const& start, Position const& end, Position const& point);
-EyeBlastDangerArea GetEyeBlastDangerArea(Player* bot);
-bool IsPositionInEyeBlastDangerArea(Position const& pos, EyeBlastDangerArea const& area);
-bool IsPathInEyeBlastDangerArea(
-    Position const& from, Position const& to, EyeBlastDangerArea const& area);
+bool CastIllidanLifeTapIfLow(PlayerbotAI* botAI);
 
 // Shared encounter state
 

@@ -2042,7 +2042,7 @@ bool IllidariCouncilAnnounceClassRolesAction::isUseful()
 // The main tank waits at its pull position, facing Illidan. Everyone else waits on the grate.
 bool IllidanStormragePositionOnGrateDuringSpeechAction::Execute(Event /*event*/)
 {
-    if (!PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMainTank(bot))
+    if (!IsIllidanTank(bot))
     {
         return MoveInside(
             MAP_BLACK_TEMPLE, ILLIDAN_GRATE_CENTER.GetPositionX(),
@@ -2120,7 +2120,7 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
 
     IllidanPhase const phase = GetIllidanPhase(illidan);
     if (phase != IllidanPhase::Landing && phase != IllidanPhase::Demon &&
-        phase != IllidanPhase::None && AI_VALUE(Unit*, "current target") != illidan)
+        phase != IllidanPhase::MaievArrival && AI_VALUE(Unit*, "current target") != illidan)
     {
         return Attack(illidan);
     }
@@ -2140,7 +2140,7 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
             shortfall > ILLIDAN_RING_LEAD_ANGLE - ILLIDAN_RING_SHORT_STEP_ANGLE &&
             shortfall < static_cast<float>(M_PI);
         bool const keepsStep = isStep && (phase == IllidanPhase::Demon ||
-            before == IllidanPhase::Demon || before == IllidanPhase::None);
+            before == IllidanPhase::Demon || before == IllidanPhase::MaievArrival);
         if (!keepsStep)
             _lead = IllidanTankLead::None;
     }
@@ -2150,7 +2150,7 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
     {
         position = ILLIDAN_LANDING_TANK_POSITION;
     }
-    else if (phase == IllidanPhase::None)
+    else if (phase == IllidanPhase::MaievArrival)
     {
         if (bot->GetVictim() == illidan && bot->IsWithinMeleeRange(illidan) &&
             !IsOnlineOnIllidanThreatList(illidan, bot))
@@ -2433,7 +2433,8 @@ bool IllidanStormrageTrackInfectionsAction::Execute(Event /*event*/)
     auto const& infectedGuids =
         context->GetValue<GuidVector>("illidan stormrage infected players")->RefGet();
     IllidanPhase const phase = GetIllidanPhase(illidan);
-    bool const hasInfectionPosition = phase != IllidanPhase::None && phase != IllidanPhase::Flying;
+    bool const hasInfectionPosition =
+        phase != IllidanPhase::MaievArrival && phase != IllidanPhase::Flying;
     std::optional<std::unordered_map<ObjectGuid, IllidanInfection>>& infectionsField =
         BtState(bot->GetInstanceId()).illidanInfections;
 
@@ -2785,7 +2786,7 @@ bool IllidanStormrageCancelImmunityAction::Execute(Event /*event*/)
     return true;
 }
 
-// No actions can be taken when Shadow Prison is up, so during the Maiev arrival scene, Shamans must
+// No actions can be taken when Shadow Prison is up, so during the Maiev arrival scene, shamans must
 // recall in the 2.83s gap between Shadow Prison lifting and Illidan starting his attack.
 bool IllidanStormrageRecallTotemsAction::Execute(Event /*event*/)
 {
@@ -3162,7 +3163,9 @@ Unit* IllidanStormrageAssignTargetPriorityAction::FindShadowfiendForRanged(Illid
         IsWithinStandardSpellRange(botAI, shadowfiend) ? shadowfiend : nullptr;
 }
 
-bool IllidanStormrageManageDpsTimersAction::Execute(Event /*event*/)
+// Record the phase, the two Flames of Azzinoth, and when the tanks have aggro. The DPS, heal,
+// totem, and pet holds all depend on these.
+bool IllidanStormrageTrackPhasesAction::Execute(Event /*event*/)
 {
     Unit* illidan = GetBtBoss(bot, BtBosses::DATA_ILLIDAN_STORMRAGE);
     if (!illidan)
@@ -3238,11 +3241,11 @@ bool IllidanStormrageClearHazardsAction::Execute(Event /*event*/)
 
 bool IllidanStormrageAnnounceClassRolesAction::Execute(Event /*event*/)
 {
-    if (!IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
-        return false;
-
-    if (bot->GetPositionZ() < ILLIDAN_STAIRWELL_Z)
-        return false;
-
     return UpdateIllidanClassRoleAnnouncement(botAI);
+}
+
+bool IllidanStormrageAnnounceClassRolesAction::isUseful()
+{
+    return bot->GetPositionZ() >= ILLIDAN_STAIRWELL_Z &&
+        IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }
