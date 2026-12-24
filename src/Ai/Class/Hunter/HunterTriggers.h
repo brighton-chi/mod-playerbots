@@ -65,12 +65,6 @@ public:
     bool IsActive() override;
 };
 
-class HunterNoAmmoTrigger : public AmmoCountTrigger
-{
-public:
-    HunterNoAmmoTrigger(PlayerbotAI* botAI) : AmmoCountTrigger(botAI, "ammo", 1, 10) {}
-};
-
 class HunterHasAmmoTrigger : public AmmoCountTrigger
 {
 public:

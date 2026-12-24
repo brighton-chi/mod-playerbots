@@ -684,6 +684,8 @@ bool AmmoCountTrigger::IsActive()
     return ItemCountTrigger::IsActive();
 }
 
+bool NoAmmoTrigger::IsActive() { return AI_VALUE(uint32, "ammo to load") != 0; }
+
 bool NewPetTrigger::IsActive()
 {
     ObjectGuid currentPetGuid = ObjectGuid::Empty;
