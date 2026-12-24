@@ -1488,6 +1488,18 @@ bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas)
     });
 }
 
+// Kael can't be attacked during his scene at 50%, and he casts the first Gravity Lapse about 5s
+// after he lands, so a cooldown used right after the scene is largely wasted.
+bool ShouldHoldCooldownsForGravityLapse(Unit* kaelthas)
+{
+    if (!kaelthas || kaelthas->GetHealthPct() > KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT)
+        return false;
+
+    TkInstanceState const* state = FindTkState(kaelthas->GetInstanceId());
+    return !state || !state->kaelthasGravityLapseMs ||
+        getMSTimeDiff(*state->kaelthasGravityLapseMs, getMSTime()) < GRAVITY_LAPSE_DURATION_MS;
+}
+
 // Shared encounter state
 
 TkInstanceState& TkState(uint32 instanceId)
@@ -1517,7 +1529,8 @@ bool TkResetInstance(uint32 instanceId)
         !state.alarPhase2EmberClaims[0].IsEmpty() || !state.alarPhase2EmberClaims[1].IsEmpty() ||
         !state.voidReaverArcaneOrbs.empty() || state.advisorDpsHoldStartMs ||
         !state.thaladredTarget.IsEmpty() || state.thaladredEngagedMs ||
-        state.isThaladredRevivalWaitChecked || state.kaelthasPullMs;
+        state.isThaladredRevivalWaitChecked || state.kaelthasPullMs ||
+        state.kaelthasGravityLapseMs;
 
     // Not erased because the class roles outlive encounters. See ClassRoleAssignment.
     TkInstanceState kept;

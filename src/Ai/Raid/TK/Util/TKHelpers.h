@@ -65,13 +65,14 @@ enum class TkSpells : uint32
     // Kael'thas Sunstrider
     SPELL_PERMANENT_FEIGN_DEATH     = 29266,
     SPELL_EMBER_BLAST               = 34341, // For Phoenixes. Al'ar has this same aura.
+    SPELL_GRAVITY_LAPSE             = 35941, // Kael's cast
     SPELL_MENTAL_PROTECTION_FIELD   = 36480, // Staff of Disintegration
     SPELL_ARCANE_BARRIER            = 36481, // Phaseshift Bulwark
     SPELL_FLAME_STRIKE_COUNTDOWN    = 36730, // On the marker for the 5s before the blast
     SPELL_KAELTHAS_MIND_CONTROL     = 36797,
     SPELL_SHOCK_BARRIER             = 36815,
     SPELL_PYROBLAST                 = 36819,
-    SPELL_GRAVITY_LAPSE_AURA        = 39432, // AC uses this name (SPELL_GRAVITY_LAPSE is 35941)
+    SPELL_GRAVITY_LAPSE_AURA        = 39432, // The 30s flight aura on each player
 
     // Death Knight
     SPELL_BLOOD_STRIKE_RANK_1       = 45902,
@@ -677,6 +678,7 @@ inline constexpr float PHOENIX_EGG_SEARCH_DISTANCE = 75.0f;
 // At 50% health, Kael enters what is typically called phase 5. The boss script combines it with
 // what is typically called phase 4 (Kael active and above 50% health) into PHASE_FINAL.
 inline constexpr float KAELTHAS_GRAVITY_LAPSE_PHASE_HEALTH_PCT = 50.0f;
+inline constexpr uint32 GRAVITY_LAPSE_DURATION_MS = 30 * IN_MILLISECONDS;
 // During Gravity Lapse, Kael casts Nether Beam (35873) on five random players every 3.6s. Each beam
 // hits up to 10 players, jumping to the next within 10 yd plus both players' combat reach, or 13 yd
 // center to center.
@@ -819,6 +821,7 @@ Creature* GetPhoenixEgg(Player* bot);
 Player* GetNearestMindControlledPlayer(Player* bot);
 GuidVector FindNetherVaporGuids(Player* bot);
 bool ShouldHoldMeleeForNetherVapor(PlayerbotAI* botAI, Unit* kaelthas);
+bool ShouldHoldCooldownsForGravityLapse(Unit* kaelthas);
 
 // Shared encounter state
 
@@ -846,6 +849,8 @@ struct TkInstanceState
     EncounterHelpers::InstanceObjectList kaelthasLegendaryWeapons;
     // When Kael first targeted a player after joining the fight.
     std::optional<uint32> kaelthasPullMs;
+    // When Kael last finished casting Gravity Lapse.
+    std::optional<uint32> kaelthasGravityLapseMs;
     EncounterHelpers::InstanceObjectList kaelthasFlameStrikes;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixes;
     EncounterHelpers::InstanceObjectList kaelthasPhoenixEggs;

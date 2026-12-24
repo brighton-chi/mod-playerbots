@@ -91,8 +91,26 @@ public:
     }
 };
 
+// Record when Kael casts Gravity Lapse. Bots hold DPS cooldowns from his 50% health scene until the
+// first Gravity Lapse ends. In the few seconds between the two, no aura or unit state tells them
+// that the first one is still to come.
+class KaelthasGravityLapseSpellListenerScript : public AllSpellScript
+{
+public:
+    KaelthasGravityLapseSpellListenerScript()
+        : AllSpellScript("KaelthasGravityLapseSpellListenerScript") {}
+
+    void OnSpellCast(
+        Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
+    {
+        if (caster && spellInfo->Id == Id(TkSpells::SPELL_GRAVITY_LAPSE))
+            TkState(caster->GetInstanceId()).kaelthasGravityLapseMs = getMSTime();
+    }
+};
+
 void AddSC_TempestKeepBotScripts()
 {
     new VoidReaverArcaneOrbSpellListenerScript();
     new ThaladredTargetChangeCreatureScript();
+    new KaelthasGravityLapseSpellListenerScript();
 }

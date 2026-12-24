@@ -50,7 +50,8 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
     if (!boss)
         return 0.0f;
 
-    // Kael'thas: hold Bloodlust until phase 3 and other DPS cooldowns until phase 2.
+    // Kael'thas: hold Bloodlust until phase 3 and other DPS cooldowns until phase 2. From 50%
+    // health, hold them all until the first Gravity Lapse ends, and during each later one.
     if (bossInProgress == TkBosses::DATA_KAELTHAS_SUNSTRIDER)
     {
         uint32 const phase = GetKaelthasTkPhase(boss);
@@ -59,6 +60,9 @@ float TempestKeepDelayDpsCooldownsMultiplier::GetValueInEncounter(Action* action
              dynamic_cast<CastHeroismAction*>(action));
         if (isBloodlust && phase == PHASE_WEAPONS)
             return 0.0f;
+
+        if (phase == PHASE_FINAL)
+            return ShouldHoldCooldownsForGravityLapse(boss) ? 0.0f : 1.0f;
 
         return phase == PHASE_SINGLE_ADVISOR || phase == PHASE_TRANSITION ? 0.0f : 1.0f;
     }
