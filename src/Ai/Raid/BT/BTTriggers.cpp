@@ -186,6 +186,16 @@ bool SupremusRangedShouldSpreadTrigger::IsActiveInEncounter()
     if (!supremus || IsSupremusKitePhase(supremus))
         return false;
 
+    // A healer moves into range of its heal target before it spreads. Otherwise, the spread keeps
+    // interrupting that move, and the healer can't catch up to a player running from Molten Flame.
+    if (PlayerbotAI::IsHeal(bot))
+    {
+        Trigger* healTargetOutOfRange =
+            context->GetTrigger("party member to heal out of spell range");
+        if (healTargetOutOfRange && healTargetOutOfRange->IsActive())
+            return false;
+    }
+
     // The spread moves away from the nearest player without checking for fire, so bots don't spread
     // if it could take them into a hazard. FleePosition moves a bot 1 yd farther than the spread
     // distance, but no farther than FleeDistance (5 yd by default).

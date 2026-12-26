@@ -726,8 +726,8 @@ std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
         if (IsSupremusVolcanoErupting(volcano))
         {
             hazards.push_back({
-                SupremusHazardType::Volcano, volcano->GetPosition(),
-                SUPREMUS_VOLCANO_HAZARD_RADIUS, SUPREMUS_VOLCANO_CLEARANCE });
+                volcano->GetPosition(), SUPREMUS_VOLCANO_HAZARD_RADIUS,
+                SUPREMUS_VOLCANO_CLEARANCE });
         }
     }
 
@@ -735,30 +735,14 @@ std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
     if (!supremus)
         return hazards;
 
-    bool const isKitePhase = IsSupremusKitePhase(supremus);
-    if (!isKitePhase && supremus->GetVictim() == bot)
+    if (!IsSupremusKitePhase(supremus) && supremus->GetVictim() == bot)
         return hazards;
 
-    float const flameClearance = isKitePhase ?
-        SUPREMUS_MOLTEN_FLAME_KITE_PHASE_CLEARANCE : SUPREMUS_MOLTEN_FLAME_TANK_PHASE_CLEARANCE;
-
-    std::list<WorldObject*> objects;
-    Acore::AllWorldObjectsInRange check(bot, SUPREMUS_HAZARD_SEARCH_RADIUS);
-    Acore::WorldObjectListSearcher<Acore::AllWorldObjectsInRange> searcher(
-        bot, objects, check, GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
-    Cell::VisitObjects(bot, searcher, SUPREMUS_HAZARD_SEARCH_RADIUS);
-
-    for (WorldObject* object : objects)
+    for (Position const& patch : GetDynamicObjectPositions(
+             bot, SUPREMUS_HAZARD_SEARCH_RADIUS, Id(BtSpells::SPELL_MOLTEN_FLAME_PATCH)))
     {
-        DynamicObject* patch = object->ToDynObject();
-        if (!patch || patch->GetSpellId() != Id(BtSpells::SPELL_MOLTEN_FLAME_PATCH))
-            continue;
-
-        int32 const ageMs = SUPREMUS_MOLTEN_FLAME_PATCH_DURATION_MS - patch->GetDuration();
-        SupremusHazardType const type = ageMs < SUPREMUS_NEW_MOLTEN_FLAME_MAX_AGE_MS ?
-            SupremusHazardType::NewMoltenFlame : SupremusHazardType::MoltenFlame;
         hazards.push_back(
-            { type, patch->GetPosition(), SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS, flameClearance });
+            { patch, SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS, SUPREMUS_MOLTEN_FLAME_CLEARANCE });
     }
 
     return hazards;

@@ -71,9 +71,8 @@ public:
                 continue;
             }
 
-            Spell* ownCast = player->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-            if (!ownCast || ownCast->getState() != SPELL_STATE_PREPARING ||
-                ownCast->GetCastTimeRemaining() <= 0)
+            if (!player->GetCurrentSpell(CURRENT_GENERIC_SPELL) &&
+                !player->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
             {
                 continue;
             }
@@ -81,6 +80,54 @@ public:
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
             if (!botAI || !botAI->HasStrategy("blacktemple", BOT_STATE_COMBAT))
                 continue;
+
+            botAI->RequestSpellInterrupt();
+        }
+    }
+};
+
+// Molten Flame drops a new patch of fire every 0.5s. A bot mid-cast within the clearance around a
+// new patch stops the cast so it can step out. In the tank phase, Supremus's victim doesn't move
+// out of Molten Flame, so it keeps casting.
+class SupremusMoltenFlameSpellListenerScript : public AllSpellScript
+{
+public:
+    SupremusMoltenFlameSpellListenerScript()
+        : AllSpellScript("SupremusMoltenFlameSpellListenerScript") {}
+
+    void OnSpellCast(
+        Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
+    {
+        if (!caster || spellInfo->Id != Id(BtSpells::SPELL_MOLTEN_FLAME_PATCH))
+            return;
+
+        Map::PlayerList const& players = caster->GetMap()->GetPlayers();
+        for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
+        {
+            // The patch appears under its caster, an invisible stalker.
+            Player* player = it->GetSource();
+            if (!player || !player->IsAlive() ||
+                player->GetExactDist2d(caster) >= SUPREMUS_MOLTEN_FLAME_CLEARANCE)
+            {
+                continue;
+            }
+
+            if (!player->GetCurrentSpell(CURRENT_GENERIC_SPELL) &&
+                !player->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+            {
+                continue;
+            }
+
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+            if (!botAI || !botAI->HasStrategy("blacktemple", BOT_STATE_COMBAT))
+                continue;
+
+            Unit* supremus = GetBtBoss(player, BtBosses::DATA_SUPREMUS);
+            if (!supremus ||
+                (!IsSupremusKitePhase(supremus) && supremus->GetVictim() == player))
+            {
+                continue;
+            }
 
             botAI->RequestSpellInterrupt();
         }
@@ -240,6 +287,7 @@ public:
 void AddSC_BlackTempleBotScripts()
 {
     new SupremusVolcanicEruptionSpellListenerScript();
+    new SupremusMoltenFlameSpellListenerScript();
     new ReliquaryOfSoulsRuneShieldSpellListenerScript();
     new MotherShahrazFatalAttractionSpellListenerScript();
     new IllidariCouncilCircleOfHealingSpellListenerScript();
