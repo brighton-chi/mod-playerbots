@@ -439,7 +439,8 @@ bool MotherShahrazBeingPositionedTrigger::IsActiveInEncounter()
         return false;
     }
 
-    return IsShahrazBeingPositioned(GetEncounterBoss());
+    Unit* shahraz = GetEncounterBoss();
+    return shahraz && IsShahrazBeingPositioned(shahraz);
 }
 
 bool MotherShahrazRangedShouldPositionUnderStatueTrigger::IsActiveInEncounter()

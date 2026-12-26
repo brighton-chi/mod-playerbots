@@ -502,7 +502,8 @@ float MotherShahrazControlMovementMultiplier::GetValueInEncounter(Action* action
         if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot))
             return 1.0f;
 
-        return IsShahrazBeingPositioned(GetEncounterBoss()) ? 0.0f : 1.0f;
+        Unit* shahraz = GetEncounterBoss();
+        return shahraz && IsShahrazBeingPositioned(shahraz) ? 0.0f : 1.0f;
     }
 
     return IsDisperseOrTankFace(action) || IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
@@ -1291,7 +1292,11 @@ float IllidanStormrageControlMisdirectionMultiplier::GetValueInEncounter(Action*
     if (!dynamic_cast<CastMisdirectionOnMainTankAction*>(action))
         return 1.0f;
 
-    IllidanPhase const phase = GetIllidanPhase(GetEncounterBoss());
+    Unit* illidan = GetEncounterBoss();
+    if (!illidan)
+        return 1.0f;
+
+    IllidanPhase const phase = GetIllidanPhase(illidan);
     return phase == IllidanPhase::Flying || phase == IllidanPhase::Demon ? 0.0f : 1.0f;
 }
 

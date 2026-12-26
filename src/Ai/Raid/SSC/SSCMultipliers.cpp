@@ -1102,7 +1102,8 @@ float LadyVashjNoDebuffsOnAddsMultiplier::GetValueInEncounter(Action* action)
     if (!dynamic_cast<CastDebuffSpellAction*>(action))
         return 1.0f;
 
-    if (GetLadyVashjPhase(GetEncounterBoss()) < 2)
+    Unit* vashj = GetEncounterBoss();
+    if (!vashj || GetLadyVashjPhase(vashj) < 2)
         return 1.0f;
 
     return ShouldNotDebuffVashjAdd(bot, action->GetTarget()) ? 0.0f : 1.0f;
