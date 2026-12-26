@@ -554,6 +554,9 @@ inline constexpr EncounterHelpers::ClassRole ZEREVOR_MAGE_TANK_ROLE = {
 inline constexpr float COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE = 125.0f;
 // 175 yd extends to the top of the steps leading to the courtyard outside the Council's room.
 inline constexpr float COUNCIL_CLASS_ROLE_REARM_DISTANCE = 175.0f;
+// The Sanctuary of Shadows is below the Council's room (Z 132 at most, against 272), so nothing is
+// announced below this height.
+inline constexpr float COUNCIL_CLASS_ROLE_ANNOUNCE_MIN_Z = 150.0f;
 
 inline constexpr uint32 COUNCIL_DPS_WAIT_MS = 5 * IN_MILLISECONDS; // on pull
 // Tanks don't use AoE threat abilities if a council member they aren't attacking is this close to

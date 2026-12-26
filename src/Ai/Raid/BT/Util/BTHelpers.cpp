@@ -1472,7 +1472,7 @@ bool UpdateIllidariCouncilClassRoleAnnouncement(PlayerbotAI* botAI)
         botAI, Id(BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR), ZEREVOR_SPAWN_POSITION,
         COUNCIL_CLASS_ROLE_ANNOUNCE_DISTANCE, COUNCIL_CLASS_ROLE_REARM_DISTANCE, {
             { ZEREVOR_MAGE_TANK_ROLE, state.zerevorMageTank },
-        });
+        }, COUNCIL_CLASS_ROLE_ANNOUNCE_MIN_Z);
 }
 
 Player* GetZerevorMageTank(Player* bot)
@@ -1948,8 +1948,8 @@ Player* FindFlameOfAzzinothTank(Player* bot, bool isEast)
 
 } // end anonymous namespace (Illidan Stormrage)
 
-// Illidan spawns right above the Illidari Council, so no announcement is made while Zerevor is
-// still alive (it could be any council member used for the check).
+// Illidan spawns right above the Illidari Council, so no announcement is made until the raid is on
+// the stairs to the summit.
 bool UpdateIllidanClassRoleAnnouncement(PlayerbotAI* botAI)
 {
     BtInstanceState& state = BtState(botAI->GetBot()->GetInstanceId());
@@ -1957,7 +1957,7 @@ bool UpdateIllidanClassRoleAnnouncement(PlayerbotAI* botAI)
         botAI, Id(BtNpcs::NPC_ILLIDAN_STORMRAGE), ILLIDAN_SPEECH_POSITION,
         ILLIDAN_CLASS_ROLE_ANNOUNCE_DISTANCE, ILLIDAN_CLASS_ROLE_REARM_DISTANCE, {
             { ILLIDAN_WARLOCK_TANK_ROLE, state.illidanWarlockTank },
-        }, Id(BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR));
+        }, ILLIDAN_STAIRWELL_Z);
 }
 
 ObjectGuid GetIllidanWarlockTankGuid(Player* player)

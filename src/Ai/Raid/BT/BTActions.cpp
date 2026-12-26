@@ -3245,6 +3245,5 @@ bool IllidanStormrageAnnounceClassRolesAction::Execute(Event /*event*/)
 
 bool IllidanStormrageAnnounceClassRolesAction::isUseful()
 {
-    return bot->GetPositionZ() >= ILLIDAN_STAIRWELL_Z &&
-        IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
+    return IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE);
 }
