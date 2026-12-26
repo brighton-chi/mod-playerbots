@@ -71,6 +71,13 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
         reset = true;
     }
 
+    Action* shahrazPetAction = context->GetAction("mother shahraz set pet stance");
+    if (shahrazPetAction &&
+        static_cast<MotherShahrazSetPetStanceAction*>(shahrazPetAction)->ResetPetStance())
+    {
+        reset = true;
+    }
+
     Action* gathiosTankAction = context->GetAction("illidari council main tank position gathios");
     if (gathiosTankAction &&
         static_cast<IllidariCouncilMainTankPositionGathiosAction*>(
@@ -141,15 +148,13 @@ bool BlackTempleRecordBossPullAction::Execute(Event /*event*/)
     return EmplaceIfUnset(BtState(bot->GetInstanceId()).bossPullMs, getMSTime());
 }
 
-// The hold blocks every attack, so nothing else would give the tank a target. With the boss as its
-// target, the tank moves into melee range during the hold and attacks as soon as it ends.
-bool BlackTempleAssistTankSelectBossAction::Execute(Event /*event*/)
+bool BlackTempleSelectTargetForHoldAction::Execute(Event /*event*/)
 {
     std::optional<BtBosses> const boss = GetAssistTankPullHoldBoss(bot);
     return boss && SelectTarget(botAI, GetBtBoss(bot, *boss));
 }
 
-bool BlackTempleAssistTankSelectBossAction::isUseful()
+bool BlackTempleSelectTargetForHoldAction::isUseful()
 {
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
 }
@@ -1574,6 +1579,18 @@ std::vector<Player*> MotherShahrazBreakFatalAttractionAction::GetAttractedPlayer
     });
 
     return attractedPlayers;
+}
+
+bool MotherShahrazSetPetStanceAction::Execute(Event /*event*/)
+{
+    return SetMinionStancesForHold(bot, IsBtPullHoldWindowActive(bot), _previousReactStates);
+}
+
+bool MotherShahrazSetPetStanceAction::ResetPetStance()
+{
+    bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
+    _previousReactStates.clear();
+    return restored;
 }
 
 // Illidari Council

@@ -30,7 +30,7 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("black temple record boss pull", ACTION_EMERGENCY + 10) }));
 
     triggers.push_back(new TriggerNode("black temple assist tank pull hold is active",
-        { NextAction("black temple assist tank select boss", ACTION_RAID) }));
+        { NextAction("black temple select target for hold", ACTION_RAID) }));
 
     // Trash
     triggers.push_back(new TriggerNode("sister of pleasure should be marked",
@@ -171,6 +171,12 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("mother shahraz bot has fatal attraction",
         { NextAction("mother shahraz break fatal attraction", ACTION_EMERGENCY + 10) }));
+
+    triggers.push_back(new TriggerNode("mother shahraz dps hold is active",
+        { NextAction("black temple select target for hold", ACTION_RAID + 2) }));
+
+    triggers.push_back(new TriggerNode("mother shahraz should manage pet aggression",
+        { NextAction("mother shahraz set pet stance", ACTION_RAID + 4) }));
 
     // Illidari Council
     triggers.push_back(new TriggerNode("illidari council hunter should misdirect",
@@ -338,6 +344,7 @@ void RaidBlackTempleStrategy::InitMultipliers(std::vector<Multiplier*>& multipli
     // Mother Shahraz
     multipliers.push_back(new MotherShahrazControlMovementMultiplier(botAI));
     multipliers.push_back(new MotherShahrazFatalAttractionRunAwayMultiplier(botAI));
+    multipliers.push_back(new MotherShahrazHoldDpsMultiplier(botAI));
 
     // Illidari Council
     multipliers.push_back(new IllidariCouncilControlMovementAndTargetingMultiplier(botAI));

@@ -103,14 +103,19 @@ std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot)
     }
 }
 
-bool IsAssistTankPullHoldActive(Player* bot)
+// True until BT_PULL_HOLD_MS after the pull is recorded, so also before it is. Check that the right
+// boss is in progress first.
+bool IsBtPullHoldWindowActive(Player* bot)
 {
-    if (!GetAssistTankPullHoldBoss(bot) || !PlayerbotAI::IsAssistTank(bot))
-        return false;
-
     BtInstanceState const* state = FindBtState(bot->GetInstanceId());
     return !state || !state->bossPullMs ||
-        GetMSTimeDiffToNow(*state->bossPullMs) < ASSIST_TANK_PULL_HOLD_MS;
+        GetMSTimeDiffToNow(*state->bossPullMs) < BT_PULL_HOLD_MS;
+}
+
+bool IsAssistTankPullHoldActive(Player* bot)
+{
+    return GetAssistTankPullHoldBoss(bot) && PlayerbotAI::IsAssistTank(bot) &&
+        IsBtPullHoldWindowActive(bot);
 }
 
 // The hunter bot's place in group order among the living hunter bots (0 = first, 1 = second, etc.)
@@ -1265,6 +1270,12 @@ std::optional<float> GetSufferingMoveDistance(Player* bot, Unit* suffering)
 }
 
 // Mother Shahraz
+
+// Assist tanks have their own hold. See IsAssistTankPullHoldActive.
+bool IsShahrazDpsHoldActive(Player* bot)
+{
+    return !PlayerbotAI::IsTank(bot) && IsBtPullHoldWindowActive(bot);
+}
 
 // Melee DPS wait under the south statue while this is true.
 bool IsShahrazBeingPositioned(Unit* shahraz)

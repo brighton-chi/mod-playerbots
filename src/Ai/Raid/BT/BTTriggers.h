@@ -527,6 +527,30 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class MotherShahrazDpsHoldIsActiveTrigger : public BlackTempleEncounterTrigger
+{
+public:
+    MotherShahrazDpsHoldIsActiveTrigger(PlayerbotAI* botAI)
+        : BlackTempleEncounterTrigger(
+            botAI, "mother shahraz dps hold is active",
+            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class MotherShahrazShouldManagePetAggressionTrigger : public BlackTempleEncounterTrigger
+{
+public:
+    MotherShahrazShouldManagePetAggressionTrigger(PlayerbotAI* botAI)
+        : BlackTempleEncounterTrigger(
+            botAI, "mother shahraz should manage pet aggression",
+            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 // Illidari Council
 
 class IllidariCouncilGathiosShouldBeTankedTrigger : public BlackTempleEncounterTrigger

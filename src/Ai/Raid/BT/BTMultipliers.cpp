@@ -527,6 +527,14 @@ float MotherShahrazFatalAttractionRunAwayMultiplier::GetValueInEncounter(Action*
     return dynamic_cast<MotherShahrazBreakFatalAttractionAction*>(action) ? 1.0f : 0.0f;
 }
 
+float MotherShahrazHoldDpsMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!IsDpsHoldCandidate(bot, action))
+        return 1.0f;
+
+    return IsShahrazDpsHoldActive(bot) ? GetDpsHoldValue(bot, action) : 1.0f;
+}
+
 // Illidari Council
 
 float IllidariCouncilControlMovementAndTargetingMultiplier::GetValueInEncounter(Action* action)

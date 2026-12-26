@@ -165,6 +165,12 @@ public:
         creators["mother shahraz bot has fatal attraction"] =
             &RaidBlackTempleTriggerContext::mother_shahraz_bot_has_fatal_attraction;
 
+        creators["mother shahraz dps hold is active"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_dps_hold_is_active;
+
+        creators["mother shahraz should manage pet aggression"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_should_manage_pet_aggression;
+
         // Illidari Council
         creators["illidari council hunter should misdirect"] =
             &RaidBlackTempleTriggerContext::illidari_council_hunter_should_misdirect;
@@ -502,6 +508,14 @@ private:
     static Trigger* mother_shahraz_bot_has_fatal_attraction(PlayerbotAI* botAI)
     {
         return new MotherShahrazBotHasFatalAttractionTrigger(botAI);
+    }
+    static Trigger* mother_shahraz_dps_hold_is_active(PlayerbotAI* botAI)
+    {
+        return new MotherShahrazDpsHoldIsActiveTrigger(botAI);
+    }
+    static Trigger* mother_shahraz_should_manage_pet_aggression(PlayerbotAI* botAI)
+    {
+        return new MotherShahrazShouldManagePetAggressionTrigger(botAI);
     }
 
     // Illidari Council

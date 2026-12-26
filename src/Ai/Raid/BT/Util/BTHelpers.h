@@ -229,13 +229,14 @@ enum class BtObjects : uint32
 // 7 yd/s, which allows for speed boosts, latency, and longer configured ticks.
 inline constexpr float PATH_STEP_DISTANCE = 3.5f;
 inline constexpr float BT_ARRIVAL_DISTANCE = 2.0f;
-// Assist tanks hold threat until this long after the boss first targets a player, so the main tank
-// can build threat while moving the boss to its position. Used only for the bosses in
-// GetAssistTankPullHoldBoss.
-inline constexpr uint32 ASSIST_TANK_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
+// Pull holds last until this long after the boss first targets a player, so the main tank can build
+// threat while moving the boss to its position. Assist tanks hold on the bosses in
+// GetAssistTankPullHoldBoss, and DPS and pets hold on Mother Shahraz.
+inline constexpr uint32 BT_PULL_HOLD_MS = 8 * IN_MILLISECONDS;
 
 Unit* GetBtBoss(Player* bot, BtBosses boss);
 std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot);
+bool IsBtPullHoldWindowActive(Player* bot);
 bool IsAssistTankPullHoldActive(Player* bot);
 uint8 GetHunterBotIndex(Player* bot);
 uint32 GetAuraElapsedMs(Aura const* aura);
@@ -534,6 +535,7 @@ inline Position const SHAHRAZ_TRANSITION_POSITION   = { 948.000f, 174.000f, 193.
 inline Position const SHAHRAZ_SOUTH_STATUE_POSITION = { 935.020f, 175.710f, 192.821f };
 inline Position const SHAHRAZ_NORTH_STATUE_POSITION = { 957.300f, 174.500f, 192.820f };
 
+bool IsShahrazDpsHoldActive(Player* bot);
 bool IsShahrazBeingPositioned(Unit* shahraz);
 
 // Illidari Council

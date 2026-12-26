@@ -46,11 +46,12 @@ public:
     bool Execute(Event event) override;
 };
 
-class BlackTempleAssistTankSelectBossAction : public Action
+// Used for the assist tank pull hold and Mother Shahraz's DPS hold.
+class BlackTempleSelectTargetForHoldAction : public Action
 {
 public:
-    BlackTempleAssistTankSelectBossAction(PlayerbotAI* botAI)
-        : Action(botAI, "black temple assist tank select boss") {}
+    BlackTempleSelectTargetForHoldAction(PlayerbotAI* botAI)
+        : Action(botAI, "black temple select target for hold") {}
     bool Execute(Event event) override;
     bool isUseful() override;
 };
@@ -454,6 +455,18 @@ private:
     // The Fatal Attraction that _runAngle was picked for.
     std::optional<time_t> _debuffStart;
     float _runAngle = 0.0f;
+};
+
+class MotherShahrazSetPetStanceAction : public Action
+{
+public:
+    MotherShahrazSetPetStanceAction(PlayerbotAI* botAI)
+        : Action(botAI, "mother shahraz set pet stance") {}
+    bool Execute(Event event) override;
+    bool ResetPetStance();
+
+private:
+    std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
 };
 
 // Illidari Council

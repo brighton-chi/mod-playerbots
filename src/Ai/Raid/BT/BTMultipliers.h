@@ -329,6 +329,17 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class MotherShahrazHoldDpsMultiplier : public BlackTempleEncounterMultiplier
+{
+public:
+    MotherShahrazHoldDpsMultiplier(PlayerbotAI* botAI)
+        : BlackTempleEncounterMultiplier(
+            botAI, "mother shahraz hold dps", BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Illidari Council
 
 class IllidariCouncilControlMovementAndTargetingMultiplier : public BlackTempleEncounterMultiplier
