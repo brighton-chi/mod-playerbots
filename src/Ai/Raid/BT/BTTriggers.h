@@ -68,6 +68,22 @@ public:
     bool IsActive() override;
 };
 
+class BlackTempleDpsPullHoldIsActiveTrigger : public Trigger
+{
+public:
+    BlackTempleDpsPullHoldIsActiveTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "black temple dps pull hold is active") {}
+    bool IsActive() override;
+};
+
+class BlackTempleShouldManagePetAggressionTrigger : public Trigger
+{
+public:
+    BlackTempleShouldManagePetAggressionTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "black temple should manage pet aggression") {}
+    bool IsActive() override;
+};
+
 // Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil, Mother Shahraz,
 // and the Illidari Council.
 class BlackTempleHunterShouldMisdirectTrigger : public BlackTempleEncounterTrigger
@@ -521,30 +537,6 @@ public:
     MotherShahrazBotHasFatalAttractionTrigger(PlayerbotAI* botAI)
         : BlackTempleEncounterTrigger(
             botAI, "mother shahraz bot has fatal attraction",
-            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
-class MotherShahrazDpsHoldIsActiveTrigger : public BlackTempleEncounterTrigger
-{
-public:
-    MotherShahrazDpsHoldIsActiveTrigger(PlayerbotAI* botAI)
-        : BlackTempleEncounterTrigger(
-            botAI, "mother shahraz dps hold is active",
-            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
-class MotherShahrazShouldManagePetAggressionTrigger : public BlackTempleEncounterTrigger
-{
-public:
-    MotherShahrazShouldManagePetAggressionTrigger(PlayerbotAI* botAI)
-        : BlackTempleEncounterTrigger(
-            botAI, "mother shahraz should manage pet aggression",
             BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
 
 protected:

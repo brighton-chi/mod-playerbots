@@ -162,18 +162,20 @@ float BlackTempleNoThreatRedirectsMultiplier::GetValueInEncounter(Action* action
     return target->HasAura(Id(BtSpells::SPELL_BOSS_FEL_RAGE)) ? 0.0f : 1.0f;
 }
 
-// Mother Shahraz's first Saber Lash comes 4s into the fight, so her assist tanks have to join the
-// main tank during the hold to split it. See SHAHRAZ_ASSIST_TANK_DISTANCE. The action that moves
-// them there doesn't attack her until the hold ends so it can be allowed without generating threat.
 float BlackTempleSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<AttackAction*>(action))
         return 1.0f;
 
-    if (dynamic_cast<MotherShahrazTanksPositionBossAction*>(action))
+    return IsAssistTankPullHoldActive(bot) ? 0.0f : 1.0f;
+}
+
+float BlackTempleHoldDpsOnPullMultiplier::GetValueInEncounter(Action* action)
+{
+    if (!IsDpsHoldCandidate(bot, action))
         return 1.0f;
 
-    return IsAssistTankPullHoldActive(bot) ? 0.0f : 1.0f;
+    return IsDpsPullHoldActive(bot) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
 // Trash
@@ -525,14 +527,6 @@ float MotherShahrazFatalAttractionRunAwayMultiplier::GetValueInEncounter(Action*
     }
 
     return dynamic_cast<MotherShahrazBreakFatalAttractionAction*>(action) ? 1.0f : 0.0f;
-}
-
-float MotherShahrazHoldDpsMultiplier::GetValueInEncounter(Action* action)
-{
-    if (!IsDpsHoldCandidate(bot, action))
-        return 1.0f;
-
-    return IsShahrazDpsHoldActive(bot) ? GetDpsHoldValue(bot, action) : 1.0f;
 }
 
 // Illidari Council

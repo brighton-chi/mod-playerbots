@@ -29,18 +29,18 @@ bool BlackTempleClassRolesShouldBeAssignedTrigger::IsActive()
 
 // An encounter starts as soon as the boss enters combat with anything, including a pet. Time the
 // boss spends on a pet shouldn't use up the main tank's time to build threat before others join in
-// (see BT_PULL_HOLD_MS), so the pull is recorded once the boss targets a player.
+// (see BT_PULL_HOLDS), so the pull is recorded once the boss targets a player.
 bool BlackTempleShouldRecordBossPullTrigger::IsActive()
 {
-    std::optional<BtBosses> const bossId = GetAssistTankPullHoldBoss(bot);
-    if (!bossId || !IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
+    std::optional<BtPullHold> const hold = GetBtPullHold(bot);
+    if (!hold || !IsMechanicTrackerBot(bot, MAP_BLACK_TEMPLE))
         return false;
 
     BtInstanceState const* state = FindBtState(bot->GetInstanceId());
     if (state && state->bossPullMs)
         return false;
 
-    Unit* boss = GetBtBoss(bot, *bossId);
+    Unit* boss = GetBtBoss(bot, hold->boss);
     Unit* victim = boss ? boss->GetVictim() : nullptr;
     return victim && victim->IsPlayer();
 }
@@ -48,6 +48,20 @@ bool BlackTempleShouldRecordBossPullTrigger::IsActive()
 bool BlackTempleAssistTankPullHoldIsActiveTrigger::IsActive()
 {
     return IsAssistTankPullHoldActive(bot);
+}
+
+bool BlackTempleDpsPullHoldIsActiveTrigger::IsActive()
+{
+    return IsDpsPullHoldActive(bot);
+}
+
+// The Illidari Council and Illidan have their own pet holds, so this must stay off for them.
+bool BlackTempleShouldManagePetAggressionTrigger::IsActive()
+{
+    if (!GetBtPullHold(bot) || !HasControllableMinion(bot))
+        return false;
+
+    return IsMinionStanceWrongForHold(bot, IsPetPullHoldActive(bot));
 }
 
 bool BlackTempleHunterShouldMisdirectTrigger::IsActiveInEncounter()
@@ -474,19 +488,6 @@ bool MotherShahrazMeleeShouldStandUnderNorthStatueTrigger::IsActiveInEncounter()
 bool MotherShahrazBotHasFatalAttractionTrigger::IsActiveInEncounter()
 {
     return bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION));
-}
-
-bool MotherShahrazDpsHoldIsActiveTrigger::IsActiveInEncounter()
-{
-    return IsShahrazDpsHoldActive(bot);
-}
-
-bool MotherShahrazShouldManagePetAggressionTrigger::IsActiveInEncounter()
-{
-    if (!HasControllableMinion(bot))
-        return false;
-
-    return IsMinionStanceWrongForHold(bot, IsBtPullHoldWindowActive(bot));
 }
 
 // Illidari Council

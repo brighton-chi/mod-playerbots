@@ -46,7 +46,7 @@ public:
     bool Execute(Event event) override;
 };
 
-// Used for the assist tank pull hold and Mother Shahraz's DPS hold.
+// Used for the assist tank and DPS pull holds.
 class BlackTempleSelectTargetForHoldAction : public Action
 {
 public:
@@ -54,6 +54,18 @@ public:
         : Action(botAI, "black temple select target for hold") {}
     bool Execute(Event event) override;
     bool isUseful() override;
+};
+
+class BlackTempleSetPetStanceAction : public Action
+{
+public:
+    BlackTempleSetPetStanceAction(PlayerbotAI* botAI)
+        : Action(botAI, "black temple set pet stance") {}
+    bool Execute(Event event) override;
+    bool ResetPetStance();
+
+private:
+    std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
 };
 
 // Used for High Warlord Naj'entus, Supremus, Teron Gorefiend, Gurtogg Bloodboil, and Mother
@@ -455,18 +467,6 @@ private:
     // The Fatal Attraction that _runAngle was picked for.
     std::optional<time_t> _debuffStart;
     float _runAngle = 0.0f;
-};
-
-class MotherShahrazSetPetStanceAction : public Action
-{
-public:
-    MotherShahrazSetPetStanceAction(PlayerbotAI* botAI)
-        : Action(botAI, "mother shahraz set pet stance") {}
-    bool Execute(Event event) override;
-    bool ResetPetStance();
-
-private:
-    std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
 };
 
 // Illidari Council

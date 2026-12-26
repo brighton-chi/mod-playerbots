@@ -28,6 +28,9 @@ public:
         creators["black temple select target for hold"] =
             &RaidBlackTempleActionContext::black_temple_select_target_for_hold;
 
+        creators["black temple set pet stance"] =
+            &RaidBlackTempleActionContext::black_temple_set_pet_stance;
+
         // Trash
         creators["sister of pleasure mark with skull"] =
             &RaidBlackTempleActionContext::sister_of_pleasure_mark_with_skull;
@@ -159,9 +162,6 @@ public:
 
         creators["mother shahraz break fatal attraction"] =
             &RaidBlackTempleActionContext::mother_shahraz_break_fatal_attraction;
-
-        creators["mother shahraz set pet stance"] =
-            &RaidBlackTempleActionContext::mother_shahraz_set_pet_stance;
 
         // Illidari Council
         creators["illidari council misdirect to tanks"] =
@@ -303,6 +303,10 @@ private:
     static Action* black_temple_select_target_for_hold(PlayerbotAI* botAI)
     {
         return new BlackTempleSelectTargetForHoldAction(botAI);
+    }
+    static Action* black_temple_set_pet_stance(PlayerbotAI* botAI)
+    {
+        return new BlackTempleSetPetStanceAction(botAI);
     }
 
     // Trash
@@ -512,10 +516,6 @@ private:
     static Action* mother_shahraz_break_fatal_attraction(PlayerbotAI* botAI)
     {
         return new MotherShahrazBreakFatalAttractionAction(botAI);
-    }
-    static Action* mother_shahraz_set_pet_stance(PlayerbotAI* botAI)
-    {
-        return new MotherShahrazSetPetStanceAction(botAI);
     }
 
     // Illidari Council

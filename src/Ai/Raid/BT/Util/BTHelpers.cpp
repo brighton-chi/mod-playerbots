@@ -68,6 +68,13 @@ constexpr std::string_view BossName(BtBosses boss)
     }
 }
 
+// True until holdMs after the pull is recorded, so also before it is.
+bool IsPullHoldWindowActive(Player* bot, uint32 holdMs)
+{
+    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
+    return !state || !state->bossPullMs || GetMSTimeDiffToNow(*state->bossPullMs) < holdMs;
+}
+
 } // end anonymous namespace (Shared)
 
 Unit* GetBtBoss(Player* bot, BtBosses boss)
@@ -83,39 +90,38 @@ Unit* GetBtBoss(Player* bot, BtBosses boss)
     return FindThreatTarget(bot, BossName(boss));
 }
 
-// If the boss in progress is one that assist tanks hold threat on at the pull, return that boss.
-std::optional<BtBosses> GetAssistTankPullHoldBoss(Player* bot)
+// The pull hold times for the boss in progress, if it has any.
+std::optional<BtPullHold> GetBtPullHold(Player* bot)
 {
     std::optional<uint32> const bossId = GetBossInProgress(bot, MAP_BLACK_TEMPLE);
     if (!bossId)
         return std::nullopt;
 
-    BtBosses const boss = static_cast<BtBosses>(*bossId);
-    switch (boss)
-    {
-        case BtBosses::DATA_HIGH_WARLORD_NAJENTUS:
-        case BtBosses::DATA_SUPREMUS:
-        case BtBosses::DATA_TERON_GOREFIEND:
-        case BtBosses::DATA_MOTHER_SHAHRAZ:
-            return boss;
-        default:
-            return std::nullopt;
-    }
-}
+    auto const it = std::ranges::find(
+        BT_PULL_HOLDS, static_cast<BtBosses>(*bossId), &BtPullHold::boss);
+    if (it == BT_PULL_HOLDS.end())
+        return std::nullopt;
 
-// True until BT_PULL_HOLD_MS after the pull is recorded, so also before it is. Check that the right
-// boss is in progress first.
-bool IsBtPullHoldWindowActive(Player* bot)
-{
-    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    return !state || !state->bossPullMs ||
-        GetMSTimeDiffToNow(*state->bossPullMs) < BT_PULL_HOLD_MS;
+    return *it;
 }
 
 bool IsAssistTankPullHoldActive(Player* bot)
 {
-    return GetAssistTankPullHoldBoss(bot) && PlayerbotAI::IsAssistTank(bot) &&
-        IsBtPullHoldWindowActive(bot);
+    std::optional<BtPullHold> const hold = GetBtPullHold(bot);
+    return hold && hold->assistTankMs && PlayerbotAI::IsAssistTank(bot) &&
+        IsPullHoldWindowActive(bot, hold->assistTankMs);
+}
+
+bool IsDpsPullHoldActive(Player* bot)
+{
+    return IsPetPullHoldActive(bot) && !PlayerbotAI::IsTank(bot);
+}
+
+// This covers every bot's pets, including a tank's.
+bool IsPetPullHoldActive(Player* bot)
+{
+    std::optional<BtPullHold> const hold = GetBtPullHold(bot);
+    return hold && IsPullHoldWindowActive(bot, hold->dpsMs);
 }
 
 // The hunter bot's place in group order among the living hunter bots (0 = first, 1 = second, etc.)
@@ -1270,12 +1276,6 @@ std::optional<float> GetSufferingMoveDistance(Player* bot, Unit* suffering)
 }
 
 // Mother Shahraz
-
-// Assist tanks have their own hold. See IsAssistTankPullHoldActive.
-bool IsShahrazDpsHoldActive(Player* bot)
-{
-    return !PlayerbotAI::IsTank(bot) && IsBtPullHoldWindowActive(bot);
-}
 
 // Melee DPS wait under the south statue while this is true.
 bool IsShahrazBeingPositioned(Unit* shahraz)

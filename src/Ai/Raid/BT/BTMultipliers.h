@@ -84,6 +84,16 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class BlackTempleHoldDpsOnPullMultiplier : public BlackTempleEncounterMultiplier
+{
+public:
+    BlackTempleHoldDpsOnPullMultiplier(PlayerbotAI* botAI)
+        : BlackTempleEncounterMultiplier(botAI, "black temple hold dps on pull") {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 // Trash
 
 class SisterOfPainHoldDpsMultiplier : public Multiplier
@@ -324,17 +334,6 @@ public:
         : BlackTempleEncounterMultiplier(
             botAI, "mother shahraz fatal attraction run away",
             BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
-
-protected:
-    float GetValueInEncounter(Action* action) override;
-};
-
-class MotherShahrazHoldDpsMultiplier : public BlackTempleEncounterMultiplier
-{
-public:
-    MotherShahrazHoldDpsMultiplier(PlayerbotAI* botAI)
-        : BlackTempleEncounterMultiplier(
-            botAI, "mother shahraz hold dps", BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
 
 protected:
     float GetValueInEncounter(Action* action) override;

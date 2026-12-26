@@ -28,6 +28,12 @@ public:
         creators["black temple assist tank pull hold is active"] =
             &RaidBlackTempleTriggerContext::black_temple_assist_tank_pull_hold_is_active;
 
+        creators["black temple dps pull hold is active"] =
+            &RaidBlackTempleTriggerContext::black_temple_dps_pull_hold_is_active;
+
+        creators["black temple should manage pet aggression"] =
+            &RaidBlackTempleTriggerContext::black_temple_should_manage_pet_aggression;
+
         // Trash
         creators["sister of pleasure should be marked"] =
             &RaidBlackTempleTriggerContext::sister_of_pleasure_should_be_marked;
@@ -164,12 +170,6 @@ public:
 
         creators["mother shahraz bot has fatal attraction"] =
             &RaidBlackTempleTriggerContext::mother_shahraz_bot_has_fatal_attraction;
-
-        creators["mother shahraz dps hold is active"] =
-            &RaidBlackTempleTriggerContext::mother_shahraz_dps_hold_is_active;
-
-        creators["mother shahraz should manage pet aggression"] =
-            &RaidBlackTempleTriggerContext::mother_shahraz_should_manage_pet_aggression;
 
         // Illidari Council
         creators["illidari council hunter should misdirect"] =
@@ -310,6 +310,14 @@ private:
     static Trigger* black_temple_assist_tank_pull_hold_is_active(PlayerbotAI* botAI)
     {
         return new BlackTempleAssistTankPullHoldIsActiveTrigger(botAI);
+    }
+    static Trigger* black_temple_dps_pull_hold_is_active(PlayerbotAI* botAI)
+    {
+        return new BlackTempleDpsPullHoldIsActiveTrigger(botAI);
+    }
+    static Trigger* black_temple_should_manage_pet_aggression(PlayerbotAI* botAI)
+    {
+        return new BlackTempleShouldManagePetAggressionTrigger(botAI);
     }
 
     // Trash
@@ -508,14 +516,6 @@ private:
     static Trigger* mother_shahraz_bot_has_fatal_attraction(PlayerbotAI* botAI)
     {
         return new MotherShahrazBotHasFatalAttractionTrigger(botAI);
-    }
-    static Trigger* mother_shahraz_dps_hold_is_active(PlayerbotAI* botAI)
-    {
-        return new MotherShahrazDpsHoldIsActiveTrigger(botAI);
-    }
-    static Trigger* mother_shahraz_should_manage_pet_aggression(PlayerbotAI* botAI)
-    {
-        return new MotherShahrazShouldManagePetAggressionTrigger(botAI);
     }
 
     // Illidari Council

@@ -28,6 +28,10 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
 {
     bool reset = false;
 
+    Action* petAction = context->GetAction("black temple set pet stance");
+    if (petAction && static_cast<BlackTempleSetPetStanceAction*>(petAction)->ResetPetStance())
+        reset = true;
+
     Action* spineRemoverAction =
         context->GetAction("high warlord naj'entus remove impaling spine");
     if (spineRemoverAction &&
@@ -67,13 +71,6 @@ bool BlackTempleResetEncounterStatesAction::Execute(Event /*event*/)
     if (fatalAttractionAction &&
         static_cast<MotherShahrazBreakFatalAttractionAction*>(
             fatalAttractionAction)->ResetEncounterState())
-    {
-        reset = true;
-    }
-
-    Action* shahrazPetAction = context->GetAction("mother shahraz set pet stance");
-    if (shahrazPetAction &&
-        static_cast<MotherShahrazSetPetStanceAction*>(shahrazPetAction)->ResetPetStance())
     {
         reset = true;
     }
@@ -150,13 +147,25 @@ bool BlackTempleRecordBossPullAction::Execute(Event /*event*/)
 
 bool BlackTempleSelectTargetForHoldAction::Execute(Event /*event*/)
 {
-    std::optional<BtBosses> const boss = GetAssistTankPullHoldBoss(bot);
-    return boss && SelectTarget(botAI, GetBtBoss(bot, *boss));
+    std::optional<BtPullHold> const hold = GetBtPullHold(bot);
+    return hold && SelectTarget(botAI, GetBtBoss(bot, hold->boss));
 }
 
 bool BlackTempleSelectTargetForHoldAction::isUseful()
 {
     return botAI->GetState() == BOT_STATE_NON_COMBAT;
+}
+
+bool BlackTempleSetPetStanceAction::Execute(Event /*event*/)
+{
+    return SetMinionStancesForHold(bot, IsPetPullHoldActive(bot), _previousReactStates);
+}
+
+bool BlackTempleSetPetStanceAction::ResetPetStance()
+{
+    bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
+    _previousReactStates.clear();
+    return restored;
 }
 
 bool BlackTempleMisdirectToMainTankAction::Execute(Event /*event*/)
@@ -1386,17 +1395,8 @@ bool MotherShahrazTanksPositionBossAction::Execute(Event /*event*/)
     if (!shahraz)
         return false;
 
-    // Assist tanks don't attack during the pull hold, so the main tank can build threat. They still
-    // have to stand with Shahraz's victim to share Saber Lash. See SHAHRAZ_ASSIST_TANK_DISTANCE.
-    if (IsAssistTankPullHoldActive(bot))
-    {
-        if (SelectTarget(botAI, shahraz))
-            return true;
-    }
-    else if (AI_VALUE(Unit*, "current target") != shahraz)
-    {
+    if (AI_VALUE(Unit*, "current target") != shahraz)
         return Attack(shahraz);
-    }
 
     Unit* victim = shahraz->GetVictim();
     if (!victim)
@@ -1579,18 +1579,6 @@ std::vector<Player*> MotherShahrazBreakFatalAttractionAction::GetAttractedPlayer
     });
 
     return attractedPlayers;
-}
-
-bool MotherShahrazSetPetStanceAction::Execute(Event /*event*/)
-{
-    return SetMinionStancesForHold(bot, IsBtPullHoldWindowActive(bot), _previousReactStates);
-}
-
-bool MotherShahrazSetPetStanceAction::ResetPetStance()
-{
-    bool const restored = SetMinionStancesForHold(bot, false, _previousReactStates);
-    _previousReactStates.clear();
-    return restored;
 }
 
 // Illidari Council
