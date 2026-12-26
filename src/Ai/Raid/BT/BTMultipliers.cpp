@@ -512,7 +512,8 @@ float MotherShahrazControlMovementMultiplier::GetValueInEncounter(Action* action
         return shahraz && IsShahrazBeingPositioned(shahraz) ? 0.0f : 1.0f;
     }
 
-    return IsDisperseOrTankFace(action) || IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
+    return IsDisperseOrTankFace(action) || dynamic_cast<FleeAction*>(action) ||
+        IsBlinkOrDisengage(bot, action) ? 0.0f : 1.0f;
 }
 
 float MotherShahrazFatalAttractionRunAwayMultiplier::GetValueInEncounter(Action* action)
