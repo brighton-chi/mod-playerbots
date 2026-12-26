@@ -292,13 +292,9 @@ float SupremusDoNotReachThroughFireMultiplier::GetValueInEncounter(Action* actio
     return IsSupremusReachBlockedByFire(botAI, action->GetTarget(), range) ? 0.0f : 1.0f;
 }
 
-// Avoid aoe is blocked because SupremusMoveAwayFromFireAction handles all of Supremus's fire.
 float SupremusControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    if (!IsDisperseOrTankFace(action) && !dynamic_cast<AvoidAoeAction*>(action))
-        return 1.0f;
-
-    return GetEncounterBoss() ? 0.0f : 1.0f;
+    return IsDisperseOrTankFace(action) || dynamic_cast<AvoidAoeAction*>(action) ? 0.0f : 1.0f;
 }
 
 // Shade of Akama
