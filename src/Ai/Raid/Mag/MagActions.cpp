@@ -401,7 +401,7 @@ bool MagtheridonUseManticronCubeAction::HandleWaitingPhase(CubeInfo const& cubeI
     // from the cube.
     constexpr float safeWaitDistance = 10.0f;
     bool const onRing =
-        std::fabs(bot->GetDistance2d(cubeInfo.x, cubeInfo.y) - safeWaitDistance) <= 1.0f;
+        std::fabs(bot->GetExactDist2d(cubeInfo.x, cubeInfo.y) - safeWaitDistance) <= 1.0f;
     bool const inHazard =
         IsPositionInActiveDebris(botAI, bot->GetPositionX(), bot->GetPositionY()) ||
         IsPositionInActiveConflagration(botAI, bot->GetPositionX(), bot->GetPositionY());
