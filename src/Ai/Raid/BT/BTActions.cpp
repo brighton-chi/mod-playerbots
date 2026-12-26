@@ -1786,6 +1786,12 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
     if (AI_VALUE(Unit*, "current target") != zerevor && Attack(zerevor))
         return true;
 
+    // Finish Evocation before moving, even in a Blizzard, Flamestrike, or Consecration (see
+    // EVOCATION_MIN_DAMPEN_MAGIC_MS).
+    Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (channel && channel->m_spellInfo->Id == Id(BtSpells::SPELL_EVOCATION))
+        return false;
+
     // The mage tank needs Dampen Magic to survive Zerevor, so stealing it is top priority. A
     // custom move is needed since CanCastSpell does not reject a target out of range.
     if (zerevor->HasAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC)))

@@ -136,6 +136,7 @@ enum class BtSpells : uint32
 
     // Mage
     SPELL_COUNTERSPELL                    = 2139,
+    SPELL_EVOCATION                       = 12051,
     SPELL_SPELLSTEAL                      = 30449,
 
     // Paladin
@@ -598,6 +599,10 @@ inline constexpr float ZEREVOR_AVOID_DISTANCE = 18.0f;
 inline constexpr float COUNCIL_RANGED_SPREAD_DISTANCE = 4.0f;
 
 inline constexpr float SPELLSTEAL_RANGE = 30.0f;
+// The mage tank casts Evocation only with this much time left on Dampen Magic, which reduces all
+// magic damage taken by 75%. Evocation lasts 8s without haste, and the extra second covers AI ticks
+// and lag.
+inline constexpr int32 EVOCATION_MIN_DAMPEN_MAGIC_MS = 9 * IN_MILLISECONDS;
 // HealDistance is 38.5 yd by default. This is the mage tank healer's manually imposed version.
 inline constexpr float MAGE_TANK_HEALER_MAX_DISTANCE = 38.0f;
 // Far enough that a Blizzard centered on the mage tank can't reach the healer: 11.5 yd (10 yd

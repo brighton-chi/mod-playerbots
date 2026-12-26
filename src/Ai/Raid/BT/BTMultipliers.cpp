@@ -699,17 +699,25 @@ float IllidariCouncilDisableMageTankActionsMultiplier::GetValueInEncounter(Actio
     if (bot->getClass() != CLASS_MAGE)
         return 1.0f;
 
-    if (action->getThreatType() != Action::ActionThreatType::Aoe &&
+    bool const isEvocation = dynamic_cast<CastEvocationAction*>(action);
+    if (!isEvocation && action->getThreatType() != Action::ActionThreatType::Aoe &&
         !dynamic_cast<AvoidAoeAction*>(action) && !dynamic_cast<CastIceBlockAction*>(action) &&
         !dynamic_cast<CastInvisibilityAction*>(action))
     {
         return 1.0f;
     }
 
-    if (!IsZerevorMageTank(bot))
+    if (!IsZerevorMageTank(bot) ||
+        !GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR))
+    {
         return 1.0f;
+    }
 
-    return GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR) ? 0.0f : 1.0f;
+    if (!isEvocation)
+        return 0.0f;
+
+    Aura const* dampenMagic = bot->GetAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC));
+    return dampenMagic && dampenMagic->GetDuration() >= EVOCATION_MIN_DAMPEN_MAGIC_MS ? 1.0f : 0.0f;
 }
 
 // Dampen Magic is the only buff on the council that can be dispelled, and the mage tank steals it.
