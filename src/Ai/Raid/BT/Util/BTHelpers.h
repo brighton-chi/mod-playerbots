@@ -317,6 +317,7 @@ struct SupremusHazard
     Position position;
     float damageRadius;
     float safeRadius;
+    bool isVolcano;
 };
 
 enum class SupremusHazardZone : uint8
@@ -341,6 +342,11 @@ inline constexpr float SUPREMUS_MOLTEN_FLAME_CLEARANCE =
 // In the tank phase, a bot moving away from fire stays this close to its nearest healer, center to
 // center.
 inline constexpr float SUPREMUS_MAX_HEALER_DISTANCE = 35.0f;
+// Supremus follows his victim when it is more than 26 yd from his center and backs away from it
+// when it is less than 12.75 yd from his center. When his tank steps out of Molten Flame, it stays
+// between the two so that he doesn't move.
+inline constexpr float SUPREMUS_TANK_MIN_DISTANCE = 14.0f;
+inline constexpr float SUPREMUS_TANK_MAX_DISTANCE = 25.0f;
 
 // Ranged spread in the tank phase so a Molten Flame trail chasing one of them doesn't run through
 // the rest.

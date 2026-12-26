@@ -265,7 +265,7 @@ private:
     bool FindSafestNearbyPosition(
         std::vector<BtHelpers::SupremusHazard> const& hazards, bool isBurning,
         Position& destination);
-    std::vector<Position> GetHealersToStayNear();
+    std::vector<Position> GetHealersToStayNear(Unit* supremus);
     bool CanRunStraightTo(Position const& destination);
 
     std::optional<uint32> _lastFailedSearchMs;

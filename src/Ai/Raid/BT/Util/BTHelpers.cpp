@@ -712,8 +712,6 @@ bool IsSupremusVolcanoErupting(Unit* volcano)
     return volcano && volcano->IsAlive() && volcano->HasAura(Id(BtSpells::SPELL_VOLCANIC_GEYSER));
 }
 
-// Supremus's victim ignores Molten Flame in the tank phase, because moving out of it would move
-// Supremus.
 std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
 {
     std::vector<SupremusHazard> hazards;
@@ -727,22 +725,16 @@ std::vector<SupremusHazard> FindSupremusHazards(Player* bot)
         {
             hazards.push_back({
                 volcano->GetPosition(), SUPREMUS_VOLCANO_HAZARD_RADIUS,
-                SUPREMUS_VOLCANO_CLEARANCE });
+                SUPREMUS_VOLCANO_CLEARANCE, true });
         }
     }
-
-    Unit* supremus = GetBtBoss(bot, BtBosses::DATA_SUPREMUS);
-    if (!supremus)
-        return hazards;
-
-    if (!IsSupremusKitePhase(supremus) && supremus->GetVictim() == bot)
-        return hazards;
 
     for (Position const& patch : GetDynamicObjectPositions(
              bot, SUPREMUS_HAZARD_SEARCH_RADIUS, Id(BtSpells::SPELL_MOLTEN_FLAME_PATCH)))
     {
         hazards.push_back(
-            { patch, SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS, SUPREMUS_MOLTEN_FLAME_CLEARANCE });
+            { patch, SUPREMUS_MOLTEN_FLAME_HAZARD_RADIUS, SUPREMUS_MOLTEN_FLAME_CLEARANCE,
+              false });
     }
 
     return hazards;

@@ -691,7 +691,8 @@ float SupremusKiteBossAction::SimulateChase(
 // Move straight to the nearest point at least 1 yd outside the clearance around Supremus's fire. A
 // bot that isn't burning yet takes a route only if it stays out of fire. A burning bot takes the
 // route with the least fire on it. In the tank phase, the bot also stays near a healer (see
-// SUPREMUS_MAX_HEALER_DISTANCE).
+// SUPREMUS_MAX_HEALER_DISTANCE), and Supremus's tank steps out of Molten Flame only as far as it
+// can without moving him (see SUPREMUS_TANK_MAX_DISTANCE).
 bool SupremusMoveAwayFromFireAction::Execute(Event /*event*/)
 {
     std::vector<SupremusHazard> const& hazards = GetSupremusHazards(botAI);
@@ -741,7 +742,34 @@ bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
     constexpr uint8 maxStraightChecks = 16;
 
     Position const start = bot->GetPosition();
-    std::vector<Position> const healers = GetHealersToStayNear();
+    Unit* supremus = GetBtBoss(bot, BtBosses::DATA_SUPREMUS);
+    // Volcanoes are near-lethal, so the tank leaves one even if Supremus follows.
+    bool const isInVolcano = std::ranges::any_of(hazards, [&](SupremusHazard const& hazard)
+    {
+        return hazard.isVolcano && hazard.position.GetExactDist2d(start) < hazard.safeRadius;
+    });
+    bool const mustHoldSupremus = supremus && !isInVolcano && !IsSupremusKitePhase(supremus) &&
+        supremus->GetVictim() == bot && PlayerbotAI::IsTank(bot);
+    if (mustHoldSupremus)
+    {
+        // Any move from farther away than this would bring Supremus after the bot.
+        constexpr float tolerance = 0.1f;
+        float const followDistance =
+            supremus->GetCombatReach() + bot->GetCombatReach() + CONTACT_DISTANCE;
+        if (bot->GetExactDist(supremus) > followDistance + tolerance)
+            return false;
+    }
+
+    auto const holdsSupremus = [&](float x, float y)
+    {
+        if (!mustHoldSupremus)
+            return true;
+
+        float const distance = supremus->GetExactDist2d(x, y);
+        return distance >= SUPREMUS_TANK_MIN_DISTANCE && distance <= SUPREMUS_TANK_MAX_DISTANCE;
+    };
+
+    std::vector<Position> const healers = GetHealersToStayNear(supremus);
     // A bot already too far from every healer may not move any farther from the nearest one.
     float nearestHealerDistance = std::numeric_limits<float>::max();
     for (Position const& healer : healers)
@@ -766,7 +794,7 @@ bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
             float const angle = j * angleStep;
             float const x = start.GetPositionX() + distance * std::cos(angle);
             float const y = start.GetPositionY() + distance * std::sin(angle);
-            if (!isNearHealer(x, y) ||
+            if (!holdsSupremus(x, y) || !isNearHealer(x, y) ||
                 IsInSupremusHazard(hazards, x, y, SupremusHazardZone::Safe, clearance))
             {
                 continue;
@@ -821,10 +849,9 @@ bool SupremusMoveAwayFromFireAction::FindSafestNearbyPosition(
 
 // Get the positions of the other healers in the tank phase. Return none in the kite phase, when a
 // bot doesn't have to stay near a healer.
-std::vector<Position> SupremusMoveAwayFromFireAction::GetHealersToStayNear()
+std::vector<Position> SupremusMoveAwayFromFireAction::GetHealersToStayNear(Unit* supremus)
 {
     std::vector<Position> healers;
-    Unit* supremus = GetBtBoss(bot, BtBosses::DATA_SUPREMUS);
     Group* group = bot->GetGroup();
     if (!supremus || IsSupremusKitePhase(supremus) || !group)
         return healers;

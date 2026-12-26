@@ -87,8 +87,7 @@ public:
 };
 
 // Molten Flame drops a new patch of fire every 0.5s. A bot mid-cast within the clearance around a
-// new patch stops the cast so it can step out. In the tank phase, Supremus's victim doesn't move
-// out of Molten Flame, so it keeps casting.
+// new patch stops the cast so it can step out.
 class SupremusMoltenFlameSpellListenerScript : public AllSpellScript
 {
 public:
@@ -121,13 +120,6 @@ public:
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
             if (!botAI || !botAI->HasStrategy("blacktemple", BOT_STATE_COMBAT))
                 continue;
-
-            Unit* supremus = GetBtBoss(player, BtBosses::DATA_SUPREMUS);
-            if (!supremus ||
-                (!IsSupremusKitePhase(supremus) && supremus->GetVictim() == player))
-            {
-                continue;
-            }
 
             botAI->RequestSpellInterrupt();
         }
