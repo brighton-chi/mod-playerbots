@@ -390,22 +390,22 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
     if (spineGo->GetGUID() != _spineGuid)
     {
         _spineGuid = spineGo->GetGUID();
-        _usedSpine = false;
         _reactionStartMs = getMSTime();
         _reactionDelayMs = urand(minReactionMs, maxReactionMs);
     }
 
-    if (_usedSpine || !_reactionStartMs || GetMSTimeDiffToNow(*_reactionStartMs) < _reactionDelayMs)
+    if (!_reactionStartMs || GetMSTimeDiffToNow(*_reactionStartMs) < _reactionDelayMs)
         return false;
 
     bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 
-    // A player can click the spine from 5 yd away. The bot stops short of the spine instead of
-    // running all the way to the impaled player.
-    constexpr float useDistance = 4.0f;
-    constexpr float stopDistance = 3.0f;
-    if (bot->GetExactDist2d(spineGo) > useDistance)
+    // Players open the spine with a spell that has a 5 yd range, which is 0.5 yd less than its
+    // interaction distance. The bot stops short of the spine instead of running all the way to the
+    // impaled player.
+    float const useDistance = spineGo->GetInteractionDistance() - 0.5f;
+    if (!spineGo->IsAtInteractDistance(*bot, useDistance))
     {
+        float const stopDistance = useDistance - 0.5f;
         float const angle = spineGo->GetAngle(bot);
         float const targetX = spineGo->GetPositionX() + stopDistance * std::cos(angle);
         float const targetY = spineGo->GetPositionY() + stopDistance * std::sin(angle);
@@ -416,7 +416,6 @@ bool HighWarlordNajentusRemoveImpalingSpineAction::Execute(Event /*event*/)
     }
 
     spineGo->Use(bot);
-    _usedSpine = true;
     return true;
 }
 

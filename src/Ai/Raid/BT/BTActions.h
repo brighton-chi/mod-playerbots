@@ -179,7 +179,6 @@ public:
             return false;
 
         _spineGuid.Clear();
-        _usedSpine = false;
         _reactionStartMs.reset();
         _reactionDelayMs = 0;
         return true;
@@ -187,7 +186,6 @@ public:
 
 private:
     ObjectGuid _spineGuid;
-    bool _usedSpine = false;
     std::optional<uint32> _reactionStartMs;
     uint32 _reactionDelayMs = 0;
 };
