@@ -502,6 +502,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class MotherShahrazMeleeShouldPositionUnderStatueTrigger : public BlackTempleEncounterTrigger
+{
+public:
+    MotherShahrazMeleeShouldPositionUnderStatueTrigger(PlayerbotAI* botAI)
+        : BlackTempleEncounterTrigger(
+            botAI, "mother shahraz melee should position under statue",
+            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class MotherShahrazFatalAttractionTrigger : public BlackTempleEncounterTrigger
 {
 public:

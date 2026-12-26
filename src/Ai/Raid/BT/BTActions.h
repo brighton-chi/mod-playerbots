@@ -433,6 +433,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class MotherShahrazMoveToMeleePositionAction : public MovementAction
+{
+public:
+    MotherShahrazMoveToMeleePositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "mother shahraz move to melee position") {}
+    bool Execute(Event event) override;
+};
+
 class MotherShahrazBreakFatalAttractionAction : public MovementAction
 {
 public:

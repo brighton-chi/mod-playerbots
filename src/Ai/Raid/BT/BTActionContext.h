@@ -154,6 +154,9 @@ public:
         creators["mother shahraz move to ranged position"] =
             &RaidBlackTempleActionContext::mother_shahraz_move_to_ranged_position;
 
+        creators["mother shahraz move to melee position"] =
+            &RaidBlackTempleActionContext::mother_shahraz_move_to_melee_position;
+
         creators["mother shahraz break fatal attraction"] =
             &RaidBlackTempleActionContext::mother_shahraz_break_fatal_attraction;
 
@@ -498,6 +501,10 @@ private:
     static Action* mother_shahraz_move_to_ranged_position(PlayerbotAI* botAI)
     {
         return new MotherShahrazMoveToRangedPositionAction(botAI);
+    }
+    static Action* mother_shahraz_move_to_melee_position(PlayerbotAI* botAI)
+    {
+        return new MotherShahrazMoveToMeleePositionAction(botAI);
     }
     static Action* mother_shahraz_break_fatal_attraction(PlayerbotAI* botAI)
     {

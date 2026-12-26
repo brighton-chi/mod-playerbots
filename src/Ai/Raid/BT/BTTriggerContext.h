@@ -159,6 +159,9 @@ public:
         creators["mother shahraz ranged should position under statue"] =
             &RaidBlackTempleTriggerContext::mother_shahraz_ranged_should_position_under_statue;
 
+        creators["mother shahraz melee should position under statue"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_melee_should_position_under_statue;
+
         creators["mother shahraz fatal attraction"] =
             &RaidBlackTempleTriggerContext::mother_shahraz_fatal_attraction;
 
@@ -491,6 +494,10 @@ private:
     static Trigger* mother_shahraz_ranged_should_position_under_statue(PlayerbotAI* botAI)
     {
         return new MotherShahrazRangedShouldPositionUnderStatueTrigger(botAI);
+    }
+    static Trigger* mother_shahraz_melee_should_position_under_statue(PlayerbotAI* botAI)
+    {
+        return new MotherShahrazMeleeShouldPositionUnderStatueTrigger(botAI);
     }
     static Trigger* mother_shahraz_fatal_attraction(PlayerbotAI* botAI)
     {

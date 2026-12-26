@@ -1421,7 +1421,11 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
     if (!bot->IsWithinMeleeRange(shahraz))
         return false;
 
-    // Within this distance of the tank position, the bot is considered past the statue.
+    // Shahraz keeps running at a victim that moves before she has stopped.
+    if (shahraz->isMoving())
+        return false;
+
+    // Within this distance of the tank position, the tank is past the transition position.
     float const finalLegDistance =
         transitionPosition.GetExactDist2d(tankPosition) + SHAHRAZ_TANK_POSITION_TOLERANCE;
     Position const& position = distToTankPosition <= finalLegDistance ?
@@ -1436,6 +1440,18 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
         return false;
     }
 
+    float const dragDistance = CONTACT_DISTANCE + shahraz->GetCombatReach() +
+        bot->GetCombatReach() + SHAHRAZ_DRAG_MARGIN;
+    float const stepDistToShahraz = shahraz->GetExactDist2d(moveX, moveY);
+    if (stepDistToShahraz > dragDistance)
+    {
+        float const ratio = dragDistance / stepDistToShahraz;
+        float const shahrazX = shahraz->GetPositionX();
+        float const shahrazY = shahraz->GetPositionY();
+        moveX = shahrazX + (moveX - shahrazX) * ratio;
+        moveY = shahrazY + (moveY - shahrazY) * ratio;
+    }
+
     return MoveTo(
         MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
         MovementPriority::MOVEMENT_COMBAT, true, backwards);
@@ -1448,6 +1464,17 @@ bool MotherShahrazMoveToRangedPositionAction::Execute(Event /*event*/)
 {
     Position const& position = SHAHRAZ_RANGED_POSITION;
     if (bot->GetExactDist2d(position) <= SHAHRAZ_RANGED_POSITION_TOLERANCE)
+        return false;
+
+    return MoveTo(
+        MAP_BLACK_TEMPLE, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
+        false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
+}
+
+bool MotherShahrazMoveToMeleePositionAction::Execute(Event /*event*/)
+{
+    Position const& position = SHAHRAZ_MELEE_POSITION;
+    if (bot->GetExactDist2d(position) <= SHAHRAZ_MELEE_POSITION_TOLERANCE)
         return false;
 
     return MoveTo(
