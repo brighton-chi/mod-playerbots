@@ -1376,7 +1376,7 @@ bool ReliquaryOfSoulsSpellstealRuneShieldAction::Execute(Event /*event*/)
 
 // Mother Shahraz
 
-bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
+bool MotherShahrazTanksPositionBossAction::Execute(Event /*event*/)
 {
     Unit* shahraz = GetBtBoss(bot, BtBosses::DATA_MOTHER_SHAHRAZ);
     if (!shahraz)
@@ -1460,10 +1460,10 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
 // The standard strategy is to stand under something that keeps you from flying too high from
 // Sinister Beam to limit fall damage. Bots do not take fall damage, so the positioning is mostly
 // for simulation.
-bool MotherShahrazMoveToRangedPositionAction::Execute(Event /*event*/)
+bool MotherShahrazMoveUnderSouthStatueAction::Execute(Event /*event*/)
 {
-    Position const& position = SHAHRAZ_RANGED_POSITION;
-    if (bot->GetExactDist2d(position) <= SHAHRAZ_RANGED_POSITION_TOLERANCE)
+    Position const& position = SHAHRAZ_SOUTH_STATUE_POSITION;
+    if (bot->GetExactDist2d(position) <= SHAHRAZ_SOUTH_STATUE_POSITION_TOLERANCE)
         return false;
 
     return MoveTo(
@@ -1471,10 +1471,10 @@ bool MotherShahrazMoveToRangedPositionAction::Execute(Event /*event*/)
         false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 
-bool MotherShahrazMoveToMeleePositionAction::Execute(Event /*event*/)
+bool MotherShahrazMoveUnderNorthStatueAction::Execute(Event /*event*/)
 {
-    Position const& position = SHAHRAZ_MELEE_POSITION;
-    if (bot->GetExactDist2d(position) <= SHAHRAZ_MELEE_POSITION_TOLERANCE)
+    Position const& position = SHAHRAZ_NORTH_STATUE_POSITION;
+    if (bot->GetExactDist2d(position) <= SHAHRAZ_NORTH_STATUE_POSITION_TOLERANCE)
         return false;
 
     return MoveTo(
@@ -1526,9 +1526,9 @@ bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
 
 // A bot's direction depends on its place among the players with Fatal Attraction, sorted by GUID,
 // so no two bots pick the same one. With two players, they go 90° to either side of straight away
-// from the ranged position. With three, the first goes straight away, and the other two go 105° to
-// either side. A wider angle would get them apart sooner, but would take them closer to the ranged
-// position, and Fatal Attraction damages everybody within 15 yd of a player who has it.
+// from the south statue, where ranged stand. With three, the first goes straight away, and the
+// other two go 105° to either side. A wider angle would get them apart sooner, but would take them
+// closer to ranged, and Fatal Attraction damages everybody within 15 yd of a player who has it.
 std::optional<float> MotherShahrazBreakFatalAttractionAction::PickRunAngle()
 {
     std::vector<Player*> const attractedPlayers = GetAttractedPlayers();
@@ -1541,7 +1541,7 @@ std::optional<float> MotherShahrazBreakFatalAttractionAction::PickRunAngle()
 
     constexpr float pi = static_cast<float>(M_PI);
     auto const index = std::distance(attractedPlayers.begin(), botIt);
-    float const awayAngle = SHAHRAZ_RANGED_POSITION.GetAngle(bot);
+    float const awayAngle = SHAHRAZ_SOUTH_STATUE_POSITION.GetAngle(bot);
     if (attractedPlayers.size() == 2)
         return awayAngle + (index == 0 ? pi / 2.0f : -pi / 2.0f);
 

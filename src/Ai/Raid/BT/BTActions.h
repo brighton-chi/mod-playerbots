@@ -416,28 +416,28 @@ public:
 
 // Mother Shahraz
 
-class MotherShahrazTanksPositionBossUnderPillarAction : public AttackAction
+class MotherShahrazTanksPositionBossAction : public AttackAction
 {
 public:
-    MotherShahrazTanksPositionBossUnderPillarAction(PlayerbotAI* botAI)
-        : AttackAction(botAI, "mother shahraz tanks position boss under pillar") {}
+    MotherShahrazTanksPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "mother shahraz tanks position boss") {}
     bool Execute(Event event) override;
 };
 
 // Used for ranged all fight, and for melee DPS until the tank has Shahraz in position.
-class MotherShahrazMoveToRangedPositionAction : public MovementAction
+class MotherShahrazMoveUnderSouthStatueAction : public MovementAction
 {
 public:
-    MotherShahrazMoveToRangedPositionAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "mother shahraz move to ranged position") {}
+    MotherShahrazMoveUnderSouthStatueAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "mother shahraz move under south statue") {}
     bool Execute(Event event) override;
 };
 
-class MotherShahrazMoveToMeleePositionAction : public MovementAction
+class MotherShahrazMoveUnderNorthStatueAction : public MovementAction
 {
 public:
-    MotherShahrazMoveToMeleePositionAction(PlayerbotAI* botAI)
-        : MovementAction(botAI, "mother shahraz move to melee position") {}
+    MotherShahrazMoveUnderNorthStatueAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "mother shahraz move under north statue") {}
     bool Execute(Event event) override;
 };
 

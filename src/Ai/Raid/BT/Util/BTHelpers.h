@@ -505,7 +505,7 @@ std::optional<float> GetSufferingMoveDistance(Player* bot, Unit* suffering);
 
 // Mother Shahraz
 
-// The tank arrives from the statue side, so stopping short would leave Shahraz nearer the statue.
+// The tank arrives from the north statue's side, so stopping short would leave Shahraz nearer it.
 inline constexpr float SHAHRAZ_TANK_POSITION_TOLERANCE = 0.5f;
 // Each of the tank's steps ends at most this far past the distance at which Shahraz stops chasing
 // (5.75 yd, center to center). If the tank went farther before stopping, she could run past it or
@@ -522,17 +522,17 @@ inline constexpr float SHAHRAZ_MELEE_ENGAGE_HEALTH_PCT = 90.0f;
 // victim and up to two more players or pets, who have to be in front of her and within 11.5 yd of
 // her victim (10 yd plus a player's 1.5 yd combat reach, 11.95 yd with Bloodlust).
 inline constexpr float SHAHRAZ_ASSIST_TANK_DISTANCE = 2.0f;
-// The statue is over a bot this close to the ranged position, but not over one much farther away.
-inline constexpr float SHAHRAZ_RANGED_POSITION_TOLERANCE = 1.0f;
-// The other statue is over a bot up to about 1 yd from the melee position.
-inline constexpr float SHAHRAZ_MELEE_POSITION_TOLERANCE = 0.75f;
+// The south statue is over a bot this close to the position, but not over one much farther away.
+inline constexpr float SHAHRAZ_SOUTH_STATUE_POSITION_TOLERANCE = 1.0f;
+// The north statue is over a bot up to about 1 yd from the position.
+inline constexpr float SHAHRAZ_NORTH_STATUE_POSITION_TOLERANCE = 0.75f;
 
-inline Position const SHAHRAZ_TANK_POSITION       = { 960.250f, 181.750f, 192.829f };
-// The tank goes through this position first so that Shahraz ends up with her back to the statue
-// that melee DPS stand under.
-inline Position const SHAHRAZ_TRANSITION_POSITION = { 948.000f, 174.000f, 193.053f };
-inline Position const SHAHRAZ_RANGED_POSITION     = { 935.020f, 175.710f, 192.821f };
-inline Position const SHAHRAZ_MELEE_POSITION      = { 957.300f, 174.500f, 192.820f };
+inline Position const SHAHRAZ_TANK_POSITION         = { 960.250f, 181.750f, 192.829f };
+// The tank goes through this position first so that Shahraz ends up with her back to the north
+// statue, where melee DPS stand.
+inline Position const SHAHRAZ_TRANSITION_POSITION   = { 948.000f, 174.000f, 193.053f };
+inline Position const SHAHRAZ_SOUTH_STATUE_POSITION = { 935.020f, 175.710f, 192.821f };
+inline Position const SHAHRAZ_NORTH_STATUE_POSITION = { 957.300f, 174.500f, 192.820f };
 
 bool IsShahrazBeingPositioned(Unit* shahraz);
 

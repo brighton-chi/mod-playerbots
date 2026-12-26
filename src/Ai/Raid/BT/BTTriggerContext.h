@@ -153,17 +153,17 @@ public:
         creators["mother shahraz should be tanked"] =
             &RaidBlackTempleTriggerContext::mother_shahraz_should_be_tanked;
 
-        creators["mother shahraz being positioned"] =
-            &RaidBlackTempleTriggerContext::mother_shahraz_being_positioned;
+        creators["mother shahraz melee should wait for positioning"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_melee_should_wait_for_positioning;
 
-        creators["mother shahraz ranged should position under statue"] =
-            &RaidBlackTempleTriggerContext::mother_shahraz_ranged_should_position_under_statue;
+        creators["mother shahraz ranged should stand under south statue"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_ranged_should_stand_under_south_statue;
 
-        creators["mother shahraz melee should position under statue"] =
-            &RaidBlackTempleTriggerContext::mother_shahraz_melee_should_position_under_statue;
+        creators["mother shahraz melee should stand under north statue"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_melee_should_stand_under_north_statue;
 
-        creators["mother shahraz fatal attraction"] =
-            &RaidBlackTempleTriggerContext::mother_shahraz_fatal_attraction;
+        creators["mother shahraz bot has fatal attraction"] =
+            &RaidBlackTempleTriggerContext::mother_shahraz_bot_has_fatal_attraction;
 
         // Illidari Council
         creators["illidari council hunter should misdirect"] =
@@ -487,21 +487,21 @@ private:
     {
         return new MotherShahrazShouldBeTankedTrigger(botAI);
     }
-    static Trigger* mother_shahraz_being_positioned(PlayerbotAI* botAI)
+    static Trigger* mother_shahraz_melee_should_wait_for_positioning(PlayerbotAI* botAI)
     {
-        return new MotherShahrazBeingPositionedTrigger(botAI);
+        return new MotherShahrazMeleeShouldWaitForPositioningTrigger(botAI);
     }
-    static Trigger* mother_shahraz_ranged_should_position_under_statue(PlayerbotAI* botAI)
+    static Trigger* mother_shahraz_ranged_should_stand_under_south_statue(PlayerbotAI* botAI)
     {
-        return new MotherShahrazRangedShouldPositionUnderStatueTrigger(botAI);
+        return new MotherShahrazRangedShouldStandUnderSouthStatueTrigger(botAI);
     }
-    static Trigger* mother_shahraz_melee_should_position_under_statue(PlayerbotAI* botAI)
+    static Trigger* mother_shahraz_melee_should_stand_under_north_statue(PlayerbotAI* botAI)
     {
-        return new MotherShahrazMeleeShouldPositionUnderStatueTrigger(botAI);
+        return new MotherShahrazMeleeShouldStandUnderNorthStatueTrigger(botAI);
     }
-    static Trigger* mother_shahraz_fatal_attraction(PlayerbotAI* botAI)
+    static Trigger* mother_shahraz_bot_has_fatal_attraction(PlayerbotAI* botAI)
     {
-        return new MotherShahrazFatalAttractionTrigger(botAI);
+        return new MotherShahrazBotHasFatalAttractionTrigger(botAI);
     }
 
     // Illidari Council

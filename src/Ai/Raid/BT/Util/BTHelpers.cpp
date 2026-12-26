@@ -1266,7 +1266,7 @@ std::optional<float> GetSufferingMoveDistance(Player* bot, Unit* suffering)
 
 // Mother Shahraz
 
-// Melee DPS hold at the ranged position while this is true.
+// Melee DPS wait under the south statue while this is true.
 bool IsShahrazBeingPositioned(Unit* shahraz)
 {
     if (!shahraz || shahraz->GetHealthPct() < SHAHRAZ_MELEE_ENGAGE_HEALTH_PCT)

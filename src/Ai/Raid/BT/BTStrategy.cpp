@@ -158,18 +158,18 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("mother shahraz misdirect to main tank", ACTION_RAID + 2) }));
 
     triggers.push_back(new TriggerNode("mother shahraz should be tanked",
-        { NextAction("mother shahraz tanks position boss under pillar", ACTION_RAID + 1) }));
+        { NextAction("mother shahraz tanks position boss", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("mother shahraz being positioned",
-        { NextAction("mother shahraz move to ranged position", ACTION_EMERGENCY + 1) }));
+    triggers.push_back(new TriggerNode("mother shahraz melee should wait for positioning",
+        { NextAction("mother shahraz move under south statue", ACTION_EMERGENCY + 1) }));
 
-    triggers.push_back(new TriggerNode("mother shahraz ranged should position under statue",
-        { NextAction("mother shahraz move to ranged position", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("mother shahraz ranged should stand under south statue",
+        { NextAction("mother shahraz move under south statue", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("mother shahraz melee should position under statue",
-        { NextAction("mother shahraz move to melee position", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("mother shahraz melee should stand under north statue",
+        { NextAction("mother shahraz move under north statue", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("mother shahraz fatal attraction",
+    triggers.push_back(new TriggerNode("mother shahraz bot has fatal attraction",
         { NextAction("mother shahraz break fatal attraction", ACTION_EMERGENCY + 10) }));
 
     // Illidari Council

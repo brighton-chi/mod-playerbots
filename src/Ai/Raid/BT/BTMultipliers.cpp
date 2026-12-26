@@ -170,7 +170,7 @@ float BlackTempleSuppressAssistTankPullThreatMultiplier::GetValueInEncounter(Act
     if (!dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<AttackAction*>(action))
         return 1.0f;
 
-    if (dynamic_cast<MotherShahrazTanksPositionBossUnderPillarAction*>(action))
+    if (dynamic_cast<MotherShahrazTanksPositionBossAction*>(action))
         return 1.0f;
 
     return IsAssistTankPullHoldActive(bot) ? 0.0f : 1.0f;

@@ -431,7 +431,7 @@ bool MotherShahrazShouldBeTankedTrigger::IsActiveInEncounter()
     return !bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION));
 }
 
-bool MotherShahrazBeingPositionedTrigger::IsActiveInEncounter()
+bool MotherShahrazMeleeShouldWaitForPositioningTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot) ||
         bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION)))
@@ -443,7 +443,7 @@ bool MotherShahrazBeingPositionedTrigger::IsActiveInEncounter()
     return shahraz && IsShahrazBeingPositioned(shahraz);
 }
 
-bool MotherShahrazRangedShouldPositionUnderStatueTrigger::IsActiveInEncounter()
+bool MotherShahrazRangedShouldStandUnderSouthStatueTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsRanged(bot))
         return false;
@@ -451,9 +451,9 @@ bool MotherShahrazRangedShouldPositionUnderStatueTrigger::IsActiveInEncounter()
     return !bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION));
 }
 
-// Melee DPS go under the statue only if they can reach Shahraz from there and it's behind her,
-// where Saber Lash can't hit them. Neither may be true if a human tanks her somewhere else.
-bool MotherShahrazMeleeShouldPositionUnderStatueTrigger::IsActiveInEncounter()
+// Melee DPS go under the north statue only if they can reach Shahraz from there and it's behind
+// her, where Saber Lash can't hit them. Neither may be true if a human tanks her somewhere else.
+bool MotherShahrazMeleeShouldStandUnderNorthStatueTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsMelee(bot) || !PlayerbotAI::IsDps(bot) ||
         bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION)))
@@ -465,13 +465,13 @@ bool MotherShahrazMeleeShouldPositionUnderStatueTrigger::IsActiveInEncounter()
     if (!shahraz || IsShahrazBeingPositioned(shahraz))
         return false;
 
-    Position const& position = SHAHRAZ_MELEE_POSITION;
-    float const maxDistance = bot->GetMeleeRange(shahraz) - SHAHRAZ_MELEE_POSITION_TOLERANCE;
+    Position const& position = SHAHRAZ_NORTH_STATUE_POSITION;
+    float const maxDistance = bot->GetMeleeRange(shahraz) - SHAHRAZ_NORTH_STATUE_POSITION_TOLERANCE;
     return shahraz->GetExactDist2d(position) <= maxDistance &&
         !shahraz->HasInArc(static_cast<float>(M_PI), &position);
 }
 
-bool MotherShahrazFatalAttractionTrigger::IsActiveInEncounter()
+bool MotherShahrazBotHasFatalAttractionTrigger::IsActiveInEncounter()
 {
     return bot->HasAura(Id(BtSpells::SPELL_FATAL_ATTRACTION));
 }

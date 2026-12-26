@@ -479,47 +479,49 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
-class MotherShahrazBeingPositionedTrigger : public BlackTempleEncounterTrigger
+class MotherShahrazMeleeShouldWaitForPositioningTrigger : public BlackTempleEncounterTrigger
 {
 public:
-    MotherShahrazBeingPositionedTrigger(PlayerbotAI* botAI)
+    MotherShahrazMeleeShouldWaitForPositioningTrigger(PlayerbotAI* botAI)
         : BlackTempleEncounterTrigger(
-            botAI, "mother shahraz being positioned", BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
-
-protected:
-    bool IsActiveInEncounter() override;
-};
-
-class MotherShahrazRangedShouldPositionUnderStatueTrigger : public BlackTempleEncounterTrigger
-{
-public:
-    MotherShahrazRangedShouldPositionUnderStatueTrigger(PlayerbotAI* botAI)
-        : BlackTempleEncounterTrigger(
-            botAI, "mother shahraz ranged should position under statue",
+            botAI, "mother shahraz melee should wait for positioning",
             BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
 
 protected:
     bool IsActiveInEncounter() override;
 };
 
-class MotherShahrazMeleeShouldPositionUnderStatueTrigger : public BlackTempleEncounterTrigger
+class MotherShahrazRangedShouldStandUnderSouthStatueTrigger : public BlackTempleEncounterTrigger
 {
 public:
-    MotherShahrazMeleeShouldPositionUnderStatueTrigger(PlayerbotAI* botAI)
+    MotherShahrazRangedShouldStandUnderSouthStatueTrigger(PlayerbotAI* botAI)
         : BlackTempleEncounterTrigger(
-            botAI, "mother shahraz melee should position under statue",
+            botAI, "mother shahraz ranged should stand under south statue",
             BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
 
 protected:
     bool IsActiveInEncounter() override;
 };
 
-class MotherShahrazFatalAttractionTrigger : public BlackTempleEncounterTrigger
+class MotherShahrazMeleeShouldStandUnderNorthStatueTrigger : public BlackTempleEncounterTrigger
 {
 public:
-    MotherShahrazFatalAttractionTrigger(PlayerbotAI* botAI)
+    MotherShahrazMeleeShouldStandUnderNorthStatueTrigger(PlayerbotAI* botAI)
         : BlackTempleEncounterTrigger(
-            botAI, "mother shahraz fatal attraction", BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
+            botAI, "mother shahraz melee should stand under north statue",
+            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class MotherShahrazBotHasFatalAttractionTrigger : public BlackTempleEncounterTrigger
+{
+public:
+    MotherShahrazBotHasFatalAttractionTrigger(PlayerbotAI* botAI)
+        : BlackTempleEncounterTrigger(
+            botAI, "mother shahraz bot has fatal attraction",
+            BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ) {}
 
 protected:
     bool IsActiveInEncounter() override;

@@ -148,14 +148,14 @@ public:
         creators["mother shahraz misdirect to main tank"] =
             &RaidBlackTempleActionContext::mother_shahraz_misdirect_to_main_tank;
 
-        creators["mother shahraz tanks position boss under pillar"] =
-            &RaidBlackTempleActionContext::mother_shahraz_tanks_position_boss_under_pillar;
+        creators["mother shahraz tanks position boss"] =
+            &RaidBlackTempleActionContext::mother_shahraz_tanks_position_boss;
 
-        creators["mother shahraz move to ranged position"] =
-            &RaidBlackTempleActionContext::mother_shahraz_move_to_ranged_position;
+        creators["mother shahraz move under south statue"] =
+            &RaidBlackTempleActionContext::mother_shahraz_move_under_south_statue;
 
-        creators["mother shahraz move to melee position"] =
-            &RaidBlackTempleActionContext::mother_shahraz_move_to_melee_position;
+        creators["mother shahraz move under north statue"] =
+            &RaidBlackTempleActionContext::mother_shahraz_move_under_north_statue;
 
         creators["mother shahraz break fatal attraction"] =
             &RaidBlackTempleActionContext::mother_shahraz_break_fatal_attraction;
@@ -494,17 +494,17 @@ private:
             botAI, "mother shahraz misdirect to main tank",
             BtHelpers::BtBosses::DATA_MOTHER_SHAHRAZ);
     }
-    static Action* mother_shahraz_tanks_position_boss_under_pillar(PlayerbotAI* botAI)
+    static Action* mother_shahraz_tanks_position_boss(PlayerbotAI* botAI)
     {
-        return new MotherShahrazTanksPositionBossUnderPillarAction(botAI);
+        return new MotherShahrazTanksPositionBossAction(botAI);
     }
-    static Action* mother_shahraz_move_to_ranged_position(PlayerbotAI* botAI)
+    static Action* mother_shahraz_move_under_south_statue(PlayerbotAI* botAI)
     {
-        return new MotherShahrazMoveToRangedPositionAction(botAI);
+        return new MotherShahrazMoveUnderSouthStatueAction(botAI);
     }
-    static Action* mother_shahraz_move_to_melee_position(PlayerbotAI* botAI)
+    static Action* mother_shahraz_move_under_north_statue(PlayerbotAI* botAI)
     {
-        return new MotherShahrazMoveToMeleePositionAction(botAI);
+        return new MotherShahrazMoveUnderNorthStatueAction(botAI);
     }
     static Action* mother_shahraz_break_fatal_attraction(PlayerbotAI* botAI)
     {
