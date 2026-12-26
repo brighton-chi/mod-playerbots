@@ -252,7 +252,6 @@ float HighWarlordNajentusTidalShieldHoldPositionMultiplier::GetValueInEncounter(
 float SupremusRunAwayWhenFixatedMultiplier::GetValueInEncounter(Action* action)
 {
     if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action) &&
         !(bot->getClass() == CLASS_MAGE && dynamic_cast<CastEvocationAction*>(action)))
     {
         return 1.0f;
@@ -294,7 +293,12 @@ float SupremusDoNotReachThroughFireMultiplier::GetValueInEncounter(Action* actio
 
 float SupremusControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    return IsDisperseOrTankFace(action) || dynamic_cast<AvoidAoeAction*>(action) ? 0.0f : 1.0f;
+    if (IsDisperseOrTankFace(action) || dynamic_cast<AvoidAoeAction*>(action))
+        return 0.0f;
+
+    // Charges don't check for fire, so in the kite phase, they can take a bot into a volcano.
+    return dynamic_cast<CastReachTargetSpellAction*>(action) &&
+        IsSupremusKitePhase(GetEncounterBoss()) ? 0.0f : 1.0f;
 }
 
 // Shade of Akama
