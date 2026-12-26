@@ -800,6 +800,9 @@ inline constexpr uint32 ILLIDAN_DEMON_FORM_DURATION_MS = 72230;
 // time to get into position and build aggro.
 inline constexpr uint32 ILLIDAN_DEMON_FORM_DPS_WAIT_MS = 13 * IN_MILLISECONDS;
 inline constexpr uint32 ILLIDAN_DEMON_FORM_END_HOLD_MS = 3 * IN_MILLISECONDS;
+// Hunters stop misdirecting to the warlock tank this long before Demon Form ends, so Misdirection
+// (30s cooldown) is ready for the main tank's pickup at the start of the next phase 3 or 5.
+inline constexpr uint32 ILLIDAN_SAVE_MISDIRECTION_MS = 35 * IN_MILLISECONDS;
 // Between 30% and 33% HP in Demon Form, only the warlock tank damages Illidan. Pushing him into
 // phase 5 while in Demon Form is very bad because he will return to humanoid form without a threat
 // wipe and will proceed to kill the warlock tank and then other ranged from phase 4 threat.
@@ -1035,7 +1038,7 @@ inline std::array const ILLIDAN_W_GLAIVE_TANK_POSITIONS = {
 bool UpdateIllidanClassRoleAnnouncement(PlayerbotAI* botAI);
 ObjectGuid GetIllidanWarlockTankGuid(Player* player);
 Player* GetIllidanWarlockTank(Player* player);
-bool IsIllidanWarlockTank(Player* bot);
+bool IsIllidanWarlockTank(Player* player);
 bool IsIllidanTank(Player* player);
 
 GuidVector FindIllidanUnitGuids(Player* bot);

@@ -14,10 +14,8 @@
 #include "GridNotifiersImpl.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
-#include "Spell.h"
 #include "SpellAuras.h"
 #include "SpellInfo.h"
-#include "SpellMgr.h"
 #include "ThreatHelpers.h"
 #include "ThreatManager.h"
 #include <algorithm>
@@ -1980,13 +1978,13 @@ Player* GetIllidanWarlockTank(Player* player)
     return state ? GetClassRolePlayer(player, state->illidanWarlockTank) : nullptr;
 }
 
-bool IsIllidanWarlockTank(Player* bot)
+bool IsIllidanWarlockTank(Player* player)
 {
-    if (bot->getClass() != CLASS_WARLOCK)
+    if (!player || player->getClass() != CLASS_WARLOCK)
         return false;
 
-    BtInstanceState const* state = FindBtState(bot->GetInstanceId());
-    return state && IsClassRolePlayer(bot, state->illidanWarlockTank);
+    BtInstanceState const* state = FindBtState(player->GetInstanceId());
+    return state && IsClassRolePlayer(player, state->illidanWarlockTank);
 }
 
 bool IsIllidanTank(Player* player)

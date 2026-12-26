@@ -7,9 +7,7 @@
 #include "AllSpellScript.h"
 #include "BTHelpers.h"
 #include "EncounterHelpers.h"
-#include "Pet.h"
 #include "Playerbots.h"
-#include "Spell.h"
 
 using namespace BtHelpers;
 using namespace EncounterHelpers;

@@ -8,8 +8,6 @@
 #include "BTHelpers.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
-#include "SharedDefines.h"
-#include "Spell.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -654,7 +652,10 @@ bool IllidanStormrageHunterShouldMisdirectTrigger::IsActiveInEncounter()
     if (IsIllidanHumanoid(phase))
         return IsIllidanPhaseStartWithin(*illidan, phase, ILLIDAN_MAIN_TANK_PICKUP_MS);
 
-    return phase == IllidanPhase::Flying || phase == IllidanPhase::Demon;
+    if (phase == IllidanPhase::Demon)
+        return !IsIllidanDemonFormEnding(illidan, ILLIDAN_SAVE_MISDIRECTION_MS);
+
+    return phase == IllidanPhase::Flying;
 }
 
 bool IllidanStormrageShouldBeTankedTrigger::IsActiveInEncounter()

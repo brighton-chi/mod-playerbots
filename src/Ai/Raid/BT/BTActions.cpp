@@ -251,8 +251,7 @@ bool SisterOfPleasureFocusDpsAction::Execute(Event /*event*/)
 // Shell of Pain returns 2,500 shadow damage for every melee hit and reflects single-target spells,
 // so a pet on a held Pain is sent to another target, or waits passive by its owner if there is
 // none. The stance is restored here rather than by the Black Temple reset, which runs every second
-// outside encounters and would undo the hold. It comes back once the Pain dies or is no
-// longer held.
+// outside encounters and would undo the hold. It comes back once the Pain dies or is not held.
 bool SisterOfPainControlPetAction::Execute(Event /*event*/)
 {
     Guardian* pet = bot->GetGuardianPet();
@@ -2102,8 +2101,7 @@ bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToFlameTanks()
 
 bool IllidanStormrageMisdirectToTanksAction::TryMisdirectToWarlockTank(Unit* illidan)
 {
-    IllidanDpsHold const window = GetIllidanHoldWindow(illidan);
-    if (window == IllidanDpsHold::DemonFormEnd || window == IllidanDpsHold::DemonFormNoPush)
+    if (GetIllidanHoldWindow(illidan) == IllidanDpsHold::DemonFormNoPush)
         return false;
 
     return MisdirectToTank(botAI, illidan, GetIllidanWarlockTank(bot));
@@ -2383,6 +2381,7 @@ bool IllidanStormrageIsolateBotWithInfectionAction::Execute(Event /*event*/)
     if (GetStepToPosition(
             bot, position, ILLIDAN_POSITION_TOLERANCE, nullptr, moveX, moveY, backwards))
     {
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         return MoveTo(
             MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
             MovementPriority::MOVEMENT_FORCED, true, backwards);
@@ -2758,6 +2757,9 @@ bool IllidanStormragePositionAboveGrateAction::Execute(Event /*event*/)
     if (bot->GetExactDist2d(position) <= stackTolerance)
         return false;
 
+    // A bot that is channeling at takeoff finishes the channel. The Flames of Azzinoth do not spawn
+    // until about 15s after takeoff, and ranged are within 8 yd of their grate stacks, leaving
+    // plenty of time to finish any channel (and it is a prime time to use Evocation).
     return MoveTo(
         MAP_BLACK_TEMPLE, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
         false, false, false, false, MovementPriority::MOVEMENT_FORCED, true, false);
@@ -2979,6 +2981,7 @@ bool IllidanStormrageWarlockTankHandleDemonFormAction::Execute(Event /*event*/)
     Position const position = GetDemonFormLayout(*illidan).warlockTankPosition;
     if (bot->GetExactDist2d(position) > ILLIDAN_POSITION_TOLERANCE)
     {
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
         return MoveTo(
             MAP_BLACK_TEMPLE, position.GetPositionX(), position.GetPositionY(),
             position.GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_FORCED,
@@ -3065,6 +3068,9 @@ bool IllidanStormrageAssignTargetPriorityAction::Execute(Event /*event*/)
         return true;
     }
 
+    if (phase == IllidanPhase::Demon && PlayerbotAI::IsRangedDps(bot))
+        StopChannelForShadowDemon(target);
+
     if (target == currentTarget)
         return false;
 
@@ -3142,6 +3148,18 @@ Unit* IllidanStormrageAssignTargetPriorityAction::FindShadowfiendForRanged(Illid
         ILLIDAN_SHADOWFIEND_RANGED_MIN_DISTANCE_PHASE_2 : ILLIDAN_SHADOWFIEND_RANGED_MIN_DISTANCE;
     return bot->GetDistance(shadowfiend) > minDistance &&
         IsWithinStandardSpellRange(botAI, shadowfiend) ? shadowfiend : nullptr;
+}
+
+// While a Shadow Demon is moving to the warlock tank, ranged DPS stop a channel on anything else,
+// Evocation included, because a bot can neither move nor cast on the Demon until its channel ends.
+void IllidanStormrageAssignTargetPriorityAction::StopChannelForShadowDemon(Unit* target)
+{
+    Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!channel || channel->m_targets.GetUnitTargetGUID() == target->GetGUID())
+        return;
+
+    if (GetShadowDemonMovingToWarlockTank(botAI))
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
 }
 
 // Record the phase, the two Flames of Azzinoth, and when the tanks have aggro. The DPS, heal,

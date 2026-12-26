@@ -846,11 +846,8 @@ bool IsHeldIllidanReach(PlayerbotAI* botAI, Unit* illidan, Action* action, Illid
     return illidan->GetExactDist2d(target) < releaseDistance;
 }
 
-bool IsHeldIllidanHeal(Player* bot, Unit* illidan, Action* action)
+bool IsIllidanHealHeld(Player* bot, Unit* illidan)
 {
-    if (!dynamic_cast<CastHealingSpellAction*>(action))
-        return false;
-
     IllidanPhase const phase = GetIllidanPhase(illidan);
     if (phase == IllidanPhase::MaievArrival)
         return true;
@@ -1075,9 +1072,7 @@ float IllidanStormrageControlMovementAndTargetingMultiplier::GetTankMovementValu
                 return 1.0f;
             }
 
-            bool const isChase = dynamic_cast<ReachTargetAction*>(action) ||
-                dynamic_cast<SetBehindTargetAction*>(action);
-            return isChase && canChaseDemon ? 1.0f : 0.0f;
+            return dynamic_cast<ReachTargetAction*>(action) && canChaseDemon ? 1.0f : 0.0f;
         }
 
         return isGapCloser && !canChaseDemon ? 0.0f : 1.0f;
@@ -1269,7 +1264,7 @@ float IllidanStormrageHoldDpsMultiplier::GetValueInEncounter(Action* action)
     }
 
     if (isHeal)
-        return IsHeldIllidanHeal(bot, illidan, action) ? 0.0f : 1.0f;
+        return IsIllidanHealHeld(bot, illidan) ? 0.0f : 1.0f;
 
     if (GetIllidanPhase(illidan) == IllidanPhase::Flying)
     {
@@ -1289,6 +1284,19 @@ float IllidanStormrageHoldDpsMultiplier::GetValueInEncounter(Action* action)
         (dynamic_cast<AttackAction*>(action) && action->GetTarget() == illidan);
 
     return isOnIllidan ? GetDpsHoldValue(bot, action) : 1.0f;
+}
+
+// The main tank is not tanking in phase 2 or phase 4.
+float IllidanStormrageControlMisdirectionMultiplier::GetValueInEncounter(Action* action)
+{
+    if (bot->getClass() != CLASS_HUNTER)
+        return 1.0f;
+
+    if (!dynamic_cast<CastMisdirectionOnMainTankAction*>(action))
+        return 1.0f;
+
+    IllidanPhase const phase = GetIllidanPhase(GetEncounterBoss());
+    return phase == IllidanPhase::Flying || phase == IllidanPhase::Demon ? 0.0f : 1.0f;
 }
 
 float IllidanStormrageDisableTankSoulshatterMultiplier::GetValueInEncounter(Action* action)

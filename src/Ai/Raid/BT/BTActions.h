@@ -862,6 +862,7 @@ private:
     std::vector<Unit*> GetTargetsInPriorityOrder(Unit* illidan, BtHelpers::IllidanPhase phase);
     Unit* FindShadowfiendForMelee();
     Unit* FindShadowfiendForRanged(BtHelpers::IllidanPhase phase);
+    void StopChannelForShadowDemon(Unit* target);
 };
 
 class IllidanStormrageTrackPhasesAction : public Action

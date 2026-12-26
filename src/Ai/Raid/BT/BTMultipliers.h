@@ -469,6 +469,18 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class IllidanStormrageControlMisdirectionMultiplier : public BlackTempleEncounterMultiplier
+{
+public:
+    IllidanStormrageControlMisdirectionMultiplier(PlayerbotAI* botAI)
+        : BlackTempleEncounterMultiplier(
+            botAI, "illidan stormrage control misdirection",
+            BtHelpers::BtBosses::DATA_ILLIDAN_STORMRAGE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 class IllidanStormrageDisableTankSoulshatterMultiplier : public BlackTempleEncounterMultiplier
 {
 public:
