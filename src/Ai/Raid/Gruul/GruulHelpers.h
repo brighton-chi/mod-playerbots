@@ -42,6 +42,7 @@ enum class GruulSpells : uint32
     SPELL_SPELL_SHIELD      = 33054, // Krosh Firehand
 
     // Mage
+    SPELL_EVOCATION         = 12051,
     SPELL_SPELLSTEAL        = 30449,
 
     // Gruul the Dragonkiller
@@ -94,6 +95,10 @@ inline constexpr float KIGGLER_ARCANE_EXPLOSION_CLEARANCE =
     KIGGLER_ARCANE_EXPLOSION_HAZARD_RADIUS + 2.0f;
 inline constexpr float KROSH_BLAST_WAVE_HAZARD_RADIUS = 15.0f;
 inline constexpr float KROSH_BLAST_WAVE_CLEARANCE = KROSH_BLAST_WAVE_HAZARD_RADIUS + 2.0f;
+// The mage tank casts Evocation only with this much time left on Spell Shield, which reduces all
+// magic damage taken by 75%. Evocation lasts 8s without haste, and the extra second covers AI ticks
+// and lag. The mage tank can't steal the next Spell Shield until it stops channeling.
+inline constexpr int32 EVOCATION_MIN_SPELL_SHIELD_MS = 9 * IN_MILLISECONDS;
 // Whirlwind's padding is greater than usual because melee DPS often end up between Maulgar and a
 // wall. When a bot can't run straight away from him, MoveAway has it run the same distance at an
 // angle, so it doesn't get as far from him.
