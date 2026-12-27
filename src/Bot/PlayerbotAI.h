@@ -576,7 +576,7 @@ public:
     bool HasPlayerNearby(float range = sPlayerbotAIConfig.ReactDistance);
     bool AllowActive(ActivityType activityType);
     bool AllowActivity(ActivityType activityType = ALL_ACTIVITY, bool checkNow = false);
-    bool IsActivityAllowedCached() const { return allowActive[ALL_ACTIVITY]; }
+    bool IsActivityAllowedCached() const { return AllowActiveCached[ALL_ACTIVITY]; }
     uint32 AutoScaleActivity(uint32 mod);
 
     // Check if player is safe to use.
@@ -654,6 +654,8 @@ private:
                                    bool mixed = false);
     bool IsTellAllowed(PlayerbotSecurityLevel securityLevel = PLAYERBOT_SECURITY_ALLOW_ALL);
     void UpdateAIGroupMaster();
+    // Gives the reaction engine the instance strategies that the combat or non-combat engine has, and no others.
+    void SyncReactionInstanceStrategies();
     Item* FindItemInInventory(std::function<bool(ItemTemplate const*)> checkItem) const;
     void ForEachItemInInventory(std::function<bool(Item* item, ItemTemplate const* proto)> visit) const;
     Item* FindHighestRankPoison(bool deadly) const;
@@ -687,8 +689,9 @@ protected:
     std::map<std::string, time_t> whispers;
     std::pair<ChatMsg, time_t> currentChat;
     static std::set<std::string> unsecuredCommands;
-    bool allowActive[MAX_ACTIVITY_TYPE];
-    time_t allowActiveCheckTimer[MAX_ACTIVITY_TYPE];
+    bool AllowActiveCached[MAX_ACTIVITY_TYPE];
+    bool AllowActiveCheckStarted[MAX_ACTIVITY_TYPE];
+    uint32 AllowActiveCheckTimer[MAX_ACTIVITY_TYPE];
     ReactionEngine* reactionEngine = nullptr;
     bool inCombat = false;
     BotCheatMask cheatMask = BotCheatMask::none;
