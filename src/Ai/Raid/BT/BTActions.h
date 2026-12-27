@@ -577,6 +577,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class IllidariCouncilMoveAroundZerevorAction : public MovementAction
+{
+public:
+    IllidariCouncilMoveAroundZerevorAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "illidari council move around zerevor") {}
+    bool Execute(Event event) override;
+};
+
 class IllidariCouncilSetPetStanceAction : public Action
 {
 public:

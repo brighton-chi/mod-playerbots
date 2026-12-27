@@ -1402,6 +1402,89 @@ float GetMalandeInterrupterTargetRange(PlayerbotAI* botAI)
         range + ELEMENTAL_REACH_BONUS_RANGE : range;
 }
 
+Position GetMalandeInterruptRingPoint(Player* bot, Unit& malande, float angle)
+{
+    float const radius = GetMalandeInterruptRingRadius(bot, malande);
+    return Position(
+        malande.GetPositionX() + radius * std::cos(angle),
+        malande.GetPositionY() + radius * std::sin(angle), bot->GetPositionZ());
+}
+
+// Whether a straight move toward the goal, ending stopDistance short of it, passes too close to
+// Zerevor. A move that only leads away from him doesn't count, even if it starts close to him.
+bool IsZerevorInTheWay(
+    Unit* zerevor, Position const& start, Position const& goal, float stopDistance)
+{
+    if (!zerevor)
+        return false;
+
+    float const goalDistance = start.GetExactDist2d(goal);
+    float const moveDistance = goalDistance - stopDistance;
+    if (moveDistance <= 0.0f)
+        return false;
+
+    float const directionX = (goal.GetPositionX() - start.GetPositionX()) / goalDistance;
+    float const directionY = (goal.GetPositionY() - start.GetPositionY()) / goalDistance;
+    float const distanceToClosestPoint =
+        (zerevor->GetPositionX() - start.GetPositionX()) * directionX +
+        (zerevor->GetPositionY() - start.GetPositionY()) * directionY;
+    if (distanceToClosestPoint <= 0.0f)
+        return false;
+
+    float const distance = std::min(distanceToClosestPoint, moveDistance);
+    return zerevor->GetExactDist2d(
+        start.GetPositionX() + directionX * distance,
+        start.GetPositionY() + directionY * distance) < ZEREVOR_DETOUR_DISTANCE;
+}
+
+// Find what the bot has to move toward to do what it's trying to do, and how close it has to get.
+// Return false if the bot is already in range or if another rule keeps it from moving there.
+bool FindCouncilMoveGoal(PlayerbotAI* botAI, Unit* malande, Position& goal, float& stopDistance)
+{
+    Player* bot = botAI->GetBot();
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    bool const isHealer = PlayerbotAI::IsHeal(bot);
+    Unit* target = isHealer ?
+        AI_VALUE(Unit*, "party member to heal") : AI_VALUE(Unit*, "current target");
+
+    if (malande && IsCircleRangedInterrupter(bot))
+    {
+        if (IsInMalandeInterruptPosition(botAI, malande))
+            return false;
+
+        goal = GetMalandeInterruptRingPoint(
+            bot, *malande, malande->GetAngle(target ? target : bot));
+        stopDistance = 0.0f;
+        return true;
+    }
+
+    if (!target)
+        return false;
+
+    if (PlayerbotAI::IsMelee(bot))
+    {
+        if (bot->IsWithinMeleeRange(target))
+            return false;
+
+        stopDistance = bot->GetMeleeRange(target);
+    }
+    else
+    {
+        // Only the mage tank's healer moves to heal the mage tank.
+        if (isHealer && target == GetZerevorMageTank(bot) && !IsMageTankHealer(bot))
+            return false;
+
+        float const range = botAI->GetRange(isHealer ? "heal" : "spell");
+        if (bot->IsWithinCombatRange(target, range + CONTACT_DISTANCE))
+            return false;
+
+        stopDistance = range + bot->GetCombatReach() + target->GetCombatReach();
+    }
+
+    goal = target->GetPosition();
+    return true;
+}
+
 } // end anonymous namespace (Illidari Council)
 
 // The Council members add the raid to their threat lists only at the pull, not every 5s like most
@@ -1612,7 +1695,7 @@ bool IsMalandeUnsafeForMelee(Unit* malande, Unit* gathios, Unit* zerevor)
     if (!malande)
         return false;
 
-    if (zerevor && zerevor->GetExactDist2d(malande) < ZEREVOR_ARCANE_EXPLOSION_CLEARANCE)
+    if (zerevor && zerevor->GetExactDist2d(malande) < MALANDE_ZEREVOR_CLEARANCE)
         return true;
 
     return IsInCouncilPatch(*malande, gathios, zerevor);
@@ -1629,6 +1712,66 @@ bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Positio
     };
 
     return FindRingPosition(bot, *zerevor, { ZEREVOR_AVOID_DISTANCE }, isSafe, destination);
+}
+
+bool IsZerevorInBotsWay(PlayerbotAI* botAI, Unit* malande, Unit* zerevor)
+{
+    Position goal;
+    float stopDistance = 0.0f;
+    return zerevor && FindCouncilMoveGoal(botAI, malande, goal, stopDistance) &&
+        IsZerevorInTheWay(zerevor, botAI->GetBot()->GetPosition(), goal, stopDistance);
+}
+
+// When moving out of Arcane Explosion range, bots take the shorter way around Zerevor that isn't
+// blocked by a patch because a straight-line move can continuously fail if Zerevor is between the
+// bot and its destination. The returns the first point along such way around.
+bool FindWayAroundZerevor(
+    PlayerbotAI* botAI, IllidariCouncilMembers const& members, Position& destination)
+{
+    Unit* zerevor = members.zerevor;
+    Position goal;
+    float stopDistance = 0.0f;
+    if (!zerevor || !FindCouncilMoveGoal(botAI, members.malande, goal, stopDistance))
+        return false;
+
+    constexpr uint8 pointsPerRing = 16;
+
+    Player* bot = botAI->GetBot();
+    float const startAngle = zerevor->GetAngle(bot);
+    uint8 fewestPoints = pointsPerRing;
+    for (float direction : { 1.0f, -1.0f })
+    {
+        Position firstPoint;
+        for (uint8 i = 1; i < fewestPoints; ++i)
+        {
+            float const angle =
+                startAngle + direction * 2.0f * static_cast<float>(M_PI) * i / pointsPerRing;
+            Position const point(
+                zerevor->GetPositionX() + ZEREVOR_AVOID_DISTANCE * std::cos(angle),
+                zerevor->GetPositionY() + ZEREVOR_AVOID_DISTANCE * std::sin(angle),
+                bot->GetPositionZ());
+
+            if (IsInCouncilPatch(point, members.gathios, zerevor, COUNCIL_PATCH_MARGIN))
+                break;
+
+            if (i == 1)
+            {
+                if (!CanMoveStraightTo(bot, point))
+                    break;
+
+                firstPoint = point;
+            }
+
+            if (!IsZerevorInTheWay(zerevor, point, goal, stopDistance))
+            {
+                destination = firstPoint;
+                fewestPoints = i;
+                break;
+            }
+        }
+    }
+
+    return fewestPoints < pointsPerRing;
 }
 
 // In healing range of the mage tank but out of reach of a Blizzard centered on it, out of Arcane
@@ -1748,15 +1891,8 @@ bool FindMalandeInterruptPosition(
     float const targetRadius = target ?
         GetMalandeInterrupterTargetRange(botAI) + bot->GetCombatReach() + target->GetCombatReach() :
         0.0f;
-    float const ringRadius = GetMalandeInterruptRingRadius(bot, *malande);
     float const axisAngle = malande->GetAngle(target ? target : bot);
 
-    auto const getRingPoint = [&](float angle)
-    {
-        return Position(
-            malande->GetPositionX() + ringRadius * std::cos(angle),
-            malande->GetPositionY() + ringRadius * std::sin(angle), bot->GetPositionZ());
-    };
     auto const isClearOfHazards = [&](Position const& point)
     {
         return !IsInCouncilPatch(point, members.gathios, members.zerevor, COUNCIL_PATCH_MARGIN) &&
@@ -1766,8 +1902,8 @@ bool FindMalandeInterruptPosition(
     std::vector<Position> candidates;
     for (uint8 i = 0; i < pointCount; ++i)
     {
-        Position const point =
-            getRingPoint(axisAngle + 2.0f * static_cast<float>(M_PI) * i / pointCount);
+        Position const point = GetMalandeInterruptRingPoint(
+            bot, *malande, axisAngle + 2.0f * static_cast<float>(M_PI) * i / pointCount);
         if (isClearOfHazards(point) && (!target || target->GetExactDist(point) <= targetRadius))
             candidates.push_back(point);
     }
@@ -1779,7 +1915,8 @@ bool FindMalandeInterruptPosition(
 
     for (Position const& candidate : candidates)
     {
-        if (IsGroupMemberNear(bot, candidate, COUNCIL_RANGED_SPREAD_DISTANCE) ||
+        if (IsZerevorInTheWay(members.zerevor, bot->GetPosition(), candidate, 0.0f) ||
+            IsGroupMemberNear(bot, candidate, COUNCIL_RANGED_SPREAD_DISTANCE) ||
             !CanMoveStraightTo(bot, candidate) ||
             !malande->IsWithinLOS(
                 candidate.GetPositionX(), candidate.GetPositionY(), candidate.GetPositionZ()))
@@ -1792,7 +1929,7 @@ bool FindMalandeInterruptPosition(
     }
 
     // If no point works, take the one closest to the bot's target, even if a groupmate is near it.
-    Position const fallback = getRingPoint(axisAngle);
+    Position const fallback = GetMalandeInterruptRingPoint(bot, *malande, axisAngle);
     if (!isClearOfHazards(fallback))
         return false;
 

@@ -205,6 +205,9 @@ public:
         creators["illidari council non-tanks should avoid zerevor"] =
             &RaidBlackTempleTriggerContext::illidari_council_non_tanks_should_avoid_zerevor;
 
+        creators["illidari council zerevor is in the way"] =
+            &RaidBlackTempleTriggerContext::illidari_council_zerevor_is_in_the_way;
+
         creators["illidari council ranged should spread"] =
             &RaidBlackTempleTriggerContext::illidari_council_ranged_should_spread;
 
@@ -564,6 +567,10 @@ private:
     static Trigger* illidari_council_non_tanks_should_avoid_zerevor(PlayerbotAI* botAI)
     {
         return new IllidariCouncilNonTanksShouldAvoidZerevorTrigger(botAI);
+    }
+    static Trigger* illidari_council_zerevor_is_in_the_way(PlayerbotAI* botAI)
+    {
+        return new IllidariCouncilZerevorIsInTheWayTrigger(botAI);
     }
     static Trigger* illidari_council_ranged_should_spread(PlayerbotAI* botAI)
     {

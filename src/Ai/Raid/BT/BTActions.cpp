@@ -1949,6 +1949,23 @@ bool IllidariCouncilNonTanksAvoidZerevorAction::Execute(Event /*event*/)
         MovementPriority::MOVEMENT_FORCED, true, backwards);
 }
 
+bool IllidariCouncilMoveAroundZerevorAction::Execute(Event /*event*/)
+{
+    Position destination;
+    if (!FindWayAroundZerevor(botAI, GetIllidariCouncilMembers(bot), destination))
+        return false;
+
+    float moveX;
+    float moveY;
+    bool backwards;
+    if (!GetStepToPosition(bot, destination, 0.0f, nullptr, moveX, moveY, backwards))
+        return false;
+
+    return MoveTo(
+        MAP_BLACK_TEMPLE, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
+}
+
 bool IllidariCouncilSetPetStanceAction::Execute(Event /*event*/)
 {
     return SetMinionStancesForHold(

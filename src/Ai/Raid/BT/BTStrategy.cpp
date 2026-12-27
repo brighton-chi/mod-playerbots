@@ -214,6 +214,9 @@ void RaidBlackTempleStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("illidari council non-tanks should avoid zerevor",
         { NextAction("illidari council non-tanks avoid zerevor", ACTION_EMERGENCY + 2) }));
 
+    triggers.push_back(new TriggerNode("illidari council zerevor is in the way",
+        { NextAction("illidari council move around zerevor", ACTION_RAID + 3) }));
+
     triggers.push_back(new TriggerNode("illidari council ranged should spread",
         { NextAction("illidari council spread ranged", ACTION_RAID + 2) }));
 

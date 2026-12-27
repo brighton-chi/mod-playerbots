@@ -589,11 +589,20 @@ inline constexpr float COUNCIL_AOE_THREAT_CLEARANCE = 15.0f;
 // A patch hits a player whose center is within its radius plus the player's 1.5 yd combat reach
 // (1.95 yd with Bloodlust), and we add another yard for good measure.
 inline constexpr float COUNCIL_PATCH_MARGIN = 2.5f;
-// Zerevor casts Arcane Explosion when anyone is within 10 yd, plus both combat reaches (14.65 yd,
-// 15.1 yd with Bloodlust).
-inline constexpr float ZEREVOR_ARCANE_EXPLOSION_CLEARANCE = 16.0f;
+// Arcane Explosion (41524) hits everybody within 10 yd of Zerevor, center to center. His trigger to
+// cast it adds both combat reaches, meaning he casts whenever anyone is within 14.65 yd (15.1 yd
+// with Bloodlust). This seems like a bug, but in any case, players farther than 10 yd are not hit.
+inline constexpr float ZEREVOR_ARCANE_EXPLOSION_CLEARANCE = 12.0f;
 // Non-tanks closer to Zerevor than ZEREVOR_ARCANE_EXPLOSION_CLEARANCE move out to this distance.
-inline constexpr float ZEREVOR_AVOID_DISTANCE = 18.0f;
+// Bots that need to get past him also circle him at this distance.
+inline constexpr float ZEREVOR_AVOID_DISTANCE = 14.0f;
+// Bots go around Zerevor if a straight move would take them this close to him. This is larger than
+// ZEREVOR_ARCANE_EXPLOSION_CLEARANCE because otherwise a bot's move can end right at the clearance,
+// and the bot gets sent back out over and over.
+inline constexpr float ZEREVOR_DETOUR_DISTANCE = 13.0f;
+// Melee DPS leave Malande if Zerevor is closer to her than this, because they can be about 6 yd
+// from her on the side facing him.
+inline constexpr float MALANDE_ZEREVOR_CLEARANCE = 16.0f;
 // A minor spread is maintained by ranged when clear of hazards to avoid the next one hitting too
 // many bots at once.
 inline constexpr float COUNCIL_RANGED_SPREAD_DISTANCE = 4.0f;
@@ -668,6 +677,9 @@ bool IsInZerevorPatch(Unit* zerevor, Position const& point, float margin = 0.0f)
 bool IsInCouncilPatch(Position const& point, Unit* gathios, Unit* zerevor, float margin = 0.0f);
 bool IsMalandeUnsafeForMelee(Unit* malande, Unit* gathios, Unit* zerevor);
 bool FindZerevorAvoidPosition(Player* bot, Unit* gathios, Unit* zerevor, Position& destination);
+bool IsZerevorInBotsWay(PlayerbotAI* botAI, Unit* malande, Unit* zerevor);
+bool FindWayAroundZerevor(
+    PlayerbotAI* botAI, IllidariCouncilMembers const& members, Position& destination);
 bool IsMageTankHealerPositionSafe(Position const& point, Player* mageTank, Unit* zerevor);
 bool FindMageTankHealerPosition(
     Player* bot, Player* mageTank, Unit* zerevor, Position& destination);

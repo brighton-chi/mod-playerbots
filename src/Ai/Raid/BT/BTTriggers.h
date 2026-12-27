@@ -665,6 +665,18 @@ protected:
     bool IsActiveInEncounter() override;
 };
 
+class IllidariCouncilZerevorIsInTheWayTrigger : public BlackTempleEncounterTrigger
+{
+public:
+    IllidariCouncilZerevorIsInTheWayTrigger(PlayerbotAI* botAI)
+        : BlackTempleEncounterTrigger(
+            botAI, "illidari council zerevor is in the way",
+            BtHelpers::BtBosses::DATA_ILLIDARI_COUNCIL) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
 class IllidariCouncilRangedShouldSpreadTrigger : public BlackTempleEncounterTrigger
 {
 public:

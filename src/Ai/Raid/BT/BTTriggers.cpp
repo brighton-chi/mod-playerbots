@@ -614,6 +614,31 @@ bool IllidariCouncilNonTanksShouldAvoidZerevorTrigger::IsActiveInEncounter()
     return !IsMageTankHealer(bot) || !IsZerevorOnMageTank(bot, zerevor);
 }
 
+bool IllidariCouncilZerevorIsInTheWayTrigger::IsActiveInEncounter()
+{
+    if (PlayerbotAI::IsTank(bot) || bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return false;
+
+    // As with avoiding Zerevor, this needs a mage tank.
+    Unit* zerevor = GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR);
+    if (!zerevor || IsZerevorMageTank(bot) || !GetZerevorMageTank(bot))
+        return false;
+
+    // The mage tank's healer has its own positioning action while Zerevor is on the mage tank.
+    if (IsMageTankHealer(bot) && IsZerevorOnMageTank(bot, zerevor))
+        return false;
+
+    // Melee aren't allowed to approach a target this close to Zerevor.
+    if (PlayerbotAI::IsMelee(bot) &&
+        IsTooCloseToZerevorForMelee(bot, AI_VALUE(Unit*, "current target"), zerevor))
+    {
+        return false;
+    }
+
+    return IsZerevorInBotsWay(
+        botAI, GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE), zerevor);
+}
+
 bool IllidariCouncilRangedShouldSpreadTrigger::IsActiveInEncounter()
 {
     if (!PlayerbotAI::IsRanged(bot))

@@ -197,6 +197,9 @@ public:
         creators["illidari council non-tanks avoid zerevor"] =
             &RaidBlackTempleActionContext::illidari_council_non_tanks_avoid_zerevor;
 
+        creators["illidari council move around zerevor"] =
+            &RaidBlackTempleActionContext::illidari_council_move_around_zerevor;
+
         creators["illidari council spread ranged"] =
             &RaidBlackTempleActionContext::illidari_council_spread_ranged;
 
@@ -563,6 +566,10 @@ private:
     static Action* illidari_council_non_tanks_avoid_zerevor(PlayerbotAI* botAI)
     {
         return new IllidariCouncilNonTanksAvoidZerevorAction(botAI);
+    }
+    static Action* illidari_council_move_around_zerevor(PlayerbotAI* botAI)
+    {
+        return new IllidariCouncilMoveAroundZerevorAction(botAI);
     }
     static Action* illidari_council_spread_ranged(PlayerbotAI* botAI)
     {
