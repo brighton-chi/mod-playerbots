@@ -2619,6 +2619,10 @@ bool KaelthasSunstriderSpreadOutInMidairAction::DropToGround()
 
 bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
 {
+    // Each bot turns its push up to 11.5° either way, so that bots pushed apart by the same players
+    // don't all move along the same line.
+    constexpr float maxAimBias = 0.20f;
+
     // The knockback is a single spline up and back down, so stop the bot at the peak, halfway
     // through, before it spreads out. Until then, leave the knockback's movement generator alone,
     // because Attack can stop a moving bot that doesn't have one.
@@ -2628,13 +2632,19 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
             return false;
 
         bot->StopMoving();
+        _aimBias = frand(-maxAimBias, maxAimBias);
 
         // A bot thrown above the hover heights glides down. Others stay at the height they reached.
+        // Each glide ends at its own height, or else most of the raid would stop at the max.
         _glideHeading.reset();
         float const peakFloorZ = bot->GetMapHeight(
             bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ(), true, MAX_FALL_DISTANCE);
         if (bot->GetPositionZ() - peakFloorZ > GRAVITY_LAPSE_MAX_HOVER_HEIGHT)
+        {
             _glideHeading = bot->GetOrientation();
+            _glideEndHeight =
+                frand(GRAVITY_LAPSE_MIN_HOVER_HEIGHT, GRAVITY_LAPSE_MAX_HOVER_HEIGHT);
+        }
     }
 
     if (!bot->IsFlying() || !bot->CanFly())
@@ -2651,37 +2661,9 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     if (motionMaster->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE)
         motionMaster->MovementExpiredOnSlot(MOTION_SLOT_CONTROLLED);
 
-    auto const roll = [](uint32 value, uint32 salt)
-    {
-        uint32 hash = value + salt;
-        hash ^= hash >> 16;
-        hash *= 0x85EBCA6Bu;
-        hash ^= hash >> 13;
-        hash *= 0xC2B2AE35u;
-        hash ^= hash >> 16;
-        return (hash >> 8) / static_cast<float>(1 << 24);
-    };
-
-    Aura const* lapse = bot->GetAura(Id(TkSpells::SPELL_GRAVITY_LAPSE_AURA));
-    if (!lapse)
-        return false;
-
-    uint32 const seed = bot->GetGUID().GetCounter() ^ static_cast<uint32>(lapse->GetApplyTime());
-
-    // Each glide ends at its own height, or else most of the raid would stop at the max.
-    constexpr uint32 heightSalt = 1u;
-    float const glideEndHeight = GRAVITY_LAPSE_MIN_HOVER_HEIGHT + roll(seed, heightSalt) *
-        (GRAVITY_LAPSE_MAX_HOVER_HEIGHT - GRAVITY_LAPSE_MIN_HOVER_HEIGHT);
-
     Group* group = bot->GetGroup();
     if (!group)
         return false;
-
-    // Each bot turns its push up to 11.5° either way, so that bots pushed apart by the same players
-    // don't all move along the same line.
-    constexpr float maxAimBias = 0.20f;
-    constexpr uint32 aimSalt = 2u;
-    float const aimBias = (roll(seed, aimSalt) * 2.0f - 1.0f) * maxAimBias;
 
     float const botX = bot->GetPositionX();
     float const botY = bot->GetPositionY();
@@ -2724,7 +2706,7 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
         // Bots straight above or below each other each pick their own direction.
         if (distToMember < 0.1f)
         {
-            float const bearing = aimBias / maxAimBias * static_cast<float>(M_PI);
+            float const bearing = _aimBias / maxAimBias * static_cast<float>(M_PI);
             pushX += std::cos(bearing) * violation;
             pushY += std::sin(bearing) * violation;
             continue;
@@ -2738,8 +2720,8 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     if (floorZ <= INVALID_HEIGHT)
         return false;
 
-    float const cosBias = std::cos(aimBias);
-    float const sinBias = std::sin(aimBias);
+    float const cosBias = std::cos(_aimBias);
+    float const sinBias = std::sin(_aimBias);
     float const biasedPushX = pushX * cosBias - pushY * sinBias;
     pushY = pushX * sinBias + pushY * cosBias;
     pushX = biasedPushX;
@@ -2809,8 +2791,8 @@ bool KaelthasSunstriderSpreadOutInMidairAction::HoverAndSpread()
     // to its end height.
     if (_glideHeading)
     {
-        if (botZ - floorZ > glideEndHeight + 1.0f)
-            return GlideDown(kaelthas, pushX, pushY, isNearVapor, floorZ + glideEndHeight);
+        if (botZ - floorZ > _glideEndHeight + 1.0f)
+            return GlideDown(kaelthas, pushX, pushY, isNearVapor, floorZ + _glideEndHeight);
 
         _glideHeading.reset();
     }

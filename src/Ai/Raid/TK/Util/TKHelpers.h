@@ -693,8 +693,9 @@ inline constexpr float GRAVITY_LAPSE_SPREAD_DISTANCE = 18.0f;
 inline constexpr float GRAVITY_LAPSE_MIN_HOVER_HEIGHT = 10.0f;
 inline constexpr float GRAVITY_LAPSE_MAX_HOVER_HEIGHT = 28.0f;
 // The raid spreads out around a line this long, running south from Kael. A bot that drifts farther
-// than the max distance from the line, measured flat, is pulled back toward it. That keeps bots
-// between the statues while leaving them room to spread out.
+// than the max distance from the line, measured flat, is pulled back toward it. With Kael at his
+// tank position, that keeps bots about as far north as the giant crystals on either side of the
+// dais, while leaving them room to spread out.
 inline constexpr float GRAVITY_LAPSE_ANCHOR_LINE_LENGTH = 40.0f;
 inline constexpr float GRAVITY_LAPSE_MAX_ANCHOR_DISTANCE = 35.0f;
 // Bots lean toward a healer farther away than this. Healing spells reach 40 yd plus both players'

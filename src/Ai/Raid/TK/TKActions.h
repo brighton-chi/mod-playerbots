@@ -535,6 +535,8 @@ private:
     bool IsOverRoomFloor(float x, float y, float floorZ, float kaelthasZ) const;
 
     std::optional<float> _glideHeading;
+    float _glideEndHeight = 0.0f;
+    float _aimBias = 0.0f;
 };
 
 class KaelthasSunstriderSetPetStanceAction : public Action
