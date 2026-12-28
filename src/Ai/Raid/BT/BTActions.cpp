@@ -1502,6 +1502,17 @@ bool MotherShahrazBreakFatalAttractionAction::Execute(Event /*event*/)
 
         _debuffStart = fatalAttraction->GetApplyTime();
         _runAngle = *runAngle;
+
+        // For realism, a reaction delay of 0.3 to 1s, counted from the teleport.
+        constexpr uint32 minReactionMs = 300;
+        constexpr uint32 maxReactionMs = 1000;
+        uint32 const reactionMs = urand(minReactionMs, maxReactionMs);
+        uint32 const elapsedMs = GetAuraElapsedMs(fatalAttraction);
+        if (elapsedMs < reactionMs)
+        {
+            botAI->SetNextCheckDelay(reactionMs - elapsedMs);
+            return true;
+        }
     }
 
     constexpr float stepDistance = 5.0f;
