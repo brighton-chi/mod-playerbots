@@ -1739,9 +1739,9 @@ bool IsZerevorInBotsWay(PlayerbotAI* botAI, Unit* malande, Unit* zerevor)
         IsZerevorInTheWay(zerevor, botAI->GetBot()->GetPosition(), goal, stopDistance);
 }
 
-// When moving out of Arcane Explosion range, bots take the shorter way around Zerevor that isn't
-// blocked by a patch because a straight-line move can continuously fail if Zerevor is between the
-// bot and its destination. The returns the first point along such way around.
+// Find the first point on the shorter way around Zerevor that isn't blocked by a patch. Bots use
+// this if he is between them and their destination. If they moved straight toward it, they would
+// be sent back out of Arcane Explosion range over and over.
 bool FindWayAroundZerevor(
     PlayerbotAI* botAI, IllidariCouncilMembers const& members, Position& destination)
 {
