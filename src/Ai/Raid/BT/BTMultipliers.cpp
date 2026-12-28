@@ -692,22 +692,27 @@ float IllidariCouncilDisableMageTankActionsMultiplier::GetValueInEncounter(Actio
     if (bot->getClass() != CLASS_MAGE)
         return 1.0f;
 
-    bool const isEvocation = dynamic_cast<CastEvocationAction*>(action);
-    if (!isEvocation && action->getThreatType() != Action::ActionThreatType::Aoe &&
-        !dynamic_cast<AvoidAoeAction*>(action) && !dynamic_cast<CastIceBlockAction*>(action) &&
-        !dynamic_cast<CastInvisibilityAction*>(action))
-    {
+    bool const isAvoidAoe = dynamic_cast<AvoidAoeAction*>(action);
+    auto* spellAction = dynamic_cast<CastSpellAction*>(action);
+    if (!isAvoidAoe && !spellAction)
         return 1.0f;
-    }
 
-    if (!IsZerevorMageTank(bot) ||
-        !GetIllidariCouncilMember(bot, BtNpcs::NPC_HIGH_NETHERMANCER_ZEREVOR))
-    {
+    if (!IsZerevorMageTank(bot))
         return 1.0f;
-    }
 
-    if (!isEvocation)
+    if (isAvoidAoe || action->getThreatType() == Action::ActionThreatType::Aoe ||
+        dynamic_cast<CastIceBlockAction*>(action) ||
+        dynamic_cast<CastInvisibilityAction*>(action) ||
+        dynamic_cast<CastManaShieldAction*>(action))
+    {
         return 0.0f;
+    }
+
+    if (!dynamic_cast<CastEvocationAction*>(action))
+    {
+        uint32 const spellId = AI_VALUE2(uint32, "spell id", spellAction->getSpell());
+        return WouldSpendSpellstealReserve(bot, spellId) ? 0.0f : 1.0f;
+    }
 
     Aura const* dampenMagic = bot->GetAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC));
     return dampenMagic && dampenMagic->GetDuration() >= EVOCATION_MIN_DAMPEN_MAGIC_MS ? 1.0f : 0.0f;

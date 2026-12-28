@@ -612,6 +612,10 @@ inline constexpr float SPELLSTEAL_RANGE = 30.0f;
 // magic damage taken by 75%. Evocation lasts 8s without haste, and the extra second covers AI ticks
 // and lag.
 inline constexpr int32 EVOCATION_MIN_DAMPEN_MAGIC_MS = 9 * IN_MILLISECONDS;
+// The mage tank doesn't cast a spell that would leave it without mana for this many Spellsteals.
+// One isn't enough because it can miss. Free spells are always allowed, so the mage tank can still
+// use Evocation and its wand.
+inline constexpr int32 SPELLSTEAL_RESERVE_CASTS = 2;
 // HealDistance is 38.5 yd by default. This is the mage tank healer's manually imposed version.
 inline constexpr float MAGE_TANK_HEALER_MAX_DISTANCE = 38.0f;
 // Far enough that a Blizzard centered on the mage tank can't reach the healer: 11.5 yd (10 yd
@@ -662,6 +666,8 @@ bool UpdateIllidariCouncilClassRoleAnnouncement(PlayerbotAI* botAI);
 Player* GetZerevorMageTank(Player* bot);
 bool IsZerevorMageTank(Player* player);
 bool IsZerevorOnMageTank(Player* bot, Unit* zerevor);
+int32 GetSpellCost(Player* bot, uint32 spellId);
+bool WouldSpendSpellstealReserve(Player* bot, uint32 spellId);
 bool IsMageTankHealer(Player* player);
 bool IsGathiosTank(Player* player);
 bool IsMalandeTank(Player* player);

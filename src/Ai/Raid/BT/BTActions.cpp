@@ -1803,11 +1803,13 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
     if (channel && channel->m_spellInfo->Id == Id(BtSpells::SPELL_EVOCATION))
         return false;
 
-    // The mage tank needs Dampen Magic to survive Zerevor, so stealing it is top priority. A
-    // custom move is needed since CanCastSpell does not reject a target out of range.
-    if (zerevor->HasAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC)))
+    // The mage tank needs Dampen Magic to survive Zerevor, so stealing it is top priority if the
+    // mage has the mana. A custom move is needed since CanCastSpell does not reject a target out of
+    // range.
+    constexpr uint32 spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
+    if (zerevor->HasAura(Id(BtSpells::SPELL_ZEREVOR_DAMPEN_MAGIC)) &&
+        static_cast<int32>(bot->GetPower(POWER_MANA)) >= GetSpellCost(bot, spellsteal))
     {
-        constexpr uint32 spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
         if (!IsInSpellReach(bot, zerevor, spellsteal))
         {
             float stepX;
@@ -1821,9 +1823,10 @@ bool IllidariCouncilMageTankPositionZerevorAction::Execute(Event /*event*/)
                     MovementPriority::MOVEMENT_COMBAT, true, false);
             }
         }
-        else if (botAI->CanCastSpell(spellsteal, zerevor))
+        else if (botAI->CanCastSpell(spellsteal, zerevor) &&
+            botAI->CastSpell(spellsteal, zerevor))
         {
-            return botAI->CastSpell(spellsteal, zerevor);
+            return true;
         }
     }
 

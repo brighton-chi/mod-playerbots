@@ -1569,6 +1569,23 @@ bool IsZerevorOnMageTank(Player* bot, Unit* zerevor)
     return mageTank && zerevor->GetVictim() == mageTank;
 }
 
+int32 GetSpellCost(Player* bot, uint32 spellId)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    return spellInfo ? spellInfo->CalcPowerCost(bot, spellInfo->GetSchoolMask()) : 0;
+}
+
+bool WouldSpendSpellstealReserve(Player* bot, uint32 spellId)
+{
+    int32 const cost = GetSpellCost(bot, spellId);
+    if (cost <= 0)
+        return false;
+
+    int32 const reserve =
+        SPELLSTEAL_RESERVE_CASTS * GetSpellCost(bot, Id(BtSpells::SPELL_SPELLSTEAL));
+    return static_cast<int32>(bot->GetPower(POWER_MANA)) - cost < reserve;
+}
+
 bool IsMageTankHealer(Player* player)
 {
     return player && PlayerbotAI::IsAssistHealOfIndex(player, 0, true);
