@@ -124,7 +124,9 @@ bool HighKingMaulgarMageTankAttackKroshAction::AttackAndCast(Unit* krosh)
     if (bot->HasAura(Id(GruulSpells::SPELL_SPELL_SHIELD)))
         return false;
 
-    return botAI->CanCastSpell("fire ward", bot) && botAI->CastSpell("fire ward", bot);
+    uint32 const fireWard = AI_VALUE2(uint32, "spell id", "fire ward");
+    return !WouldSpendSpellstealReserve(bot, fireWard) && botAI->CanCastSpell(fireWard, bot) &&
+        botAI->CastSpell(fireWard, bot);
 }
 
 // The mage tank uses its tank position only if Krosh can be tanked from there without Blast Wave

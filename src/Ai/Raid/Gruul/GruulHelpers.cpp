@@ -43,6 +43,17 @@ Unit* GetGruulsLairBoss(Player* bot, GruulBosses boss)
 
 // High King Maulgar
 
+namespace
+{
+
+int32 GetSpellCost(Player* bot, uint32 spellId)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    return spellInfo ? spellInfo->CalcPowerCost(bot, spellInfo->GetSchoolMask()) : 0;
+}
+
+} // end anonymous namespace (High King Maulgar)
+
 bool IsMaulgarTank(Player* bot)
 {
     // IsMainTank() is true for anybody with the main tank flag, even a non-tank. Raid strategies
@@ -97,6 +108,17 @@ bool IsKroshMageTank(PlayerbotAI* botAI)
 
     GruulInstanceState const* state = FindGruulState(bot->GetInstanceId());
     return state && IsClassRolePlayer(bot, state->kroshMageTank);
+}
+
+bool WouldSpendSpellstealReserve(Player* bot, uint32 spellId)
+{
+    int32 const cost = GetSpellCost(bot, spellId);
+    if (cost <= 0)
+        return false;
+
+    int32 const reserve =
+        SPELLSTEAL_RESERVE_CASTS * GetSpellCost(bot, Id(GruulSpells::SPELL_SPELLSTEAL));
+    return static_cast<int32>(bot->GetPower(POWER_MANA)) - cost < reserve;
 }
 
 Player* GetKigglerMoonkinTank(PlayerbotAI* botAI)

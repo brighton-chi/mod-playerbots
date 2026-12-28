@@ -99,6 +99,10 @@ inline constexpr float KROSH_BLAST_WAVE_CLEARANCE = KROSH_BLAST_WAVE_HAZARD_RADI
 // magic damage taken by 75%. Evocation lasts 8s without haste, and the extra second covers AI ticks
 // and lag. The mage tank can't steal the next Spell Shield until it stops channeling.
 inline constexpr int32 EVOCATION_MIN_SPELL_SHIELD_MS = 9 * IN_MILLISECONDS;
+// The mage tank doesn't cast a spell that would leave it without mana for this many Spellsteals.
+// One isn't enough because it can miss. Free spells are always allowed, so the mage tank can still
+// use Evocation and its wand.
+inline constexpr int32 SPELLSTEAL_RESERVE_CASTS = 2;
 // Whirlwind's padding is greater than usual because melee DPS often end up between Maulgar and a
 // wall. When a bot can't run straight away from him, MoveAway has it run the same distance at an
 // angle, so it doesn't get as far from him.
@@ -126,6 +130,7 @@ bool UpdateGruulClassRoles(PlayerbotAI* botAI);
 bool UpdateMaulgarClassRoleAnnouncement(PlayerbotAI* botAI);
 Player* GetKroshMageTank(PlayerbotAI* botAI);
 bool IsKroshMageTank(PlayerbotAI* botAI);
+bool WouldSpendSpellstealReserve(Player* bot, uint32 spellId);
 Player* GetKigglerMoonkinTank(PlayerbotAI* botAI);
 bool IsKigglerMoonkinTank(PlayerbotAI* botAI);
 GuidVector FindWildFelStalkerGuids(Player* bot);
