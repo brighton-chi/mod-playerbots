@@ -538,8 +538,7 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetValueInEncounter(
     if (dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<DpsAoeAction*>(action) ||
         dynamic_cast<TankAssistAction*>(action))
     {
-        return inCombat && GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ?
-            0.0f : 1.0f;
+        return inCombat ? 0.0f : 1.0f;
     }
 
     if (PlayerbotAI::IsTank(bot))
@@ -554,13 +553,10 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetTankValue(Action*
     {
         // Save Spell Reflection for Judgement of Command via BlackTempleCastSpellReflectionAction.
         if (dynamic_cast<CastSpellReflectionAction*>(action))
-            return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ? 0.0f : 1.0f;
+            return 0.0f;
 
         if (dynamic_cast<CastVigilanceAction*>(action))
         {
-            if (!GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER))
-                return 1.0f;
-
             // Do not siphon aggro from the mage tank.
             Player* mageTank = GetZerevorMageTank(bot);
             return mageTank && action->GetTarget() == mageTank ? 0.0f : 1.0f;
@@ -645,10 +641,7 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetNonTankValue(Acti
         return 1.0f;
 
     if (dynamic_cast<ReachSpellAction*>(action))
-    {
-        return IsCircleRangedInterrupter(bot) &&
-            GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE) ? 0.0f : 1.0f;
-    }
+        return IsCircleRangedInterrupter(bot) ? 0.0f : 1.0f;
 
     if (!dynamic_cast<CombatFormationMoveAction*>(action) && !IsBlinkOrDisengage(bot, action) &&
         !dynamic_cast<FollowAction*>(action) && !dynamic_cast<FleeAction*>(action))
@@ -657,7 +650,7 @@ float IllidariCouncilControlMovementAndTargetingMultiplier::GetNonTankValue(Acti
         return PlayerbotAI::IsHeal(bot) ? GetHealerValue(action) : 1.0f;
     }
 
-    return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ? 0.0f : 1.0f;
+    return 0.0f;
 }
 
 // The mage tank's healer moves only by its own positioning action when Zerevor is on the mage tank,
@@ -726,31 +719,15 @@ float IllidariCouncilHoldMisdirectionAndDispelsMultiplier::GetValueInEncounter(A
     switch (bot->getClass())
     {
         case CLASS_HUNTER:
-        {
-            if (!dynamic_cast<CastMisdirectionOnMainTankAction*>(action) &&
-                !dynamic_cast<CastTranquilizingShotAction*>(action))
-            {
-                return 1.0f;
-            }
-            break;
-        }
+            return dynamic_cast<CastMisdirectionOnMainTankAction*>(action) ||
+                dynamic_cast<CastTranquilizingShotAction*>(action) ? 0.0f : 1.0f;
         case CLASS_MAGE:
-        {
-            if (!dynamic_cast<CastSpellstealAction*>(action))
-                return 1.0f;
-            break;
-        }
+            return dynamic_cast<CastSpellstealAction*>(action) ? 0.0f : 1.0f;
         case CLASS_SHAMAN:
-        {
-            if (!dynamic_cast<CastPurgeAction*>(action))
-                return 1.0f;
-            break;
-        }
+            return dynamic_cast<CastPurgeAction*>(action) ? 0.0f : 1.0f;
         default:
             return 1.0f;
     }
-
-    return GetIllidariCouncilMember(bot, BtNpcs::NPC_GATHIOS_THE_SHATTERER) ? 0.0f : 1.0f;
 }
 
 // Ranged interrupts are saved for Circle of Healing. Melee ones are gated by a range check because
@@ -760,29 +737,13 @@ float IllidariCouncilManageInterruptsMultiplier::GetValueInEncounter(Action* act
     switch (bot->getClass())
     {
         case CLASS_MAGE:
-        {
-            if (!dynamic_cast<CastCounterspellAction*>(action) &&
-                !dynamic_cast<CastCounterspellOnEnemyHealerAction*>(action))
-            {
-                return 1.0f;
-            }
-            break;
-        }
+            return dynamic_cast<CastCounterspellAction*>(action) ||
+                dynamic_cast<CastCounterspellOnEnemyHealerAction*>(action) ? 0.0f : 1.0f;
         case CLASS_SHAMAN:
-        {
-            if (!dynamic_cast<CastWindShearAction*>(action) &&
-                !dynamic_cast<CastWindShearOnEnemyHealerAction*>(action))
-            {
-                return 1.0f;
-            }
-            break;
-        }
+            return dynamic_cast<CastWindShearAction*>(action) ||
+                dynamic_cast<CastWindShearOnEnemyHealerAction*>(action) ? 0.0f : 1.0f;
         case CLASS_WARLOCK:
-        {
-            if (!dynamic_cast<CastSpellLockAction*>(action))
-                return 1.0f;
-            break;
-        }
+            return dynamic_cast<CastSpellLockAction*>(action) ? 0.0f : 1.0f;
         case CLASS_DEATH_KNIGHT:
         case CLASS_ROGUE:
         case CLASS_WARRIOR:
@@ -801,8 +762,6 @@ float IllidariCouncilManageInterruptsMultiplier::GetValueInEncounter(Action* act
         default:
             return 1.0f;
     }
-
-    return GetIllidariCouncilMember(bot, BtNpcs::NPC_LADY_MALANDE) ? 0.0f : 1.0f;
 }
 
 float IllidariCouncilHoldDpsMultiplier::GetValueInEncounter(Action* action)
