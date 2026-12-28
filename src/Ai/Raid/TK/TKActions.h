@@ -528,7 +528,13 @@ public:
 private:
     bool DropToGround();
     bool HoverAndSpread();
+    bool GlideDown(
+        Unit* kaelthas, float pushX, float pushY, bool isNearVapor, float desiredZ);
+    bool MoveInMidair(float x, float y, float z);
+    Position GetNearestAnchor(Unit* kaelthas) const;
     bool IsOverRoomFloor(float x, float y, float floorZ, float kaelthasZ) const;
+
+    std::optional<float> _glideHeading;
 };
 
 class KaelthasSunstriderSetPetStanceAction : public Action
