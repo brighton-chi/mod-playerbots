@@ -165,7 +165,8 @@ inline constexpr float GRUUL_ROOM_MIN_X = 172.0f;
 // so at 18 yd/s, he moves up to about 7 yd each time.
 inline constexpr float GRUUL_DRAG_MARGIN = 0.3f;
 // This must be more than 0.2 yd smaller than the margin, or the tank could stop before Gruul
-// follows, because he ignores a victim that has moved less than that since he last checked.
+// follows, because he ignores a victim until it is more than 0.2 yd from where he last reacted
+// to it.
 inline constexpr float GRUUL_DRAG_ARRIVAL_DISTANCE = 0.05f;
 // The tank stops dragging once Gruul is this close to the center. If this were much smaller, he
 // could run past the center and out the other side, and the tank would drag him back and forth.

@@ -272,7 +272,8 @@ GuidVector FindMoroesGuestGuids(Player* bot);
 // moves up to about 5 yd each time.
 inline constexpr float MAIDEN_OF_VIRTUE_DRAG_MARGIN = 0.3f;
 // This must be more than 0.2 yd smaller than the margin, or the tank could stop before Maiden
-// follows, because she ignores a victim that has moved less than that since she last checked.
+// follows, because she ignores a victim until it is more than 0.2 yd from where she last reacted
+// to it.
 inline constexpr float MAIDEN_OF_VIRTUE_DRAG_ARRIVAL_DISTANCE = 0.05f;
 // The tank stops dragging once Maiden is this close to her position. If this were much smaller,
 // she could run past it and out the other side, and the tank would drag her back and forth. At 5
