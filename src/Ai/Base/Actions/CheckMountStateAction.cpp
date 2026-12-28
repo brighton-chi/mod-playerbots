@@ -179,9 +179,9 @@ bool CheckMountStateAction::isUseful()
         !bot->IsOutdoors() || bot->InArena())
         return false;
 
-    // Selfbots don't auto-mount.
+    // Selfbots auto-mount only in battlegrounds.
     // If they are already mounted (manually), allow dismount logic to proceed.
-    if (IsSelfBot(bot) && !bot->IsMounted())
+    if (IsSelfBot(bot) && !bot->IsMounted() && !bot->InBattleground())
         return false;
 
     master = GoTravel::IsActive(botAI) ? nullptr : GetMaster();
