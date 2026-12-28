@@ -6,6 +6,7 @@
 
 #include "ServerFacade.h"
 #include "Creature.h"
+#include "Log.h"
 #include "Player.h"
 #include "TargetedMovementGenerator.h"
 
@@ -54,9 +55,24 @@ void ServerFacade::SetFacingTo(Player* bot, WorldObject* wo, bool /*force*/)
     bot->SetOrientation(angle);
 
     if (!bot->IsRooted())
+    {
+        // These flags come from the player's own client while it smooths a movement. If they are sent back to a
+        // SelfBot, the client can divide by a smoothing time of 0, which corrupts the player's facing and crashes the
+        // client in its sound code.
+        constexpr uint16 interpolationFlags = MOVEMENTFLAG2_INTERPOLATED_MOVEMENT |
+            MOVEMENTFLAG2_INTERPOLATED_TURNING | MOVEMENTFLAG2_INTERPOLATED_PITCHING;
+
+        // TEMP: remove once the SelfBot crash is confirmed fixed
+        if (uint16 flags = bot->HasExtraUnitMovementFlag(interpolationFlags))
+            LOG_INFO("playerbots", "[SelfBot facing] {}: cleared interpolation flags 0x{:X} (movement flags 0x{:X})",
+                     bot->GetName(), flags, bot->GetUnitMovementFlags());
+
+        bot->RemoveExtraUnitMovementFlag(interpolationFlags);
+
         // enforce (bool self) true otherwhise when using real-client with SelfBot wont
         // recieve update; e.g. will not face the target when using (mostly ranged) attack
         bot->SendMovementFlagUpdate(true);
+    }
 }
 
 Unit* ServerFacade::GetChaseTarget(Unit* target)
