@@ -511,7 +511,7 @@ bool IllidariCouncilGathiosCastingJudgementOfCommandTrigger::IsActiveInEncounter
 
     Spell* judgement = gathios->FindCurrentSpellBySpellId(Id(BtSpells::SPELL_GATHIOS_JUDGEMENT));
     return judgement && judgement->getState() == SPELL_STATE_PREPARING &&
-        judgement->m_targets.GetUnitTarget() == bot;
+        judgement->m_targets.GetUnitTargetGUID() == bot->GetGUID();
 }
 
 bool IllidariCouncilMalandeCastingCircleOfHealingTrigger::IsActiveInEncounter()
