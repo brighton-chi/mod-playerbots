@@ -78,12 +78,16 @@ inline constexpr uint32 NORTHEAST_CHANNELER_DB_GUID = 90981;
 // Measured from Magtheridon's spawn. The Channelers and cubes are all within about 40 yd of it, so
 // 100 yd covers the whole room.
 inline constexpr float MAG_ROOM_SEARCH_RADIUS = 100.0f;
+// Hold DPS cooldowns until the south Channeler, the first in the kill order, drops to this health.
+inline constexpr float CHANNELER_ENGAGED_HEALTH_PCT = 80.0f;
 // Hold DPS for this long after Magtheridon first becomes attackable.
 inline constexpr uint32 MAG_DPS_HOLD_MS = 8 * IN_MILLISECONDS;
 // Magtheridon casts Blast Nova 55.65s after he breaks free (when the Shadow Cage aura is removed)
 // and then every 54.35-55.4s. Cube clickers go wait by their cubes once this much time has passed
 // since the last Blast Nova. For the first Blast Nova, the time counts from when he broke free.
 inline constexpr uint32 BLAST_NOVA_INTERIM_MS = 48 * IN_MILLISECONDS;
+// How far from the center of their cubes the clickers wait for Blast Nova.
+inline constexpr float CUBE_WAIT_DISTANCE = 10.0f;
 // When a bot queues an action and pauses its AI for the same amount of time, either one can go
 // first. Pausing for one extra world update (50ms) makes sure it's the queued action.
 inline constexpr uint32 ONE_WORLD_UPDATE_MS = 50;
@@ -118,6 +122,7 @@ bool IsMagtheridonActive(Unit* magtheridon);
 bool IsAnyChannelerAlive(Player* bot);
 bool IsMagtheridonReleasePending(Player* bot, Unit* magtheridon);
 bool IsMagtheridonDpsHoldActive(Player* bot, Unit* magtheridon);
+Unit* GetMagtheridonPetTarget(PlayerbotAI* botAI, Creature* pet);
 bool IsCubeClicker(Player* bot);
 bool IsBlastNovaCasting(Unit* magtheridon);
 bool IsBlastNovaInterimOver(uint32 instanceId);

@@ -134,6 +134,26 @@ bool IsMagtheridonDpsHoldActive(Player* bot, Unit* magtheridon)
     return !holdStartMs || getMSTimeDiff(*holdStartMs, getMSTime()) <= MAG_DPS_HOLD_MS;
 }
 
+// Send pets to their owner's target, but not to Magtheridon during the DPS hold. Pets can otherwise
+// get stuck attacking Burning Abyssals.
+Unit* GetMagtheridonPetTarget(PlayerbotAI* botAI, Creature* pet)
+{
+    if (!pet)
+        return nullptr;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !pet->IsValidAttackTarget(target))
+        return nullptr;
+
+    Player* bot = botAI->GetBot();
+    Unit* magtheridon = GetMagtheridon(bot);
+    if (target == magtheridon && IsMagtheridonDpsHoldActive(bot, magtheridon))
+        return nullptr;
+
+    return target;
+}
+
 bool IsCubeClicker(Player* bot)
 {
     return MagState(bot->GetInstanceId()).botToCubeAssignments.contains(bot->GetGUID());
