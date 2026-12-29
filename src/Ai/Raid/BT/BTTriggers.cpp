@@ -292,7 +292,7 @@ bool TeronGorefiendCastsShadowOfDeathTrigger::IsActiveInEncounter()
     // Once the bolt is launched, nothing cancels it.
     Spell* shadow = gorefiend->FindCurrentSpellBySpellId(Id(BtSpells::SPELL_SHADOW_OF_DEATH));
     return shadow && shadow->getState() == SPELL_STATE_PREPARING &&
-        shadow->m_targets.GetUnitTarget() == bot;
+        shadow->m_targets.GetUnitTargetGUID() == bot->GetGUID();
 }
 
 bool TeronGorefiendShouldPositionForVengefulSpiritTrigger::IsActiveInEncounter()
@@ -432,7 +432,7 @@ bool ReliquaryOfSoulsEssenceOfDesireCastingDeadenTrigger::IsActiveInEncounter()
 
     Spell* deaden = desire->FindCurrentSpellBySpellId(Id(BtSpells::SPELL_DEADEN));
     return deaden && deaden->getState() == SPELL_STATE_PREPARING &&
-        deaden->m_targets.GetUnitTarget() == bot;
+        deaden->m_targets.GetUnitTargetGUID() == bot->GetGUID();
 }
 
 // Mother Shahraz

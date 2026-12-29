@@ -93,6 +93,16 @@ std::string& trim(std::string& s);
 
 std::set<std::string> PlayerbotAI::unsecuredCommands;
 
+namespace
+{
+constexpr std::pair<uint16, char const*> MASTER_OUTGOING_HANDLERS[] = {
+    {SMSG_PARTY_COMMAND_RESULT, "party command"},
+    {MSG_RAID_READY_CHECK, "ready check"},
+    {MSG_RAID_READY_CHECK_FINISHED, "ready check finished"},
+    {SMSG_QUESTGIVER_OFFER_REWARD, "questgiver quest details"},
+};
+}
+
 PlayerbotChatHandler::PlayerbotChatHandler(Player* pMasterPlayer) : ChatHandler(pMasterPlayer->GetSession()) {}
 
 uint32 PlayerbotChatHandler::extractQuestId(std::string const str)
@@ -102,7 +112,11 @@ uint32 PlayerbotChatHandler::extractQuestId(std::string const str)
     return cId ? atol(cId) : 0;
 }
 
-void PacketHandlingHelper::AddHandler(uint16 opcode, std::string const handler) { handlers[opcode] = handler; }
+void PacketHandlingHelper::AddHandler(uint16 opcode, std::string const handler)
+{
+    handlers[opcode] = handler;
+    _handledOpcodes.set(opcode);
+}
 
 void PacketHandlingHelper::Handle(ExternalEventHelper& helper)
 {
@@ -122,7 +136,8 @@ void PacketHandlingHelper::AddPacket(WorldPacket const& packet)
     // assert(handlers);
     // assert(packet);
     // assert(packet.GetOpcode());
-    if (handlers.find(packet.GetOpcode()) != handlers.end())
+    uint16 const opcode = packet.GetOpcode();
+    if (opcode < _handledOpcodes.size() && _handledOpcodes[opcode])
         queue.push(WorldPacket(packet));
 }
 
@@ -229,10 +244,8 @@ PlayerbotAI::PlayerbotAI(Player* bot)
     botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_DESTROYED, "group destroyed");
     botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_LIST, "group list");
 
-    masterOutgoingPacketHandlers.AddHandler(SMSG_PARTY_COMMAND_RESULT, "party command");
-    masterOutgoingPacketHandlers.AddHandler(MSG_RAID_READY_CHECK, "ready check");
-    masterOutgoingPacketHandlers.AddHandler(MSG_RAID_READY_CHECK_FINISHED, "ready check finished");
-    masterOutgoingPacketHandlers.AddHandler(SMSG_QUESTGIVER_OFFER_REWARD, "questgiver quest details");
+    for (auto const& [opcode, handler] : MASTER_OUTGOING_HANDLERS)
+        masterOutgoingPacketHandlers.AddHandler(opcode, handler);
 
     // quest packet
     masterIncomingPacketHandlers.AddHandler(CMSG_QUESTGIVER_COMPLETE_QUEST, "complete quest");
@@ -982,7 +995,9 @@ void PlayerbotAI::HandleTeleportAck()
         }
 
         // simulate near teleport latency
-        SetNextCheckDelay(urand(1000, 2000));
+        if (!bot->IsInCombat())
+            SetNextCheckDelay(urand(1000, 2000));
+
         return;
     }
 }
@@ -1601,6 +1616,12 @@ void PlayerbotAI::HandleMasterOutgoingPacket(WorldPacket const& packet)
     masterOutgoingPacketHandlers.AddPacket(packet);
 }
 
+bool PlayerbotAI::HandlesMasterOutgoingPacket(uint16 opcode)
+{
+    return std::any_of(std::begin(MASTER_OUTGOING_HANDLERS), std::end(MASTER_OUTGOING_HANDLERS),
+                       [opcode](auto const& entry) { return entry.first == opcode; });
+}
+
 void PlayerbotAI::ChangeEngine(BotState type)
 {
     Engine* engine = engines[type];
@@ -1677,6 +1698,7 @@ void PlayerbotAI::DoNextAction(bool min)
         aiObjectContext->GetValue<Unit*>("enemy player target")->Set(nullptr);
         aiObjectContext->GetValue<ObjectGuid>("pull target")->Set(ObjectGuid::Empty);
         aiObjectContext->GetValue<ObjectGuid>("pull strategy target")->Set(ObjectGuid::Empty);
+        aiObjectContext->GetValue<GuidVector>("prioritized targets")->Reset();
         aiObjectContext->GetValue<LootObject>("loot target")->Set(LootObject());
         aiObjectContext->GetValue<LastMovement&>("last movement")->Get().Set(nullptr);
 
@@ -3278,12 +3300,6 @@ bool PlayerbotAI::HasAura(std::string const name, Unit* unit, bool maxStack, boo
     if (!IsValidUnit(unit))
         return false;
 
-    std::wstring wnamepart;
-    if (!Utf8toWStr(name, wnamepart))
-        return false;
-
-    wstrToLower(wnamepart);
-
     int auraAmount = 0;
 
     // Iterate through all aura types
@@ -3305,7 +3321,7 @@ bool PlayerbotAI::HasAura(std::string const name, Unit* unit, bool maxStack, boo
 
             // Check if the aura name matches
             std::string_view const auraName = spellInfo->SpellName[0];
-            if (auraName.empty() || auraName.length() != wnamepart.length() || !Utf8FitTo(auraName, wnamepart))
+            if (auraName.empty() || auraName.length() != name.length() || !StringEqualI(auraName, name))
                 continue;
 
             // Check if this is a valid aura for the bot
@@ -3364,12 +3380,6 @@ Aura* PlayerbotAI::GetAura(std::string const name, Unit* unit, bool checkIsOwner
     if (!IsValidUnit(unit))
         return nullptr;
 
-    std::wstring wnamepart;
-    if (!Utf8toWStr(name, wnamepart))
-        return nullptr;
-
-    wstrToLower(wnamepart);
-
     for (uint32 auraType = SPELL_AURA_BIND_SIGHT; auraType < TOTAL_AURAS; ++auraType)
     {
         Unit::AuraEffectList const& auras = unit->GetAuraEffectsByType((AuraType)auraType);
@@ -3382,10 +3392,10 @@ Aura* PlayerbotAI::GetAura(std::string const name, Unit* unit, bool checkIsOwner
             if (!spellInfo)
                 continue;
 
-            std::string const& auraName = spellInfo->SpellName[0];
+            std::string_view const auraName = spellInfo->SpellName[0];
 
             // Directly skip if name mismatch (both length and content)
-            if (auraName.empty() || auraName.length() != wnamepart.length() || !Utf8FitTo(auraName, wnamepart))
+            if (auraName.empty() || auraName.length() != name.length() || !StringEqualI(auraName, name))
                 continue;
 
             if (!IsRealAura(bot, aurEff, unit))
@@ -4520,15 +4530,18 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
             continue;
 
         Aura* aura = itr->second->GetBase();
-        if (!aura || aura->IsPassive() || aura->IsRemoved())
+        if (!aura)
+            continue;
+
+        SpellInfo const* spellInfo = aura->GetSpellInfo();
+        if (!spellInfo || spellInfo->Dispel != dispelType)
+            continue;
+
+        if (aura->IsPassive() || aura->IsRemoved())
             continue;
 
         if (sPlayerbotAIConfig.DispelAuraDuration && aura->GetDuration() &&
             aura->GetDuration() < (int32)sPlayerbotAIConfig.DispelAuraDuration)
-            continue;
-
-        SpellInfo const* spellInfo = aura->GetSpellInfo();
-        if (!spellInfo)
             continue;
 
         bool isPositiveSpell = spellInfo->IsPositive();
@@ -4538,7 +4551,7 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
         if (!isPositiveSpell && !isFriend)
             continue;
 
-        if (canDispel(spellInfo, dispelType))
+        if (canDispel(spellInfo))
             return true;
     }
 
@@ -4555,11 +4568,8 @@ inline int strcmpi(char const* s1, char const* s2)
 }
 #endif
 
-bool PlayerbotAI::canDispel(SpellInfo const* spellInfo, uint32 dispelType)
+bool PlayerbotAI::canDispel(SpellInfo const* spellInfo)
 {
-    if (spellInfo->Dispel != dispelType)
-        return false;
-
     if (!spellInfo->SpellName[0])
     {
         return true;
@@ -5681,38 +5691,6 @@ Item* PlayerbotAI::FindPoison() const
 {
     return FindItemInInventory([](ItemTemplate const* pItemProto) -> bool
                                { return pItemProto->Class == ITEM_CLASS_CONSUMABLE && pItemProto->SubClass == 6; });
-}
-
-// Find Ammo
-Item* PlayerbotAI::FindAmmo() const
-{
-    // Get equipped ranged weapon
-    if (Item* rangedWeapon = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED))
-    {
-        uint32 weaponSubClass = rangedWeapon->GetTemplate()->SubClass;
-        uint32 requiredAmmoType = 0;
-
-        // Determine the correct ammo type based on the weapon
-        switch (weaponSubClass)
-        {
-            case ITEM_SUBCLASS_WEAPON_GUN:
-                requiredAmmoType = ITEM_SUBCLASS_BULLET;
-                break;
-            case ITEM_SUBCLASS_WEAPON_BOW:
-            case ITEM_SUBCLASS_WEAPON_CROSSBOW:
-                requiredAmmoType = ITEM_SUBCLASS_ARROW;
-                break;
-            default:
-                return nullptr;  // Not a ranged weapon that requires ammo
-        }
-
-        // Search inventory for the correct ammo type
-        return FindItemInInventory(
-            [requiredAmmoType](ItemTemplate const* pItemProto) -> bool
-            { return pItemProto->Class == ITEM_CLASS_PROJECTILE && pItemProto->SubClass == requiredAmmoType; });
-    }
-
-    return nullptr;  // No ranged weapon equipped
 }
 
 // Find Consumable

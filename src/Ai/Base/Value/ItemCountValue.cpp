@@ -58,7 +58,7 @@ uint32 AmmoToLoadValue::Calculate()
     for (Item* item : AI_VALUE2(std::vector<Item*>, "inventory items", "ammo"))
     {
         ItemTemplate const* proto = item->GetTemplate();
-        if (item->IsInTrade() || proto->InventoryType != INVTYPE_AMMO || !bot->CheckAmmoCompatibility(proto))
+        if (proto->InventoryType != INVTYPE_AMMO || !bot->CheckAmmoCompatibility(proto))
             continue;
 
         // Better ammo replaces ammo that still works only if it expires, such as Nether Spikes. Other ammo is
