@@ -588,14 +588,6 @@ public:
     bool IsActive() override;
 };
 
-class NoAmmoTrigger : public Trigger
-{
-public:
-    NoAmmoTrigger(PlayerbotAI* botAI) : Trigger(botAI, "no ammo", 10 * IN_MILLISECONDS) {}
-
-    bool IsActive() override;
-};
-
 class HasAuraTrigger : public Trigger
 {
 public:

@@ -675,8 +675,6 @@ Value<Unit*>* BuffOnMainTankTrigger::GetTargetValue() { return context->GetValue
 
 bool NoAmmoTrigger::IsActive() { return AI_VALUE(uint32, "ammo to load") != 0; }
 
-bool NoAmmoTrigger::IsActive() { return AI_VALUE(uint32, "ammo to load") != 0; }
-
 bool NewPetTrigger::IsActive()
 {
     ObjectGuid currentPetGuid = ObjectGuid::Empty;
