@@ -294,9 +294,9 @@ bool MagtheridonSpreadRangedAction::Execute(Event /*event*/)
         return true;
     }
 
-    constexpr float safeDistFromPlayer = 6.0f;
-    Player* nearestPlayer = GetNearestPlayerInRadius(bot, safeDistFromPlayer);
-    return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), safeDistFromPlayer);
+    Player* nearestPlayer = GetNearestPlayerInRadius(bot, MAGTHERIDON_RANGED_SPREAD_DISTANCE);
+    return nearestPlayer &&
+        FleePosition(nearestPlayer->GetPosition(), MAGTHERIDON_RANGED_SPREAD_DISTANCE);
 }
 
 bool MagtheridonUseManticronCubeAction::Execute(Event /*event*/)

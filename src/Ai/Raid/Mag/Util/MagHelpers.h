@@ -98,7 +98,10 @@ inline constexpr float DEBRIS_CLEARANCE = DEBRIS_HAZARD_RADIUS + 2.0f;
 inline constexpr float DEBRIS_SUPPRESSION_RADIUS = DEBRIS_CLEARANCE + 5.0f;
 // Measured from the bot, so it has to cover the whole room, which is 98 yd at its widest.
 inline constexpr float DEBRIS_SEARCH_RADIUS = 100.0f;
+// Blaze drops a fire at a random player's position, and its Conflagration burns everybody within
+// 5 yd of it for 8s, even if they move out.
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 5.0f;
+inline constexpr float MAGTHERIDON_RANGED_SPREAD_DISTANCE = CONFLAGRATION_HAZARD_RADIUS + 1.0f;
 // Magtheridon casts Quake 28.3s after he breaks free and then every 56.3-64.3s. Each cast delays
 // the next Blast Nova by ~7s (6999ms in the boss script).
 inline constexpr uint32 QUAKE_DELAY_MS = 6999;

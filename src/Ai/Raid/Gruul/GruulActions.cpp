@@ -466,9 +466,9 @@ bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
             MovementPriority::MOVEMENT_COMBAT, true, backwards);
     }
 
-    constexpr float minSpreadDistance = 10.0f;
-    Player* nearestPlayer = GetNearestPlayerInRadius(bot, minSpreadDistance);
-    return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), minSpreadDistance);
+    Player* nearestPlayer = GetNearestPlayerInRadius(bot, GRUUL_RANGED_SPREAD_DISTANCE);
+    return nearestPlayer &&
+        FleePosition(nearestPlayer->GetPosition(), GRUUL_RANGED_SPREAD_DISTANCE);
 }
 
 // Bots have their own Cave In avoidance because avoid aoe reacts only once a bot is already taking
