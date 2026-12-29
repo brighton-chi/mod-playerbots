@@ -181,8 +181,8 @@ bool IsCeilingCollapsed(Player* bot)
 
 std::vector<Position> FindDebrisPositions(Player* bot)
 {
-    constexpr float searchRadius = 150.0f;
-    return GetDynamicObjectPositions(bot, searchRadius, Id(MagSpells::SPELL_DEBRIS_VISUAL));
+    return GetDynamicObjectPositions(
+        bot, DEBRIS_SEARCH_RADIUS, Id(MagSpells::SPELL_DEBRIS_VISUAL));
 }
 
 bool GetActiveDebrisPosition(PlayerbotAI* botAI, Position& debris)

@@ -86,7 +86,7 @@ bool UpdateMaulgarClassRoleAnnouncement(PlayerbotAI* botAI)
 {
     GruulInstanceState& state = GruulState(botAI->GetBot()->GetInstanceId());
     return UpdateClassRoleAnnouncement(
-        botAI, Id(GruulNpcs::NPC_HIGH_KING_MAULGAR), MAULGAR_SPAWN_POSITION,
+        botAI, Id(GruulNpcs::NPC_HIGH_KING_MAULGAR), MAULGAR_ROOM_CENTER,
         MAULGAR_CLASS_ROLE_ANNOUNCE_DISTANCE, MAULGAR_CLASS_ROLE_REARM_DISTANCE, {
             { KROSH_MAGE_TANK_ROLE, state.kroshMageTank },
             { KIGGLER_MOONKIN_TANK_ROLE, state.kigglerMoonkinTank },
@@ -145,7 +145,7 @@ GuidVector FindWildFelStalkerGuids(Player* bot)
         return {};
 
     GuidVector guids = FindCreatureGuidsAround(
-        bot, MAULGAR_SPAWN_POSITION, WILD_FEL_STALKER_SEARCH_RADIUS,
+        bot, MAULGAR_ROOM_CENTER, WILD_FEL_STALKER_SEARCH_RADIUS,
         { Id(GruulNpcs::NPC_WILD_FEL_STALKER) });
 
     std::sort(guids.begin(), guids.end());
@@ -181,7 +181,7 @@ GuidVector FindMaulgarCouncilGuids(Player* bot)
     };
 
     return FindCreatureGuidsAround(
-        bot, MAULGAR_SPAWN_POSITION, MAULGAR_COUNCIL_SEARCH_RADIUS, entries);
+        bot, MAULGAR_ROOM_CENTER, MAULGAR_COUNCIL_SEARCH_RADIUS, entries);
 }
 
 Unit* GetMaulgarCouncilMember(Player* bot, GruulNpcs npc)

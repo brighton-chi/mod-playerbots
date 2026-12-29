@@ -81,10 +81,11 @@ inline constexpr EncounterHelpers::ClassRole KIGGLER_MOONKIN_TANK_ROLE = {
     .role = { "class_role_kiggler_moonkin_tank", "Kiggler moonkin tank" },
     .candidate = { "class_role_class_balance_druid", "Balance Druid" },
 };
-// 90 yd is about the distance from Maulgar to where the hallway opens into the council room.
-inline constexpr float MAULGAR_CLASS_ROLE_ANNOUNCE_DISTANCE = 90.0f;
-// 150 yd is short of the instance portal and Gruul's room.
-inline constexpr float MAULGAR_CLASS_ROLE_REARM_DISTANCE = 150.0f;
+// The announce and rearm distances are measured from MAULGAR_ROOM_CENTER. 60 yd is about the
+// distance to where the hallway opens into the council room.
+inline constexpr float MAULGAR_CLASS_ROLE_ANNOUNCE_DISTANCE = 60.0f;
+// 130 yd is short of the instance portal and Gruul's room.
+inline constexpr float MAULGAR_CLASS_ROLE_REARM_DISTANCE = 130.0f;
 
 // Hold DPS cooldowns until Blindeye drops to this health. Hunters stop misdirecting then too.
 inline constexpr float BLINDEYE_ENGAGED_HEALTH_PCT = 75.0f;
@@ -109,15 +110,16 @@ inline constexpr int32 SPELLSTEAL_RESERVE_CASTS = 2;
 inline constexpr float MAULGAR_WHIRLWIND_HAZARD_RADIUS = 8.0f;
 inline constexpr float MAULGAR_WHIRLWIND_CLEARANCE = MAULGAR_WHIRLWIND_HAZARD_RADIUS + 4.0f;
 inline constexpr float MAULGAR_WHIRLWIND_HOLD_DISTANCE = 15.0f;
-// Measured from Maulgar's spawn. The ogre tank positions are all within about 60 yd of it, so
-// 100 yd covers the whole room.
-inline constexpr float MAULGAR_COUNCIL_SEARCH_RADIUS = 100.0f;
+// Measured from MAULGAR_ROOM_CENTER. The ogres have no evade boundary, so 70 yd covers the whole
+// room, from the closed portcullis to about 10 yd into the entrance hallway.
+inline constexpr float MAULGAR_COUNCIL_SEARCH_RADIUS = 70.0f;
 inline constexpr uint32 MAULGAR_COUNCIL_CACHE_INTERVAL_MS = 1000;
 // Olm summons a Wild Fel Stalker every 48.5s, so in practice you won't see more than 1 or 2.
 inline constexpr uint32 WILD_FEL_STALKER_CACHE_INTERVAL_MS = 1000;
 inline constexpr float WILD_FEL_STALKER_SEARCH_RADIUS = MAULGAR_COUNCIL_SEARCH_RADIUS;
 
-inline Position const MAULGAR_SPAWN_POSITION = { 145.786f, 190.979f, -11.542f };
+// The center of the smallest circle that covers the council room.
+inline Position const MAULGAR_ROOM_CENTER    = { 107.700f, 185.500f, -11.627f };
 inline Position const MAULGAR_TANK_POSITION  = {  90.686f, 167.047f, -13.234f };
 inline Position const OLM_TANK_POSITION      = { 101.050f, 219.359f,  -9.503f };
 inline Position const BLINDEYE_TANK_POSITION = {  99.681f, 213.989f, -10.345f };

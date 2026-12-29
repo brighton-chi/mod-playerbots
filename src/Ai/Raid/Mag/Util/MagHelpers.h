@@ -75,9 +75,9 @@ inline constexpr uint32 NORTHWEST_CHANNELER_DB_GUID = 90980;
 inline constexpr uint32 EAST_CHANNELER_DB_GUID      = 90982;
 inline constexpr uint32 NORTHEAST_CHANNELER_DB_GUID = 90981;
 
-// Measured from Magtheridon's spawn. The Channelers and cubes are all within about 40 yd of it, so
-// 100 yd covers the whole room.
-inline constexpr float MAG_ROOM_SEARCH_RADIUS = 100.0f;
+// Measured from Magtheridon's spawn point. The walls are within about 50 yd of it, and the door is
+// 54 yd away, so 55 yd covers the whole room.
+inline constexpr float MAG_ROOM_SEARCH_RADIUS = 55.0f;
 // Hold DPS cooldowns until the south Channeler, the first in the kill order, drops to this health.
 inline constexpr float CHANNELER_ENGAGED_HEALTH_PCT = 80.0f;
 // Hold DPS for this long after Magtheridon first becomes attackable.
@@ -89,13 +89,15 @@ inline constexpr uint32 BLAST_NOVA_INTERIM_MS = 48 * IN_MILLISECONDS;
 // How far from the center of their cubes the clickers wait for Blast Nova.
 inline constexpr float CUBE_WAIT_DISTANCE = 10.0f;
 // When a bot queues an action and pauses its AI for the same amount of time, either one can go
-// first. Pausing for one extra world update (50ms) makes sure it's the queued action.
+// first. Pausing for one extra world update makes sure it's the queued action.
 inline constexpr uint32 ONE_WORLD_UPDATE_MS = 50;
 // Debris hits players within 8 yd of where it lands, center to center.
 inline constexpr float DEBRIS_HAZARD_RADIUS = 8.0f;
 inline constexpr float DEBRIS_CLEARANCE = DEBRIS_HAZARD_RADIUS + 2.0f;
 // Distance for the multiplier, which is wider than the avoidance so bots don't run back in.
 inline constexpr float DEBRIS_SUPPRESSION_RADIUS = DEBRIS_CLEARANCE + 5.0f;
+// Measured from the bot, so it has to cover the whole room, which is 98 yd at its widest.
+inline constexpr float DEBRIS_SEARCH_RADIUS = 100.0f;
 inline constexpr float CONFLAGRATION_HAZARD_RADIUS = 5.0f;
 // Magtheridon casts Quake 28.3s after he breaks free and then every 56.3-64.3s. Each cast delays
 // the next Blast Nova by ~7s (6999ms in the boss script).
