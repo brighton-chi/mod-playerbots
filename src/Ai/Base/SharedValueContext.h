@@ -66,7 +66,6 @@ private:
 
     SharedValueContext(SharedValueContext&&) = delete;
     SharedValueContext& operator=(SharedValueContext&&) = delete;
-
 };
 
 #define sSharedValueContext SharedValueContext::instance()

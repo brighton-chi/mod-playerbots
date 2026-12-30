@@ -88,7 +88,12 @@ protected:
     template <class U, class... Args>
     void Register(std::string const& name, Args... args)
     {
-        creators[name] = [args...](PlayerbotAI* botAI) -> T* { return new U(botAI, args...); };
+        // Every lambda is a new type with its own std::function code. Most classes have no extra
+        // arguments, so share one type for them to keep object files below MSVC's section limit.
+        if constexpr (sizeof...(Args) == 0)
+            creators[name] = &CreateObject<U>;
+        else
+            creators[name] = [args...](PlayerbotAI* botAI) -> T* { return new U(botAI, args...); };
     }
 
     // Like Register, but also passes the name to U's constructor, ahead of the extra arguments.
@@ -97,6 +102,13 @@ protected:
     {
         creators[name] = [name, args...](PlayerbotAI* botAI) -> T*
         { return new U(botAI, name, args...); };
+    }
+
+private:
+    template <class U>
+    static T* CreateObject(PlayerbotAI* botAI)
+    {
+        return new U(botAI);
     }
 };
 

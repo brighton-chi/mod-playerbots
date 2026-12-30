@@ -128,7 +128,8 @@ public:
         RegisterNamed<ChatCommandTrigger>("cs");
         RegisterNamed<ChatCommandTrigger>("wts");
 
-        // "hire" isn't registered: its trigger isn't implemented and caused crashes.
+        // "hire" is not registered because HireAction uses the bot after logging it out, when it
+        // is already deleted.
         RegisterNamed<ChatCommandTrigger>("craft");
         RegisterNamed<ChatCommandTrigger>("flag");
         RegisterNamed<ChatCommandTrigger>("range");
