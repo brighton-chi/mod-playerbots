@@ -8,11 +8,12 @@
 #define PLAYERBOTS_NAMEDOBJECTCONTEXT_H
 
 #include "Common.h"
+#include <cstddef>
 #include <functional>
-#include <list>
 #include <set>
+#include <string>
+#include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 class PlayerbotAI;
@@ -80,6 +81,22 @@ public:
             keys.insert(it->first);
 
         return keys;
+    }
+
+protected:
+    // Registers a creator that builds a U from the bot's AI and any extra constructor arguments.
+    template <class U, class... Args>
+    void Register(std::string const& name, Args... args)
+    {
+        creators[name] = [args...](PlayerbotAI* botAI) -> T* { return new U(botAI, args...); };
+    }
+
+    // Like Register, but also passes the name to U's constructor, ahead of the extra arguments.
+    template <class U, class... Args>
+    void RegisterNamed(std::string const& name, Args... args)
+    {
+        creators[name] = [name, args...](PlayerbotAI* botAI) -> T*
+        { return new U(botAI, name, args...); };
     }
 };
 
