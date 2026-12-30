@@ -1286,8 +1286,17 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards, Retr
         if (rejectDrops && (!exact || z - dz > MAX_FLEE_DROP_RATIO * bot->GetExactDist2d(dx, dy)))
             return false;
 
-        return MoveTo(target->GetMapId(), exact ? dx : requestedX, exact ? dy : requestedY, exact ? dz : z, false,
-                      false, true, exact, MovementPriority::MOVEMENT_COMBAT, false, backwards);
+        float const destX = exact ? dx : requestedX;
+        float const destY = exact ? dy : requestedY;
+        float const destZ = exact ? dz : z;
+
+        // A bot on its way to this spot keeps that move. MoveTo refuses the same destination twice, so without
+        // this check the bot would turn to the next angle.
+        if (bot->isMoving() && IsDuplicateMove(destX, destY, destZ))
+            return true;
+
+        return MoveTo(target->GetMapId(), destX, destY, destZ, false, false, true, exact,
+                      MovementPriority::MOVEMENT_COMBAT, false, backwards);
     };
 
     for (float delta = 0; delta <= M_PI / 2; delta += M_PI / 8)
@@ -2041,12 +2050,10 @@ bool MovementAction::StepOutOfArea(Position const& centre, float radius, std::ve
         if (spot.GetExactDist(centre) < radius || !fits(spot))
             continue;
 
-        // Without this check, a bot already heading for this spot would turn toward the next one every other tick,
-        // because MoveTo refuses the same destination twice. The bot then takes longer to get out of the area.
-        if (bot->isMoving() && IsDuplicateMove(x, y, z))
-            return true;
-
-        if (MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_COMBAT))
+        // A bot on its way to this spot keeps that move. MoveTo refuses the same destination twice, so without
+        // this check the bot would turn to the next spot.
+        if ((bot->isMoving() && IsDuplicateMove(x, y, z)) ||
+            MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_COMBAT))
         {
             RecordFlee(centre, radius, bot->GetAngle(&spot));
             return true;
