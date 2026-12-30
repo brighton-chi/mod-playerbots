@@ -16,80 +16,29 @@ public:
     TbcDungeonSethekkHallsTriggerContext()
     {
         // Shared
-        creators["sethekk halls no encounter in progress"] =
-            &TbcDungeonSethekkHallsTriggerContext::sethekk_halls_no_encounter_in_progress;
+        Register<SethekkHallsNoEncounterInProgressTrigger>(
+            "sethekk halls no encounter in progress");
 
         // Trash
-        creators["time-lost controller drops charming totem"] =
-            &TbcDungeonSethekkHallsTriggerContext::time_lost_controller_drops_charming_totem;
-
-        creators["sethekk prophet casts fear"] =
-            &TbcDungeonSethekkHallsTriggerContext::sethekk_prophet_casts_fear;
+        Register<TimeLostControllerDropsCharmingTotemTrigger>(
+            "time-lost controller drops charming totem");
+        Register<SethekkProphetCastsFearTrigger>("sethekk prophet casts fear");
 
         // Darkweaver Syth
-        creators["darkweaver syth boss summons elementals"] =
-            &TbcDungeonSethekkHallsTriggerContext::darkweaver_syth_boss_summons_elementals;
+        Register<DarkweaverSythBossSummonsElementalsTrigger>(
+            "darkweaver syth boss summons elementals");
 
         // Anzu
-        creators["anzu encounter has two phases"] =
-            &TbcDungeonSethekkHallsTriggerContext::anzu_encounter_has_two_phases;
-
-        creators["anzu bird spirits provide buffs"] =
-            &TbcDungeonSethekkHallsTriggerContext::anzu_bird_spirits_provide_buffs;
+        Register<AnzuEncounterHasTwoPhasesTrigger>("anzu encounter has two phases");
+        Register<AnzuBirdSpiritsProvideBuffsTrigger>("anzu bird spirits provide buffs");
 
         // Talon King Ikiss
-        creators["talon king ikiss should be tanked"] =
-            &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_should_be_tanked;
-
-        creators["talon king ikiss ranged should stay near tank"] =
-            &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_ranged_should_stay_near_tank;
-
-        creators["talon king ikiss boss casting arcane explosion"] =
-            &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_boss_casting_arcane_explosion;
-
-        creators["talon king ikiss out of los"] =
-            &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_out_of_los;
-    }
-private:
-    static Trigger* sethekk_halls_no_encounter_in_progress(PlayerbotAI* botAI)
-    {
-        return new SethekkHallsNoEncounterInProgressTrigger(botAI);
-    }
-    static Trigger* time_lost_controller_drops_charming_totem(PlayerbotAI* botAI)
-    {
-        return new TimeLostControllerDropsCharmingTotemTrigger(botAI);
-    }
-    static Trigger* sethekk_prophet_casts_fear(PlayerbotAI* botAI)
-    {
-        return new SethekkProphetCastsFearTrigger(botAI);
-    }
-    static Trigger* darkweaver_syth_boss_summons_elementals(PlayerbotAI* botAI)
-    {
-        return new DarkweaverSythBossSummonsElementalsTrigger(botAI);
-    }
-    static Trigger* anzu_encounter_has_two_phases(PlayerbotAI* botAI)
-    {
-        return new AnzuEncounterHasTwoPhasesTrigger(botAI);
-    }
-    static Trigger* anzu_bird_spirits_provide_buffs(PlayerbotAI* botAI)
-    {
-        return new AnzuBirdSpiritsProvideBuffsTrigger(botAI);
-    }
-    static Trigger* talon_king_ikiss_should_be_tanked(PlayerbotAI* botAI)
-    {
-        return new TalonKingIkissShouldBeTankedTrigger(botAI);
-    }
-    static Trigger* talon_king_ikiss_ranged_should_stay_near_tank(PlayerbotAI* botAI)
-    {
-        return new TalonKingIkissRangedShouldStayNearTankTrigger(botAI);
-    }
-    static Trigger* talon_king_ikiss_boss_casting_arcane_explosion(PlayerbotAI* botAI)
-    {
-        return new TalonKingIkissBossCastingArcaneExplosionTrigger(botAI);
-    }
-    static Trigger* talon_king_ikiss_out_of_los(PlayerbotAI* botAI)
-    {
-        return new TalonKingIkissOutOfLosTrigger(botAI);
+        Register<TalonKingIkissShouldBeTankedTrigger>("talon king ikiss should be tanked");
+        Register<TalonKingIkissRangedShouldStayNearTankTrigger>(
+            "talon king ikiss ranged should stay near tank");
+        Register<TalonKingIkissBossCastingArcaneExplosionTrigger>(
+            "talon king ikiss boss casting arcane explosion");
+        Register<TalonKingIkissOutOfLosTrigger>("talon king ikiss out of los");
     }
 };
 
