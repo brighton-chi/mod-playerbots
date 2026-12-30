@@ -15,21 +15,29 @@ class TbcDungeonSethekkHallsActionContext : public NamedObjectContext<Action>
 public:
     TbcDungeonSethekkHallsActionContext()
     {
+        // Shared
+        creators["sethekk halls reset encounter states"] =
+            &TbcDungeonSethekkHallsActionContext::sethekk_halls_reset_encounter_states;
+
+        // Trash
         creators["time-lost controller mark charming totem"] =
             &TbcDungeonSethekkHallsActionContext::time_lost_controller_mark_charming_totem;
 
         creators["sethekk prophet set tremor totem"] =
             &TbcDungeonSethekkHallsActionContext::sethekk_prophet_set_tremor_totem;
 
-        creators["darkweaver syth mark elementals"] =
-            &TbcDungeonSethekkHallsActionContext::darkweaver_syth_mark_elementals;
+        // Darkweaver Syth
+        creators["darkweaver syth mark target"] =
+            &TbcDungeonSethekkHallsActionContext::darkweaver_syth_mark_target;
 
+        // Anzu
         creators["anzu alternate marks on boss"] =
             &TbcDungeonSethekkHallsActionContext::anzu_alternate_marks_on_boss;
 
         creators["anzu cast heal over time spell on bird spirit"] =
             &TbcDungeonSethekkHallsActionContext::anzu_cast_heal_over_time_spell_on_bird_spirit;
 
+        // Talon King Ikiss
         creators["talon king ikiss position tank near pillar"] =
             &TbcDungeonSethekkHallsActionContext::talon_king_ikiss_position_tank_near_pillar;
 
@@ -43,6 +51,10 @@ public:
             &TbcDungeonSethekkHallsActionContext::talon_king_ikiss_move_within_los;
     }
 private:
+    static Action* sethekk_halls_reset_encounter_states(PlayerbotAI* botAI)
+    {
+        return new SethekkHallsResetEncounterStatesAction(botAI);
+    }
     static Action* time_lost_controller_mark_charming_totem(PlayerbotAI* botAI)
     {
         return new TimeLostControllerMarkCharmingTotemAction(botAI);
@@ -51,9 +63,9 @@ private:
     {
         return new SethekkProphetSetTremorTotemAction(botAI);
     }
-    static Action* darkweaver_syth_mark_elementals(PlayerbotAI* botAI)
+    static Action* darkweaver_syth_mark_target(PlayerbotAI* botAI)
     {
-        return new DarkweaverSythMarkElementalsAction(botAI);
+        return new DarkweaverSythMarkTargetAction(botAI);
     }
     static Action* anzu_alternate_marks_on_boss(PlayerbotAI* botAI)
     {

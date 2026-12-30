@@ -6,10 +6,8 @@
 
 #include "SethMultipliers.h"
 #include "EncounterHelpers.h"
-#include "FollowActions.h"
 #include "GenericSpellActions.h"
-#include "HunterActions.h"
-#include "MageActions.h"
+#include "MovementActions.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
 #include "SethActions.h"
@@ -19,6 +17,8 @@
 
 using namespace SethShared;
 using namespace EncounterHelpers;
+
+// Trash
 
 float SethekkProphetKeepTremorTotemMultiplier::GetValue(Action* action)
 {
@@ -43,6 +43,9 @@ float SethekkProphetKeepTremorTotemMultiplier::GetValue(Action* action)
     return FindThreatTarget(bot, "sethekk prophet") ? 0.0f : 1.0f;
 }
 
+// Anzu
+
+// This isn't gated on the encounter because Spell Bomb can outlast Anzu.
 float AnzuControlSpellCastingWithSpellBombMultiplier::GetValue(Action* action)
 {
     if (!dynamic_cast<CastSpellAction*>(action))
@@ -65,11 +68,10 @@ float AnzuControlSpellCastingWithSpellBombMultiplier::GetValue(Action* action)
     return mainTank->GetHealthPct() > 50.0f ? 0.0f : 1.0f;
 }
 
-float TalonKingIkissDelayBloodlustAndHeroismMultiplier::GetValue(Action* action)
-{
-    if (botAI->GetState() == BOT_STATE_NON_COMBAT)
-        return 1.0f;
+// Talon King Ikiss
 
+float TalonKingIkissDelayBloodlustAndHeroismMultiplier::GetValueInEncounter(Action* action)
+{
     if (bot->getClass() != CLASS_SHAMAN)
         return 1.0f;
 
@@ -79,41 +81,38 @@ float TalonKingIkissDelayBloodlustAndHeroismMultiplier::GetValue(Action* action)
         return 1.0f;
     }
 
-    Unit* ikiss = FindThreatTarget(bot, "talon king ikiss");
+    Unit* ikiss = GetEncounterBoss();
     if (!ikiss)
         return 1.0f;
 
     return ikiss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
-float TalonKingIkissControlMovementMultiplier::GetValue(Action* action)
+float TalonKingIkissControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    bool const isAlwaysDisabled =
-        dynamic_cast<CombatFormationMoveAction*>(action) ||
-        dynamic_cast<FleeAction*>(action) ||
-        dynamic_cast<CastBlinkBackAction*>(action) ||
-        dynamic_cast<CastDisengageAction*>(action);
+    if (IsBlinkOrDisengage(bot, action))
+        return 0.0f;
 
-    if (!isAlwaysDisabled &&
-        !dynamic_cast<MovementAction*>(action) &&
+    if (!dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
         return 1.0f;
     }
 
-    if (dynamic_cast<TankFaceAction*>(action) ||
-        dynamic_cast<SetBehindTargetAction*>(action) ||
-        dynamic_cast<TalonKingIkissLosArcaneExplosionAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    Unit* ikiss = FindThreatTarget(bot, "talon king ikiss");
-    if (!ikiss)
+    if (dynamic_cast<TalonKingIkissLosArcaneExplosionAction*>(action))
         return 1.0f;
 
-    if (isAlwaysDisabled)
+    if (dynamic_cast<FleeAction*>(action))
         return 0.0f;
 
-    return ikiss->HasAura(Id(SethSpells::SPELL_ARCANE_BUBBLE)) ? 0.0f : 1.0f;
+    // Block disperse, but not the subclasses that turn Ikiss and get melee behind him.
+    if (dynamic_cast<CombatFormationMoveAction*>(action) &&
+        !dynamic_cast<TankFaceAction*>(action) &&
+        !dynamic_cast<SetBehindTargetAction*>(action))
+    {
+        return 0.0f;
+    }
+
+    Unit* ikiss = GetEncounterBoss();
+    return ikiss && ikiss->HasAura(Id(SethSpells::SPELL_ARCANE_BUBBLE)) ? 0.0f : 1.0f;
 }

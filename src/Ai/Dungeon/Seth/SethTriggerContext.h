@@ -15,26 +15,34 @@ class TbcDungeonSethekkHallsTriggerContext : public NamedObjectContext<Trigger>
 public:
     TbcDungeonSethekkHallsTriggerContext()
     {
+        // Shared
+        creators["sethekk halls no encounter in progress"] =
+            &TbcDungeonSethekkHallsTriggerContext::sethekk_halls_no_encounter_in_progress;
+
+        // Trash
         creators["time-lost controller drops charming totem"] =
             &TbcDungeonSethekkHallsTriggerContext::time_lost_controller_drops_charming_totem;
 
         creators["sethekk prophet casts fear"] =
             &TbcDungeonSethekkHallsTriggerContext::sethekk_prophet_casts_fear;
 
+        // Darkweaver Syth
         creators["darkweaver syth boss summons elementals"] =
             &TbcDungeonSethekkHallsTriggerContext::darkweaver_syth_boss_summons_elementals;
 
+        // Anzu
         creators["anzu encounter has two phases"] =
             &TbcDungeonSethekkHallsTriggerContext::anzu_encounter_has_two_phases;
 
         creators["anzu bird spirits provide buffs"] =
             &TbcDungeonSethekkHallsTriggerContext::anzu_bird_spirits_provide_buffs;
 
-        creators["talon king ikiss ranged should stay near tank"] =
-            &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_ranged_should_stay_near_tank;
-
+        // Talon King Ikiss
         creators["talon king ikiss should be tanked"] =
             &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_should_be_tanked;
+
+        creators["talon king ikiss ranged should stay near tank"] =
+            &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_ranged_should_stay_near_tank;
 
         creators["talon king ikiss boss casting arcane explosion"] =
             &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_boss_casting_arcane_explosion;
@@ -43,6 +51,10 @@ public:
             &TbcDungeonSethekkHallsTriggerContext::talon_king_ikiss_out_of_los;
     }
 private:
+    static Trigger* sethekk_halls_no_encounter_in_progress(PlayerbotAI* botAI)
+    {
+        return new SethekkHallsNoEncounterInProgressTrigger(botAI);
+    }
     static Trigger* time_lost_controller_drops_charming_totem(PlayerbotAI* botAI)
     {
         return new TimeLostControllerDropsCharmingTotemTrigger(botAI);
@@ -63,13 +75,13 @@ private:
     {
         return new AnzuBirdSpiritsProvideBuffsTrigger(botAI);
     }
-    static Trigger* talon_king_ikiss_ranged_should_stay_near_tank(PlayerbotAI* botAI)
-    {
-        return new TalonKingIkissRangedShouldStayNearTankTrigger(botAI);
-    }
     static Trigger* talon_king_ikiss_should_be_tanked(PlayerbotAI* botAI)
     {
         return new TalonKingIkissShouldBeTankedTrigger(botAI);
+    }
+    static Trigger* talon_king_ikiss_ranged_should_stay_near_tank(PlayerbotAI* botAI)
+    {
+        return new TalonKingIkissRangedShouldStayNearTankTrigger(botAI);
     }
     static Trigger* talon_king_ikiss_boss_casting_arcane_explosion(PlayerbotAI* botAI)
     {
