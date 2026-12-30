@@ -1290,8 +1290,7 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards, Retr
         float const destY = exact ? dy : requestedY;
         float const destZ = exact ? dz : z;
 
-        // A bot on its way to this spot keeps that move. MoveTo refuses the same destination twice, so without
-        // this check the bot would turn to the next angle.
+        // MoveTo refuses a repeat of the current destination, which would turn the bot to the next angle.
         if (bot->isMoving() && IsDuplicateMove(destX, destY, destZ))
             return true;
 
@@ -2050,8 +2049,7 @@ bool MovementAction::StepOutOfArea(Position const& centre, float radius, std::ve
         if (spot.GetExactDist(centre) < radius || !fits(spot))
             continue;
 
-        // A bot on its way to this spot keeps that move. MoveTo refuses the same destination twice, so without
-        // this check the bot would turn to the next spot.
+        // MoveTo refuses a repeat of the current destination, which would turn the bot to the next spot.
         if ((bot->isMoving() && IsDuplicateMove(x, y, z)) ||
             MoveTo(bot->GetMapId(), x, y, z, false, false, true, false, MovementPriority::MOVEMENT_COMBAT))
         {
