@@ -745,7 +745,8 @@ bool MuruShouldManagePetAggressionTrigger::IsActiveInEncounter()
         return false;
 
     Unit* muru = GetEncounterBoss();
-    return muru && IsMinionStanceWrongForHold(bot, ShouldMuruPetsBePassive(botAI, muru));
+    bool const shouldBePassive = muru && ShouldMuruPetsBePassive(botAI, muru);
+    return IsMinionStanceWrongForHold(bot, shouldBePassive);
 }
 
 bool MuruPetShouldSwitchTargetTrigger::IsActiveInEncounter()
