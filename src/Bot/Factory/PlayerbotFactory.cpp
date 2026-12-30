@@ -173,18 +173,22 @@ bool HasCreatureSpawnRow(uint32 entry)
         for (auto const& itr : sObjectMgr->GetAllCreatureData())
         {
             CreatureData const& data = itr.second;
-            entries.insert(data.id);
 
-            if (SpawnEntryList const* spawnEntries =
-                    sObjectMgr->GetSpawnEntries(SPAWN_TYPE_CREATURE, data.spawnId))
-                for (SpawnEntryChoice const& choice : *spawnEntries)
+            // A group's entry list replaces the entries of its members
+            SpawnGroupRollData const* groupRoll =
+                sObjectMgr->GetSpawnGroupRollData(data.spawnGroupId, SPAWN_TYPE_CREATURE);
+            if (groupRoll && !groupRoll->entries.empty())
+            {
+                for (SpawnGroupEntryLimit const& limit : groupRoll->entries)
+                    entries.insert(limit.entry);
+            }
+            else if (SpawnEntryList const* choices = sObjectMgr->GetSpawnEntries(SPAWN_TYPE_CREATURE, data.spawnId))
+            {
+                for (SpawnEntryChoice const& choice : *choices)
                     entries.insert(choice.entry);
-
-            if (data.spawnGroupId)
-                if (SpawnGroupRollData const* groupRoll =
-                        sObjectMgr->GetSpawnGroupRollData(data.spawnGroupId, SPAWN_TYPE_CREATURE))
-                    for (SpawnGroupEntryLimit const& limit : groupRoll->entries)
-                        entries.insert(limit.entry);
+            }
+            else
+                entries.insert(data.id);
         }
         return entries;
     }();

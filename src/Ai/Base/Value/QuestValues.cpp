@@ -9,7 +9,6 @@
 #include "MapMgr.h"
 #include "Playerbots.h"
 #include "SharedValueContext.h"
-#include <algorithm>
 #include <vector>
 
 // What kind of a relation does this entry have with this quest.
@@ -63,28 +62,25 @@ void FindQuestObjectData::GetObjectiveEntries()
     relationMap = GAI_VALUE(entryQuestRelationMap, "entry quest relation");
 }
 
-// Every entry a spawn point can hold: the base from `creature`, its `spawn_entry` alternates, and the
-// `spawn_group_entry` list of its group. The group list is shared, so a member may never roll some of its entries.
+// Every entry a spawn point can hold. As in the core, that is the `spawn_group_entry` list of its group if there is
+// one, otherwise its own `spawn_entry` list, otherwise its `id` from `creature`.
 static std::vector<uint32> SpawnEntries(CreatureData const& creData)
 {
     std::vector<uint32> entries;
-    auto addEntry = [&entries](uint32 entry)
+
+    SpawnGroupRollData const* groupRoll = sObjectMgr->GetSpawnGroupRollData(creData.spawnGroupId, SPAWN_TYPE_CREATURE);
+    if (groupRoll && !groupRoll->entries.empty())
     {
-        if (entry && std::find(entries.begin(), entries.end(), entry) == entries.end())
-            entries.push_back(entry);
-    };
-
-    addEntry(creData.id);
-
-    if (SpawnEntryList const* spawnEntries = sObjectMgr->GetSpawnEntries(SPAWN_TYPE_CREATURE, creData.spawnId))
-        for (SpawnEntryChoice const& choice : *spawnEntries)
-            addEntry(choice.entry);
-
-    if (creData.spawnGroupId)
-        if (SpawnGroupRollData const* groupRoll =
-                sObjectMgr->GetSpawnGroupRollData(creData.spawnGroupId, SPAWN_TYPE_CREATURE))
-            for (SpawnGroupEntryLimit const& limit : groupRoll->entries)
-                addEntry(limit.entry);
+        for (SpawnGroupEntryLimit const& limit : groupRoll->entries)
+            entries.push_back(limit.entry);
+    }
+    else if (SpawnEntryList const* choices = sObjectMgr->GetSpawnEntries(SPAWN_TYPE_CREATURE, creData.spawnId))
+    {
+        for (SpawnEntryChoice const& choice : *choices)
+            entries.push_back(choice.entry);
+    }
+    else
+        entries.push_back(creData.id);
 
     return entries;
 }
@@ -97,9 +93,6 @@ void FindQuestObjectData::operator()(CreatureData const& creData)
     // is filed under. It resolves by spawnId, and consumers read the map key.
     for (uint32 entry : SpawnEntries(creData))
     {
-        if (!entry)
-            continue;
-
         auto relations = relationMap.find(int32(entry));
         if (relations == relationMap.end())
             continue;
