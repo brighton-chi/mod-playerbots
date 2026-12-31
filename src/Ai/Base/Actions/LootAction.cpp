@@ -21,6 +21,9 @@
 #include "ServerFacade.h"
 #include "UseItemAction.h"
 #include <algorithm>
+#include <set>
+#include <unordered_set>
+#include <vector>
 
 namespace
 {
@@ -510,6 +513,7 @@ bool StoreLootAction::Execute(Event event)
         bot->SetLootGUID(guid);
 
     std::vector<Player*> const questLootReceivers = LootObject::GetQuestLootReceivers(bot, guid.IsCreatureOrVehicle());
+    bool const isOrdered = availableLoot->IsOrdered(guid);
 
     if (gold > 0)
     {
@@ -544,7 +548,7 @@ bool StoreLootAction::Execute(Event event)
             continue;
 
         // Opening spells deliver gameobject loot as LOOT_SKINNING, which skips IsLootAllowed above.
-        if (loot_type == LOOT_SKINNING && ShouldLeaveForReceivers(proto, questLootReceivers))
+        if (loot_type == LOOT_SKINNING && !isOrdered && ShouldLeaveForReceivers(proto, questLootReceivers))
             continue;
 
         // Skip loot that isn't useful when bags are nearly full.

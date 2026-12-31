@@ -15,6 +15,11 @@
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -56,6 +61,12 @@ bool UseItemAction::Execute(Event event)
     std::vector<Item*> items = AI_VALUE2(std::vector<Item*>, "inventory items", name);
     GuidVector gos = chat->parseGameobjects(name);
 
+    // Automatic use, such as "rpg use", does not have an owner.
+    bool const isOrder = event.HasOwner();
+    LootObjectStack* availableLoot = AI_VALUE(LootObjectStack*, "available loot");
+    if (isOrder)
+        availableLoot->EndOrder();
+
     if (gos.empty())
     {
         if (!items.empty())
@@ -66,9 +77,28 @@ bool UseItemAction::Execute(Event event)
     else
     {
         if (items.empty())
-            return UseGameObject(*gos.begin());
-        else
-            return UseItemOnGameObject(*items.begin(), *gos.begin());
+            return UseGameObject(*gos.begin(), isOrder);
+
+        ObjectGuid const guid = *gos.begin();
+        GameObject* go = botAI->GetGameObject(guid);
+        bool const isLootOrder = isOrder && go && go->GetGOInfo()->GetLootId();
+        if (isLootOrder)
+            availableLoot->OrderLoot(guid);
+
+        if (UseItemOnGameObject(*items.begin(), guid))
+        {
+            if (isLootOrder)
+                availableLoot->BeginLoot(guid);
+
+            return true;
+        }
+
+        if (isLootOrder)
+            availableLoot->EndOrder();
+
+        botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+            "gameobject_open_failed_error", "Could not approach or open the game object", {}));
+        return false;
     }
 
     botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault("use_item_none_available",
@@ -76,10 +106,15 @@ bool UseItemAction::Execute(Event event)
     return false;
 }
 
-bool UseItemAction::UseGameObject(ObjectGuid guid)
+bool UseItemAction::UseGameObject(ObjectGuid guid, bool isOrder)
 {
-    auto fail = [this](char const* name, char const* defaultText)
+    LootObjectStack* availableLoot = AI_VALUE(LootObjectStack*, "available loot");
+    auto fail = [this, availableLoot, isOrder](char const* name, char const* defaultText)
     {
+        // A failed automatic use must not end the order of a player.
+        if (isOrder)
+            availableLoot->EndOrder();
+
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(name, defaultText, {}));
         return false;
     };
@@ -105,6 +140,9 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
 
     if (go->GetGoType() == GAMEOBJECT_TYPE_CHEST || go->GetGOInfo()->GetLootId())
     {
+        if (isOrder)
+            availableLoot->OrderLoot(guid);
+
         LootObject loot(bot, guid);
         if (!loot.IsLootPossible(bot))
             return fail("gameobject_cannot_loot_error",
@@ -121,7 +159,6 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
                         "Move closer or enable the loot or gather strategy to approach this object");
 
         LootObject previous = AI_VALUE(LootObject, "loot target");
-        LootObjectStack* availableLoot = AI_VALUE(LootObjectStack*, "available loot");
         bool added = availableLoot->Add(guid);
         context->GetValue<LootObject>("loot target")->Set(loot);
 
@@ -145,11 +182,24 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
         return true;
     }
 
-    if (go->GetGOInfo()->GetLockId() && go->HasFlag(GAMEOBJECT_FLAGS, GO_FLAG_LOCKED))
-        return fail("gameobject_nonloot_locked_error", "This non-loot object requires an opening spell or key");
-
     if (!go->IsWithinDistInMap(bot, go->GetInteractionDistance()))
         return fail("gameobject_interact_out_of_range_error", "Move closer to interact with this game object");
+
+    if (isOrder && go->HasFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE))
+        return fail("gameobject_not_eligible_error", "Game object is not currently eligible for interaction");
+
+    // The core ignores a direct use if the key has its own "open lock" spell, as the Essence-Infused Moonstone does.
+    bool const canUseDirectly = go->CanBeUsedDirectlyBy(bot);
+    if (isOrder && !canUseDirectly)
+    {
+        if (Item* key = FindLockKey(go))
+            return UseItemOnGameObject(key, guid) ||
+                   fail("gameobject_open_failed_error", "Could not approach or open the game object");
+    }
+
+    uint32 const lockId = go->GetGOInfo()->GetLockId();
+    if (lockId && go->HasFlag(GAMEOBJECT_FLAGS, GO_FLAG_LOCKED))
+        return fail("gameobject_nonloot_locked_error", "This non-loot object requires an opening spell or key");
 
     if (bot->isMoving())
         bot->StopMoving();
@@ -167,9 +217,35 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
         bot->GetSession()->HandleGameobjectReportUse(report);
     }
 
+    if (isOrder && !canUseDirectly)
+    {
+        if (lockId)
+            return fail("gameobject_nonloot_locked_error", "This non-loot object requires an opening spell or key");
+
+        return fail("gameobject_not_eligible_error", "Game object is not currently eligible for interaction");
+    }
+
     botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
         "gameobject_interaction_requested", "Game object interaction requested", {}));
     return true;
+}
+
+Item* UseItemAction::FindLockKey(GameObject* go)
+{
+    LockEntry const* lock = sLockStore.LookupEntry(go->GetGOInfo()->GetLockId());
+    if (!lock)
+        return nullptr;
+
+    for (uint8 i = 0; i < MAX_LOCK_CASE; ++i)
+    {
+        if (lock->Type[i] != LOCK_KEY_ITEM || !lock->Index[i])
+            continue;
+
+        if (Item* key = bot->GetItemByEntry(lock->Index[i]))
+            return key;
+    }
+
+    return nullptr;
 }
 
 bool UseItemAction::UseItemAuto(Item* item) { return UseItem(item, ObjectGuid::Empty, nullptr); }
@@ -197,6 +273,15 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
     GameObject* goTarget = goGuid ? botAI->GetGameObject(goGuid) : nullptr;
     if (goGuid && (!goTarget || !goTarget->isSpawned()))
         return false;
+
+    if (goTarget)
+    {
+        // A follow generator moves the bot again after StopMoving, and a move cancels the cast.
+        if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE)
+            bot->GetMotionMaster()->Clear();
+
+        bot->StopMoving();
+    }
 
     uint32 spellId = 0;
     ItemTemplate const* itemProto = item->GetTemplate();
