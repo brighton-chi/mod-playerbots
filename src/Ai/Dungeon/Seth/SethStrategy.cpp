@@ -57,4 +57,5 @@ void TbcDungeonSethekkHallsStrategy::InitMultipliers(std::vector<Multiplier*>& m
     // Talon King Ikiss
     multipliers.push_back(new TalonKingIkissDelayBloodlustAndHeroismMultiplier(botAI));
     multipliers.push_back(new TalonKingIkissControlMovementMultiplier(botAI));
+    multipliers.push_back(new TalonKingIkissDontDropTargetMultiplier(botAI));
 }

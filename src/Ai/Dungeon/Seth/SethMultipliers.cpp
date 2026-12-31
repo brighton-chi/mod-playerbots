@@ -5,6 +5,7 @@
  */
 
 #include "SethMultipliers.h"
+#include "ChooseTargetActions.h"
 #include "EncounterHelpers.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
@@ -61,11 +62,9 @@ float AnzuControlSpellCastingWithSpellBombMultiplier::GetValue(Action* action)
         return 0.0f;
 
     // For healer
+    constexpr float needHealHealthPct = 50.0f;
     Player* mainTank = GetGroupMainTank(bot);
-    if (!mainTank)
-        return 1.0f;
-
-    return mainTank->GetHealthPct() > 50.0f ? 0.0f : 1.0f;
+    return mainTank && mainTank->GetHealthPct() > needHealHealthPct ? 0.0f : 1.0f;
 }
 
 // Talon King Ikiss
@@ -82,27 +81,12 @@ float TalonKingIkissDelayBloodlustAndHeroismMultiplier::GetValueInEncounter(Acti
     }
 
     Unit* ikiss = GetEncounterBoss();
-    if (!ikiss)
-        return 1.0f;
-
-    return ikiss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
+    return !ikiss || ikiss->GetHealthPct() > BOSS_ENGAGED_HEALTH_PCT ? 0.0f : 1.0f;
 }
 
 float TalonKingIkissControlMovementMultiplier::GetValueInEncounter(Action* action)
 {
-    if (IsBlinkOrDisengage(bot, action))
-        return 0.0f;
-
-    if (!dynamic_cast<MovementAction*>(action) &&
-        !dynamic_cast<CastReachTargetSpellAction*>(action))
-    {
-        return 1.0f;
-    }
-
-    if (dynamic_cast<TalonKingIkissLosArcaneExplosionAction*>(action))
-        return 1.0f;
-
-    if (dynamic_cast<FleeAction*>(action))
+    if (IsBlinkOrDisengage(bot, action) || dynamic_cast<FleeAction*>(action))
         return 0.0f;
 
     // Block disperse, but not the subclasses that turn Ikiss and get melee behind him.
@@ -113,6 +97,23 @@ float TalonKingIkissControlMovementMultiplier::GetValueInEncounter(Action* actio
         return 0.0f;
     }
 
+    // During Arcane Explosion, don't execute any movements other than LoSing the spell.
+    if (!dynamic_cast<MovementAction*>(action) &&
+        !dynamic_cast<CastReachTargetSpellAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    if (dynamic_cast<TalonKingIkissLosArcaneExplosionAction*>(action))
+        return 1.0f;
+
     Unit* ikiss = GetEncounterBoss();
     return ikiss && ikiss->HasAura(Id(SethSpells::SPELL_ARCANE_BUBBLE)) ? 0.0f : 1.0f;
+}
+
+// Keep bots in their combat engine during the whole encounter. They would otherwise switch into
+// their non-combat engines when LoSing Arcane Explosion.
+float TalonKingIkissDontDropTargetMultiplier::GetValueInEncounter(Action* action)
+{
+    return dynamic_cast<DropTargetAction*>(action) ? 0.0f : 1.0f;
 }

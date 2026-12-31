@@ -82,4 +82,16 @@ protected:
     float GetValueInEncounter(Action* action) override;
 };
 
+class TalonKingIkissDontDropTargetMultiplier : public SethekkHallsEncounterMultiplier
+{
+public:
+    TalonKingIkissDontDropTargetMultiplier(PlayerbotAI* botAI)
+        : SethekkHallsEncounterMultiplier(
+            botAI, "talon king ikiss don't drop target",
+            SethShared::SethBosses::DATA_IKISS) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
 #endif
