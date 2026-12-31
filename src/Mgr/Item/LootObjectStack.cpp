@@ -553,9 +553,9 @@ bool LootObjectStack::CanAttemptLoot(ObjectGuid guid) const
 
 void LootObjectStack::OrderLoot(ObjectGuid guid)
 {
-    // Clear the retry delay and the pending loot of an earlier failure, or a repeated order fails at once.
+    // Clear the retry delay and the pending loot of an earlier failure, or the new order fails at once.
     Remove(guid);
-    CancelLoot(guid);
+    CancelLoot(_pendingLoot);
     _orderedLoot = guid;
     _orderUntil = std::chrono::steady_clock::now() + LOOT_ORDER_TIME;
 }
