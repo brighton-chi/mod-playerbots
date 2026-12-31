@@ -104,9 +104,9 @@ void LootObject::Refresh(Player* bot, ObjectGuid lootGUID)
 
         // Releasing a consumable chest despawns it even with the quest item still inside.
         std::vector<Player*> const questLootReceivers = GetQuestLootReceivers(bot);
-        LootObjectStack* availableLoot =
-            botAI->GetAiObjectContext()->GetValue<LootObjectStack*>("available loot")->Get();
-        bool const leavesQuestLoot = !questLootReceivers.empty() && !availableLoot->IsOrdered(lootGUID);
+        bool const leavesQuestLoot =
+            !questLootReceivers.empty() &&
+            !botAI->GetAiObjectContext()->GetValue<LootObjectStack*>("available loot")->Get()->IsOrdered(lootGUID);
         if (leavesQuestLoot &&
             (go->ActivateToQuest(bot) || std::any_of(questLootReceivers.begin(), questLootReceivers.end(),
                                                      [go](Player* receiver) { return go->ActivateToQuest(receiver); })))
@@ -553,8 +553,9 @@ bool LootObjectStack::CanAttemptLoot(ObjectGuid guid) const
 
 void LootObjectStack::OrderLoot(ObjectGuid guid)
 {
-    // Clear the retry delay of an earlier failure, or a repeated order fails at once.
+    // Clear the retry delay and the pending loot of an earlier failure, or a repeated order fails at once.
     Remove(guid);
+    CancelLoot(guid);
     _orderedLoot = guid;
     _orderUntil = std::chrono::steady_clock::now() + LOOT_ORDER_TIME;
 }

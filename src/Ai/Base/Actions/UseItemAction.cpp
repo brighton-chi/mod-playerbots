@@ -15,6 +15,7 @@
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
+#include "SmartScriptMgr.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -47,6 +48,33 @@ bool CanUseOnTheMove(ItemTemplate const* proto)
 
     return hasSpell;
 }
+
+// Some scripts run when a use is reported, even if the lock blocks a direct use. Lady Vashj's Bridge Console
+// is one. Locks that take a key are left out, because the bot still needs the key.
+bool RunsScriptOnReportUse(GameObject* go)
+{
+    LockEntry const* lock = sLockStore.LookupEntry(go->GetGOInfo()->GetLockId());
+    if (!lock || go->GetAIName() != "SmartGameObjectAI" ||
+        std::find(std::begin(lock->Type), std::end(lock->Type), uint32(LOCK_KEY_ITEM)) != std::end(lock->Type))
+    {
+        return false;
+    }
+
+    // Same order as SmartScript::GetScript: the events of the spawn, or else those of the entry.
+    SmartAIEventList const* events =
+        &sSmartScriptMgr->GetScript(-static_cast<int32>(go->GetSpawnId()), SMART_SCRIPT_TYPE_GAMEOBJECT);
+    if (events->empty())
+        events = &sSmartScriptMgr->GetScript(go->GetEntry(), SMART_SCRIPT_TYPE_GAMEOBJECT);
+
+    // Filter 1 skips the event when the use is reported.
+    for (SmartScriptHolder const& holder : *events)
+    {
+        if (holder.GetEventType() == SMART_EVENT_GOSSIP_HELLO && holder.event.gossipHello.filter != 1)
+            return true;
+    }
+
+    return false;
+}
 }  // namespace
 
 static constexpr uint32 SPELL_LEARNING_1 = 483;
@@ -63,9 +91,20 @@ bool UseItemAction::Execute(Event event)
 
     // Automatic use, such as "rpg use", does not have an owner.
     bool const isOrder = event.HasOwner();
-    LootObjectStack* availableLoot = AI_VALUE(LootObjectStack*, "available loot");
+    LootObjectStack* availableLoot = isOrder ? AI_VALUE(LootObjectStack*, "available loot") : nullptr;
     if (isOrder)
+    {
+        // Refuse a new order here, or it ends the order that the bot is still carrying out.
+        if (bot->IsNonMeleeSpellCast(false, false, true) || availableLoot->IsOrdered(bot->GetLootGUID()))
+        {
+            botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+                "gameobject_cannot_interact_error",
+                "Cannot interact while dead, flying, remotely controlled, casting, or looting", {}));
+            return false;
+        }
+
         availableLoot->EndOrder();
+    }
 
     if (gos.empty())
     {
@@ -111,7 +150,6 @@ bool UseItemAction::UseGameObject(ObjectGuid guid, bool isOrder)
     LootObjectStack* availableLoot = AI_VALUE(LootObjectStack*, "available loot");
     auto fail = [this, availableLoot, isOrder](char const* name, char const* defaultText)
     {
-        // A failed automatic use must not end the order of a player.
         if (isOrder)
             availableLoot->EndOrder();
 
@@ -188,13 +226,15 @@ bool UseItemAction::UseGameObject(ObjectGuid guid, bool isOrder)
     if (isOrder && go->HasFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE))
         return fail("gameobject_not_eligible_error", "Game object is not currently eligible for interaction");
 
-    // The core ignores a direct use if the key has its own "open lock" spell, as the Essence-Infused Moonstone does.
+    // The core ignores a direct use if the key has its own "open lock" spell.
     bool const canUseDirectly = go->CanBeUsedDirectlyBy(bot);
     if (isOrder && !canUseDirectly)
     {
         if (Item* key = FindLockKey(go))
+        {
             return UseItemOnGameObject(key, guid) ||
                    fail("gameobject_open_failed_error", "Could not approach or open the game object");
+        }
     }
 
     uint32 const lockId = go->GetGOInfo()->GetLockId();
@@ -210,14 +250,16 @@ bool UseItemAction::UseGameObject(ObjectGuid guid, bool isOrder)
     bot->GetSession()->HandleGameObjectUseOpcode(use);
 
     go = botAI->GetGameObject(guid);
+    bool runsScript = false;
     if (go && go->isSpawned() && go->IsWithinDistInMap(bot, INTERACTION_DISTANCE))
     {
+        runsScript = isOrder && !canUseDirectly && RunsScriptOnReportUse(go);
         WorldPacket report(CMSG_GAMEOBJ_REPORT_USE, 8);
         report << guid;
         bot->GetSession()->HandleGameobjectReportUse(report);
     }
 
-    if (isOrder && !canUseDirectly)
+    if (isOrder && !canUseDirectly && !runsScript)
     {
         if (lockId)
             return fail("gameobject_nonloot_locked_error", "This non-loot object requires an opening spell or key");

@@ -514,6 +514,7 @@ bool StoreLootAction::Execute(Event event)
 
     std::vector<Player*> const questLootReceivers = LootObject::GetQuestLootReceivers(bot, guid.IsCreatureOrVehicle());
     bool const isOrdered = availableLoot->IsOrdered(guid);
+    bool hasRoll = false;
 
     if (gold > 0)
     {
@@ -536,6 +537,9 @@ bool StoreLootAction::Execute(Event event)
         p.read_skip<uint32>();  // randomSuffix
         p.read_skip<uint32>();  // randomPropertyId
         p >> lootslot_type;     // 0 = can get, 1 = look only, 2 = master get
+
+        if (lootslot_type == LOOT_SLOT_TYPE_ROLL_ONGOING)
+            hasRoll = true;
 
         if (lootslot_type != LOOT_SLOT_TYPE_ALLOW_LOOT && lootslot_type != LOOT_SLOT_TYPE_OWNER)
             continue;
@@ -620,7 +624,12 @@ bool StoreLootAction::Execute(Event event)
     // Nothing storable: defer instead of reopening the window in a loop. Corpses too: a key
     // left for a human stays on the corpse, and a removed corpse is re-added at once.
     if (autostored == 0)
+    {
+        if (isOrdered && (gold > 0 || hasRoll))
+            availableLoot->EndOrder();
+
         availableLoot->DeferLoot(guid);
+    }
     else
         availableLoot->Remove(guid);
 
