@@ -7,6 +7,7 @@
 #include "ChatShortcutActions.h"
 #include "Event.h"
 #include "Formations.h"
+#include "PlayerbotRepository.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
@@ -68,6 +69,8 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
     posMap["stay"] = pos;
 
     AI_VALUE(LastMovement&, "last movement").FollowHoldUntil = 0;
+
+    PlayerbotRepository::instance().Save(botAI);
 
     if (bot->IsInCombat())
     {
@@ -136,6 +139,8 @@ bool StayChatShortcutAction::Execute(Event /*event*/)
 
     SetReturnPosition(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
     SetStayPosition(bot->GetPositionX(), bot->GetPositionY(), bot->GetPositionZ());
+
+    PlayerbotRepository::instance().Save(botAI);
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
         "staying", "Staying", {}));
