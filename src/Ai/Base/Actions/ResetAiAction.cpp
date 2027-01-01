@@ -17,10 +17,6 @@ bool ResetAiAction::Execute(Event event)
 {
     if (!event.getPacket().empty())
     {
-        // Do not delete saved strategies when a battleground raid's leader changes.
-        if (bot->InBattleground())
-            return false;
-
         WorldPacket packet = event.getPacket();
         if (packet.GetOpcode() == SMSG_GROUP_LIST)
         {
