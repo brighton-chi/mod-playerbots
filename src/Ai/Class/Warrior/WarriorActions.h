@@ -246,12 +246,6 @@ public:
     CastEnragedRegenerationAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "enraged regeneration") {}
 };
 
-class CastHeroicFuryAction : public CastBuffSpellAction
-{
-public:
-    CastHeroicFuryAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "heroic fury") {}
-};
-
 // fury talents
 class CastDeathWishAction : public CastBuffSpellAction
 {
@@ -340,12 +334,6 @@ public:
         return GetTarget() && GetTarget()->IsPlayer() ? !PlayerbotAI::IsRanged((Player*)GetTarget())
                                                       : CastDebuffSpellAction::isUseful();
     }
-};
-
-class CastDisarmOnAttackerAction : public CastDebuffSpellOnAttackerAction
-{
-public:
-    CastDisarmOnAttackerAction(PlayerbotAI* botAI) : CastDebuffSpellOnAttackerAction(botAI, "disarm") {}
 };
 
 class CastShieldWallAction : public CastBuffSpellAction
