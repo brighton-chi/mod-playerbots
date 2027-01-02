@@ -9,18 +9,22 @@
 
 void TbcDungeonAuchenaiCryptsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
-    // Shirrak The Dead Watcher
-    triggers.push_back(new TriggerNode("shirrak tank position boss", {
-        NextAction("shirrak tank position boss", ACTION_RAID) }));
+    // Shirrak the Dead Watcher
+    triggers.push_back(new TriggerNode("shirrak should be tanked",
+        { NextAction("shirrak tank position boss", ACTION_RAID) }));
 
-    triggers.push_back(new TriggerNode("shirrak flee focus fire", {
-        NextAction("shirrak flee focus fire", ACTION_EMERGENCY + 10) }));
+    triggers.push_back(new TriggerNode("shirrak casts focus fire",
+        { NextAction("shirrak flee focus fire", ACTION_EMERGENCY + 10) }));
 
-    triggers.push_back(new TriggerNode("shirrak ranged keep distance", {
-        NextAction("shirrak ranged keep distance", ACTION_RAID) }));
+    triggers.push_back(new TriggerNode("shirrak ranged should keep distance",
+        { NextAction("shirrak ranged keep distance", ACTION_RAID) }));
+
+    triggers.push_back(new TriggerNode("shirrak victim out of reach of ranged",
+        { NextAction("shirrak ranged move within reach of victim", ACTION_RAID + 1) }));
 }
 
 void TbcDungeonAuchenaiCryptsStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
-    multipliers.push_back(new ShirrakFleeFocusFireMultiplier(botAI));
+    // Shirrak the Dead Watcher
+    multipliers.push_back(new ShirrakStayOutOfFocusFireMultiplier(botAI));
 }

@@ -5,25 +5,46 @@
  */
 
 #include "ACTriggers.h"
+#include "ACShared.h"
+#include "EncounterHelpers.h"
 #include "Playerbots.h"
-#include "ThreatHelpers.h"
+
+using namespace ACShared;
+using namespace EncounterHelpers;
 
 // Shirrak the Dead Watcher
 
-bool ShirrakTankPositionBossTrigger::IsActive()
+bool ShirrakShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    return PlayerbotAI::IsTank(bot) && FindThreatTarget(bot, "shirrak the dead watcher");
+    return PlayerbotAI::IsTank(bot);
 }
 
-bool ShirrakFleeFocusFireTrigger::IsActive()
+bool ShirrakCastsFocusFireTrigger::IsActiveInEncounter()
 {
-    if (!FindThreatTarget(bot, "shirrak the dead watcher"))
+    Creature* focusFire = GetNearbyFocusFire(bot);
+    return focusFire && bot->GetExactDist2d(focusFire) < FOCUS_FIRE_CLEARANCE;
+}
+
+// Inhibit Magic slows casting more the closer a player is to Shirrak: 4 stacks within 15 yd, 3
+// within 25 yd, and 2 within 35 yd, edge to edge.
+bool ShirrakRangedShouldKeepDistanceTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsRanged(bot))
         return false;
 
-    return bot->FindNearestCreature(NPC_FOCUS_FIRE, FLARE_SEARCH_RADIUS);
+    float const backAwayRange = GetStandardSpellRange(botAI) - SHIRRAK_RANGED_STEP_DISTANCE;
+    return IsWithinStandardSpellRange(bot, GetEncounterBoss(), backAwayRange);
 }
 
-bool ShirrakRangedKeepDistanceTrigger::IsActive()
+bool ShirrakVictimOutOfReachOfRangedTrigger::IsActiveInEncounter()
 {
-    return PlayerbotAI::IsRanged(bot) && FindThreatTarget(bot, "shirrak the dead watcher");
+    if (!PlayerbotAI::IsRanged(bot))
+        return false;
+
+    Unit* shirrak = GetEncounterBoss();
+    if (!shirrak)
+        return false;
+
+    Unit* victim = shirrak->GetVictim();
+    return victim && victim != bot && !IsInHealingReach(bot, victim);
 }

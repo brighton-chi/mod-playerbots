@@ -7,38 +7,82 @@
 #ifndef PLAYERBOTS_ACTRIGGERS_H
 #define PLAYERBOTS_ACTRIGGERS_H
 
-#include "Common.h"
+#include "ACShared.h"
+#include "EncounterHelpers.h"
 #include "Trigger.h"
+#include <string>
 
-struct Position;
+// Shared
 
-inline constexpr uint32 NPC_FOCUS_FIRE = 18374;
-inline constexpr float FLARE_SEARCH_RADIUS = 20.0f;
-inline Position const SHIRRAK_RANGED_POSITION = { -21.777f, -162.700f, 26.062f };
-inline Position const SHIRRAK_TANK_POSITION =   { -65.171f, -162.920f, 26.504f };
-
-class ShirrakTankPositionBossTrigger : public Trigger
+class AuchenaiCryptsEncounterTrigger : public Trigger
 {
 public:
-    ShirrakTankPositionBossTrigger(PlayerbotAI* botAI)
-        : Trigger(botAI, "shirrak tank position boss") {}
-    bool IsActive() override;
+    AuchenaiCryptsEncounterTrigger(
+        PlayerbotAI* botAI, std::string const& name, ACShared::ACBosses boss)
+        : Trigger(botAI, name), _boss(boss) {}
+
+    bool IsActive() final
+    {
+        return EncounterHelpers::IsBossInProgress(
+            bot, MAP_AUCHINDOUN_AUCHENAI_CRYPTS, ACShared::Id(_boss)) && IsActiveInEncounter();
+    }
+
+protected:
+    virtual bool IsActiveInEncounter() = 0;
+    Unit* GetEncounterBoss() { return ACShared::GetACBoss(bot, _boss); }
+
+private:
+    ACShared::ACBosses const _boss;
 };
 
-class ShirrakFleeFocusFireTrigger : public Trigger
+// Shirrak the Dead Watcher
+
+class ShirrakShouldBeTankedTrigger : public AuchenaiCryptsEncounterTrigger
 {
 public:
-    ShirrakFleeFocusFireTrigger(PlayerbotAI* botAI)
-        : Trigger(botAI, "shirrak flee focus fire") {}
-    bool IsActive() override;
+    ShirrakShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : AuchenaiCryptsEncounterTrigger(
+            botAI, "shirrak should be tanked",
+            ACShared::ACBosses::DATA_SHIRRAK_THE_DEAD_WATCHER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class ShirrakRangedKeepDistanceTrigger : public Trigger
+class ShirrakCastsFocusFireTrigger : public AuchenaiCryptsEncounterTrigger
 {
 public:
-    ShirrakRangedKeepDistanceTrigger(PlayerbotAI* botAI)
-        : Trigger(botAI, "shirrak ranged keep distance") {}
-    bool IsActive() override;
+    ShirrakCastsFocusFireTrigger(PlayerbotAI* botAI)
+        : AuchenaiCryptsEncounterTrigger(
+            botAI, "shirrak casts focus fire",
+            ACShared::ACBosses::DATA_SHIRRAK_THE_DEAD_WATCHER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class ShirrakRangedShouldKeepDistanceTrigger : public AuchenaiCryptsEncounterTrigger
+{
+public:
+    ShirrakRangedShouldKeepDistanceTrigger(PlayerbotAI* botAI)
+        : AuchenaiCryptsEncounterTrigger(
+            botAI, "shirrak ranged should keep distance",
+            ACShared::ACBosses::DATA_SHIRRAK_THE_DEAD_WATCHER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class ShirrakVictimOutOfReachOfRangedTrigger : public AuchenaiCryptsEncounterTrigger
+{
+public:
+    ShirrakVictimOutOfReachOfRangedTrigger(PlayerbotAI* botAI)
+        : AuchenaiCryptsEncounterTrigger(
+            botAI, "shirrak victim out of reach of ranged",
+            ACShared::ACBosses::DATA_SHIRRAK_THE_DEAD_WATCHER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
 #endif

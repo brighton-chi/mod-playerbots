@@ -15,9 +15,12 @@ class TbcDungeonAuchenaiCryptsActionContext : public NamedObjectContext<Action>
 public:
     TbcDungeonAuchenaiCryptsActionContext()
     {
+        // Shirrak the Dead Watcher
         Register<ShirrakTankPositionBossAction>("shirrak tank position boss");
         Register<ShirrakFleeFocusFireAction>("shirrak flee focus fire");
         Register<ShirrakRangedKeepDistanceAction>("shirrak ranged keep distance");
+        Register<ShirrakRangedMoveWithinReachOfVictimAction>(
+            "shirrak ranged move within reach of victim");
     }
 };
 

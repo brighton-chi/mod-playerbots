@@ -13,12 +13,13 @@
 class TbcDungeonAuchenaiCryptsTriggerContext : public NamedObjectContext<Trigger>
 {
 public:
-    // Shirrak the Dead Watcher
     TbcDungeonAuchenaiCryptsTriggerContext()
     {
-        Register<ShirrakTankPositionBossTrigger>("shirrak tank position boss");
-        Register<ShirrakFleeFocusFireTrigger>("shirrak flee focus fire");
-        Register<ShirrakRangedKeepDistanceTrigger>("shirrak ranged keep distance");
+        // Shirrak the Dead Watcher
+        Register<ShirrakShouldBeTankedTrigger>("shirrak should be tanked");
+        Register<ShirrakCastsFocusFireTrigger>("shirrak casts focus fire");
+        Register<ShirrakRangedShouldKeepDistanceTrigger>("shirrak ranged should keep distance");
+        Register<ShirrakVictimOutOfReachOfRangedTrigger>("shirrak victim out of reach of ranged");
     }
 };
 

@@ -6,43 +6,42 @@
 
 #include "ACMultipliers.h"
 #include "ACActions.h"
-#include "ACTriggers.h"
-#include "HunterActions.h"
-#include "MageActions.h"
+#include "ACShared.h"
+#include "AttackAction.h"
+#include "EncounterHelpers.h"
 #include "MovementActions.h"
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
-#include "ThreatHelpers.h"
+
+using namespace ACShared;
+using namespace EncounterHelpers;
 
 // Shirrak the Dead Watcher
 
-// Flee from Focus Fire and dont run back in
-float ShirrakFleeFocusFireMultiplier::GetValue(Action* action)
+float ShirrakStayOutOfFocusFireMultiplier::GetValueInEncounter(Action* action)
 {
-    if (dynamic_cast<AttackAction*>(action))
-        return 1.0f;
-
     bool const isMovementSpell = dynamic_cast<CastReachTargetSpellAction*>(action) ||
-        dynamic_cast<CastBlinkBackAction*>(action) || dynamic_cast<CastDisengageAction*>(action);
+        IsBlinkOrDisengage(bot, action) || IsKillingSpree(bot, action);
 
     if (!isMovementSpell && !dynamic_cast<MovementAction*>(action))
-        return 1.0f;
-
-    if (!FindThreatTarget(bot, "shirrak the dead watcher"))
         return 1.0f;
 
     if (dynamic_cast<ShirrakFleeFocusFireAction*>(action))
         return 1.0f;
 
-    Creature* flare = bot->FindNearestCreature(NPC_FOCUS_FIRE, FLARE_SEARCH_RADIUS);
-    if (!flare)
+    // Attacks don't move the bot, except for the action that takes Shirrak to the tank position.
+    if (dynamic_cast<AttackAction*>(action) &&
+        !dynamic_cast<ShirrakTankPositionBossAction*>(action))
+    {
+        return 1.0f;
+    }
+
+    Creature* focusFire = GetNearbyFocusFire(bot);
+    if (!focusFire)
         return 1.0f;
 
     if (isMovementSpell)
         return 0.0f;
 
-    float currentDistance = bot->GetExactDist2d(flare);
-    constexpr float safeDistance = 12.0f;
-    constexpr float buffer = 2.0f;
-    return currentDistance < safeDistance + buffer ? 0.0f : 1.0f;
+    return bot->GetExactDist2d(focusFire) < FOCUS_FIRE_HOLD_DISTANCE ? 0.0f : 1.0f;
 }

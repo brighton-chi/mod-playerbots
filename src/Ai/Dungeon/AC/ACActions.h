@@ -26,6 +26,9 @@ public:
     ShirrakFleeFocusFireAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "shirrak flee focus fire") {}
     bool Execute(Event event) override;
+
+private:
+    bool RunSideways(Creature* focusFire);
 };
 
 class ShirrakRangedKeepDistanceAction : public MovementAction
@@ -33,6 +36,14 @@ class ShirrakRangedKeepDistanceAction : public MovementAction
 public:
     ShirrakRangedKeepDistanceAction(PlayerbotAI* botAI)
         : MovementAction(botAI, "shirrak ranged keep distance") {}
+    bool Execute(Event event) override;
+};
+
+class ShirrakRangedMoveWithinReachOfVictimAction : public MovementAction
+{
+public:
+    ShirrakRangedMoveWithinReachOfVictimAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "shirrak ranged move within reach of victim") {}
     bool Execute(Event event) override;
 };
 
