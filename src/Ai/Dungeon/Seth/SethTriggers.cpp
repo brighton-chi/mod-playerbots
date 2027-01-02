@@ -82,9 +82,12 @@ bool TalonKingIkissRangedShouldStayNearTankTrigger::IsActiveInEncounter()
 
 bool TalonKingIkissBossCastingArcaneExplosionTrigger::IsActiveInEncounter()
 {
-    // Arcane Bubble is put up 1s before casting Arcane Explosion
+    // Arcane Bubble goes up 1s before Ikiss starts casting Arcane Explosion and ends 2s after the
+    // cast completes. He resumes chasing 1s before the bubble ends, so stop hiding once he has a
+    // victim, or bots would run around the pillar ahead of him and then double back.
     Unit* ikiss = GetEncounterBoss();
-    return ikiss && ikiss->HasAura(Id(SethSpells::SPELL_ARCANE_BUBBLE));
+    return ikiss && !ikiss->GetVictim() &&
+        ikiss->HasAura(Id(SethSpells::SPELL_ARCANE_BUBBLE));
 }
 
 bool TalonKingIkissOutOfLosTrigger::IsActiveInEncounter()

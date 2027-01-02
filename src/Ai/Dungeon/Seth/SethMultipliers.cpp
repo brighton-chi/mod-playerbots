@@ -97,7 +97,7 @@ float TalonKingIkissControlMovementMultiplier::GetValueInEncounter(Action* actio
         return 0.0f;
     }
 
-    // During Arcane Explosion, don't execute any movements other than LoSing the spell.
+    // During Arcane Explosion, don't execute any movements other than breaking line of sight.
     if (!dynamic_cast<MovementAction*>(action) &&
         !dynamic_cast<CastReachTargetSpellAction*>(action))
     {
@@ -112,7 +112,7 @@ float TalonKingIkissControlMovementMultiplier::GetValueInEncounter(Action* actio
 }
 
 // Keep bots in their combat engine during the whole encounter. They would otherwise switch into
-// their non-combat engines when LoSing Arcane Explosion.
+// their non-combat engines when breaking line of sight for Arcane Explosion.
 float TalonKingIkissDontDropTargetMultiplier::GetValueInEncounter(Action* action)
 {
     return dynamic_cast<DropTargetAction*>(action) ? 0.0f : 1.0f;
