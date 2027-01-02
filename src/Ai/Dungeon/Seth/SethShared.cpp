@@ -49,8 +49,8 @@ Unit* GetSethBoss(Player* bot, SethBosses boss)
 
 // Talon King Ikiss
 
-// Take one step around the pillar toward targetAngle, the shorter way around and at the bot's
-// current distance from the pillar. Return false if the bot is already at that angle.
+// Take one step along the shorter way around the pillar toward targetAngle, at the bot's current
+// distance from the pillar.
 bool GetStepAroundPillar(Player* bot, float targetAngle, float& stepX, float& stepY)
 {
     float const botAngle = PILLAR_CENTER.GetAngle(bot);

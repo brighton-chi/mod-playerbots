@@ -32,7 +32,6 @@ bool SethekkHallsResetEncounterStatesAction::Execute(Event /*event*/)
     if (!IsMechanicTrackerBot(bot, MAP_AUCHINDOUN_SETHEKK_HALLS))
         return reset;
 
-    // After a wipe, bots would attack a boss that still has the skull as soon as they see him.
     reset |= ClearStrategyTargetIcon(bot, RtiTargetValue::skullIndex, {
         Id(SethNpcs::NPC_DARKWEAVER_SYTH),
         Id(SethNpcs::NPC_ANZU),
@@ -65,7 +64,6 @@ bool DarkweaverSythMarkTargetAction::Execute(Event /*event*/)
     if (!syth)
         return false;
 
-    // Bots would stay on an elemental that kept the skull, so give it to Syth.
     if (syth->GetHealthPct() <= BOSS_BURN_HEALTH_PCT)
         return MarkTargetWithSkull(bot, syth);
 
@@ -211,8 +209,8 @@ bool TalonKingIkissLosArcaneExplosionAction::MoveAroundPillar()
         false, false, MovementPriority::MOVEMENT_FORCED, true, false);
 }
 
-// Near the pillar, circle it to Ikiss's side. Anywhere else, or if something other than the pillar
-// is in the way, take the path to Ikiss.
+// If the bot is near the pillar (within PILLAR_CIRCLING_MAX_RADIUS), circle around it to Ikiss's
+// side. If the bot is farther away, or if something else is in the way, path to him.
 bool TalonKingIkissMoveWithinLosAction::Execute(Event /*event*/)
 {
     Unit* ikiss = GetSethBoss(bot, SethBosses::DATA_IKISS);

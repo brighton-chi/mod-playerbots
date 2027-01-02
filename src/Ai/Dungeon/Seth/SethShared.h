@@ -85,19 +85,19 @@ inline Position const PILLAR_CENTER = { 23.730f, 309.230f };
 // The tank brings Ikiss here, just north of the pillar, so everybody starts close to cover.
 inline Position const PILLAR_POSITION = { 35.538f, 309.573f, 25.086f };
 inline constexpr float IKISS_ARRIVAL_DISTANCE = 2.0f;
-// Ranged move to 10 yd from Ikiss's victim once they are more than 15 yd away.
+// Ranged move to IKISS_RANGED_DISTANCE from Ikiss's victim when they are more than
+// IKISS_RANGED_MAX_DISTANCE away.
 inline constexpr float IKISS_RANGED_DISTANCE = 10.0f;
 inline constexpr float IKISS_RANGED_MAX_DISTANCE = 15.0f;
-// Bots run around the pillar at 10 to 13 yd from its center. The pillar itself reaches about 9 yd
-// from its center, and a wider circle takes longer to run. Arcane Explosion lands 6s after Ikiss
-// blinks, which is just enough time to run halfway around.
+// The minimum and maximum radii at which bots run around the pillar. The pillar itself extends
+// about 9 yd from its center.
 inline constexpr float PILLAR_RING_MIN_RADIUS = 10.0f;
 inline constexpr float PILLAR_RING_MAX_RADIUS = 13.0f;
-// Where a bot joins the ring from inside or outside of it.
+// If a bot is outside the minimum or maximum radius, it moves to the closer of the two join radii.
 inline constexpr float PILLAR_RING_INNER_JOIN_RADIUS = 11.0f;
 inline constexpr float PILLAR_RING_OUTER_JOIN_RADIUS = 12.0f;
-// Bots circle the pillar to get Ikiss back in sight only within this distance of its center.
-// Walls and the other pillars start to get in the way past 22 yd.
+// Bots circle the pillar to get Ikiss back in sight only if they are within this distance of its
+// center. Walls and the other pillars start to get in the way past 22 yd.
 inline constexpr float PILLAR_CIRCLING_MAX_RADIUS = 20.0f;
 inline constexpr float PILLAR_ANGULAR_STEP = static_cast<float>(M_PI) / 8.0f; // 22.5°
 inline constexpr float PILLAR_ANGULAR_TOLERANCE = 0.105f; // about 6°

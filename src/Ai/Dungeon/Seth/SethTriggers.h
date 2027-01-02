@@ -82,8 +82,7 @@ class AnzuEncounterHasTwoPhasesTrigger : public SethekkHallsEncounterTrigger
 public:
     AnzuEncounterHasTwoPhasesTrigger(PlayerbotAI* botAI)
         : SethekkHallsEncounterTrigger(
-            botAI, "anzu encounter has two phases",
-            SethShared::SethBosses::DATA_ANZU) {}
+            botAI, "anzu encounter has two phases", SethShared::SethBosses::DATA_ANZU) {}
 
 protected:
     bool IsActiveInEncounter() override;
@@ -94,8 +93,7 @@ class AnzuBirdSpiritsProvideBuffsTrigger : public SethekkHallsEncounterTrigger
 public:
     AnzuBirdSpiritsProvideBuffsTrigger(PlayerbotAI* botAI)
         : SethekkHallsEncounterTrigger(
-            botAI, "anzu bird spirits provide buffs",
-            SethShared::SethBosses::DATA_ANZU) {}
+            botAI, "anzu bird spirits provide buffs", SethShared::SethBosses::DATA_ANZU) {}
 
 protected:
     bool IsActiveInEncounter() override;
@@ -108,8 +106,7 @@ class TalonKingIkissShouldBeTankedTrigger : public SethekkHallsEncounterTrigger
 public:
     TalonKingIkissShouldBeTankedTrigger(PlayerbotAI* botAI)
         : SethekkHallsEncounterTrigger(
-            botAI, "talon king ikiss should be tanked",
-            SethShared::SethBosses::DATA_IKISS) {}
+            botAI, "talon king ikiss should be tanked", SethShared::SethBosses::DATA_IKISS) {}
 
 protected:
     bool IsActiveInEncounter() override;
@@ -144,8 +141,7 @@ class TalonKingIkissOutOfLosTrigger : public SethekkHallsEncounterTrigger
 public:
     TalonKingIkissOutOfLosTrigger(PlayerbotAI* botAI)
         : SethekkHallsEncounterTrigger(
-            botAI, "talon king ikiss out of los",
-            SethShared::SethBosses::DATA_IKISS) {}
+            botAI, "talon king ikiss out of los", SethShared::SethBosses::DATA_IKISS) {}
 
 protected:
     bool IsActiveInEncounter() override;
